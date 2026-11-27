@@ -78,6 +78,9 @@ export default async function ProfessionalOverviewPage() {
   if (profile.area_ids.length === 0) {
     missingItems.push("Select at least 1 Lahore service area");
   }
+  if (!profile.base_location) {
+    missingItems.push("Set your base location");
+  }
   if (!profile.phone.trim()) {
     missingItems.push("Add your 11-digit mobile phone number");
   }

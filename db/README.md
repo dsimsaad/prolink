@@ -25,11 +25,12 @@ All SQL scripts must be executed in the **Supabase Dashboard $\rightarrow$ SQL E
 | **12** | [`db/migrations/012_align_contact_details_phone_constraint.sql`](file:///Users/mrcom/Documents/prolink/db/migrations/012_align_contact_details_phone_constraint.sql) | Constraint Alignment | Aligns `contact_details` Pakistani mobile phone constraint across roles. |
 | **13** | [`db/migrations/013_professional_dashboard.sql`](file:///Users/mrcom/Documents/prolink/db/migrations/013_professional_dashboard.sql) | Professional Dashboard Migration | Adds `jobs.work_started_at` and `jobs.professional_marked_done_at`, tightens `jobs_select_authorized`, adds `job_offer_counts`, `update_my_professional_profile`, and `my_professional_stats`, and creates professional indexes. |
 | **14** | [`db/migrations/014_profession_other_and_phone_format.sql`](file:///Users/mrcom/Documents/prolink/db/migrations/014_profession_other_and_phone_format.sql) | Profession & Phone Format | Adds the `Others` category and replaces the carrier-prefix phone constraint with `0` followed by exactly 10 digits. |
-| **14** | [`db/seed/001_categories_areas.sql`](file:///Users/mrcom/Documents/prolink/db/seed/001_categories_areas.sql) | Seed Data | Seeds 8 standard trade categories, 12 placeholder areas, and graph travel edges. |
-| **15** | [`db/seed/002_admin_demo_data.sql`](file:///Users/mrcom/Documents/prolink/db/seed/002_admin_demo_data.sql) | Demo Seed Data | *(Development Only)* Populates 24 demo users (`@example.invalid`), 12 approved pros, 3 pending & 1 rejected application, 40 jobs across all statuses over 30 days, offers, chats, reviews, 3 disputed jobs, 6 reports, and audit entries. |
-| **16** | [`db/seed/003_customer_demo_data.sql`](file:///Users/mrcom/Documents/prolink/db/seed/003_customer_demo_data.sql) | Customer Demo Data | *(Development Only)* Populates 8 jobs across statuses, 9 offers, `job_events`, `conversations`, a review, and notifications for a single test customer email. Requires `002_admin_demo_data.sql`. |
-| **17** | [`db/seed/004_professional_demo_data.sql`](file:///Users/mrcom/Documents/prolink/db/seed/004_professional_demo_data.sql) | Professional Demo Data | *(Development Only)* Populates 12 jobs owned by Demo customers, 12 offers across statuses (`pending`, `rejected`, `withdrawn`, `accepted`), `Assigned` / `In progress` (including marked done) / `Completed` jobs, reviews, `job_events`, and notifications for a single approved test professional email. Requires `002_admin_demo_data.sql`. |
-| **18** | [`db/tests/rls_tests.sql`](file:///Users/mrcom/Documents/prolink/db/tests/rls_tests.sql) | Verification | Transactional test suite (auto-rolled back) verifying RLS policies, trigger guards, dual-role workflows, admin portal functions, customer dashboard isolation, and professional dashboard RPCs (Tests 1–42). |
+| **15** | [`db/migrations/015_maps_and_locations.sql`](file:///Users/mrcom/Documents/prolink/db/migrations/015_maps_and_locations.sql) | Maps & Locations | Adds `service_area`, coordinate helpers (`haversine_km`, `is_in_service_area`, `snap_to_area`, `round_to_grid`), `jobs.approx_lat`/`approx_lng`, private `job_locations` & `professional_locations` tables with bounds triggers and SELECT-only RLS (`can_see_job_location`), and `admin_jobs_by_area`. |
+| **16** | [`db/seed/001_categories_areas.sql`](file:///Users/mrcom/Documents/prolink/db/seed/001_categories_areas.sql) | Seed Data | Seeds 8 standard trade categories, 12 placeholder areas, and graph travel edges. |
+| **17** | [`db/seed/002_admin_demo_data.sql`](file:///Users/mrcom/Documents/prolink/db/seed/002_admin_demo_data.sql) | Demo Seed Data | *(Development Only)* Populates 24 demo users (`@example.invalid`), 12 approved pros, 3 pending & 1 rejected application, 40 jobs across all statuses over 30 days, offers, chats, reviews, 3 disputed jobs, 6 reports, and audit entries. |
+| **18** | [`db/seed/003_customer_demo_data.sql`](file:///Users/mrcom/Documents/prolink/db/seed/003_customer_demo_data.sql) | Customer Demo Data | *(Development Only)* Populates 8 jobs across statuses, 9 offers, `job_events`, `conversations`, a review, and notifications for a single test customer email. Requires `002_admin_demo_data.sql`. |
+| **19** | [`db/seed/004_professional_demo_data.sql`](file:///Users/mrcom/Documents/prolink/db/seed/004_professional_demo_data.sql) | Professional Demo Data | *(Development Only)* Populates 12 jobs owned by Demo customers, 12 offers across statuses (`pending`, `rejected`, `withdrawn`, `accepted`), `Assigned` / `In progress` (including marked done) / `Completed` jobs, reviews, `job_events`, and notifications for a single approved test professional email. Requires `002_admin_demo_data.sql`. |
+| **20** | [`db/tests/rls_tests.sql`](file:///Users/mrcom/Documents/prolink/db/tests/rls_tests.sql) | Verification | Transactional test suite (auto-rolled back) verifying RLS policies, trigger guards, dual-role workflows, admin portal functions, customer dashboard isolation, professional dashboard RPCs, and geo/location rules (Tests 1–51). |
 | **Cleanup (Pro)** | [`db/seed/997_remove_professional_demo_data.sql`](file:///Users/mrcom/Documents/prolink/db/seed/997_remove_professional_demo_data.sql) | Professional Demo Cleanup | Removes only the records inserted by `004_professional_demo_data.sql`. |
 | **Cleanup (Customer)** | [`db/seed/998_remove_customer_demo_data.sql`](file:///Users/mrcom/Documents/prolink/db/seed/998_remove_customer_demo_data.sql) | Customer Demo Cleanup | Removes only the records inserted by `003_customer_demo_data.sql`. |
 | **Cleanup (Admin)** | [`db/seed/999_remove_demo_data.sql`](file:///Users/mrcom/Documents/prolink/db/seed/999_remove_demo_data.sql) | Demo Cleanup | Removes all records inserted by `002_admin_demo_data.sql`. |
@@ -371,9 +372,17 @@ my_professional_stats() RETURNS jsonb
 - **Security**: `STABLE`, `SECURITY DEFINER`, `SET search_path = ''`. Granted to `authenticated` (enforces `public.is_approved_professional(auth.uid())`).
 - **Behavior**: Returns JSON containing `offers_sent`, `offers_accepted`, `acceptance_rate` (`null` when no offers), `active_jobs`, `completed_jobs`, `reviews_count`, `average_rating` (`null` when none), `agreed_value_completed` (sum of accepted offer prices on completed jobs — quoted value, not tracked payments), and `offers_per_week` (last 8 weeks including zero-count weeks).
 
+### 13. Location & Geo Helpers (`015_maps_and_locations.sql`)
+- `public.haversine_km(lat1, lng1, lat2, lng2)`: Great-circle distance in km (`IMMUTABLE`, `STRICT`).
+- `public.is_in_service_area(p_lat, p_lng)`: Checks bounds against the single-row `public.service_area` table.
+- `public.snap_to_area(p_lat, p_lng)`: Nearest named area ID by Haversine distance (ties to lower ID; `NULL` when empty).
+- `public.round_to_grid(p_value, p_step DEFAULT 0.01)`: Grid cell centre (`numeric(8,5)`).
+- `public.can_see_job_location(p_job_id)`: `SECURITY DEFINER`, returns true for the job customer, admin, or assigned professional after offer acceptance (`Assigned`, `In progress`, `Completed`, `Disputed`).
+- `public.admin_jobs_by_area(p_days DEFAULT 30)`: `SECURITY DEFINER`, admin-only RPC returning area coordinates and job counts over the last `p_days` days including zero-count areas.
+
 ---
 
-## 5. Row Level Security (RLS) Summary for Admin Portal
+## 5. Row Level Security (RLS) Summary for Admin Portal & Locations
 
 | Table | Policy Name | Command | Access Criteria |
 | :--- | :--- | :---: | :--- |
@@ -382,13 +391,17 @@ my_professional_stats() RETURNS jsonb
 | `reports` | `reports_select_own_or_admin` | `SELECT` | Reporter (`reporter_id = (SELECT auth.uid())`) or `public.is_admin()`. Updates only via `admin_resolve_report`. |
 | `messages` | `messages_select_participants` | `SELECT` | Conversation participants (`customer_id` or `professional_id`), OR `public.is_admin()` **only when the associated job status is `'Disputed'`**. |
 | `job_events` | `job_events_select_admin` | `SELECT` | `public.is_admin()`, job customer, or assigned professional. |
+| `service_area` | `service_area_read_public` | `SELECT` | Public (`anon`, `authenticated`). No client write policies. |
+| `job_locations` | `job_locations_select_authorized` | `SELECT` | `public.can_see_job_location(job_id)` only. Written by C# API only. |
+| `professional_locations` | `professional_locations_select_owner_or_admin` | `SELECT` | Owner (`profile_id = (SELECT auth.uid())`) or `public.is_admin()`. Written by C# API only. |
 
 ---
 
 ## 6. How to Run Migrations, Demo Seeds & Admin Setup
 
 1. **Apply Migrations**:
-   - Open the **Supabase SQL Editor**, paste the contents of [`db/migrations/006_admin_portal.sql`](file:///Users/mrcom/Documents/prolink/db/migrations/006_admin_portal.sql) through [`db/migrations/013_professional_dashboard.sql`](file:///Users/mrcom/Documents/prolink/db/migrations/013_professional_dashboard.sql) in order, and click **Run**.
+   - Open the **Supabase SQL Editor**, paste the contents of [`db/migrations/006_admin_portal.sql`](file:///Users/mrcom/Documents/prolink/db/migrations/006_admin_portal.sql) through [`db/migrations/015_maps_and_locations.sql`](file:///Users/mrcom/Documents/prolink/db/migrations/015_maps_and_locations.sql) in order, and click **Run**.
+   - Review the single row seeded in `public.service_area` on a map and adjust bounds if needed.
 2. **Load Demo Data (Optional, Development Only)**:
    - Confirm [`db/seed/001_categories_areas.sql`](file:///Users/mrcom/Documents/prolink/db/seed/001_categories_areas.sql) has been applied.
    - Run [`db/seed/002_admin_demo_data.sql`](file:///Users/mrcom/Documents/prolink/db/seed/002_admin_demo_data.sql) in the SQL Editor.
@@ -401,7 +414,7 @@ my_professional_stats() RETURNS jsonb
      update public.profiles set role = 'admin' where id = (select id from auth.users where email = '<ADMIN_EMAIL>');
      ```
 4. **Run Automated RLS Tests**:
-   - Paste [`db/tests/rls_tests.sql`](file:///Users/mrcom/Documents/prolink/db/tests/rls_tests.sql) into the SQL Editor and run it. Check the **Messages** tab to verify that `TEST 1` through `TEST 42` report `PASS` before the transaction rolls back.
+   - Paste [`db/tests/rls_tests.sql`](file:///Users/mrcom/Documents/prolink/db/tests/rls_tests.sql) into the SQL Editor and run it. Check the **Messages** tab to verify that `TEST 1` through `TEST 51` report `PASS` before the transaction rolls back.
 
 ### Manual Admin Verification Checklist
 - [ ] A non-admin cannot open `/admin` (redirected to `"/"`) or call `/admin` C# API endpoints (`403 Forbidden`).

@@ -3,6 +3,7 @@ import type {
   CategoryOption,
   CustomerNotificationItem,
   JobEventItem,
+  JobLocationInfo,
   JobReviewItem,
   JobStatus,
   JobUrgency,
@@ -14,11 +15,19 @@ export type {
   CategoryOption,
   CustomerNotificationItem,
   JobEventItem,
+  JobLocationInfo,
   JobReviewItem,
   JobStatus,
   JobUrgency,
   OfferStatus,
 };
+
+export interface ProfessionalBaseLocation {
+  lat: number;
+  lng: number;
+  base_area_id: number;
+  travel_minutes: number;
+}
 
 export type ProfessionalAvailability = "available" | "busy" | "offline";
 
@@ -29,6 +38,8 @@ export interface OpportunityJobRow {
   description: string;
   category_id: number;
   area_id: number;
+  approx_lat?: number | null;
+  approx_lng?: number | null;
   budget_min: number | null;
   budget_max: number | null;
   urgency: JobUrgency;
@@ -67,6 +78,8 @@ export interface ProfessionalAssignedJobRow {
   description: string;
   category_id: number;
   area_id: number;
+  approx_lat?: number | null;
+  approx_lng?: number | null;
   budget_min: number | null;
   budget_max: number | null;
   urgency: JobUrgency;
@@ -132,4 +145,5 @@ export interface ProfessionalProfileFullData {
   avg_rating_bayes: number;
   category_ids: number[];
   area_ids: number[];
+  base_location?: ProfessionalBaseLocation | null;
 }

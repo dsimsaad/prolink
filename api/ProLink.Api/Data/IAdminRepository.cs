@@ -43,6 +43,7 @@ public interface IAdminRepository
         string urgency,
         bool publish,
         DateTimeOffset? expiresAt,
+        JobLocationWrite? location = null,
         CancellationToken ct = default);
 
     Task<CustomerJobRecord> UpdateDraftJobAsync(
@@ -55,6 +56,8 @@ public interface IAdminRepository
         decimal? budgetMin,
         decimal? budgetMax,
         string urgency,
+        JobLocationWrite? location = null,
+        bool clearLocation = false,
         CancellationToken ct = default);
 
     Task<CustomerJobRecord> PublishCustomerJobAsync(
@@ -183,5 +186,30 @@ public interface IAdminRepository
         string fromStatus,
         string jobTitle,
         string reason,
+        CancellationToken ct = default);
+
+    Task<ServiceAreaRecord?> GetServiceAreaAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<AreaRecord>> GetAllAreasAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<AreaEdgeRecord>> GetAllAreaEdgesAsync(CancellationToken ct = default);
+    Task<long?> SnapToAreaAsync(decimal lat, decimal lng, CancellationToken ct = default);
+
+    Task SaveProfessionalLocationAsync(
+        Guid profileId,
+        decimal lat,
+        decimal lng,
+        long baseAreaId,
+        int travelMinutes,
+        IReadOnlyList<long> coveredAreaIds,
+        CancellationToken ct = default);
+
+    Task<long?> GetProfessionalBaseAreaAsync(Guid profileId, CancellationToken ct = default);
+
+    Task<IReadOnlyList<VisibleJobAreaRecord>> GetVisibleOpportunityJobAreasAsync(
+        Guid professionalId,
+        IReadOnlyList<Guid> jobIds,
+        CancellationToken ct = default);
+
+    Task<IReadOnlyList<OfferBaseAreaRecord>> GetJobOfferBaseAreasAsync(
+        Guid jobId,
         CancellationToken ct = default);
 }

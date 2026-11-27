@@ -438,7 +438,8 @@ public sealed class AdminRepository : IAdminRepository
         const string sql = @"
             SELECT id, customer_id, title, description, category_id, area_id,
                    budget_min, budget_max, urgency, status, assigned_professional_id,
-                   expires_at, created_at, updated_at, work_started_at, professional_marked_done_at
+                   expires_at, created_at, updated_at, work_started_at, professional_marked_done_at,
+                   approx_lat, approx_lng
             FROM public.jobs
             WHERE id = @jobId
               AND customer_id = @customerId
@@ -470,6 +471,7 @@ public sealed class AdminRepository : IAdminRepository
         string urgency,
         bool publish,
         DateTimeOffset? expiresAt,
+        JobLocationWrite? location = null,
         CancellationToken ct = default)
     {
         string targetStatus = publish ? JobStateMachine.Open : JobStateMachine.Draft;
@@ -478,15 +480,24 @@ public sealed class AdminRepository : IAdminRepository
         const string insertJobSql = @"
             INSERT INTO public.jobs (
                 customer_id, title, description, category_id, area_id,
-                budget_min, budget_max, urgency, status, expires_at, created_at, updated_at
+                budget_min, budget_max, urgency, status, expires_at,
+                approx_lat, approx_lng, created_at, updated_at
             )
             VALUES (
                 @customerId, @title, @description, @categoryId, @areaId,
-                @budgetMin, @budgetMax, @urgency, @status, @expiresAt, now(), now()
+                @budgetMin, @budgetMax, @urgency, @status, @expiresAt,
+                CASE WHEN @hasLocation THEN public.round_to_grid(@lat) ELSE NULL END,
+                CASE WHEN @hasLocation THEN public.round_to_grid(@lng) ELSE NULL END,
+                now(), now()
             )
             RETURNING id, customer_id, title, description, category_id, area_id,
                       budget_min, budget_max, urgency, status, assigned_professional_id,
-                      expires_at, created_at, updated_at;";
+                      expires_at, created_at, updated_at, work_started_at, professional_marked_done_at,
+                      approx_lat, approx_lng;";
+
+        const string insertLocationSql = @"
+            INSERT INTO public.job_locations (job_id, lat, lng, address_note, created_at, updated_at)
+            VALUES (@jobId, @lat, @lng, @addressNote, now(), now());";
 
         const string insertEventSql = @"
             INSERT INTO public.job_events (job_id, from_status, to_status, actor_id, note, at)
@@ -509,10 +520,23 @@ public sealed class AdminRepository : IAdminRepository
             cmd.Parameters.AddWithValue("urgency", urgency);
             cmd.Parameters.AddWithValue("status", targetStatus);
             cmd.Parameters.AddWithValue("expiresAt", (object?)expiresAt ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("hasLocation", location is not null);
+            cmd.Parameters.AddWithValue("lat", location is not null ? location.Lat : 0m);
+            cmd.Parameters.AddWithValue("lng", location is not null ? location.Lng : 0m);
 
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             await reader.ReadAsync(ct);
             created = ReadCustomerJobRecord(reader);
+        }
+
+        if (location is not null)
+        {
+            await using var locCmd = new NpgsqlCommand(insertLocationSql, conn, tx);
+            locCmd.Parameters.AddWithValue("jobId", created.Id);
+            locCmd.Parameters.AddWithValue("lat", location.Lat);
+            locCmd.Parameters.AddWithValue("lng", location.Lng);
+            locCmd.Parameters.AddWithValue("addressNote", (object?)location.AddressNote ?? DBNull.Value);
+            await locCmd.ExecuteNonQueryAsync(ct);
         }
 
         await using (var eventCmd = new NpgsqlCommand(insertEventSql, conn, tx))
@@ -538,6 +562,8 @@ public sealed class AdminRepository : IAdminRepository
         decimal? budgetMin,
         decimal? budgetMax,
         string urgency,
+        JobLocationWrite? location = null,
+        bool clearLocation = false,
         CancellationToken ct = default)
     {
         const string updateSql = @"
@@ -549,30 +575,82 @@ public sealed class AdminRepository : IAdminRepository
                 budget_min = @budgetMin,
                 budget_max = @budgetMax,
                 urgency = @urgency,
+                approx_lat = CASE
+                    WHEN @hasLocation THEN public.round_to_grid(@lat)
+                    WHEN @clearLocation THEN NULL
+                    ELSE approx_lat
+                END,
+                approx_lng = CASE
+                    WHEN @hasLocation THEN public.round_to_grid(@lng)
+                    WHEN @clearLocation THEN NULL
+                    ELSE approx_lng
+                END,
                 updated_at = now()
             WHERE id = @jobId
               AND customer_id = @customerId
               AND status = 'Draft'
             RETURNING id, customer_id, title, description, category_id, area_id,
                       budget_min, budget_max, urgency, status, assigned_professional_id,
-                      expires_at, created_at, updated_at;";
+                      expires_at, created_at, updated_at, work_started_at, professional_marked_done_at,
+                      approx_lat, approx_lng;";
+
+        const string upsertLocationSql = @"
+            INSERT INTO public.job_locations (job_id, lat, lng, address_note, created_at, updated_at)
+            VALUES (@jobId, @lat, @lng, @addressNote, now(), now())
+            ON CONFLICT (job_id) DO UPDATE
+            SET lat = EXCLUDED.lat,
+                lng = EXCLUDED.lng,
+                address_note = EXCLUDED.address_note,
+                updated_at = now();";
+
+        const string deleteLocationSql = @"
+            DELETE FROM public.job_locations
+            WHERE job_id = @jobId;";
 
         await using var conn = CreateConnection();
         await conn.OpenAsync(ct);
-        await using var cmd = new NpgsqlCommand(updateSql, conn);
-        cmd.Parameters.AddWithValue("jobId", jobId);
-        cmd.Parameters.AddWithValue("customerId", customerId);
-        cmd.Parameters.AddWithValue("title", title);
-        cmd.Parameters.AddWithValue("description", description);
-        cmd.Parameters.AddWithValue("categoryId", categoryId);
-        cmd.Parameters.AddWithValue("areaId", areaId);
-        cmd.Parameters.AddWithValue("budgetMin", (object?)budgetMin ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("budgetMax", (object?)budgetMax ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("urgency", urgency);
+        await using var tx = await conn.BeginTransactionAsync(ct);
 
-        await using var reader = await cmd.ExecuteReaderAsync(ct);
-        await reader.ReadAsync(ct);
-        return ReadCustomerJobRecord(reader);
+        CustomerJobRecord updated;
+        await using (var cmd = new NpgsqlCommand(updateSql, conn, tx))
+        {
+            cmd.Parameters.AddWithValue("jobId", jobId);
+            cmd.Parameters.AddWithValue("customerId", customerId);
+            cmd.Parameters.AddWithValue("title", title);
+            cmd.Parameters.AddWithValue("description", description);
+            cmd.Parameters.AddWithValue("categoryId", categoryId);
+            cmd.Parameters.AddWithValue("areaId", areaId);
+            cmd.Parameters.AddWithValue("budgetMin", (object?)budgetMin ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("budgetMax", (object?)budgetMax ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("urgency", urgency);
+            cmd.Parameters.AddWithValue("hasLocation", location is not null);
+            cmd.Parameters.AddWithValue("clearLocation", clearLocation);
+            cmd.Parameters.AddWithValue("lat", location is not null ? location.Lat : 0m);
+            cmd.Parameters.AddWithValue("lng", location is not null ? location.Lng : 0m);
+
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            await reader.ReadAsync(ct);
+            updated = ReadCustomerJobRecord(reader);
+        }
+
+        if (location is not null)
+        {
+            await using var locCmd = new NpgsqlCommand(upsertLocationSql, conn, tx);
+            locCmd.Parameters.AddWithValue("jobId", jobId);
+            locCmd.Parameters.AddWithValue("lat", location.Lat);
+            locCmd.Parameters.AddWithValue("lng", location.Lng);
+            locCmd.Parameters.AddWithValue("addressNote", (object?)location.AddressNote ?? DBNull.Value);
+            await locCmd.ExecuteNonQueryAsync(ct);
+        }
+        else if (clearLocation)
+        {
+            await using var delCmd = new NpgsqlCommand(deleteLocationSql, conn, tx);
+            delCmd.Parameters.AddWithValue("jobId", jobId);
+            await delCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        await tx.CommitAsync(ct);
+        return updated;
     }
 
     public async Task<CustomerJobRecord> PublishCustomerJobAsync(
@@ -590,7 +668,8 @@ public sealed class AdminRepository : IAdminRepository
               AND customer_id = @customerId
             RETURNING id, customer_id, title, description, category_id, area_id,
                       budget_min, budget_max, urgency, status, assigned_professional_id,
-                      expires_at, created_at, updated_at;";
+                      expires_at, created_at, updated_at, work_started_at, professional_marked_done_at,
+                      approx_lat, approx_lng;";
 
         const string insertEventSql = @"
             INSERT INTO public.job_events (job_id, from_status, to_status, actor_id, note, at)
@@ -646,7 +725,8 @@ public sealed class AdminRepository : IAdminRepository
               AND customer_id = @customerId
             RETURNING id, customer_id, title, description, category_id, area_id,
                       budget_min, budget_max, urgency, status, assigned_professional_id,
-                      expires_at, created_at, updated_at;";
+                      expires_at, created_at, updated_at, work_started_at, professional_marked_done_at,
+                      approx_lat, approx_lng;";
 
         const string insertEventSql = @"
             INSERT INTO public.job_events (job_id, from_status, to_status, actor_id, note, at)
@@ -895,7 +975,8 @@ public sealed class AdminRepository : IAdminRepository
               AND customer_id = @customerId
             RETURNING id, customer_id, title, description, category_id, area_id,
                       budget_min, budget_max, urgency, status, assigned_professional_id,
-                      expires_at, created_at, updated_at;";
+                      expires_at, created_at, updated_at, work_started_at, professional_marked_done_at,
+                      approx_lat, approx_lng;";
 
         const string insertEventSql = @"
             INSERT INTO public.job_events (job_id, from_status, to_status, actor_id, note, at)
@@ -962,7 +1043,8 @@ public sealed class AdminRepository : IAdminRepository
               AND customer_id = @customerId
             RETURNING id, customer_id, title, description, category_id, area_id,
                       budget_min, budget_max, urgency, status, assigned_professional_id,
-                      expires_at, created_at, updated_at;";
+                      expires_at, created_at, updated_at, work_started_at, professional_marked_done_at,
+                      approx_lat, approx_lng;";
 
         const string insertEventSql = @"
             INSERT INTO public.job_events (job_id, from_status, to_status, actor_id, note, at)
@@ -1758,10 +1840,256 @@ public sealed class AdminRepository : IAdminRepository
         return updated;
     }
 
+    public async Task<ServiceAreaRecord?> GetServiceAreaAsync(CancellationToken ct = default)
+    {
+        const string sql = @"
+            SELECT min_lat, max_lat, min_lng, max_lng, label
+            FROM public.service_area
+            WHERE id = true
+            LIMIT 1;";
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+
+        if (!await reader.ReadAsync(ct))
+        {
+            return null;
+        }
+
+        return new ServiceAreaRecord(
+            reader.GetDecimal(0),
+            reader.GetDecimal(1),
+            reader.GetDecimal(2),
+            reader.GetDecimal(3),
+            reader.GetString(4));
+    }
+
+    public async Task<IReadOnlyList<AreaRecord>> GetAllAreasAsync(CancellationToken ct = default)
+    {
+        const string sql = @"
+            SELECT id, name, lat, lng
+            FROM public.areas
+            ORDER BY id ASC;";
+
+        var items = new List<AreaRecord>();
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+
+        while (await reader.ReadAsync(ct))
+        {
+            items.Add(new AreaRecord(
+                reader.GetInt64(0),
+                reader.GetString(1),
+                reader.IsDBNull(2) ? null : reader.GetDecimal(2),
+                reader.IsDBNull(3) ? null : reader.GetDecimal(3)));
+        }
+
+        return items;
+    }
+
+    public async Task<IReadOnlyList<AreaEdgeRecord>> GetAllAreaEdgesAsync(CancellationToken ct = default)
+    {
+        const string sql = @"
+            SELECT from_area, to_area, minutes
+            FROM public.area_edges;";
+
+        var items = new List<AreaEdgeRecord>();
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+
+        while (await reader.ReadAsync(ct))
+        {
+            items.Add(new AreaEdgeRecord(
+                reader.GetInt64(0),
+                reader.GetInt64(1),
+                reader.GetInt32(2)));
+        }
+
+        return items;
+    }
+
+    public async Task<long?> SnapToAreaAsync(decimal lat, decimal lng, CancellationToken ct = default)
+    {
+        const string sql = "SELECT public.snap_to_area(@lat, @lng);";
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("lat", lat);
+        cmd.Parameters.AddWithValue("lng", lng);
+
+        object? result = await cmd.ExecuteScalarAsync(ct);
+        if (result is null || result is DBNull)
+        {
+            return null;
+        }
+
+        return Convert.ToInt64(result);
+    }
+
+    public async Task SaveProfessionalLocationAsync(
+        Guid profileId,
+        decimal lat,
+        decimal lng,
+        long baseAreaId,
+        int travelMinutes,
+        IReadOnlyList<long> coveredAreaIds,
+        CancellationToken ct = default)
+    {
+        // Last save wins when service areas are also edited manually on the profile page.
+        const string upsertSql = @"
+            INSERT INTO public.professional_locations (profile_id, lat, lng, base_area_id, travel_minutes, updated_at)
+            VALUES (@profileId, @lat, @lng, @baseAreaId, @travelMinutes, now())
+            ON CONFLICT (profile_id) DO UPDATE
+            SET lat = EXCLUDED.lat,
+                lng = EXCLUDED.lng,
+                base_area_id = EXCLUDED.base_area_id,
+                travel_minutes = EXCLUDED.travel_minutes,
+                updated_at = now();";
+
+        const string deleteAreasSql = @"
+            DELETE FROM public.professional_areas
+            WHERE professional_id = @profileId;";
+
+        const string insertAreasSql = @"
+            INSERT INTO public.professional_areas (professional_id, area_id)
+            SELECT @profileId, unnest(@areaIds::bigint[])
+            ON CONFLICT (professional_id, area_id) DO NOTHING;";
+
+        var distinctIds = new HashSet<long>(coveredAreaIds) { baseAreaId };
+        long[] areaIdArray = distinctIds.ToArray();
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        await using (var upsertCmd = new NpgsqlCommand(upsertSql, conn, tx))
+        {
+            upsertCmd.Parameters.AddWithValue("profileId", profileId);
+            upsertCmd.Parameters.AddWithValue("lat", lat);
+            upsertCmd.Parameters.AddWithValue("lng", lng);
+            upsertCmd.Parameters.AddWithValue("baseAreaId", baseAreaId);
+            upsertCmd.Parameters.AddWithValue("travelMinutes", travelMinutes);
+            await upsertCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        await using (var delCmd = new NpgsqlCommand(deleteAreasSql, conn, tx))
+        {
+            delCmd.Parameters.AddWithValue("profileId", profileId);
+            await delCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        await using (var insCmd = new NpgsqlCommand(insertAreasSql, conn, tx))
+        {
+            insCmd.Parameters.AddWithValue("profileId", profileId);
+            insCmd.Parameters.Add(new NpgsqlParameter("areaIds", NpgsqlDbType.Array | NpgsqlDbType.Bigint)
+            {
+                Value = areaIdArray,
+            });
+            await insCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        await tx.CommitAsync(ct);
+    }
+
+    public async Task<long?> GetProfessionalBaseAreaAsync(Guid profileId, CancellationToken ct = default)
+    {
+        const string sql = @"
+            SELECT base_area_id
+            FROM public.professional_locations
+            WHERE profile_id = @profileId
+            LIMIT 1;";
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("profileId", profileId);
+
+        object? result = await cmd.ExecuteScalarAsync(ct);
+        if (result is null || result is DBNull)
+        {
+            return null;
+        }
+
+        return Convert.ToInt64(result);
+    }
+
+    public async Task<IReadOnlyList<VisibleJobAreaRecord>> GetVisibleOpportunityJobAreasAsync(
+        Guid professionalId,
+        IReadOnlyList<Guid> jobIds,
+        CancellationToken ct = default)
+    {
+        if (jobIds.Count == 0)
+        {
+            return Array.Empty<VisibleJobAreaRecord>();
+        }
+
+        const string sql = @"
+            SELECT id, area_id
+            FROM public.jobs
+            WHERE id = ANY(@jobIds::uuid[])
+              AND (
+                  (status IN ('Open', 'Offers received') AND customer_id <> @professionalId)
+                  OR assigned_professional_id = @professionalId
+              );";
+
+        var items = new List<VisibleJobAreaRecord>();
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.Add(new NpgsqlParameter("jobIds", NpgsqlDbType.Array | NpgsqlDbType.Uuid)
+        {
+            Value = jobIds.ToArray(),
+        });
+        cmd.Parameters.AddWithValue("professionalId", professionalId);
+
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            items.Add(new VisibleJobAreaRecord(reader.GetGuid(0), reader.GetInt64(1)));
+        }
+
+        return items;
+    }
+
+    public async Task<IReadOnlyList<OfferBaseAreaRecord>> GetJobOfferBaseAreasAsync(
+        Guid jobId,
+        CancellationToken ct = default)
+    {
+        const string sql = @"
+            SELECT o.id, pl.base_area_id
+            FROM public.offers o
+            JOIN public.professional_locations pl ON pl.profile_id = o.professional_id
+            WHERE o.job_id = @jobId
+              AND o.status IN ('pending', 'accepted');";
+
+        var items = new List<OfferBaseAreaRecord>();
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("jobId", jobId);
+
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            items.Add(new OfferBaseAreaRecord(reader.GetGuid(0), reader.GetInt64(1)));
+        }
+
+        return items;
+    }
+
     private static CustomerJobRecord ReadCustomerJobRecord(NpgsqlDataReader reader)
     {
         DateTimeOffset? workStartedAt = null;
         DateTimeOffset? professionalMarkedDoneAt = null;
+        decimal? approxLat = null;
+        decimal? approxLng = null;
 
         if (reader.FieldCount > 14 && !reader.IsDBNull(14))
         {
@@ -1770,6 +2098,14 @@ public sealed class AdminRepository : IAdminRepository
         if (reader.FieldCount > 15 && !reader.IsDBNull(15))
         {
             professionalMarkedDoneAt = reader.GetFieldValue<DateTimeOffset>(15);
+        }
+        if (reader.FieldCount > 16 && !reader.IsDBNull(16))
+        {
+            approxLat = reader.GetDecimal(16);
+        }
+        if (reader.FieldCount > 17 && !reader.IsDBNull(17))
+        {
+            approxLng = reader.GetDecimal(17);
         }
 
         return new CustomerJobRecord(
@@ -1788,7 +2124,9 @@ public sealed class AdminRepository : IAdminRepository
             reader.GetFieldValue<DateTimeOffset>(12),
             reader.GetFieldValue<DateTimeOffset>(13),
             workStartedAt,
-            professionalMarkedDoneAt);
+            professionalMarkedDoneAt,
+            approxLat,
+            approxLng);
     }
 
     private static ProfessionalOfferRecord ReadProfessionalOfferRecord(NpgsqlDataReader reader)

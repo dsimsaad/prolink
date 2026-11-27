@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -18,6 +18,12 @@ import { createClient } from "@/utils/supabase/client";
 import { siteConfig } from "@/config/site";
 import { formatKarachiDate } from "@/lib/customer/format";
 import {
+  previewProfessionalLocation,
+  saveProfessionalLocation,
+  type ProLocationCoverageResponse,
+} from "@/lib/api/professional";
+import type { LatLngPoint, MapCoverageCircle } from "@/lib/geo/helpers";
+import {
   normalizePakistaniMobilePhone,
   sanitizePakistaniPhoneInput,
 } from "@/utils/phone";
@@ -29,6 +35,7 @@ import type {
 } from "@/lib/pro/types";
 import { useProViewer } from "@/components/pro/pro-shell";
 import { ChangePasswordModal } from "@/components/prolink/change-password-modal";
+import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
 
 interface ProProfileClientProps {
   initialProfile: ProfessionalProfileFullData;
@@ -65,6 +72,121 @@ export function ProProfileClient({
   const [notice, setNotice] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+
+  const [mapOpen, setMapOpen] = useState(false);
+  const [basePin, setBasePin] = useState<LatLngPoint | null>(
+    initialProfile.base_location
+      ? {
+          lat: initialProfile.base_location.lat,
+          lng: initialProfile.base_location.lng,
+        }
+      : null
+  );
+  const [travelMinutes, setTravelMinutes] = useState<number>(
+    initialProfile.base_location?.travel_minutes ?? 30
+  );
+  const [coveragePreview, setCoveragePreview] =
+    useState<ProLocationCoverageResponse | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [savingLocation, setSavingLocation] = useState(false);
+  const [locationNotice, setLocationNotice] = useState<string | null>(null);
+  const [locationError, setLocationError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!basePin) {
+      return;
+    }
+
+    let active = true;
+    const timer = setTimeout(() => {
+      setPreviewLoading(true);
+      setLocationError(null);
+      void previewProfessionalLocation({
+        lat: basePin.lat,
+        lng: basePin.lng,
+        travelMinutes,
+      })
+        .then((res) => {
+          if (active) {
+            setCoveragePreview(res);
+          }
+        })
+        .catch((err) => {
+          if (active) {
+            setLocationError(
+              err instanceof Error
+                ? err.message
+                : "Could not preview coverage for this base location."
+            );
+          }
+        })
+        .finally(() => {
+          if (active) {
+            setPreviewLoading(false);
+          }
+        });
+    }, 400);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [basePin, travelMinutes]);
+
+  const activeCoverage = basePin ? coveragePreview : null;
+
+  const coverageCircles: MapCoverageCircle[] = useMemo(() => {
+    if (!activeCoverage) return [];
+    const areaCoordMap = new Map<number, { lat: number; lng: number }>();
+    for (const a of areas) {
+      if (typeof a.lat === "number" && typeof a.lng === "number") {
+        areaCoordMap.set(a.id, { lat: a.lat, lng: a.lng });
+      }
+    }
+
+    const out: MapCoverageCircle[] = [];
+    for (const c of activeCoverage.covered) {
+      const coords = areaCoordMap.get(c.areaId);
+      if (coords) {
+        out.push({
+          areaId: c.areaId,
+          name: c.name,
+          lat: coords.lat,
+          lng: coords.lng,
+          minutes: c.minutes,
+        });
+      }
+    }
+    return out;
+  }, [activeCoverage, areas]);
+
+  async function handleSaveBaseLocation() {
+    if (!basePin) {
+      setLocationError("Pick a base location on the map before saving.");
+      return;
+    }
+
+    setLocationError(null);
+    setLocationNotice(null);
+    setSavingLocation(true);
+    try {
+      const saved = await saveProfessionalLocation({
+        lat: basePin.lat,
+        lng: basePin.lng,
+        travelMinutes,
+      });
+      setCoveragePreview(saved);
+      setSelectedAreaIds(saved.covered.map((c) => c.areaId));
+      setLocationNotice("Base location and covered service areas saved.");
+      router.refresh();
+    } catch (err) {
+      setLocationError(
+        err instanceof Error ? err.message : "Could not save base location."
+      );
+    } finally {
+      setSavingLocation(false);
+    }
+  }
 
   function toggleCategory(id: number) {
     setSelectedCategoryIds((prev) => {
@@ -181,8 +303,161 @@ export function ProProfileClient({
   return (
     <div className="space-y-6">
       <div className="grid gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
-        {/* Right: Professional profile information */}
-        <section className="order-2 rounded-[18px] border border-[#DCE8E0] bg-white p-6 shadow-2xs space-y-5">
+        {/* Right: Base location coverage card + professional profile information */}
+        <div className="order-2 space-y-6">
+          <section className="rounded-[18px] border border-[#DCE8E0] bg-white p-6 shadow-2xs space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#0F6B3E]">
+                  Base location &amp; reach
+                </p>
+                <h2 className="mt-1 text-xl font-bold tracking-tight text-[#0C2A1B]">
+                  Service area
+                </h2>
+                <p className="mt-1 text-xs text-[#4E6357]">
+                  Customers see the areas you serve, never your exact pin.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setMapOpen((prev) => !prev)}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0C2A1B] hover:bg-[#F4FAF6]"
+              >
+                <MapPin className="h-4 w-4 text-[#0F6B3E]" aria-hidden="true" />
+                <span>
+                  {mapOpen
+                    ? "Hide map"
+                    : basePin
+                      ? "Show on map"
+                      : "Pick on map"}
+                </span>
+              </button>
+            </div>
+
+            {locationNotice && (
+              <div
+                role="status"
+                className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-[#E6F4EA] px-4 py-3 text-xs font-medium text-[#0C2A1B]"
+              >
+                <CheckCircle2
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[#0F6B3E]"
+                  aria-hidden="true"
+                />
+                <span>{locationNotice}</span>
+              </div>
+            )}
+
+            {locationError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800"
+              >
+                <AlertCircle
+                  className="mt-0.5 h-4 w-4 shrink-0 text-red-600"
+                  aria-hidden="true"
+                />
+                <span>{locationError}</span>
+              </div>
+            )}
+
+            {mapOpen && (
+              <DynamicMapPicker
+                mode="pick"
+                areas={areas}
+                value={basePin}
+                onChange={(nextPin) => {
+                  setBasePin(nextPin);
+                  if (!nextPin) {
+                    setCoveragePreview(null);
+                  }
+                  setLocationNotice(null);
+                }}
+                coverageCircles={coverageCircles}
+                instructionsText="Click the map or drag your base pin to preview nearby service areas."
+              />
+            )}
+
+            <div className="space-y-2 rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] p-4">
+              <div className="flex items-center justify-between text-xs">
+                <label
+                  htmlFor="pro-travel-minutes"
+                  className="font-semibold text-[#0C2A1B]"
+                >
+                  Travel time from base
+                </label>
+                <span className="font-bold text-[#0F6B3E]">
+                  {travelMinutes} min
+                </span>
+              </div>
+              <input
+                id="pro-travel-minutes"
+                type="range"
+                min={5}
+                max={90}
+                step={5}
+                value={travelMinutes}
+                onChange={(e) => {
+                  setTravelMinutes(Number(e.target.value));
+                  setLocationNotice(null);
+                }}
+                className="w-full accent-[#0F6B3E]"
+              />
+              <div className="flex justify-between text-[11px] text-[#4E6357]">
+                <span>5 min</span>
+                <span>30 min</span>
+                <span>60 min</span>
+                <span>90 min</span>
+              </div>
+            </div>
+
+            {previewLoading && (
+              <p className="text-xs text-[#4E6357]">
+                Updating covered areas...
+              </p>
+            )}
+
+            {activeCoverage && activeCoverage.covered.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-[#0C2A1B]">
+                  Covered areas ({activeCoverage.covered.length})
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {activeCoverage.covered.map((item) => (
+                    <span
+                      key={item.areaId}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#C5E6D0] bg-[#E6F4EA] px-2.5 py-1 text-[11px] font-semibold text-[#0A4F30]"
+                    >
+                      {item.name}, {item.minutes} min
+                    </span>
+                  ))}
+                </div>
+                {activeCoverage.truncated && (
+                  <p className="text-[11px] text-[#4E6357]">
+                    Limited to the 12 nearest areas.
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <span className="text-[11px] text-[#4E6357]">
+                {basePin
+                  ? "Saving updates your base pin and replaces your covered service areas."
+                  : "Open the map to place your base pin."}
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleSaveBaseLocation()}
+                disabled={!basePin || savingLocation}
+                className="min-h-[44px] rounded-xl bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white hover:bg-[#0A4D2B] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {savingLocation ? "Saving..." : "Save"}
+              </button>
+            </div>
+          </section>
+
+          <section className="rounded-[18px] border border-[#DCE8E0] bg-white p-6 shadow-2xs space-y-5">
           <div className="mb-6">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#0F6B3E]">
               Professional details
@@ -360,13 +635,16 @@ export function ProProfileClient({
             <fieldset>
               <div className="flex items-center justify-between">
                 <legend className="text-xs font-semibold text-[#0C2A1B]">
-                  Lahore service areas (select 1 to 12){" "}
+                  Choose areas manually (select 1 to 12){" "}
                   <span className="text-red-600">*</span>
                 </legend>
                 <span className="text-[11px] font-semibold text-[#0F6B3E]">
                   {selectedAreaIds.length} / 12 selected
                 </span>
               </div>
+              <p className="mt-1 text-[11px] text-[#4E6357]">
+                If you use both the map above and this manual list, the last saved choice wins.
+              </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {areas.map((area) => {
                   const selected = selectedAreaIds.includes(area.id);
@@ -400,7 +678,8 @@ export function ProProfileClient({
               </button>
             </div>
           </form>
-        </section>
+          </section>
+        </div>
 
         {/* Left: identity summary and account controls */}
         <aside className="order-1 space-y-6">

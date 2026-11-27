@@ -31,6 +31,12 @@ export interface CustomerRequestOptions {
   onWakingUp?: (waking: boolean) => void;
 }
 
+export interface JobLocationPayload {
+  lat: number;
+  lng: number;
+  addressNote: string | null;
+}
+
 export interface CreateOrUpdateJobInput {
   title: string;
   description: string;
@@ -40,6 +46,7 @@ export interface CreateOrUpdateJobInput {
   budgetMax: number | null;
   urgency: JobUrgency;
   publish?: boolean;
+  location?: JobLocationPayload | null;
 }
 
 export interface CustomerJobMutationResponse {
@@ -49,6 +56,9 @@ export interface CustomerJobMutationResponse {
   description: string;
   categoryId: number;
   areaId: number;
+  areaName?: string | null;
+  approxLat?: number | null;
+  approxLng?: number | null;
   budgetMin: number | null;
   budgetMax: number | null;
   urgency: JobUrgency;
@@ -125,6 +135,12 @@ function toFriendlyErrorMessage(status: number, code: string, fallback: string):
   }
   if (code === "offer_not_pending") {
     return "This offer is no longer available to accept. Please refresh the page.";
+  }
+  if (code === "invalid_location") {
+    return fallback || "Please check your map pin and address note.";
+  }
+  if (code === "outside_service_area") {
+    return "That point is outside our current service area.";
   }
   if (code === "invalid_transition") {
     return fallback || "This job's status has changed. Please refresh the page and try again.";
@@ -231,26 +247,38 @@ export async function createCustomerJob(
   input: CreateOrUpdateJobInput,
   options?: CustomerRequestOptions
 ): Promise<CustomerJobMutationResponse> {
+  const payload: Record<string, unknown> = {
+    title: input.title,
+    description: input.description,
+    categoryId: input.categoryId,
+    areaId: input.areaId,
+    budgetMin: input.budgetMin,
+    budgetMax: input.budgetMax,
+    urgency: input.urgency,
+    publish: Boolean(input.publish),
+  };
+  if (input.location !== undefined) {
+    payload.location = input.location;
+  }
+
   try {
     return await customerRequest<CustomerJobMutationResponse>(
       "/jobs",
       {
         method: "POST",
-        body: JSON.stringify({
-          title: input.title,
-          description: input.description,
-          categoryId: input.categoryId,
-          areaId: input.areaId,
-          budgetMin: input.budgetMin,
-          budgetMax: input.budgetMax,
-          urgency: input.urgency,
-          publish: Boolean(input.publish),
-        }),
+        body: JSON.stringify(payload),
       },
       options
     );
   } catch (err) {
     if (shouldUseFallback(err)) {
+      if (input.location !== undefined && input.location !== null) {
+        throw new CustomerApiError(
+          503,
+          "location_requires_api",
+          "Could not save your map pin because the API server is unavailable. Retry in a moment or clear the pin to submit using the area list."
+        );
+      }
       return await fallbackCreateCustomerJob(input);
     }
     throw err;
@@ -262,25 +290,37 @@ export async function updateDraftJob(
   input: Omit<CreateOrUpdateJobInput, "publish">,
   options?: CustomerRequestOptions
 ): Promise<CustomerJobMutationResponse> {
+  const payload: Record<string, unknown> = {
+    title: input.title,
+    description: input.description,
+    categoryId: input.categoryId,
+    areaId: input.areaId,
+    budgetMin: input.budgetMin,
+    budgetMax: input.budgetMax,
+    urgency: input.urgency,
+  };
+  if (input.location !== undefined) {
+    payload.location = input.location;
+  }
+
   try {
     return await customerRequest<CustomerJobMutationResponse>(
       `/jobs/${encodeURIComponent(jobId)}`,
       {
         method: "PATCH",
-        body: JSON.stringify({
-          title: input.title,
-          description: input.description,
-          categoryId: input.categoryId,
-          areaId: input.areaId,
-          budgetMin: input.budgetMin,
-          budgetMax: input.budgetMax,
-          urgency: input.urgency,
-        }),
+        body: JSON.stringify(payload),
       },
       options
     );
   } catch (err) {
     if (shouldUseFallback(err)) {
+      if (input.location !== undefined) {
+        throw new CustomerApiError(
+          503,
+          "location_requires_api",
+          "Could not update your map pin because the API server is unavailable. Retry in a moment or keep the existing location."
+        );
+      }
       return await fallbackUpdateDraftJob(jobId, input);
     }
     throw err;
@@ -431,5 +471,27 @@ export async function suggestJobCategory(
     );
   } catch {
     return await fallbackSuggestJobCategory(trimmed);
+  }
+}
+
+export async function getCustomerJobOfferTravelHints(
+  jobId: string
+): Promise<Record<string, number>> {
+  try {
+    const res = await customerRequest<Record<string, unknown>>(
+      `/jobs/${encodeURIComponent(jobId)}/offers/travel-hints`,
+      { method: "GET" }
+    );
+    const out: Record<string, number> = {};
+    if (res && typeof res === "object") {
+      for (const [k, v] of Object.entries(res)) {
+        if (typeof v === "number" && Number.isFinite(v)) {
+          out[k] = v;
+        }
+      }
+    }
+    return out;
+  } catch {
+    return {};
   }
 }

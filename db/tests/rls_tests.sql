@@ -1505,6 +1505,310 @@ BEGIN
         END IF;
     END;
 
+    -- Migration 015 Map & Location RLS, triggers, and geo function tests (Tests 43 to 51)
+    DECLARE
+        v_geo_job_c1 uuid := gen_random_uuid();
+        v_geo_job_c2 uuid := gen_random_uuid();
+        v_geo_offer_id uuid := gen_random_uuid();
+        v_zero_area_id bigint;
+        v_c1_own_loc_cnt int;
+        v_c1_other_loc_cnt int;
+        v_pro_pending_loc_cnt int;
+        v_pro_assigned_loc_cnt int;
+        v_admin_loc_cnt int;
+        v_outside_job_err boolean := false;
+        v_outside_pro_err boolean := false;
+        v_snap_area1 bigint;
+        v_tie_a bigint;
+        v_tie_b bigint;
+        v_tie_snap bigint;
+        v_empty_snap bigint;
+        v_grid_lat numeric(8,5);
+        v_grid_lng numeric(8,5);
+        v_pro_loc_owner_cnt int;
+        v_pro_loc_other_cnt int;
+        v_pro_loc_admin_cnt int;
+        v_non_admin_area_err boolean := false;
+        v_admin_zero_area_cnt bigint;
+        v_client_write_err boolean := false;
+    BEGIN
+        PERFORM set_config('request.jwt.claims', '', true);
+
+        -- Ensure service_area row exists for test bounds
+        INSERT INTO public.service_area (id, min_lat, max_lat, min_lng, max_lng, label)
+        SELECT true, MIN(lat) - 0.04, MAX(lat) + 0.04, MIN(lng) - 0.04, MAX(lng) + 0.04, 'Service area'
+        FROM public.areas
+        WHERE lat IS NOT NULL AND lng IS NOT NULL
+        ON CONFLICT (id) DO NOTHING;
+
+        -- Seed two jobs with exact locations (Customer 1 and Customer 2)
+        INSERT INTO public.jobs (id, customer_id, title, description, category_id, area_id, status, approx_lat, approx_lng)
+        VALUES
+            (v_geo_job_c1, v_c1_id, 'Geo Leak Check', 'Inspect outdoor valve leak near front gate.', v_cat_id, v_area1_id, 'Open',
+             public.round_to_grid(31.501200), public.round_to_grid(74.301400)),
+            (v_geo_job_c2, v_c2_id, 'Geo Wiring Check', 'Check main breaker panel in hallway.', v_cat_id, v_area2_id, 'Offers received',
+             public.round_to_grid(31.598800), public.round_to_grid(74.398600));
+
+        INSERT INTO public.job_locations (job_id, lat, lng, address_note)
+        VALUES
+            (v_geo_job_c1, 31.501200, 74.301400, 'Gate 1'),
+            (v_geo_job_c2, 31.598800, 74.398600, 'Second floor flat');
+
+        -- Pending offer from Pro 1 on Customer 2's job
+        INSERT INTO public.offers (id, job_id, professional_id, price, inspection_fee, eta_minutes, message, status)
+        VALUES (v_geo_offer_id, v_geo_job_c2, v_p1_id, 2500.00, 0.00, 30, 'Available shortly.', 'pending');
+
+        -- TEST 43: Customer can read their own job location and nobody else's
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_c1_id), true);
+        BEGIN
+            SET LOCAL ROLE authenticated;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+
+        SELECT count(*) INTO v_c1_own_loc_cnt FROM public.job_locations WHERE job_id = v_geo_job_c1;
+        SELECT count(*) INTO v_c1_other_loc_cnt FROM public.job_locations WHERE job_id = v_geo_job_c2;
+
+        BEGIN
+            RESET ROLE;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+
+        IF v_c1_own_loc_cnt = 1 AND v_c1_other_loc_cnt = 0 THEN
+            RAISE NOTICE 'TEST 43 [Customer can read own job_locations row and nobody else''s]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 43 [Customer job_locations isolation]: FAIL (Own: %, Other: %)',
+                v_c1_own_loc_cnt, v_c1_other_loc_cnt;
+        END IF;
+
+        -- TEST 44: Professional with only a pending offer cannot read job_locations
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_p1_id), true);
+        BEGIN
+            SET LOCAL ROLE authenticated;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+
+        SELECT count(*) INTO v_pro_pending_loc_cnt FROM public.job_locations WHERE job_id = v_geo_job_c2;
+
+        BEGIN
+            RESET ROLE;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+
+        IF v_pro_pending_loc_cnt = 0 THEN
+            RAISE NOTICE 'TEST 44 [Professional with pending offer cannot read exact job_locations]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 44 [Pending offer job_locations block]: FAIL (Count: %)', v_pro_pending_loc_cnt;
+        END IF;
+
+        -- TEST 45: Assigned professional can read job_locations only after acceptance, and admin can
+        PERFORM set_config('request.jwt.claims', '', true);
+        UPDATE public.offers SET status = 'accepted' WHERE id = v_geo_offer_id;
+        UPDATE public.jobs SET status = 'Assigned', assigned_professional_id = v_p1_id WHERE id = v_geo_job_c2;
+
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_p1_id), true);
+        BEGIN
+            SET LOCAL ROLE authenticated;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+
+        SELECT count(*) INTO v_pro_assigned_loc_cnt FROM public.job_locations WHERE job_id = v_geo_job_c2;
+
+        BEGIN
+            RESET ROLE;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_a1_id), true);
+        BEGIN
+            SET LOCAL ROLE authenticated;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+
+        SELECT count(*) INTO v_admin_loc_cnt FROM public.job_locations WHERE job_id = v_geo_job_c2;
+
+        BEGIN
+            RESET ROLE;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+
+        IF v_pro_assigned_loc_cnt = 1 AND v_admin_loc_cnt = 1 THEN
+            RAISE NOTICE 'TEST 45 [Assigned professional after acceptance and admin can read job_locations]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 45 [Assigned pro and admin job_locations access]: FAIL (Pro: %, Admin: %)',
+                v_pro_assigned_loc_cnt, v_admin_loc_cnt;
+        END IF;
+
+        -- TEST 46: Point outside service_area is rejected by bounds trigger
+        PERFORM set_config('request.jwt.claims', '', true);
+        BEGIN
+            INSERT INTO public.job_locations (job_id, lat, lng, address_note)
+            VALUES (v_open_job_id, 0.000000, 0.000000, 'Outside');
+        EXCEPTION
+            WHEN SQLSTATE '22023' THEN
+                v_outside_job_err := true;
+        END;
+
+        BEGIN
+            INSERT INTO public.professional_locations (profile_id, lat, lng, base_area_id, travel_minutes)
+            VALUES (v_p2_id, 0.000000, 0.000000, v_area1_id, 30);
+        EXCEPTION
+            WHEN SQLSTATE '22023' THEN
+                v_outside_pro_err := true;
+        END;
+
+        IF v_outside_job_err AND v_outside_pro_err THEN
+            RAISE NOTICE 'TEST 46 [Points outside service_area are rejected on job_locations and professional_locations]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 46 [Service area bounds trigger]: FAIL (JobErr: %, ProErr: %)',
+                v_outside_job_err, v_outside_pro_err;
+        END IF;
+
+        -- TEST 47: snap_to_area returns expected area, breaks ties to lower id, and returns null when empty
+        SELECT public.snap_to_area(31.500500, 74.300500) INTO v_snap_area1;
+
+        BEGIN
+            DELETE FROM public.reviews;
+            DELETE FROM public.jobs;
+            DELETE FROM public.professional_locations;
+            DELETE FROM public.areas;
+
+            INSERT INTO public.areas (name, lat, lng) VALUES ('Tie Area A', 31.520000, 74.350000) RETURNING id INTO v_tie_a;
+            INSERT INTO public.areas (name, lat, lng) VALUES ('Tie Area B', 31.520000, 74.350000) RETURNING id INTO v_tie_b;
+            SELECT public.snap_to_area(31.520000, 74.350000) INTO v_tie_snap;
+
+            DELETE FROM public.areas;
+            SELECT public.snap_to_area(31.520000, 74.350000) INTO v_empty_snap;
+
+            RAISE EXCEPTION 'Rollback temporary area table state' USING ERRCODE = 'P9999';
+        EXCEPTION
+            WHEN SQLSTATE 'P9999' THEN NULL;
+        END;
+
+        IF v_snap_area1 = v_area1_id AND v_tie_snap = LEAST(v_tie_a, v_tie_b) AND v_empty_snap IS NULL THEN
+            RAISE NOTICE 'TEST 47 [snap_to_area snaps to nearest area, breaks ties to lower id, and returns null when empty]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 47 [snap_to_area behavior]: FAIL (Area1: % vs %, Tie: % vs %, Empty: %)',
+                v_snap_area1, v_area1_id, v_tie_snap, LEAST(v_tie_a, v_tie_b), v_empty_snap;
+        END IF;
+
+        -- TEST 48: round_to_grid returns cell centre
+        SELECT public.round_to_grid(31.5234, 0.01), public.round_to_grid(74.3587, 0.01)
+        INTO v_grid_lat, v_grid_lng;
+
+        IF v_grid_lat = 31.52500 AND v_grid_lng = 74.35500 THEN
+            RAISE NOTICE 'TEST 48 [round_to_grid returns grid cell centre]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 48 [round_to_grid]: FAIL (Lat: %, Lng: %)', v_grid_lat, v_grid_lng;
+        END IF;
+
+        -- TEST 49: professional_locations is readable only by owner and admins
+        INSERT INTO public.professional_locations (profile_id, lat, lng, base_area_id, travel_minutes)
+        VALUES (v_p1_id, 31.501000, 74.301000, v_area1_id, 35)
+        ON CONFLICT (profile_id) DO UPDATE SET lat = EXCLUDED.lat, lng = EXCLUDED.lng;
+
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_p1_id), true);
+        BEGIN
+            SET LOCAL ROLE authenticated;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+        SELECT count(*) INTO v_pro_loc_owner_cnt FROM public.professional_locations WHERE profile_id = v_p1_id;
+        BEGIN
+            RESET ROLE;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_c1_id), true);
+        BEGIN
+            SET LOCAL ROLE authenticated;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+        SELECT count(*) INTO v_pro_loc_other_cnt FROM public.professional_locations WHERE profile_id = v_p1_id;
+        BEGIN
+            RESET ROLE;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_a1_id), true);
+        BEGIN
+            SET LOCAL ROLE authenticated;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+        SELECT count(*) INTO v_pro_loc_admin_cnt FROM public.professional_locations WHERE profile_id = v_p1_id;
+        BEGIN
+            RESET ROLE;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+
+        IF v_pro_loc_owner_cnt = 1 AND v_pro_loc_other_cnt = 0 AND v_pro_loc_admin_cnt = 1 THEN
+            RAISE NOTICE 'TEST 49 [professional_locations readable only by owner and admins]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 49 [professional_locations RLS]: FAIL (Owner: %, Other: %, Admin: %)',
+                v_pro_loc_owner_cnt, v_pro_loc_other_cnt, v_pro_loc_admin_cnt;
+        END IF;
+
+        -- TEST 50: admin_jobs_by_area rejects non-admins and includes zero-count areas for admins
+        PERFORM set_config('request.jwt.claims', '', true);
+        INSERT INTO public.areas (name, lat, lng)
+        VALUES ('Zero Job Area Test', 31.515000, 74.315000)
+        RETURNING id INTO v_zero_area_id;
+
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_p1_id), true);
+        BEGIN
+            PERFORM * FROM public.admin_jobs_by_area(30);
+        EXCEPTION
+            WHEN SQLSTATE '42501' THEN
+                v_non_admin_area_err := true;
+        END;
+
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_a1_id), true);
+        SELECT job_count INTO v_admin_zero_area_cnt
+        FROM public.admin_jobs_by_area(30)
+        WHERE area_id = v_zero_area_id;
+
+        IF v_non_admin_area_err AND v_admin_zero_area_cnt = 0 THEN
+            RAISE NOTICE 'TEST 50 [admin_jobs_by_area rejects non-admins and returns zero-count areas for admins]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 50 [admin_jobs_by_area]: FAIL (Rejected: %, ZeroCount: %)',
+                v_non_admin_area_err, v_admin_zero_area_cnt;
+        END IF;
+
+        -- TEST 51: Direct client writes to job_locations are blocked by RLS
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_c1_id), true);
+        BEGIN
+            SET LOCAL ROLE authenticated;
+            INSERT INTO public.job_locations (job_id, lat, lng, address_note)
+            VALUES (v_open_job_id, 31.501000, 74.301000, 'Direct write');
+        EXCEPTION
+            WHEN SQLSTATE '42501' THEN
+                v_client_write_err := true;
+        END;
+        BEGIN
+            RESET ROLE;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+
+        IF v_client_write_err THEN
+            RAISE NOTICE 'TEST 51 [Direct client inserts into job_locations are blocked]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 51 [job_locations client write block]: FAIL';
+        END IF;
+    END;
+
     RAISE NOTICE '================================================================';
     RAISE NOTICE 'ALL DUAL-ROLE RLS & APPLICATION TESTS COMPLETED (ROLLING BACK)';
     RAISE NOTICE '================================================================';

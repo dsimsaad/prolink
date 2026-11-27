@@ -2813,3 +2813,56 @@ a[class*="bg-[var(--forest)]"]:not([class*="/"]):not(.site-header nav a) svg {
   color: #ffffff !important;
   stroke: #ffffff !important;
 }
+
+/* Leaflet map container and custom CSS pin markers (no external marker image assets) */
+.prolink-map-canvas {
+  position: relative;
+  z-index: 0;
+  background-color: #f4faf6;
+}
+
+.prolink-map-pin,
+.prolink-map-pin-urgent,
+.prolink-map-pin-base {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(12, 42, 27, 0.35);
+}
+
+.prolink-map-pin {
+  background-color: #0f6b3e;
+}
+
+.prolink-map-pin-urgent {
+  background-color: #b45309;
+}
+
+.prolink-map-pin-base {
+  background-color: #0b5d5e;
+}
+
+.prolink-map-pin::after,
+.prolink-map-pin-urgent::after,
+.prolink-map-pin-base::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: #ffffff;
+}
+
+.leaflet-control-attribution {
+  font-size: 11px !important;
+  color: #0c2a1b !important;
+  background: rgba(255, 255, 255, 0.92) !important;
+}
+
+.leaflet-control-attribution a {
+  color: #0a4f30 !important;
+  text-decoration: underline !important;
+}

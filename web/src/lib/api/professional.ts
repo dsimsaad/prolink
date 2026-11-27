@@ -84,6 +84,21 @@ export interface ProfessionalDisputeJobResponse {
   updatedAt: string;
 }
 
+export interface CoveredAreaDto {
+  areaId: number;
+  name: string;
+  minutes: number;
+}
+
+export interface ProLocationCoverageResponse {
+  homeArea: {
+    id: number;
+    name: string;
+  };
+  covered: CoveredAreaDto[];
+  truncated: boolean;
+}
+
 function getCoreEngineBaseUrl(): string {
   const configured =
     process.env.NEXT_PUBLIC_API_URL?.trim() ||
@@ -124,6 +139,12 @@ function toFriendlyProErrorMessage(
   }
   if (code === "already_marked_done") {
     return "You have already marked this job as done.";
+  }
+  if (code === "invalid_location") {
+    return fallback || "Please choose a valid location inside our service area.";
+  }
+  if (code === "outside_service_area") {
+    return "That point is outside our current service area.";
   }
   if (code === "invalid_transition") {
     return (
@@ -310,4 +331,60 @@ export async function disputeProfessionalJob(
     },
     options
   );
+}
+
+export async function previewProfessionalLocation(
+  input: { lat: number; lng: number; travelMinutes: number },
+  options?: ProfessionalRequestOptions
+): Promise<ProLocationCoverageResponse> {
+  return await professionalRequest<ProLocationCoverageResponse>(
+    "/pro/location/preview",
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    },
+    options
+  );
+}
+
+export async function saveProfessionalLocation(
+  input: { lat: number; lng: number; travelMinutes: number },
+  options?: ProfessionalRequestOptions
+): Promise<ProLocationCoverageResponse> {
+  return await professionalRequest<ProLocationCoverageResponse>(
+    "/pro/location",
+    {
+      method: "PUT",
+      body: JSON.stringify(input),
+    },
+    options
+  );
+}
+
+export async function getOpportunityTravelHints(
+  jobIds: string[]
+): Promise<Record<string, number>> {
+  const unique = Array.from(new Set(jobIds)).slice(0, 50);
+  if (unique.length === 0) {
+    return {};
+  }
+
+  try {
+    const query = encodeURIComponent(unique.join(","));
+    const res = await professionalRequest<Record<string, unknown>>(
+      `/pro/opportunities/travel-hints?jobIds=${query}`,
+      { method: "GET" }
+    );
+    const out: Record<string, number> = {};
+    if (res && typeof res === "object") {
+      for (const [k, v] of Object.entries(res)) {
+        if (typeof v === "number" && Number.isFinite(v)) {
+          out[k] = v;
+        }
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
 }

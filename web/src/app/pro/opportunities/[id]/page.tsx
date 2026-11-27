@@ -68,6 +68,7 @@ export default async function OpportunityDetailPage({
   return (
     <OpportunityDetailClient
       opportunity={opportunity}
+      areas={profileBundle.areas}
       hasMatchingCategory={hasMatchingCategory}
       isJobOpen={isJobOpen}
     />

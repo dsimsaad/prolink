@@ -8,7 +8,8 @@ public sealed record CreateJobRequest(
     decimal? BudgetMin,
     decimal? BudgetMax,
     string? Urgency,
-    bool Publish);
+    bool Publish,
+    JobLocationInput? Location = null);
 
 public sealed record UpdateDraftJobRequest(
     string? Title,
@@ -17,7 +18,8 @@ public sealed record UpdateDraftJobRequest(
     long AreaId,
     decimal? BudgetMin,
     decimal? BudgetMax,
-    string? Urgency);
+    string? Urgency,
+    System.Text.Json.JsonElement Location = default);
 
 public sealed record CancelJobRequest(string? Reason);
 
@@ -43,7 +45,9 @@ public sealed record CustomerJobRecord(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     DateTimeOffset? WorkStartedAt = null,
-    DateTimeOffset? ProfessionalMarkedDoneAt = null);
+    DateTimeOffset? ProfessionalMarkedDoneAt = null,
+    decimal? ApproxLat = null,
+    decimal? ApproxLng = null);
 
 public sealed record JobOfferRecord(
     Guid Id,

@@ -27,6 +27,9 @@ public static class ProfessionalEndpoints
         group.MapPost("/jobs/{id}/start", StartJobAsync);
         group.MapPost("/jobs/{id}/mark-done", MarkJobDoneAsync);
         group.MapPost("/jobs/{id}/dispute", DisputeJobAsync);
+        group.MapPost("/location/preview", PreviewLocationAsync);
+        group.MapPut("/location", SaveLocationAsync);
+        group.MapGet("/opportunities/travel-hints", GetOpportunityTravelHintsAsync);
     }
 
     private static async Task<IResult> SubmitOfferAsync(
@@ -402,6 +405,183 @@ public static class ProfessionalEndpoints
             status = updated.Status,
             updatedAt = updated.UpdatedAt,
         });
+    }
+
+    private static async Task<IResult> PreviewLocationAsync(
+        ProLocationRequest? request,
+        HttpContext ctx,
+        GeoService geo,
+        CancellationToken ct)
+    {
+        if (!TryGetProfessionalId(ctx, out _))
+        {
+            return Results.Unauthorized();
+        }
+
+        var (ok, lat, lng, travelMinutes, err) = await ValidateProLocationRequestAsync(request, geo, ct);
+        if (!ok)
+        {
+            return err!;
+        }
+
+        var coverage = await geo.ComputeCoverageAsync(lat, lng, travelMinutes, ct);
+        if (coverage is null)
+        {
+            return ValidationError("No service areas are available to resolve this location.");
+        }
+
+        return Results.Ok(coverage);
+    }
+
+    private static async Task<IResult> SaveLocationAsync(
+        ProLocationRequest? request,
+        HttpContext ctx,
+        IAdminRepository repo,
+        GeoService geo,
+        CancellationToken ct)
+    {
+        if (!TryGetProfessionalId(ctx, out Guid proId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var (ok, lat, lng, travelMinutes, err) = await ValidateProLocationRequestAsync(request, geo, ct);
+        if (!ok)
+        {
+            return err!;
+        }
+
+        var coverage = await geo.ComputeCoverageAsync(lat, lng, travelMinutes, ct);
+        if (coverage is null)
+        {
+            return ValidationError("No service areas are available to resolve this location.");
+        }
+
+        var coveredAreaIds = new long[coverage.Covered.Count];
+        for (int i = 0; i < coverage.Covered.Count; i++)
+        {
+            coveredAreaIds[i] = coverage.Covered[i].AreaId;
+        }
+
+        await repo.SaveProfessionalLocationAsync(
+            proId,
+            lat,
+            lng,
+            coverage.HomeArea.Id,
+            travelMinutes,
+            coveredAreaIds,
+            ct);
+
+        return Results.Ok(coverage);
+    }
+
+    private static async Task<IResult> GetOpportunityTravelHintsAsync(
+        string? jobIds,
+        HttpContext ctx,
+        IAdminRepository repo,
+        GeoService geo,
+        CancellationToken ct)
+    {
+        if (!TryGetProfessionalId(ctx, out Guid proId))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (!TryParseJobIdList(jobIds, out List<Guid> parsedIds, out IResult? queryErr))
+        {
+            return queryErr!;
+        }
+
+        if (parsedIds.Count == 0)
+        {
+            return Results.Ok(new Dictionary<string, int>());
+        }
+
+        long? baseAreaId = await repo.GetProfessionalBaseAreaAsync(proId, ct);
+        if (!baseAreaId.HasValue)
+        {
+            return Results.Ok(new Dictionary<string, int>());
+        }
+
+        var visibleJobs = await repo.GetVisibleOpportunityJobAreasAsync(proId, parsedIds, ct);
+        var distances = await geo.GetDistancesFromAreaAsync(baseAreaId.Value, ct);
+        var hints = new Dictionary<string, int>(visibleJobs.Count);
+
+        for (int i = 0; i < visibleJobs.Count; i++)
+        {
+            var item = visibleJobs[i];
+            if (item.AreaId == baseAreaId.Value)
+            {
+                hints[item.JobId.ToString()] = 0;
+            }
+            else if (distances.TryGetValue(item.AreaId, out int minutes))
+            {
+                hints[item.JobId.ToString()] = minutes;
+            }
+        }
+
+        return Results.Ok(hints);
+    }
+
+    private static async Task<(bool Ok, decimal Lat, decimal Lng, int TravelMinutes, IResult? Error)>
+        ValidateProLocationRequestAsync(
+            ProLocationRequest? request,
+            GeoService geo,
+            CancellationToken ct)
+    {
+        if (request is null || request.TravelMinutes < 5 || request.TravelMinutes > 90)
+        {
+            return (false, 0m, 0m, 0, ValidationError("Travel time must be between 5 and 90 minutes."));
+        }
+
+        var (ok, lat, lng, err) = await geo.ValidatePointAsync(request.Lat, request.Lng, ct);
+        if (!ok)
+        {
+            return (false, 0m, 0m, 0, err);
+        }
+
+        return (true, lat, lng, request.TravelMinutes, null);
+    }
+
+    private static bool TryParseJobIdList(string? raw, out List<Guid> parsed, out IResult? error)
+    {
+        parsed = new List<Guid>();
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            error = null;
+            return true;
+        }
+
+        string[] tokens = raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (tokens.Length > 50)
+        {
+            error = Results.BadRequest(new ApiErrorResponse("invalid_query", "At most 50 job IDs may be requested."));
+            return false;
+        }
+
+        var seen = new HashSet<Guid>();
+        for (int i = 0; i < tokens.Length; i++)
+        {
+            if (!Guid.TryParse(tokens[i], out Guid id))
+            {
+                error = Results.BadRequest(new ApiErrorResponse("invalid_query", "All jobIds must be valid UUIDs."));
+                return false;
+            }
+            if (seen.Add(id))
+            {
+                parsed.Add(id);
+            }
+        }
+
+        error = null;
+        return true;
+    }
+
+    private static bool TryGetProfessionalId(HttpContext ctx, out Guid proId)
+    {
+        string? sub = ctx.User.FindFirst("sub")?.Value
+                      ?? ctx.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        return Guid.TryParse(sub, out proId);
     }
 
     private static IResult? ValidateOfferFields(

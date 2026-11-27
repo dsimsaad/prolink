@@ -14,6 +14,7 @@ using Microsoft.Extensions.Options;
 using ProLink.Api.Data;
 using ProLink.Api.Models;
 using ProLink.Engine.Admin;
+using ProLink.Engine.Algorithms;
 using ProLink.Engine.Rules;
 
 namespace ProLink.Api.Tests;
@@ -248,12 +249,32 @@ public sealed class FakeAdminRepository : IAdminRepository
     public readonly Dictionary<Guid, Guid> JobConversations = new();
     public readonly HashSet<Guid> ReviewedJobs = new();
     public readonly List<(Guid UserId, string Type, string Title)> Notifications = new();
+    public readonly Dictionary<Guid, JobLocationWrite> JobLocations = new();
+    public readonly Dictionary<Guid, (decimal Lat, decimal Lng, long BaseAreaId, int TravelMinutes)> ProfessionalLocations = new();
+    public readonly Dictionary<Guid, List<long>> ProfessionalAreas = new();
+
+    public ServiceAreaRecord? ServiceArea = new(31.40m, 31.65m, 74.25m, 74.45m, "Service area");
+    public List<AreaRecord> Areas = new()
+    {
+        new AreaRecord(1, "Area 01", 31.520370m, 74.358747m),
+        new AreaRecord(2, "Area 02", 31.530000m, 74.340000m),
+        new AreaRecord(3, "Area 03", 31.510000m, 74.370000m),
+    };
+    public List<AreaEdgeRecord> AreaEdges = new()
+    {
+        new AreaEdgeRecord(1, 2, 15),
+        new AreaEdgeRecord(2, 1, 15),
+        new AreaEdgeRecord(1, 3, 12),
+        new AreaEdgeRecord(3, 1, 12),
+        new AreaEdgeRecord(2, 3, 10),
+        new AreaEdgeRecord(3, 2, 10),
+    };
 
     public Task<bool> IsActiveCategoryAsync(long categoryId, CancellationToken ct = default) =>
         Task.FromResult(categoryId is 1 or 2 or 3);
 
     public Task<bool> AreaExistsAsync(long areaId, CancellationToken ct = default) =>
-        Task.FromResult(areaId is 1 or 2);
+        Task.FromResult(Areas.Any(a => a.Id == areaId));
 
     public Task<IReadOnlyList<ActiveCategoryRecord>> GetActiveCategoriesAsync(CancellationToken ct = default)
     {
@@ -286,9 +307,13 @@ public sealed class FakeAdminRepository : IAdminRepository
         string urgency,
         bool publish,
         DateTimeOffset? expiresAt,
+        JobLocationWrite? location = null,
         CancellationToken ct = default)
     {
         var now = DateTimeOffset.UtcNow;
+        decimal? approxLat = location is not null ? GeoMath.RoundToGrid(location.Lat) : null;
+        decimal? approxLng = location is not null ? GeoMath.RoundToGrid(location.Lng) : null;
+
         var job = new CustomerJobRecord(
             Guid.NewGuid(),
             customerId,
@@ -303,10 +328,18 @@ public sealed class FakeAdminRepository : IAdminRepository
             null,
             expiresAt,
             now,
-            now);
+            now,
+            null,
+            null,
+            approxLat,
+            approxLng);
 
         CustomerJobs[job.Id] = job;
         JobStatuses[job.Id] = job.Status;
+        if (location is not null)
+        {
+            JobLocations[job.Id] = location;
+        }
         return Task.FromResult(job);
     }
 
@@ -320,9 +353,27 @@ public sealed class FakeAdminRepository : IAdminRepository
         decimal? budgetMin,
         decimal? budgetMax,
         string urgency,
+        JobLocationWrite? location = null,
+        bool clearLocation = false,
         CancellationToken ct = default)
     {
         var existing = CustomerJobs[jobId];
+        decimal? approxLat = existing.ApproxLat;
+        decimal? approxLng = existing.ApproxLng;
+
+        if (location is not null)
+        {
+            approxLat = GeoMath.RoundToGrid(location.Lat);
+            approxLng = GeoMath.RoundToGrid(location.Lng);
+            JobLocations[jobId] = location;
+        }
+        else if (clearLocation)
+        {
+            approxLat = null;
+            approxLng = null;
+            JobLocations.Remove(jobId);
+        }
+
         var updated = existing with
         {
             Title = title,
@@ -332,6 +383,8 @@ public sealed class FakeAdminRepository : IAdminRepository
             BudgetMin = budgetMin,
             BudgetMax = budgetMax,
             Urgency = urgency,
+            ApproxLat = approxLat,
+            ApproxLng = approxLng,
             UpdatedAt = DateTimeOffset.UtcNow,
         };
         CustomerJobs[jobId] = updated;
@@ -792,6 +845,86 @@ public sealed class FakeAdminRepository : IAdminRepository
         JobStatuses[jobId] = updated.Status;
         Notifications.Add((customerId, "job_status_changed", jobTitle));
         return Task.FromResult(updated);
+    }
+
+    public Task<ServiceAreaRecord?> GetServiceAreaAsync(CancellationToken ct = default) =>
+        Task.FromResult(ServiceArea);
+
+    public Task<IReadOnlyList<AreaRecord>> GetAllAreasAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<AreaRecord>>(Areas.ToList());
+
+    public Task<IReadOnlyList<AreaEdgeRecord>> GetAllAreaEdgesAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<AreaEdgeRecord>>(AreaEdges.ToList());
+
+    public Task<long?> SnapToAreaAsync(decimal lat, decimal lng, CancellationToken ct = default)
+    {
+        var nearest = Areas
+            .Where(a => a.Lat.HasValue && a.Lng.HasValue)
+            .OrderBy(a => GeoMath.HaversineKm((double)lat, (double)lng, (double)a.Lat!.Value, (double)a.Lng!.Value))
+            .ThenBy(a => a.Id)
+            .FirstOrDefault();
+
+        return Task.FromResult(nearest?.Id);
+    }
+
+    public Task SaveProfessionalLocationAsync(
+        Guid profileId,
+        decimal lat,
+        decimal lng,
+        long baseAreaId,
+        int travelMinutes,
+        IReadOnlyList<long> coveredAreaIds,
+        CancellationToken ct = default)
+    {
+        ProfessionalLocations[profileId] = (lat, lng, baseAreaId, travelMinutes);
+        var distinct = new HashSet<long>(coveredAreaIds) { baseAreaId };
+        ProfessionalAreas[profileId] = distinct.OrderBy(id => id).ToList();
+        return Task.CompletedTask;
+    }
+
+    public Task<long?> GetProfessionalBaseAreaAsync(Guid profileId, CancellationToken ct = default)
+    {
+        if (ProfessionalLocations.TryGetValue(profileId, out var loc))
+        {
+            return Task.FromResult<long?>(loc.BaseAreaId);
+        }
+        return Task.FromResult<long?>(null);
+    }
+
+    public Task<IReadOnlyList<VisibleJobAreaRecord>> GetVisibleOpportunityJobAreasAsync(
+        Guid professionalId,
+        IReadOnlyList<Guid> jobIds,
+        CancellationToken ct = default)
+    {
+        var set = new HashSet<Guid>(jobIds);
+        var items = CustomerJobs.Values
+            .Where(j => set.Contains(j.Id) &&
+                        ((j.Status is JobStateMachine.Open or JobStateMachine.OffersReceived && j.CustomerId != professionalId) ||
+                         j.AssignedProfessionalId == professionalId))
+            .Select(j => new VisibleJobAreaRecord(j.Id, j.AreaId))
+            .ToList();
+        return Task.FromResult<IReadOnlyList<VisibleJobAreaRecord>>(items);
+    }
+
+    public Task<IReadOnlyList<OfferBaseAreaRecord>> GetJobOfferBaseAreasAsync(
+        Guid jobId,
+        CancellationToken ct = default)
+    {
+        if (!JobOffers.TryGetValue(jobId, out var offers))
+        {
+            return Task.FromResult<IReadOnlyList<OfferBaseAreaRecord>>(Array.Empty<OfferBaseAreaRecord>());
+        }
+
+        var items = new List<OfferBaseAreaRecord>();
+        foreach (var offer in offers)
+        {
+            if (offer.Status is "pending" or "accepted" &&
+                ProfessionalLocations.TryGetValue(offer.ProfessionalId, out var loc))
+            {
+                items.Add(new OfferBaseAreaRecord(offer.Id, loc.BaseAreaId));
+            }
+        }
+        return Task.FromResult<IReadOnlyList<OfferBaseAreaRecord>>(items);
     }
 }
 

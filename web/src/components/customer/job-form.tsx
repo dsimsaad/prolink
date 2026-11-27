@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { AlertCircle, CheckCircle2, Info, Sparkles, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Info, MapPin, Sparkles, X } from "lucide-react";
 import {
   createCustomerJob,
   publishCustomerJob,
@@ -12,7 +12,13 @@ import {
 } from "@/lib/api/customer";
 import { formatBudgetRange } from "@/lib/customer/format";
 import type { AreaOption, CategoryOption, JobUrgency } from "@/lib/customer/types";
-import { WakingServerBanner } from "@/components/customer/customer-dialog";
+import {
+  findNearestAreaPreview,
+  stripControlChars,
+  type LatLngPoint,
+} from "@/lib/geo/helpers";
+import { CustomerDialog, WakingServerBanner } from "@/components/customer/customer-dialog";
+import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
 
 interface JobFormProps {
   mode: "create" | "edit";
@@ -28,6 +34,11 @@ interface JobFormProps {
     budgetMin: number | null;
     budgetMax: number | null;
     urgency: JobUrgency;
+    location?: {
+      lat: number;
+      lng: number;
+      addressNote: string;
+    } | null;
   };
 }
 
@@ -63,6 +74,18 @@ export function JobForm({
   const [urgency, setUrgency] = useState<JobUrgency>(
     initialValues?.urgency ?? "normal"
   );
+  const [pin, setPin] = useState<LatLngPoint | null>(
+    initialValues?.location
+      ? { lat: initialValues.location.lat, lng: initialValues.location.lng }
+      : null
+  );
+  const [addressNote, setAddressNote] = useState<string>(
+    initialValues?.location?.addressNote ?? ""
+  );
+  const [mapDialogOpen, setMapDialogOpen] = useState(false);
+  const [resolvedAreaName, setResolvedAreaName] = useState<string | null>(null);
+  const pickButtonRef = useRef<HTMLButtonElement | null>(null);
+  const hadInitialPin = Boolean(initialValues?.location);
 
   const [suggestedCat, setSuggestedCat] = useState<{
     id: number;
@@ -88,9 +111,37 @@ export function JobForm({
   );
 
   const selectedAreaName = useMemo(
-    () => areas.find((a) => a.id === areaId)?.name ?? "Not selected",
-    [areas, areaId]
+    () =>
+      resolvedAreaName ??
+      areas.find((a) => a.id === areaId)?.name ??
+      "Not selected",
+    [areas, areaId, resolvedAreaName]
   );
+
+  const pinPreviewArea = useMemo(() => {
+    if (!pin) return null;
+    return findNearestAreaPreview(pin.lat, pin.lng, areas);
+  }, [pin, areas]);
+
+  function handlePinChange(nextPin: LatLngPoint | null) {
+    setPin(nextPin);
+    setResolvedAreaName(null);
+    if (nextPin) {
+      const snapped = findNearestAreaPreview(nextPin.lat, nextPin.lng, areas);
+      if (snapped) {
+        setAreaId(snapped.id);
+      }
+    } else {
+      setAddressNote("");
+    }
+  }
+
+  function closeMapDialog() {
+    setMapDialogOpen(false);
+    requestAnimationFrame(() => {
+      pickButtonRef.current?.focus();
+    });
+  }
 
   const combinedText = `${title.trim()} ${description.trim()}`.trim();
 
@@ -192,6 +243,22 @@ export function JobForm({
     }
 
     const { min, max } = parseBudgetValues();
+    const cleanedNote = stripControlChars(addressNote).trim();
+    if (pin && cleanedNote.length > 200) {
+      setErrorMsg("Address note cannot exceed 200 characters.");
+      return;
+    }
+
+    const locationPayload = pin
+      ? {
+          lat: pin.lat,
+          lng: pin.lng,
+          addressNote: cleanedNote.length > 0 ? cleanedNote : null,
+        }
+      : mode === "edit" && hadInitialPin
+        ? null
+        : undefined;
+
     setSubmittingAction(publish ? "publish" : "draft");
 
     try {
@@ -206,13 +273,18 @@ export function JobForm({
             budgetMax: max,
             urgency,
             publish,
+            location: locationPayload,
           },
           { onWakingUp: setWakingUp }
         );
+        if (created.areaName) {
+          setAreaId(created.areaId);
+          setResolvedAreaName(created.areaName);
+        }
         router.push(`/dashboard/jobs/${created.id}`);
         router.refresh();
       } else if (jobId) {
-        await updateDraftJob(
+        const updated = await updateDraftJob(
           jobId,
           {
             title: title.trim(),
@@ -222,9 +294,14 @@ export function JobForm({
             budgetMin: min,
             budgetMax: max,
             urgency,
+            location: locationPayload,
           },
           { onWakingUp: setWakingUp }
         );
+        if (updated.areaName) {
+          setAreaId(updated.areaId);
+          setResolvedAreaName(updated.areaName);
+        }
 
         if (publish) {
           await publishCustomerJob(jobId, { onWakingUp: setWakingUp });
@@ -428,9 +505,10 @@ export function JobForm({
             <select
               id="job-area"
               value={areaId}
+              disabled={Boolean(pin)}
               onChange={(e) => setAreaId(Number(e.target.value))}
               required
-              className="mt-1.5 w-full rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2.5 text-xs font-medium text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2.5 text-xs font-medium text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none disabled:cursor-not-allowed disabled:bg-[#F4FAF6]"
             >
               {areas.map((area) => (
                 <option key={area.id} value={area.id}>
@@ -438,6 +516,11 @@ export function JobForm({
                 </option>
               ))}
             </select>
+            {pin && (
+              <p className="mt-1 text-[11px] text-[#4E6357]">
+                Locked to the area matched by your pin. Clear the pin to pick manually.
+              </p>
+            )}
           </div>
 
           <fieldset>
@@ -488,6 +571,81 @@ export function JobForm({
               </label>
             </div>
           </fieldset>
+        </div>
+
+        {/* Optional map pin & private address note */}
+        <div className="rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] p-4 space-y-3">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div>
+              <h3 className="text-xs font-bold text-[#0C2A1B]">
+                Location (optional)
+              </h3>
+              <p className="mt-0.5 text-[11px] text-[#4E6357]">
+                Professionals see your area and an approximate point until you accept an offer.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                ref={pickButtonRef}
+                type="button"
+                onClick={() => setMapDialogOpen(true)}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0C2A1B] hover:bg-[#E6F4EA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F6B3E]"
+              >
+                <MapPin className="h-4 w-4 text-[#0F6B3E]" aria-hidden="true" />
+                <span>{pin ? "Change pin" : "Pick on map"}</span>
+              </button>
+
+              {pin && (
+                <button
+                  type="button"
+                  onClick={() => handlePinChange(null)}
+                  className="inline-flex min-h-[44px] items-center rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
+                >
+                  Clear pin
+                </button>
+              )}
+            </div>
+          </div>
+
+          {pin && (
+            <div className="space-y-3 border-t border-[#DCE8E0] pt-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C5E6D0] bg-[#E6F4EA] px-3 py-1 text-xs font-semibold text-[#0A4F30]">
+                  <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    Area: {resolvedAreaName ?? pinPreviewArea?.name ?? selectedAreaName}, from your pin
+                  </span>
+                </span>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="job-address-note"
+                    className="block text-xs font-semibold text-[#0C2A1B]"
+                  >
+                    Address note (optional)
+                  </label>
+                  <span className="text-[11px] text-[#4E6357]">
+                    {stripControlChars(addressNote).trim().length} / 200
+                  </span>
+                </div>
+                <textarea
+                  id="job-address-note"
+                  rows={2}
+                  maxLength={200}
+                  value={addressNote}
+                  onChange={(e) => setAddressNote(e.target.value)}
+                  placeholder="House number, floor, gate, or nearby landmark"
+                  className="mt-1.5 w-full rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2 text-xs text-[#0C2A1B] placeholder:text-[#6A7B70] focus:border-[#0F6B3E] focus:outline-none"
+                />
+                <p className="mt-1 text-[11px] text-[#4E6357]">
+                  Only you and your hired professional can see this.
+                </p>
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
@@ -617,6 +775,33 @@ export function JobForm({
           </div>
         </div>
       </section>
+
+      <CustomerDialog
+        open={mapDialogOpen}
+        title="Pick job location"
+        description="Set a pin inside our service area. Only you and your hired professional see the exact point."
+        onClose={closeMapDialog}
+      >
+        {mapDialogOpen && (
+          <div className="space-y-4">
+            <DynamicMapPicker
+              mode="pick"
+              areas={areas}
+              value={pin}
+              onChange={handlePinChange}
+            />
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={closeMapDialog}
+                className="min-h-[44px] rounded-xl bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white hover:bg-[#0A4D2B]"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        )}
+      </CustomerDialog>
     </form>
   );
 }

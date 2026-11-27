@@ -32,7 +32,9 @@ import {
   formatPkr,
 } from "@/lib/customer/format";
 import type {
+  AreaOption,
   JobEventItem,
+  JobLocationInfo,
   JobReviewItem,
   ProfessionalAssignedJobRow,
 } from "@/lib/pro/types";
@@ -41,12 +43,15 @@ import {
   JobStatusBadge,
   WakingServerBanner,
 } from "@/components/customer/customer-dialog";
+import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
 
 interface ProJobDetailClientProps {
   job: ProfessionalAssignedJobRow;
   customerPhone: string | null;
   events: JobEventItem[];
   review: JobReviewItem | null;
+  jobLocation?: JobLocationInfo | null;
+  areas?: AreaOption[];
 }
 
 export function ProJobDetailClient({
@@ -54,8 +59,11 @@ export function ProJobDetailClient({
   customerPhone,
   events,
   review,
+  jobLocation = null,
+  areas = [],
 }: ProJobDetailClientProps) {
   const router = useRouter();
+  const [showMap, setShowMap] = useState(false);
 
   const [wakingUp, setWakingUp] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -379,6 +387,63 @@ export function ProJobDetailClient({
           </div>
         </div>
       </section>
+
+      {jobLocation && (
+        <section className="rounded-2xl border border-[#DCE8E0] bg-white p-5 sm:p-6 shadow-2xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-bold text-[#0C2A1B]">
+                Job location
+              </h2>
+              <p className="text-xs text-[#6A7B70]">
+                {job.area_name} · Shared with you after offer acceptance.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowMap((prev) => !prev)}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0C2A1B] hover:bg-[#F4FAF6]"
+            >
+              <MapPin className="h-4 w-4 text-[#0F6B3E]" aria-hidden="true" />
+              <span>{showMap ? "Hide map" : "Show on map"}</span>
+            </button>
+          </div>
+
+          {jobLocation.address_note && (
+            <p className="rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] px-3.5 py-2.5 text-xs text-[#0C2A1B]">
+              <span className="font-semibold">Address note: </span>
+              {jobLocation.address_note}
+            </p>
+          )}
+
+          {showMap && (
+            <DynamicMapPicker
+              mode="view"
+              areas={areas}
+              value={{ lat: jobLocation.lat, lng: jobLocation.lng }}
+            />
+          )}
+
+          <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
+            <a
+              href={`https://www.openstreetmap.org/?mlat=${jobLocation.lat}&mlon=${jobLocation.lng}#map=17/${jobLocation.lat}/${jobLocation.lng}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[44px] items-center rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] px-3.5 py-2 font-semibold text-[#0F6B3E] hover:bg-[#E6F4EA]"
+            >
+              Open in OpenStreetMap
+            </a>
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${jobLocation.lat},${jobLocation.lng}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[44px] items-center rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] px-3.5 py-2 font-semibold text-[#0F6B3E] hover:bg-[#E6F4EA]"
+            >
+              Open in Google Maps
+            </a>
+          </div>
+        </section>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Customer Review Section (for Completed jobs) */}

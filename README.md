@@ -310,6 +310,10 @@ uvicorn insight.main:app --reload --port 8000
   - *Supabase Free Tier Notice*: Inactive free projects are paused after 7 days without queries.
 - **Network Modules (`network/`)**: Python, run locally on team machines, beside the product. They are not deployed. Render's free services block outbound SMTP ports 25, 465 and 587, and Vercel cannot hold raw sockets, so the product cannot host them. See `network/README.md`.
 
+### Map Tiles
+- Maps default to OpenStreetMap standard tiles through Leaflet. The public OpenStreetMap tile server is for light use only: attribution must remain visible, tiles must not be prefetched or bulk-loaded, and the map only initializes after an explicit user click.
+- If traffic grows, switch tile provider via `NEXT_PUBLIC_MAP_TILE_URL` and `NEXT_PUBLIC_MAP_ATTRIBUTION` without code changes.
+
 ---
 
 ## 8. Environment Variables
@@ -322,6 +326,8 @@ All variables are listed with empty placeholders in [`.env.example`](file:///.en
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Frontend (`web`) | Vercel Environment / `.env.local` | Public client-safe Supabase anon key |
 | `NEXT_PUBLIC_API_URL` | Frontend (`web`) | Vercel Environment / `.env.local` | Base URL of Core Engine API (Render or localhost) |
 | `NEXT_PUBLIC_INSIGHT_URL` | Frontend (`web`) | Vercel Environment / `.env.local` | Base URL of Python Insight Service (Render or localhost) |
+| `NEXT_PUBLIC_MAP_TILE_URL` | Frontend (`web`) | Vercel Environment / `.env.local` | Optional Leaflet tile URL template (defaults to OpenStreetMap when empty) |
+| `NEXT_PUBLIC_MAP_ATTRIBUTION` | Frontend (`web`) | Vercel Environment / `.env.local` | Optional Leaflet attribution HTML matching the tile provider |
 | `SUPABASE_URL` | Core Engine / Insight | Render Environment | Internal Supabase REST endpoint |
 | `SUPABASE_SERVICE_ROLE_KEY` | Core Engine / Insight | Render (**Server Only**) | Privileged Supabase key (bypasses RLS; NEVER in web) |
 | `SUPABASE_JWT_SETTINGS` | Core Engine (`api`) | Render Environment | Secret / key verification parameters for JWT validation |

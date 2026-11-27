@@ -23,7 +23,7 @@ export default async function ProfessionalJobDetailPage({
     redirect(`/sign-in?next=/pro/jobs/${encodeURIComponent(id)}`);
   }
 
-  const { job, customerPhone, events, review } =
+  const { job, customerPhone, events, review, jobLocation, areas } =
     await fetchProfessionalJobDetail(id, user.id);
 
   if (!job) {
@@ -56,6 +56,8 @@ export default async function ProfessionalJobDetailPage({
       customerPhone={customerPhone}
       events={events}
       review={review}
+      jobLocation={jobLocation}
+      areas={areas}
     />
   );
 }

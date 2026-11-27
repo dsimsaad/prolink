@@ -11,7 +11,10 @@ public interface IJobMatcher
 // Simple database-backed fallback matcher that notifies up to 5 approved, available, non-suspended
 // professionals who serve the job's category and area (excluding the customer who posted the job).
 // Urgent jobs are prioritized first when ordering match notifications.
-// The DSA-based graph and priority-queue matcher will replace this implementation later.
+// EngineSnapshot and EngineMatcher do not exist yet; when they are added, load each professional's
+// base area and exact pin from professional_locations, start Dijkstra from that base area (or nearest
+// service area), and refine same-area matches using Geo:SameAreaBaseDelayMinutes (default 2) +
+// Geo:SameAreaMinutesPerKm (default 3) * GeoMath.HaversineKm when both exact pins exist.
 public sealed class FallbackMatcher : IJobMatcher
 {
     private const int MaxMatchedProfessionals = 5;

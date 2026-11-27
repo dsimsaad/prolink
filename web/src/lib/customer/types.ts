@@ -24,6 +24,14 @@ export interface CategoryOption {
 export interface AreaOption {
   id: number;
   name: string;
+  lat?: number | null;
+  lng?: number | null;
+}
+
+export interface JobLocationInfo {
+  lat: number;
+  lng: number;
+  address_note: string | null;
 }
 
 export interface CustomerJobRow {
@@ -33,6 +41,8 @@ export interface CustomerJobRow {
   description: string;
   category_id: number;
   area_id: number;
+  approx_lat?: number | null;
+  approx_lng?: number | null;
   budget_min: number | null;
   budget_max: number | null;
   urgency: JobUrgency;

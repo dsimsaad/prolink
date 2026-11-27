@@ -29,6 +29,14 @@ export interface DailyJobCount {
   job_count: number;
 }
 
+export interface AreaDemandCount {
+  area_id: number;
+  area_name: string;
+  lat: number | null;
+  lng: number | null;
+  job_count: number;
+}
+
 export interface ReviewQueueItemDto {
   key: string;
   kind: "dispute" | "report" | "application";

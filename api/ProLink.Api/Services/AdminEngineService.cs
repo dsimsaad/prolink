@@ -14,6 +14,7 @@ public sealed class AdminEngineService
 {
     private readonly IAdminRepository _repository;
     private readonly AdminRoleCache _roleCache;
+    private readonly GeoService _geoService;
     private readonly IClock _clock;
 
     private readonly ReviewQueue _reviewQueue = new();
@@ -30,10 +31,15 @@ public sealed class AdminEngineService
     private long _engineVersion = 1;
     private DateTimeOffset _engineReloadedAt;
 
-    public AdminEngineService(IAdminRepository repository, AdminRoleCache roleCache, IClock clock)
+    public AdminEngineService(
+        IAdminRepository repository,
+        AdminRoleCache roleCache,
+        GeoService geoService,
+        IClock clock)
     {
         _repository = repository;
         _roleCache = roleCache;
+        _geoService = geoService;
         _clock = clock;
         _analyticsCache = new TtlLruCache<string, object>(32, TimeSpan.FromSeconds(30), clock);
         _engineReloadedAt = clock.UtcNow;
@@ -200,6 +206,7 @@ public sealed class AdminEngineService
         try
         {
             _roleCache.Clear();
+            _geoService.ClearCache();
             lock (_analyticsCache)
             {
                 _analyticsCache.Clear();

@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Security.Claims;
+using System.Text.Json;
 using Npgsql;
 using ProLink.Api.Data;
 using ProLink.Api.Models;
@@ -11,6 +12,8 @@ namespace ProLink.Api.Endpoints;
 
 public static class CustomerJobsEndpoints
 {
+    private static readonly JsonSerializerOptions WebJsonOptions = new(JsonSerializerDefaults.Web);
+
     public static void MapCustomerJobsEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/jobs").RequireAuthorization("Customer");
@@ -21,6 +24,7 @@ public static class CustomerJobsEndpoints
         group.MapPost("/{id}/publish", PublishJobAsync);
         group.MapPost("/{id}/cancel", CancelJobAsync);
         group.MapPost("/{id}/offers/{offerId}/accept", AcceptOfferAsync);
+        group.MapGet("/{id}/offers/travel-hints", GetOfferTravelHintsAsync);
         group.MapPost("/{id}/complete", CompleteJobAsync);
         group.MapPost("/{id}/dispute", DisputeJobAsync);
         group.MapPost("/{id}/review", CreateReviewAsync);
@@ -33,6 +37,7 @@ public static class CustomerJobsEndpoints
         IAdminRepository repo,
         IJobMatcher matcher,
         AdminEngineService engine,
+        GeoService geo,
         IClock clock,
         CancellationToken ct)
     {
@@ -41,15 +46,26 @@ public static class CustomerJobsEndpoints
             return Results.Unauthorized();
         }
 
+        var (okLoc, locationWrite, resolvedAreaId, areaName, locErr) = await ResolveInputLocationAsync(
+            request?.Location,
+            request?.AreaId ?? 0,
+            geo,
+            ct);
+        if (!okLoc)
+        {
+            return locErr!;
+        }
+
         var validationError = await ValidateJobFieldsAsync(
             request?.Title,
             request?.Description,
             request?.CategoryId ?? 0,
-            request?.AreaId ?? 0,
+            resolvedAreaId,
             request?.BudgetMin,
             request?.BudgetMax,
             request?.Urgency,
             repo,
+            checkAreaExists: locationWrite is null,
             ct);
 
         if (validationError is not null)
@@ -67,28 +83,31 @@ public static class CustomerJobsEndpoints
             cleanTitle,
             cleanDescription,
             request.CategoryId,
-            request.AreaId,
+            resolvedAreaId,
             request.BudgetMin,
             request.BudgetMax,
             cleanUrgency,
             request.Publish,
             expiresAt,
+            locationWrite,
             ct);
 
         int matchedProfessionals = 0;
         if (request.Publish)
         {
-            matchedProfessionals = await matcher.NotifyMatchingProfessionalsAsync(created, ct);
+            matchedProfessionals = await SafeMatchAsync(matcher, created, ct);
         }
 
+        areaName ??= await geo.GetAreaNameAsync(created.AreaId, ct);
         engine.InvalidateAfterJobMutation(created.Id);
-        return Results.Created($"/jobs/{created.Id}", FormatJobResponse(created, matchedProfessionals));
+        return Results.Created($"/jobs/{created.Id}", FormatJobResponse(created, matchedProfessionals, areaName));
     }
 
     private static async Task<IResult> GetJobDetailAsync(
         string id,
         HttpContext ctx,
         IAdminRepository repo,
+        GeoService geo,
         CancellationToken ct)
     {
         if (!TryParseJobAndCustomer(id, ctx, out Guid jobId, out Guid customerId, out IResult? idError))
@@ -102,7 +121,8 @@ public static class CustomerJobsEndpoints
             return NotFoundJob();
         }
 
-        return Results.Ok(FormatJobResponse(job));
+        string? areaName = await geo.GetAreaNameAsync(job.AreaId, ct);
+        return Results.Ok(FormatJobResponse(job, areaName: areaName));
     }
 
     private static async Task<IResult> UpdateDraftJobAsync(
@@ -111,6 +131,7 @@ public static class CustomerJobsEndpoints
         HttpContext ctx,
         IAdminRepository repo,
         AdminEngineService engine,
+        GeoService geo,
         CancellationToken ct)
     {
         if (!TryParseJobAndCustomer(id, ctx, out Guid jobId, out Guid customerId, out IResult? idError))
@@ -129,15 +150,32 @@ public static class CustomerJobsEndpoints
             return ConflictTransition($"Only jobs in '{JobStateMachine.Draft}' status can be edited.");
         }
 
+        var (okPatchLoc, locationWrite, clearLocation, parsedInputErr) = ParsePatchLocation(request?.Location ?? default);
+        if (!okPatchLoc)
+        {
+            return parsedInputErr!;
+        }
+
+        var (okLoc, resolvedWrite, resolvedAreaId, areaName, locErr) = await ResolveInputLocationAsync(
+            locationWrite,
+            request?.AreaId ?? 0,
+            geo,
+            ct);
+        if (!okLoc)
+        {
+            return locErr!;
+        }
+
         var validationError = await ValidateJobFieldsAsync(
             request?.Title,
             request?.Description,
             request?.CategoryId ?? 0,
-            request?.AreaId ?? 0,
+            resolvedAreaId,
             request?.BudgetMin,
             request?.BudgetMax,
             request?.Urgency,
             repo,
+            checkAreaExists: resolvedWrite is null,
             ct);
 
         if (validationError is not null)
@@ -151,14 +189,17 @@ public static class CustomerJobsEndpoints
             request!.Title!.Trim(),
             request.Description!.Trim(),
             request.CategoryId,
-            request.AreaId,
+            resolvedAreaId,
             request.BudgetMin,
             request.BudgetMax,
             request.Urgency!.Trim().ToLowerInvariant(),
+            resolvedWrite,
+            clearLocation,
             ct);
 
+        areaName ??= await geo.GetAreaNameAsync(updated.AreaId, ct);
         engine.InvalidateAfterJobMutation(jobId);
-        return Results.Ok(FormatJobResponse(updated));
+        return Results.Ok(FormatJobResponse(updated, areaName: areaName));
     }
 
     private static async Task<IResult> PublishJobAsync(
@@ -188,7 +229,7 @@ public static class CustomerJobsEndpoints
 
         DateTimeOffset expiresAt = clock.UtcNow.AddDays(7);
         var updated = await repo.PublishCustomerJobAsync(jobId, customerId, expiresAt, ct);
-        int matchedProfessionals = await matcher.NotifyMatchingProfessionalsAsync(updated, ct);
+        int matchedProfessionals = await SafeMatchAsync(matcher, updated, ct);
 
         engine.InvalidateAfterJobMutation(jobId);
         return Results.Ok(new
@@ -547,6 +588,125 @@ public static class CustomerJobsEndpoints
         }
     }
 
+    private static async Task<IResult> GetOfferTravelHintsAsync(
+        string id,
+        HttpContext ctx,
+        IAdminRepository repo,
+        GeoService geo,
+        CancellationToken ct)
+    {
+        if (!TryParseJobAndCustomer(id, ctx, out Guid jobId, out Guid customerId, out IResult? idError))
+        {
+            return idError!;
+        }
+
+        var job = await repo.GetCustomerJobAsync(jobId, customerId, ct);
+        if (job is null)
+        {
+            return NotFoundJob();
+        }
+
+        var offerBaseAreas = await repo.GetJobOfferBaseAreasAsync(jobId, ct);
+        var hints = new Dictionary<string, int>(offerBaseAreas.Count);
+        var distancesByBaseArea = new Dictionary<long, Dictionary<long, int>>();
+
+        for (int i = 0; i < offerBaseAreas.Count; i++)
+        {
+            var entry = offerBaseAreas[i];
+            if (!distancesByBaseArea.TryGetValue(entry.BaseAreaId, out var distances))
+            {
+                distances = await geo.GetDistancesFromAreaAsync(entry.BaseAreaId, ct);
+                distancesByBaseArea[entry.BaseAreaId] = distances;
+            }
+
+            if (entry.BaseAreaId == job.AreaId)
+            {
+                hints[entry.OfferId.ToString()] = 0;
+            }
+            else if (distances.TryGetValue(job.AreaId, out int minutes))
+            {
+                hints[entry.OfferId.ToString()] = minutes;
+            }
+        }
+
+        return Results.Ok(hints);
+    }
+
+    private static (bool Ok, JobLocationInput? Location, bool ClearLocation, IResult? Error) ParsePatchLocation(
+        JsonElement rawLocation)
+    {
+        if (rawLocation.ValueKind == JsonValueKind.Undefined)
+        {
+            return (true, null, false, null);
+        }
+
+        if (rawLocation.ValueKind == JsonValueKind.Null)
+        {
+            return (true, null, true, null);
+        }
+
+        if (rawLocation.ValueKind != JsonValueKind.Object)
+        {
+            return (false, null, false, Results.BadRequest(
+                new ApiErrorResponse("invalid_location", "Location must be an object or null.")));
+        }
+
+        try
+        {
+            var parsed = rawLocation.Deserialize<JobLocationInput>(WebJsonOptions);
+            if (parsed is null)
+            {
+                return (false, null, false, Results.BadRequest(
+                    new ApiErrorResponse("invalid_location", "Location payload is invalid.")));
+            }
+            return (true, parsed, false, null);
+        }
+        catch (JsonException)
+        {
+            return (false, null, false, Results.BadRequest(
+                new ApiErrorResponse("invalid_location", "Location payload contains invalid field types.")));
+        }
+    }
+
+    private static async Task<(bool Ok, JobLocationWrite? Write, long AreaId, string? AreaName, IResult? Error)>
+        ResolveInputLocationAsync(
+            JobLocationInput? input,
+            long fallbackAreaId,
+            GeoService geo,
+            CancellationToken ct)
+    {
+        if (input is null)
+        {
+            return (true, null, fallbackAreaId, null, null);
+        }
+
+        var (ok, write, err) = await geo.ValidateJobLocationAsync(input, ct);
+        if (!ok || write is null)
+        {
+            return (false, null, fallbackAreaId, null, err);
+        }
+
+        var (snappedAreaId, areaName) = await geo.SnapToAreaAsync(write.Lat, write.Lng, ct);
+        if (!snappedAreaId.HasValue)
+        {
+            return (false, null, fallbackAreaId, null, ValidationError("No service areas are available to resolve this location."));
+        }
+
+        return (true, write, snappedAreaId.Value, areaName, null);
+    }
+
+    private static async Task<int> SafeMatchAsync(IJobMatcher matcher, CustomerJobRecord job, CancellationToken ct)
+    {
+        try
+        {
+            return await matcher.NotifyMatchingProfessionalsAsync(job, ct);
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
     private static async Task<IResult?> ValidateJobFieldsAsync(
         string? title,
         string? description,
@@ -556,6 +716,7 @@ public static class CustomerJobsEndpoints
         decimal? budgetMax,
         string? urgency,
         IAdminRepository repo,
+        bool checkAreaExists,
         CancellationToken ct)
     {
         string cleanTitle = (title ?? string.Empty).Trim();
@@ -596,7 +757,7 @@ public static class CustomerJobsEndpoints
             return ValidationError("Selected category does not exist or is inactive.");
         }
 
-        if (areaId <= 0 || !await repo.AreaExistsAsync(areaId, ct))
+        if (checkAreaExists && (areaId <= 0 || !await repo.AreaExistsAsync(areaId, ct)))
         {
             return ValidationError("Selected service area does not exist.");
         }
@@ -652,7 +813,10 @@ public static class CustomerJobsEndpoints
             confidence = 0d,
         });
 
-    private static object FormatJobResponse(CustomerJobRecord job, int? matchedProfessionals = null) =>
+    private static object FormatJobResponse(
+        CustomerJobRecord job,
+        int? matchedProfessionals = null,
+        string? areaName = null) =>
         new
         {
             id = job.Id,
@@ -661,6 +825,9 @@ public static class CustomerJobsEndpoints
             description = job.Description,
             categoryId = job.CategoryId,
             areaId = job.AreaId,
+            areaName,
+            approxLat = job.ApproxLat,
+            approxLng = job.ApproxLng,
             budgetMin = job.BudgetMin,
             budgetMax = job.BudgetMax,
             urgency = job.Urgency,

@@ -24,7 +24,7 @@ export default async function EditDraftJobPage({
     redirect(`/sign-in?next=/dashboard/jobs/${encodeURIComponent(id)}/edit`);
   }
 
-  const [{ job }, { categories, areas }] = await Promise.all([
+  const [{ job, jobLocation }, { categories, areas }] = await Promise.all([
     fetchCustomerJobDetail(id, user.id),
     fetchActiveCategoriesAndAreas(),
   ]);
@@ -65,6 +65,13 @@ export default async function EditDraftJobPage({
           budgetMin: job.budget_min,
           budgetMax: job.budget_max,
           urgency: job.urgency,
+          location: jobLocation
+            ? {
+                lat: jobLocation.lat,
+                lng: jobLocation.lng,
+                addressNote: jobLocation.address_note ?? "",
+              }
+            : null,
         }}
       />
     </div>

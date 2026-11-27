@@ -7,6 +7,7 @@ import type {
   CustomerJobRow,
   CustomerNotificationItem,
   JobEventItem,
+  JobLocationInfo,
   JobReviewItem,
   JobStatus,
   JobUrgency,
@@ -29,7 +30,7 @@ export async function fetchActiveCategoriesAndAreas(): Promise<{
       .order("name", { ascending: true }),
     supabase
       .from("areas")
-      .select("id, name")
+      .select("id, name, lat, lng")
       .order("name", { ascending: true }),
   ]);
 
@@ -42,6 +43,8 @@ export async function fetchActiveCategoriesAndAreas(): Promise<{
   const areas: AreaOption[] = (areaRes.data ?? []).map((row) => ({
     id: Number(row.id),
     name: String(row.name),
+    lat: row.lat !== null && row.lat !== undefined ? Number(row.lat) : null,
+    lng: row.lng !== null && row.lng !== undefined ? Number(row.lng) : null,
   }));
 
   return { categories, areas };
@@ -158,6 +161,8 @@ export async function fetchCustomerJobDetail(
   events: JobEventItem[];
   assignedProfessional: AssignedProfessionalCardData | null;
   review: JobReviewItem | null;
+  jobLocation: JobLocationInfo | null;
+  areas: AreaOption[];
 }> {
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
@@ -178,10 +183,12 @@ export async function fetchCustomerJobDetail(
       events: [],
       assignedProfessional: null,
       review: null,
+      jobLocation: null,
+      areas: [],
     };
   }
 
-  const [catRes, areaRes, rawOffersRes, rawEventsRes, reviewRes] =
+  const [catRes, areaRes, rawOffersRes, rawEventsRes, reviewRes, jobLocRes, allAreasRes] =
     await Promise.all([
       supabase
         .from("categories")
@@ -210,6 +217,15 @@ export async function fetchCustomerJobDetail(
         .select("id, job_id, reviewer_id, professional_id, rating, comment, created_at")
         .eq("job_id", jobId)
         .maybeSingle(),
+      supabase
+        .from("job_locations")
+        .select("lat, lng, address_note")
+        .eq("job_id", jobId)
+        .maybeSingle(),
+      supabase
+        .from("areas")
+        .select("id, name, lat, lng")
+        .order("name", { ascending: true }),
     ]);
 
   const rawOffers = rawOffersRes.data ?? [];
@@ -381,12 +397,32 @@ export async function fetchCustomerJobDetail(
     has_review: review !== null,
   };
 
+  const jobLocation: JobLocationInfo | null =
+    !jobLocRes.error && jobLocRes.data
+      ? {
+          lat: Number(jobLocRes.data.lat),
+          lng: Number(jobLocRes.data.lng),
+          address_note: jobLocRes.data.address_note
+            ? String(jobLocRes.data.address_note)
+            : null,
+        }
+      : null;
+
+  const areas: AreaOption[] = (allAreasRes.data ?? []).map((row) => ({
+    id: Number(row.id),
+    name: String(row.name),
+    lat: row.lat !== null && row.lat !== undefined ? Number(row.lat) : null,
+    lng: row.lng !== null && row.lng !== undefined ? Number(row.lng) : null,
+  }));
+
   return {
     job,
     offers,
     events,
     assignedProfessional,
     review,
+    jobLocation,
+    areas,
   };
 }
 

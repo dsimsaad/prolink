@@ -27,7 +27,7 @@ var origins = (builder.Configuration["ALLOWED_ORIGINS"] ?? "http://localhost:300
 builder.Services.AddCors(o => o.AddPolicy("web", p => p
     .WithOrigins(origins)
     .WithHeaders("Authorization", "Content-Type")
-    .WithMethods("GET", "POST", "PATCH", "OPTIONS")));
+    .WithMethods("GET", "POST", "PUT", "PATCH", "OPTIONS")));
 
 var supabaseUrl = (builder.Configuration["SUPABASE_URL"] ?? "").TrimEnd('/');
 var issuer = $"{supabaseUrl}/auth/v1";
@@ -67,6 +67,7 @@ builder.Services.AddSingleton<IAuthorizationHandler, CustomerAuthorizationHandle
 builder.Services.AddSingleton<IAuthorizationHandler, ApprovedProfessionalAuthorizationHandler>();
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ProLinkAuthorizationResultHandler>();
 builder.Services.AddSingleton<IJobMatcher, FallbackMatcher>();
+builder.Services.AddSingleton<GeoService>();
 builder.Services.AddSingleton<AdminEngineService>();
 
 builder.Services.AddSingleton(sp =>

@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Calendar,
@@ -9,11 +10,14 @@ import {
   Clock,
   Compass,
   Filter,
+  List,
+  Map as MapIcon,
   MapPin,
   Search,
   Tag,
   Users,
 } from "lucide-react";
+import { getOpportunityTravelHints } from "@/lib/api/professional";
 import {
   formatBudgetRange,
   formatKarachiDate,
@@ -25,7 +29,9 @@ import type {
   CategoryOption,
   OpportunityJobRow,
 } from "@/lib/pro/types";
+import type { MapOpportunityMarker } from "@/lib/geo/helpers";
 import { JobStatusBadge } from "@/components/customer/customer-dialog";
+import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
 
 const PAGE_SIZE = 20;
 
@@ -44,6 +50,7 @@ export function OpportunitiesClient({
   myCategoryIds,
   myAreaIds,
 }: OpportunitiesClientProps) {
+  const router = useRouter();
   const [showAllMatches, setShowAllMatches] = useState(false);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("all");
   const [selectedAreaId, setSelectedAreaId] = useState<string>("all");
@@ -56,6 +63,8 @@ export function OpportunitiesClient({
   const [keyword, setKeyword] = useState("");
   const [hideQuoted, setHideQuoted] = useState(false);
   const [page, setPage] = useState(1);
+  const [viewMode, setViewMode] = useState<"list" | "map">("list");
+  const [travelHints, setTravelHints] = useState<Record<string, number>>({});
 
   const myCategorySet = useMemo(
     () => new Set(myCategoryIds),
@@ -160,6 +169,43 @@ export function OpportunitiesClient({
     (safePage - 1) * PAGE_SIZE,
     safePage * PAGE_SIZE
   );
+  const pageJobIdsKey = pageItems.map((j) => j.id).join(",");
+
+  useEffect(() => {
+    const ids = pageJobIdsKey ? pageJobIdsKey.split(",") : [];
+    if (ids.length === 0) return;
+
+    let active = true;
+    void getOpportunityTravelHints(ids).then((hints) => {
+      if (active) {
+        setTravelHints(hints);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [pageJobIdsKey]);
+
+  const mapMarkers: MapOpportunityMarker[] = useMemo(() => {
+    const out: MapOpportunityMarker[] = [];
+    for (const job of pageItems.slice(0, 50)) {
+      if (
+        typeof job.approx_lat === "number" &&
+        typeof job.approx_lng === "number"
+      ) {
+        out.push({
+          id: job.id,
+          title: job.title,
+          categoryName: job.category_name,
+          urgency: job.urgency,
+          lat: job.approx_lat,
+          lng: job.approx_lng,
+          href: `/pro/opportunities/${job.id}`,
+        });
+      }
+    }
+    return out;
+  }, [pageItems]);
 
   function resetFilters() {
     setShowAllMatches(false);
@@ -366,17 +412,52 @@ export function OpportunitiesClient({
             {filteredJobs.length === 1 ? "opportunity" : "opportunities"} (sorted
             urgent first, then newest)
           </span>
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="font-semibold text-[#0F6B3E] hover:underline"
-          >
-            Reset filters
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <div
+              role="group"
+              aria-label="Opportunities view"
+              className="inline-flex rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] p-0.5"
+            >
+              <button
+                type="button"
+                onClick={() => setViewMode("list")}
+                aria-pressed={viewMode === "list"}
+                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                  viewMode === "list"
+                    ? "bg-[#0F6B3E] !text-white text-white"
+                    : "text-[#34453B] hover:text-[#0C2A1B]"
+                }`}
+              >
+                <List className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>List</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("map")}
+                aria-pressed={viewMode === "map"}
+                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                  viewMode === "map"
+                    ? "bg-[#0F6B3E] !text-white text-white"
+                    : "text-[#34453B] hover:text-[#0C2A1B]"
+                }`}
+              >
+                <MapIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Map</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="font-semibold text-[#0F6B3E] hover:underline"
+            >
+              Reset filters
+            </button>
+          </div>
         </div>
       </section>
 
-      {/* Opportunity Cards List */}
+      {/* Opportunity Cards List or Approximate Map */}
       {pageItems.length === 0 ? (
         <div className="rounded-2xl border border-[#DCE8E0] bg-white p-10 text-center shadow-2xs">
           <Compass
@@ -401,6 +482,50 @@ export function OpportunitiesClient({
             </button>
           )}
         </div>
+      ) : viewMode === "map" ? (
+        <section className="rounded-2xl border border-[#DCE8E0] bg-white p-5 shadow-2xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-[#0C2A1B]">
+              Approximate job locations
+            </h2>
+            <span className="text-xs text-[#4E6357]">
+              Showing {mapMarkers.length} of {pageItems.length} opportunities on this page
+            </span>
+          </div>
+          <DynamicMapPicker
+            mode="view"
+            areas={areas}
+            markers={mapMarkers}
+            onMarkerNavigate={(href) => router.push(href)}
+            heightClassName="h-96"
+          />
+          {filteredJobs.length > PAGE_SIZE && (
+            <div className="flex items-center justify-between pt-2 text-xs text-[#34453B]">
+              <span>
+                Page <strong>{safePage}</strong> of{" "}
+                <strong>{totalPages}</strong>
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="rounded-lg border border-[#DCE8E0] bg-white px-3 py-1.5 font-semibold text-[#0C2A1B] hover:bg-[#F4FAF6] disabled:opacity-50"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="rounded-lg border border-[#DCE8E0] bg-white px-3 py-1.5 font-semibold text-[#0C2A1B] hover:bg-[#F4FAF6] disabled:opacity-50"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
       ) : (
         <div className="space-y-3">
           {pageItems.map((job) => {
@@ -444,6 +569,11 @@ export function OpportunitiesClient({
                         />
                         {job.area_name}
                       </span>
+                      {typeof travelHints[job.id] === "number" && (
+                        <span className="inline-flex items-center rounded-full border border-[#DCE8E0] bg-[#F8FBF9] px-2.5 py-0.5 text-[11px] font-medium text-[#34453B]">
+                          about {travelHints[job.id]} min from your base
+                        </span>
+                      )}
                     </div>
 
                     <h2 className="text-base font-extrabold text-[#0C2A1B]">

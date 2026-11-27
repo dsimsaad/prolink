@@ -29,6 +29,8 @@ The Core Engine is a C# ASP.NET Core Web API on .NET 8 backed by a custom Data S
 | **`AuditIndex`** | `Admin/AuditIndex.cs` | `Load`: $O(n \log n)$; `Page`: $O(\log n + k)$; `CountBetween`: $O(\log n)$ | `/admin/audit` and `/admin/audit/summary` |
 | **`UserSearchIndex`** | `Admin/UserSearchIndex.cs` | `Suggest`: $O(L + k)$; `Search`: $O(P + m \log m)$ | `/admin/users/suggest` and `/admin/users/search` |
 | **`JobSearchIndex`** | `Admin/JobSearchIndex.cs` | `Search`: $O(P + m \log m)$ | `/admin/jobs/search` |
+| **`AreaGraph` & `Dijkstra`** | `Structures/AreaGraph.cs`, `Algorithms/Dijkstra.cs` | `ShortestMinutesFrom`: $O((V + E) \log V)$; `ReachableWithin`: $O(V \log k + k \log k)$ | `/pro/location/preview`, `/pro/location`, `/pro/opportunities/travel-hints`, `/jobs/{id}/offers/travel-hints` |
+| **`GeoMath`** | `Algorithms/GeoMath.cs` | `HaversineKm`, `RoundToGrid`: $O(1)$ | Distance helpers and grid cell rounding |
 
 ---
 
@@ -41,8 +43,10 @@ Set the following environment variables in Render or your local shell (never com
 - `DATABASE_URL`: Supabase session-pooler Postgres URI. Read from the environment only. Because this connection runs as the database owner role (`postgres`) which bypasses RLS, all `/admin` endpoints enforce the `"Admin"` authorization policy and all `/jobs` endpoints enforce the `"Customer"` authorization policy plus explicit `customer_id` ownership checks.
 - `INSIGHT_URL`: Optional base URL of the Python Insight microservice (`POST /classify`) used by `GET /jobs/suggest-category` with a 3-second timeout.
 - `ALLOWED_ORIGINS`: Comma-separated list of allowed CORS origins (default `http://localhost:3000`).
-- `RateLimiting__PermitLimit`: Maximum requests allowed per sliding window on `/admin` and `/jobs` endpoints (default `60`).
+- `RateLimiting__PermitLimit`: Maximum requests allowed per sliding window on `/admin`, `/jobs`, and `/pro` endpoints (default `60`).
 - `RateLimiting__WindowSeconds`: Sliding window duration in seconds (default `60`).
+- `Geo__SameAreaBaseDelayMinutes`: Optional fixed dispatch delay in minutes for future same-area matching refinement (default `2`).
+- `Geo__SameAreaMinutesPerKm`: Optional travel pace multiplier (minutes per km) for future same-area matching refinement (default `3`).
 
 ---
 
@@ -62,6 +66,9 @@ Full request/response JSON schemas and rules are documented in [`docs/api/custom
 | `POST` | `/jobs/{id}/dispute` | Open a dispute (`Assigned` or `In progress` $\rightarrow$ `Disputed`) with a reason stored in `job_events.note`. |
 | `POST` | `/jobs/{id}/review` | Submit a 1–5 star review once on a `Completed` job. |
 | `GET` | `/jobs/suggest-category?text=...` | Optional category suggestion via Python `/classify` (3s timeout, empty fallback on error). |
+| `GET` | `/jobs/{id}/offers/travel-hints` | Estimated travel minutes from each offering professional's base area to the job area (owner only). |
+
+*Note*: `POST /jobs` and `PATCH /jobs/{id}` also accept an optional `location` object (`{ lat, lng, addressNote }`) documented in [`docs/api/geo.md`](file:///Users/mrcom/Documents/prolink/docs/api/geo.md).
 
 ---
 
@@ -77,6 +84,9 @@ Full request/response JSON schemas and rules are documented in [`docs/api/profes
 | `POST` | `/pro/jobs/{id}/start` | Start work on an assigned job (`Assigned` $\rightarrow$ `In progress`), set `work_started_at`, and notify the customer (`job_started`). |
 | `POST` | `/pro/jobs/{id}/mark-done` | Mark an `In progress` assigned job as done (`professional_marked_done_at`), record a `job_events` note, and notify the customer (`work_marked_done`) without changing `jobs.status`. |
 | `POST` | `/pro/jobs/{id}/dispute` | Open a dispute on an assigned job (`Assigned` or `In progress` $\rightarrow$ `Disputed`) with a reason stored in `job_events.note`. |
+| `POST` | `/pro/location/preview` | Snap a base pin to the nearest area and preview reachable coverage areas within `travelMinutes` (up to 12 via `MinHeap.TopK`). |
+| `PUT` | `/pro/location` | Save the professional's base pin and replace `professional_areas` with the computed coverage areas in one transaction. |
+| `GET` | `/pro/opportunities/travel-hints` | Return estimated travel minutes from the professional's saved base area to up to 50 visible job IDs. |
 
 ---
 

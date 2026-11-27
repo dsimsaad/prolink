@@ -10,6 +10,7 @@ import type {
   AdminReportRow,
   AdminUserRow,
   ApplicationStatus,
+  AreaDemandCount,
   DailyJobCount,
   JobStatus,
   ReportStatus,
@@ -119,6 +120,56 @@ export async function fetchAdminJobsByDay(
     day,
     job_count,
   }));
+}
+
+export async function fetchAdminJobsByArea(
+  supabase: SupabaseClient,
+  days = 30
+): Promise<AreaDemandCount[]> {
+  const safeDays = Math.min(365, Math.max(1, days));
+  const { data, error } = await supabase.rpc("admin_jobs_by_area", {
+    p_days: safeDays,
+  });
+
+  if (!error && Array.isArray(data)) {
+    return (
+      data as {
+        area_id: number;
+        area_name: string;
+        lat: number | null;
+        lng: number | null;
+        job_count: number;
+      }[]
+    ).map((row) => ({
+      area_id: Number(row.area_id),
+      area_name: String(row.area_name),
+      lat: row.lat !== null && row.lat !== undefined ? Number(row.lat) : null,
+      lng: row.lng !== null && row.lng !== undefined ? Number(row.lng) : null,
+      job_count: Number(row.job_count ?? 0),
+    }));
+  }
+
+  const start = new Date(Date.now() - safeDays * 86_400_000).toISOString();
+  const [areasRes, jobsRes] = await Promise.all([
+    supabase.from("areas").select("id, name, lat, lng").order("name", { ascending: true }),
+    supabase.from("jobs").select("area_id").gte("created_at", start),
+  ]);
+
+  const counts = new Map<number, number>();
+  for (const j of (jobsRes.data ?? []) as { area_id: number }[]) {
+    const id = Number(j.area_id);
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+
+  return ((areasRes.data ?? []) as { id: number; name: string; lat: number | null; lng: number | null }[])
+    .map((a) => ({
+      area_id: Number(a.id),
+      area_name: String(a.name),
+      lat: a.lat !== null && a.lat !== undefined ? Number(a.lat) : null,
+      lng: a.lng !== null && a.lng !== undefined ? Number(a.lng) : null,
+      job_count: counts.get(Number(a.id)) ?? 0,
+    }))
+    .sort((a, b) => b.job_count - a.job_count || a.area_name.localeCompare(b.area_name));
 }
 
 export async function fetchAdminApplications(

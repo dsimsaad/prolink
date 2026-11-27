@@ -31,26 +31,30 @@ import {
   formatKarachiDateTime,
   formatPkr,
 } from "@/lib/customer/format";
-import type { OpportunityJobRow } from "@/lib/pro/types";
+import type { AreaOption, OpportunityJobRow } from "@/lib/pro/types";
 import {
   CustomerDialog,
   JobStatusBadge,
   WakingServerBanner,
 } from "@/components/customer/customer-dialog";
+import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
 
 interface OpportunityDetailClientProps {
   opportunity: OpportunityJobRow;
+  areas?: AreaOption[];
   hasMatchingCategory: boolean;
   isJobOpen: boolean;
 }
 
 export function OpportunityDetailClient({
   opportunity,
+  areas = [],
   hasMatchingCategory,
   isJobOpen,
 }: OpportunityDetailClientProps) {
   const router = useRouter();
   const existingOffer = opportunity.my_offer;
+  const [showMap, setShowMap] = useState(false);
 
   const [isEditingOffer, setIsEditingOffer] = useState(false);
   const [priceInput, setPriceInput] = useState<string>(
@@ -350,6 +354,42 @@ export function OpportunityDetailClient({
               </span>
             )}
           </div>
+
+          {typeof opportunity.approx_lat === "number" &&
+            typeof opportunity.approx_lng === "number" && (
+              <div className="border-t border-[#DCE8E0] pt-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-xs font-bold text-[#0C2A1B]">
+                      Approximate location
+                    </h2>
+                    <p className="text-[11px] text-[#6A7B70]">
+                      Exact pin and address note are shared only after your offer is accepted.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowMap((prev) => !prev)}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0C2A1B] hover:bg-[#F4FAF6]"
+                  >
+                    <MapPin className="h-4 w-4 text-[#0F6B3E]" aria-hidden="true" />
+                    <span>{showMap ? "Hide map" : "Show on map"}</span>
+                  </button>
+                </div>
+
+                {showMap && (
+                  <DynamicMapPicker
+                    mode="view"
+                    areas={areas}
+                    approximateCircle={{
+                      lat: opportunity.approx_lat,
+                      lng: opportunity.approx_lng,
+                      label: "Approximate location",
+                    }}
+                  />
+                )}
+              </div>
+            )}
         </section>
 
         {/* Right: Offer Form or Existing Offer */}

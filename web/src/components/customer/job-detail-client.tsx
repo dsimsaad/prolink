@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -25,6 +25,7 @@ import {
   completeCustomerJob,
   createJobReview,
   disputeCustomerJob,
+  getCustomerJobOfferTravelHints,
   publishCustomerJob,
 } from "@/lib/api/customer";
 import {
@@ -37,9 +38,11 @@ import {
 } from "@/lib/customer/format";
 import { sortOffers } from "@/lib/customer/offer-sort";
 import type {
+  AreaOption,
   AssignedProfessionalCardData,
   CustomerJobRow,
   JobEventItem,
+  JobLocationInfo,
   JobReviewItem,
   OfferSortBy,
   OfferWithProfessional,
@@ -49,6 +52,7 @@ import {
   JobStatusBadge,
   WakingServerBanner,
 } from "@/components/customer/customer-dialog";
+import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
 
 interface JobDetailClientProps {
   job: CustomerJobRow;
@@ -56,6 +60,8 @@ interface JobDetailClientProps {
   events: JobEventItem[];
   assignedProfessional: AssignedProfessionalCardData | null;
   review: JobReviewItem | null;
+  jobLocation?: JobLocationInfo | null;
+  areas?: AreaOption[];
 }
 
 const STAR_OPTIONS = [
@@ -98,14 +104,31 @@ export function JobDetailClient({
   events,
   assignedProfessional,
   review,
+  jobLocation = null,
+  areas = [],
 }: JobDetailClientProps) {
   const router = useRouter();
 
   const [sortBy, setSortBy] = useState<OfferSortBy>("price");
+  const [showMap, setShowMap] = useState(false);
+  const [offerTravelHints, setOfferTravelHints] = useState<Record<string, number>>({});
   const [wakingUp, setWakingUp] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (offers.length === 0) return;
+    let active = true;
+    void getCustomerJobOfferTravelHints(job.id).then((hints) => {
+      if (active) {
+        setOfferTravelHints(hints);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [job.id, offers.length]);
 
   // Dialog states
   const [offerToAccept, setOfferToAccept] =
@@ -432,6 +455,44 @@ export function JobDetailClient({
         </div>
       </section>
 
+      {jobLocation && (
+        <section className="rounded-2xl border border-[#DCE8E0] bg-white p-5 sm:p-6 shadow-2xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-bold text-[#0C2A1B]">
+                Saved location
+              </h2>
+              <p className="text-xs text-[#6A7B70]">
+                {job.area_name} · Only you and your hired professional can see this exact pin.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowMap((prev) => !prev)}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0C2A1B] hover:bg-[#F4FAF6]"
+            >
+              <MapPin className="h-4 w-4 text-[#0F6B3E]" aria-hidden="true" />
+              <span>{showMap ? "Hide map" : "Show on map"}</span>
+            </button>
+          </div>
+
+          {jobLocation.address_note && (
+            <p className="rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] px-3.5 py-2.5 text-xs text-[#0C2A1B]">
+              <span className="font-semibold">Address note: </span>
+              {jobLocation.address_note}
+            </p>
+          )}
+
+          {showMap && (
+            <DynamicMapPicker
+              mode="view"
+              areas={areas}
+              value={{ lat: jobLocation.lat, lng: jobLocation.lng }}
+            />
+          )}
+        </section>
+      )}
+
       {/* Assigned Professional Card (once an offer is accepted) */}
       {assignedProfessional && (
         <section className="rounded-2xl border border-[#DCE8E0] bg-white p-5 sm:p-6 shadow-2xs space-y-4">
@@ -706,6 +767,11 @@ export function JobDetailClient({
                                 : "None"}
                             </strong>
                           </span>
+                          {typeof offerTravelHints[offer.id] === "number" && (
+                            <span className="text-[#0F6B3E] font-medium">
+                              about {offerTravelHints[offer.id]} min away
+                            </span>
+                          )}
                         </div>
                       </div>
 

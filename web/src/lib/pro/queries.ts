@@ -5,6 +5,7 @@ import type {
   CategoryOption,
   CustomerNotificationItem,
   JobEventItem,
+  JobLocationInfo,
   JobReviewItem,
   JobStatus,
   JobUrgency,
@@ -12,6 +13,7 @@ import type {
   OpportunityJobRow,
   ProfessionalAssignedJobRow,
   ProfessionalAvailability,
+  ProfessionalBaseLocation,
   ProfessionalOfferRow,
   ProfessionalProfileFullData,
   ProfessionalReviewRow,
@@ -42,6 +44,7 @@ export async function fetchProfessionalProfileData(
     contactRes,
     skillsRes,
     proAreasRes,
+    proLocRes,
     catsRes,
     areasRes,
   ] = await Promise.all([
@@ -71,11 +74,19 @@ export async function fetchProfessionalProfileData(
       .select("area_id")
       .eq("professional_id", professionalId),
     supabase
+      .from("professional_locations")
+      .select("lat, lng, base_area_id, travel_minutes")
+      .eq("profile_id", professionalId)
+      .maybeSingle(),
+    supabase
       .from("categories")
       .select("id, name, is_active")
       .eq("is_active", true)
       .order("name", { ascending: true }),
-    supabase.from("areas").select("id, name").order("name", { ascending: true }),
+    supabase
+      .from("areas")
+      .select("id, name, lat, lng")
+      .order("name", { ascending: true }),
   ]);
 
   const categories: CategoryOption[] = (catsRes.data ?? []).map((row) => ({
@@ -87,7 +98,19 @@ export async function fetchProfessionalProfileData(
   const areas: AreaOption[] = (areasRes.data ?? []).map((row) => ({
     id: Number(row.id),
     name: String(row.name),
+    lat: row.lat !== null && row.lat !== undefined ? Number(row.lat) : null,
+    lng: row.lng !== null && row.lng !== undefined ? Number(row.lng) : null,
   }));
+
+  const baseLocation: ProfessionalBaseLocation | null =
+    !proLocRes.error && proLocRes.data
+      ? {
+          lat: Number(proLocRes.data.lat),
+          lng: Number(proLocRes.data.lng),
+          base_area_id: Number(proLocRes.data.base_area_id),
+          travel_minutes: Number(proLocRes.data.travel_minutes ?? 30),
+        }
+      : null;
 
   const pp = proProfileRes.data;
   const rawAvail = String(pp?.availability ?? "available");
@@ -109,6 +132,7 @@ export async function fetchProfessionalProfileData(
     avg_rating_bayes: Number(pp?.avg_rating_bayes ?? 0),
     category_ids: (skillsRes.data ?? []).map((s) => Number(s.category_id)),
     area_ids: (proAreasRes.data ?? []).map((a) => Number(a.area_id)),
+    base_location: baseLocation,
   };
 
   return { profile, categories, areas };
@@ -154,7 +178,7 @@ export async function fetchProfessionalOpportunities(
     new Set(rawJobs.map((j) => String(j.customer_id)))
   );
 
-  const [countsRes, customerProfilesRes] = await Promise.all([
+  const [countsRes, customerProfilesRes, approxRes] = await Promise.all([
     supabase.rpc("job_offer_counts", { p_job_ids: jobIds }),
     customerIds.length > 0
       ? supabase
@@ -162,7 +186,27 @@ export async function fetchProfessionalOpportunities(
           .select("id, full_name")
           .in("id", customerIds)
       : Promise.resolve({ data: [] }),
+    supabase
+      .from("jobs")
+      .select("id, approx_lat, approx_lng")
+      .in("id", jobIds),
   ]);
+
+  const approxMap = new Map<string, { lat: number | null; lng: number | null }>();
+  if (!approxRes.error && Array.isArray(approxRes.data)) {
+    for (const row of approxRes.data) {
+      approxMap.set(String(row.id), {
+        lat:
+          row.approx_lat !== null && row.approx_lat !== undefined
+            ? Number(row.approx_lat)
+            : null,
+        lng:
+          row.approx_lng !== null && row.approx_lng !== undefined
+            ? Number(row.approx_lng)
+            : null,
+      });
+    }
+  }
 
   const categoryMap = new Map<number, string>();
   for (const c of catsRes.data ?? []) {
@@ -234,6 +278,8 @@ export async function fetchProfessionalOpportunities(
       description: String(job.description),
       category_id: Number(job.category_id),
       area_id: Number(job.area_id),
+      approx_lat: approxMap.get(id)?.lat ?? null,
+      approx_lng: approxMap.get(id)?.lng ?? null,
       budget_min:
         job.budget_min !== null && job.budget_min !== undefined
           ? Number(job.budget_min)
@@ -278,7 +324,7 @@ export async function fetchOpportunityDetail(
     return null;
   }
 
-  const [catRes, areaRes, customerProfileRes, myOfferRes, countsRes] =
+  const [catRes, areaRes, customerProfileRes, myOfferRes, countsRes, approxRes] =
     await Promise.all([
       supabase
         .from("categories")
@@ -304,6 +350,11 @@ export async function fetchOpportunityDetail(
         .eq("professional_id", professionalId)
         .maybeSingle(),
       supabase.rpc("job_offer_counts", { p_job_ids: [jobId] }),
+      supabase
+        .from("jobs")
+        .select("approx_lat, approx_lng")
+        .eq("id", jobId)
+        .maybeSingle(),
     ]);
 
   let activeCount = 0;
@@ -345,6 +396,18 @@ export async function fetchOpportunityDetail(
     description: String(rawJob.description),
     category_id: Number(rawJob.category_id),
     area_id: Number(rawJob.area_id),
+    approx_lat:
+      !approxRes.error &&
+      approxRes.data?.approx_lat !== null &&
+      approxRes.data?.approx_lat !== undefined
+        ? Number(approxRes.data.approx_lat)
+        : null,
+    approx_lng:
+      !approxRes.error &&
+      approxRes.data?.approx_lng !== null &&
+      approxRes.data?.approx_lng !== undefined
+        ? Number(approxRes.data.approx_lng)
+        : null,
     budget_min:
       rawJob.budget_min !== null && rawJob.budget_min !== undefined
         ? Number(rawJob.budget_min)
@@ -574,6 +637,8 @@ export async function fetchProfessionalJobDetail(
   customerPhone: string | null;
   events: JobEventItem[];
   review: JobReviewItem | null;
+  jobLocation: JobLocationInfo | null;
+  areas: AreaOption[];
 }> {
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
@@ -593,6 +658,8 @@ export async function fetchProfessionalJobDetail(
       customerPhone: null,
       events: [],
       review: null,
+      jobLocation: null,
+      areas: [],
     };
   }
 
@@ -606,6 +673,8 @@ export async function fetchProfessionalJobDetail(
     offerRes,
     eventsRes,
     reviewRes,
+    jobLocRes,
+    allAreasRes,
   ] = await Promise.all([
     supabase
       .from("categories")
@@ -646,6 +715,15 @@ export async function fetchProfessionalJobDetail(
       )
       .eq("job_id", jobId)
       .maybeSingle(),
+    supabase
+      .from("job_locations")
+      .select("lat, lng, address_note")
+      .eq("job_id", jobId)
+      .maybeSingle(),
+    supabase
+      .from("areas")
+      .select("id, name, lat, lng")
+      .order("name", { ascending: true }),
   ]);
 
   const customerName = customerProfileRes.data?.full_name
@@ -721,6 +799,24 @@ export async function fetchProfessionalJobDetail(
     has_review: review !== null,
   };
 
+  const jobLocation: JobLocationInfo | null =
+    !jobLocRes.error && jobLocRes.data
+      ? {
+          lat: Number(jobLocRes.data.lat),
+          lng: Number(jobLocRes.data.lng),
+          address_note: jobLocRes.data.address_note
+            ? String(jobLocRes.data.address_note)
+            : null,
+        }
+      : null;
+
+  const areas: AreaOption[] = (allAreasRes.data ?? []).map((row) => ({
+    id: Number(row.id),
+    name: String(row.name),
+    lat: row.lat !== null && row.lat !== undefined ? Number(row.lat) : null,
+    lng: row.lng !== null && row.lng !== undefined ? Number(row.lng) : null,
+  }));
+
   return {
     job,
     customerPhone: contactRes.data?.phone
@@ -728,6 +824,8 @@ export async function fetchProfessionalJobDetail(
       : null,
     events,
     review,
+    jobLocation,
+    areas,
   };
 }
 

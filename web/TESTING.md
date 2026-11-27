@@ -366,3 +366,25 @@ Verify the CTA appearance across professional lifecycle states:
 
 
 
+
+## 12. Map & Location Feature Verification Checklist
+
+- [ ] **Deferred map & tile requests**: Confirm in the browser Network tab that zero tile requests fire on `/dashboard/jobs/new`, `/dashboard/jobs/[id]`, `/dashboard/jobs/[id]/edit`, `/pro`, `/pro/opportunities`, `/pro/opportunities/[id]`, `/pro/jobs/[id]`, `/pro/profile`, and `/admin/analytics` until the user clicks **Pick on map**, **Show on map**, or the **Map** feed toggle.
+- [ ] **Attribution visible**: Confirm OpenStreetMap (or the configured tile provider) attribution remains visible on every rendered map and cannot be removed or hidden.
+- [ ] **Pin placement, dragging, clearing, and live preview chip**: Verify placing a pin by clicking the map, dragging the pin, and clicking **Clear pin** all work, and that the live `Area: X` chip updates immediately.
+- [ ] **Service area bounds check**: Verify selecting or placing a pin outside the current service area shows a clear refusal message and does not accept the out-of-bounds coordinates.
+- [ ] **Device geolocation (HTTPS mobile)**: Verify **Use my current location** does not prompt on page load, uses a 10-second timeout when clicked over HTTPS on a phone, and shows clear, friendly error messages when permission is denied, position is unavailable, or the request times out.
+- [ ] **Keyboard-only accessibility & dialog focus**:
+  - **Place pin at map centre** places or updates the pin using keyboard navigation only.
+  - Area search filters areas locally and flies the map to the chosen area centre.
+  - Screen-reader `aria-live` region announces area updates, focus stays managed, and pressing `Escape` closes the `<dialog>` cleanly.
+- [ ] **Post-job & draft edit snapping**: Creating a job with a pin snaps `area_id` on the server, returns the resolved area, writes rounded `approx_lat` / `approx_lng` on `jobs` and exact coordinates + `address_note` in `job_locations`; clearing the pin on a draft edit clears both exact and approximate location columns.
+- [ ] **Row Level Security (job location privacy)**:
+  - A customer can read their own `job_locations` row and `address_note`.
+  - A second professional with only a `Pending` offer sees only the approximate 1 km circle on `/pro/opportunities/[id]` and cannot query `job_locations`.
+  - After offer acceptance (`Assigned` or later), the assigned professional can view the exact pin, `address_note`, **Open in OpenStreetMap**, and **Open in Google Maps** links (`rel="noopener noreferrer"` in a new tab) on `/pro/jobs/[id]`.
+- [ ] **Professional base pin & covered areas**: On `/pro/profile`, moving the base pin or dragging the **travel-time slider** (5 to 90 minutes, step 5) previews reachable areas (showing the 12-area limit notice when truncated), and **Save** replaces `professional_areas` via `PUT /pro/location`. When unset, `/pro` displays `Set your base location` in the completeness hint.
+- [ ] **Opportunities feed map & travel hints**: Switching `/pro/opportunities` to **Map** renders markers at approximate coordinates only (capped at the current page, at most 50) with popups linking to details; list cards show `about N min from your base` when travel hints are available.
+- [ ] **Admin demand map**: On `/admin/analytics`, **Demand by area** map circles match the 30-day counts in the accessible table below it.
+- [ ] **Offline / blocked tiles fallback**: Blocking tile requests or testing offline shows a short message on the map while the area select dropdown and form submissions still work.
+- [ ] **Responsive viewports**: Verify map containers, controls (at least 44px touch targets), dialogs, and forms across `375px`, `768px`, and `1280px` widths.
