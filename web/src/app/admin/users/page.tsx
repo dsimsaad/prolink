@@ -1,29 +1,29 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Search, X } from "lucide-react";
+import { Search, Users, X } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
+import { fetchAdminUsers, setUserSuspendedRpc } from "@/lib/admin/queries";
+import { searchAdminUsers, suggestAdminUsers } from "@/lib/api/admin";
+import type { AdminUserRow, UserSuggestionDto } from "@/lib/admin/types";
+import { useAdminViewer } from "@/components/shell/shell-context";
+import { PageHeader } from "@/components/shell/page-header";
+import { Button } from "@/components/ui/button";
 import {
-  fetchAdminUsers,
-  setUserSuspendedRpc,
-} from "@/lib/admin/queries";
-import {
-  searchAdminUsers,
-  suggestAdminUsers,
-} from "@/lib/api/admin";
-import type {
-  AdminUserRow,
-  UserSuggestionDto,
-} from "@/lib/admin/types";
-import {
-  AdminDialog,
-  AdminPagination,
+  DataTable,
   useDebouncedValue,
-} from "@/components/admin/admin-dialog";
-import { useAdminViewer } from "@/components/admin/admin-shell";
+  type DataTableColumn,
+} from "@/components/ui/data-table";
+import { Dialog } from "@/components/ui/dialog";
+import { FormField, Input, Textarea } from "@/components/ui/form-controls";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import type { MenuItem } from "@/components/ui/popover";
+import { StatusChip } from "@/components/ui/status-chip";
+import { useToast } from "@/components/ui/toast";
 
 export default function AdminUsersPage() {
   const { adminId } = useAdminViewer();
+  const { toast } = useToast();
 
   const [query, setQuery] = useState("");
   const debouncedQuery = useDebouncedValue(query, 300);
@@ -35,7 +35,6 @@ export default function AdminUsersPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
 
   const [dialogTarget, setDialogTarget] = useState<{
     user: AdminUserRow;
@@ -131,6 +130,13 @@ export default function AdminUsersPage() {
     }
   }
 
+  function clearSearch() {
+    setQuery("");
+    setFilterIds(null);
+    setSuggestions([]);
+    setPage(1);
+  }
+
   async function handleConfirmSuspension() {
     if (!dialogTarget) return;
     const trimmedReason = reason.trim();
@@ -143,256 +149,245 @@ export default function AdminUsersPage() {
         supabase,
         dialogTarget.user.id,
         dialogTarget.suspend,
-        trimmedReason || (dialogTarget.suspend
-          ? "Account suspended by administrator."
-          : "Account unsuspended by administrator.")
+        trimmedReason ||
+          (dialogTarget.suspend
+            ? "Account suspended by administrator."
+            : "Account unsuspended by administrator.")
       );
-      setFeedback(
-        dialogTarget.suspend
-          ? `Suspended ${dialogTarget.user.full_name}.`
-          : `Unsuspended ${dialogTarget.user.full_name}.`
-      );
+      toast({
+        title: dialogTarget.suspend ? "User suspended" : "User unsuspended",
+        description: dialogTarget.user.full_name,
+        tone: "success",
+      });
       setDialogTarget(null);
       await loadUsers();
     } catch (err) {
       setDialogError(
-        err instanceof Error ? err.message : "Could not update user suspension state."
+        err instanceof Error
+          ? err.message
+          : "Could not update user suspension state."
       );
     } finally {
       setSubmitting(false);
     }
   }
 
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#0C2A1B]">
-          User Directory & Access Control
-        </h1>
-        <p className="mt-1 text-sm text-[#34453B]">
-          Search users via Trie prefix autocomplete and InvertedIndex full-text search, or manage account suspensions.
-        </p>
-      </div>
-
-      <form
-        onSubmit={handleFullSearchSubmit}
-        className="relative max-w-xl"
-        role="search"
-        aria-label="Search users"
-      >
-        <label htmlFor="admin-user-search" className="sr-only">
-          Search users by name
-        </label>
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6A7B70]"
-              aria-hidden="true"
-            />
-            <input
-              id="admin-user-search"
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search users by name (e.g. Demo, Ahmed, Fatima)..."
-              className="w-full rounded-lg border border-[#DCE8E0] bg-white py-2 pl-9 pr-8 text-xs text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none"
-            />
-            {query && (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => {
-                  setQuery("");
-                  setFilterIds(null);
-                  setSuggestions([]);
-                  setPage(1);
-                }}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6A7B70] hover:text-[#0C2A1B]"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
+  const columns: DataTableColumn<AdminUserRow>[] = [
+    {
+      key: "name",
+      header: "Name",
+      render: (user) => (
+        <div className="min-w-0">
+          <div className="font-medium text-[var(--text)]">{user.full_name}</div>
+          <div className="text-xs text-[var(--text-muted)]">
+            {user.email ?? "Email unavailable"}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "role",
+      header: "Role",
+      render: (user) => <StatusChip status={user.role} />,
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (user) =>
+        user.is_suspended ? (
+          <div className="space-y-0.5">
+            <StatusChip status="suspended" />
+            {user.suspended_reason && (
+              <p className="max-w-xs text-xs text-[var(--danger)]">
+                {user.suspended_reason}
+              </p>
             )}
           </div>
-          <button
-            type="submit"
-            className="rounded-lg bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white hover:bg-[#0B5430]"
-          >
-            Search
-          </button>
-        </div>
+        ) : (
+          <StatusChip status="active" />
+        ),
+    },
+    {
+      key: "joined",
+      header: "Joined",
+      render: (user) => (
+        <span className="whitespace-nowrap text-xs tabular-nums text-[var(--text-muted)]">
+          {new Date(user.created_at).toLocaleDateString()}
+        </span>
+      ),
+    },
+  ];
 
-        {suggestions.length > 0 && (
-          <div
-            role="listbox"
-            aria-label="User prefix suggestions"
-            className="mt-1.5 flex flex-wrap items-center gap-1.5 rounded-lg border border-[#DCE8E0] bg-white p-2 text-xs shadow-sm"
+  function rowActions(user: AdminUserRow): MenuItem[] {
+    const isSelfOrAdmin = user.id === adminId || user.role === "admin";
+    if (isSelfOrAdmin) return [];
+    return [
+      user.is_suspended
+        ? {
+            key: "unsuspend",
+            label: "Unsuspend user",
+            onClick: () => {
+              setDialogTarget({ user, suspend: false });
+              setReason("");
+              setDialogError(null);
+            },
+          }
+        : {
+            key: "suspend",
+            label: "Suspend user",
+            tone: "destructive",
+            onClick: () => {
+              setDialogTarget({ user, suspend: true });
+              setReason("");
+              setDialogError(null);
+            },
+          },
+    ];
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Users"
+        description="Search user accounts and manage account suspensions."
+      />
+
+      <DataTable
+        dense
+        columns={columns}
+        rows={rows}
+        getRowKey={(u) => u.id}
+        loading={loading}
+        error={error}
+        onRetry={() => void loadUsers()}
+        rowActions={rowActions}
+        hasActiveFilters={Boolean(filterIds !== null || query.trim())}
+        onClearFilters={clearSearch}
+        emptyState={{
+          icon: <Users className="h-6 w-6" />,
+          title: "No users found",
+          description: "Registered users will appear in this directory.",
+        }}
+        toolbar={
+          <form
+            onSubmit={handleFullSearchSubmit}
+            className="space-y-2.5"
+            role="search"
+            aria-label="Search users"
           >
-            <span className="text-[11px] font-semibold text-[#6A7B70]">
-              Suggestions:
-            </span>
-            {suggestions.map((sug) => (
-              <button
-                key={sug.id}
-                type="button"
-                onClick={() => {
-                  setQuery(sug.displayName);
-                  setFilterIds([sug.id]);
-                  setSuggestions([]);
-                  setPage(1);
-                }}
-                className="rounded-md border border-[#CDE9D6] bg-[#E6F4EA] px-2 py-0.5 text-[11px] font-semibold text-[#0F6B3E] hover:bg-[#d5ecdc]"
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-[220px] flex-1 max-w-md">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+                  aria-hidden="true"
+                />
+                <label htmlFor="admin-user-search" className="sr-only">
+                  Search users by name
+                </label>
+                <Input
+                  id="admin-user-search"
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search users by name"
+                  className="pl-9 pr-8"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={clearSearch}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text)]"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              <Button type="submit" variant="secondary" size="sm">
+                Search
+              </Button>
+            </div>
+
+            {suggestions.length > 0 && (
+              <div
+                role="listbox"
+                aria-label="User prefix suggestions"
+                className="flex flex-wrap items-center gap-1.5 text-xs"
               >
-                {sug.displayName}
-              </button>
-            ))}
-          </div>
-        )}
-      </form>
-
-      {feedback && (
-        <div
-          role="status"
-          className="rounded-xl border border-[#CDE9D6] bg-[#E6F4EA] px-4 py-3 text-xs font-semibold text-[#0C2A1B]"
-        >
-          {feedback}
-        </div>
-      )}
-
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs font-medium text-red-800"
-        >
-          {error}
-        </div>
-      )}
-
-      <div className="overflow-hidden rounded-xl border border-[#DCE8E0] bg-white shadow-2xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#DCE8E0] bg-[#F4FAF6] text-[11px] font-bold uppercase text-[#34453B]">
-              <tr>
-                <th className="px-4 py-3">Full Name</th>
-                <th className="px-4 py-3">Role</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Joined Date</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#DCE8E0]">
-              {loading ? (
-                <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-[#6A7B70]">
-                    Loading users...
-                  </td>
-                </tr>
-              ) : rows.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-[#6A7B70]">
-                    No users matched your criteria.
-                  </td>
-                </tr>
-              ) : (
-                rows.map((user) => {
-                  const isSelfOrAdmin = user.id === adminId || user.role === "admin";
-                  return (
-                    <tr key={user.id} className="hover:bg-[#F8FBF9]">
-                      <td className="px-4 py-3 font-semibold text-[#0C2A1B]">
-                        <div>{user.full_name}</div>
-                        <div className="text-[10px] font-normal text-[#6A7B70]">
-                          {user.email ?? "Email unavailable"}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                            user.role === "admin"
-                              ? "bg-[#E6F4EA] text-[#0F6B3E]"
-                              : "bg-gray-100 text-[#34453B]"
-                          }`}
-                        >
-                          {user.role}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        {user.is_suspended ? (
-                          <div>
-                            <span className="inline-block rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-bold text-red-800">
-                              Suspended
-                            </span>
-                            {user.suspended_reason && (
-                              <p className="mt-1 max-w-xs text-[11px] text-red-700">
-                                {user.suspended_reason}
-                              </p>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="inline-block rounded-full bg-[#E6F4EA] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6B3E]">
-                            Active
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-[#34453B]">
-                        {new Date(user.created_at).toLocaleDateString()}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        {user.is_suspended ? (
-                          <button
-                            type="button"
-                            disabled={isSelfOrAdmin}
-                            onClick={() => {
-                              setDialogTarget({ user, suspend: false });
-                              setReason("");
-                              setDialogError(null);
-                            }}
-                            className="rounded-lg border border-[#0F6B3E] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F6B3E] hover:bg-[#E6F4EA] disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            Unsuspend
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={isSelfOrAdmin}
-                            title={
-                              isSelfOrAdmin
-                                ? "Administrators cannot suspend themselves or other admins"
-                                : "Suspend user account"
-                            }
-                            onClick={() => {
-                              setDialogTarget({ user, suspend: true });
-                              setReason("");
-                              setDialogError(null);
-                            }}
-                            className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-800 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            Suspend
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
+                <span className="text-[var(--text-muted)]">Suggestions:</span>
+                {suggestions.map((sug) => (
+                  <button
+                    key={sug.id}
+                    type="button"
+                    onClick={() => {
+                      setQuery(sug.displayName);
+                      setFilterIds([sug.id]);
+                      setSuggestions([]);
+                      setPage(1);
+                    }}
+                    className="rounded-full border border-[var(--border)] bg-[var(--primary-soft)] px-3 py-1 font-medium text-[var(--primary)] hover:bg-[var(--surface-muted)]"
+                  >
+                    {sug.displayName}
+                  </button>
+                ))}
+              </div>
+            )}
+          </form>
+        }
+        renderMobileCard={(user) => {
+          const isSelfOrAdmin = user.id === adminId || user.role === "admin";
+          return (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-[var(--text)]">
+                  {user.full_name}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <StatusChip status={user.role} />
+                  <StatusChip
+                    status={user.is_suspended ? "suspended" : "active"}
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-[var(--text-muted)]">
+                {user.email ?? "Email unavailable"} · Joined{" "}
+                {new Date(user.created_at).toLocaleDateString()}
+              </p>
+              {!isSelfOrAdmin && (
+                <div>
+                  <Button
+                    variant={user.is_suspended ? "secondary" : "destructive"}
+                    size="sm"
+                    onClick={() => {
+                      setDialogTarget({ user, suspend: !user.is_suspended });
+                      setReason("");
+                      setDialogError(null);
+                    }}
+                  >
+                    {user.is_suspended ? "Unsuspend" : "Suspend"}
+                  </Button>
+                </div>
               )}
-            </tbody>
-          </table>
-        </div>
+            </div>
+          );
+        }}
+        pagination={{
+          page,
+          pageSize: 20,
+          totalCount,
+          onPageChange: setPage,
+          itemLabel: "users",
+        }}
+      />
 
-        <AdminPagination
-          page={page}
-          pageSize={20}
-          totalCount={totalCount}
-          onPageChange={setPage}
-        />
-      </div>
-
-      <AdminDialog
+      <Dialog
         open={Boolean(dialogTarget)}
         title={
           dialogTarget
             ? `${dialogTarget.suspend ? "Suspend" : "Unsuspend"} ${
                 dialogTarget.user.full_name
               }`
-            : "Account Suspension"
+            : "Account suspension"
         }
         description={
           dialogTarget?.suspend
@@ -400,62 +395,46 @@ export default function AdminUsersPage() {
             : "Restore this user's normal access to the platform."
         }
         onClose={() => setDialogTarget(null)}
-      >
-        <div className="space-y-4">
-          <div>
-            <label
-              htmlFor="suspension-reason-input"
-              className="block text-xs font-bold text-[#0C2A1B]"
-            >
-              Reason
-            </label>
-            <textarea
-              id="suspension-reason-input"
-              rows={3}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder={
-                dialogTarget?.suspend
-                  ? "Add a suspension note..."
-                  : "Add a note for unsuspending..."
-              }
-              className="mt-1.5 w-full rounded-lg border border-[#DCE8E0] px-3 py-2 text-xs text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none"
-            />
-          </div>
-
-          {dialogError && (
-            <p role="alert" className="text-xs font-semibold text-red-700">
-              {dialogError}
-            </p>
-          )}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setDialogTarget(null)}
-              className="rounded-lg border border-[#DCE8E0] bg-white px-4 py-2 text-xs font-semibold text-[#34453B] hover:bg-[#F4FAF6]"
-            >
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDialogTarget(null)}>
               Cancel
-            </button>
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={handleConfirmSuspension}
-              className={`rounded-lg px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 ${
-                dialogTarget?.suspend
-                  ? "bg-red-700 hover:bg-red-800"
-                  : "bg-[#0F6B3E] !text-white text-white hover:bg-[#0B5430]"
-              }`}
+            </Button>
+            <Button
+              variant={dialogTarget?.suspend ? "destructive" : "primary"}
+              loading={submitting}
+              onClick={() => void handleConfirmSuspension()}
             >
               {submitting
                 ? "Saving..."
                 : dialogTarget?.suspend
-                ? "Confirm Suspend"
-                : "Confirm Unsuspend"}
-            </button>
-          </div>
+                  ? "Confirm suspend"
+                  : "Confirm unsuspend"}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <FormField label="Reason">
+            {({ id, describedBy }) => (
+              <Textarea
+                id={id}
+                aria-describedby={describedBy}
+                rows={3}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder={
+                  dialogTarget?.suspend
+                    ? "Add a suspension note"
+                    : "Add a note for unsuspending"
+                }
+              />
+            )}
+          </FormField>
+
+          {dialogError && <InlineAlert tone="danger">{dialogError}</InlineAlert>}
         </div>
-      </AdminDialog>
+      </Dialog>
     </div>
   );
 }

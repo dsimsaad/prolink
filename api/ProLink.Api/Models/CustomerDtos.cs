@@ -9,7 +9,9 @@ public sealed record CreateJobRequest(
     decimal? BudgetMax,
     string? Urgency,
     bool Publish,
-    JobLocationInput? Location = null);
+    JobLocationInput? Location = null,
+    Guid? TargetProfessionalId = null,
+    DateOnly? PreferredDate = null);
 
 public sealed record UpdateDraftJobRequest(
     string? Title,
@@ -47,7 +49,9 @@ public sealed record CustomerJobRecord(
     DateTimeOffset? WorkStartedAt = null,
     DateTimeOffset? ProfessionalMarkedDoneAt = null,
     decimal? ApproxLat = null,
-    decimal? ApproxLng = null);
+    decimal? ApproxLng = null,
+    Guid? TargetProfessionalId = null,
+    DateOnly? PreferredDate = null);
 
 public sealed record JobOfferRecord(
     Guid Id,

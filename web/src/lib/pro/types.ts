@@ -44,6 +44,9 @@ export interface OpportunityJobRow {
   budget_max: number | null;
   urgency: JobUrgency;
   status: JobStatus;
+  target_professional_id?: string | null;
+  preferred_date?: string | null;
+  is_direct_request?: boolean;
   expires_at: string | null;
   created_at: string;
   updated_at: string;
@@ -134,6 +137,7 @@ export interface ProfessionalProfileFullData {
   profile_id: string;
   full_name: string;
   email: string;
+  avatar_url?: string | null;
   phone: string;
   bio: string;
   years_experience: number;
@@ -145,5 +149,6 @@ export interface ProfessionalProfileFullData {
   avg_rating_bayes: number;
   category_ids: number[];
   area_ids: number[];
+  default_area_id?: number | null;
   base_location?: ProfessionalBaseLocation | null;
 }

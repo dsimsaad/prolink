@@ -12,7 +12,13 @@ from pydantic import BaseModel
 
 from app.classifier import JobClassifier
 from app.db import load_environment
-from app.schemas import ClassifyRequest, ClassifyResponse
+from app.ranking.professional_search import rank_professionals
+from app.schemas import (
+    ClassifyRequest,
+    ClassifyResponse,
+    ProfessionalSearchRequest,
+    ProfessionalSearchResponse,
+)
 
 
 @asynccontextmanager
@@ -71,6 +77,16 @@ def classify_job(job: ClassifyRequest, request: Request) -> ClassifyResponse:
     """Suggest a job category, abstaining when the confidence is below 0.35."""
     classifier: JobClassifier = request.app.state.classifier
     return classifier.classify(job.title, job.description)
+
+
+@app.post("/search-professionals", response_model=ProfessionalSearchResponse)
+def search_professionals(
+    payload: ProfessionalSearchRequest,
+    request: Request,
+) -> ProfessionalSearchResponse:
+    """Rank professionals using TF-IDF similarity, domain synonyms, and job intent."""
+    classifier: JobClassifier | None = getattr(request.app.state, "classifier", None)
+    return rank_professionals(payload.query, payload.candidates, classifier)
 
 
 @app.post("/match")

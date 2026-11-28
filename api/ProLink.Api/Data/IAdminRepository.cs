@@ -44,6 +44,8 @@ public interface IAdminRepository
         bool publish,
         DateTimeOffset? expiresAt,
         JobLocationWrite? location = null,
+        Guid? targetProfessionalId = null,
+        DateOnly? preferredDate = null,
         CancellationToken ct = default);
 
     Task<CustomerJobRecord> UpdateDraftJobAsync(
@@ -211,5 +213,16 @@ public interface IAdminRepository
 
     Task<IReadOnlyList<OfferBaseAreaRecord>> GetJobOfferBaseAreasAsync(
         Guid jobId,
+        CancellationToken ct = default);
+
+    Task<bool> IsApprovedProfessionalAsync(
+        Guid professionalId,
+        CancellationToken ct = default);
+
+    Task InsertDirectJobRequestNotificationAsync(
+        Guid jobId,
+        string jobTitle,
+        string urgency,
+        Guid targetProfessionalId,
         CancellationToken ct = default);
 }

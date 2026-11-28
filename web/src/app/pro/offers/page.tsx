@@ -4,6 +4,7 @@ import { createClient } from "@/utils/supabase/server";
 import { fetchProfessionalOffers } from "@/lib/pro/queries";
 import type { OfferStatus } from "@/lib/pro/types";
 import { OffersClient } from "@/components/pro/offers-client";
+import { PageHeader } from "@/components/shell/page-header";
 
 export default async function ProfessionalOffersPage({
   searchParams,
@@ -35,18 +36,11 @@ export default async function ProfessionalOffersPage({
         : "pending";
 
   return (
-    <div className="space-y-5">
-      <div>
-        <span className="text-[11px] font-bold uppercase tracking-wider text-[#0F6B3E]">
-          My Offers
-        </span>
-        <h1 className="mt-1 text-xl font-extrabold tracking-tight text-[#0C2A1B] sm:text-2xl">
-          Track your submitted quotes
-        </h1>
-        <p className="mt-1 text-xs text-[#6A7B70]">
-          Edit or withdraw pending offers before a customer makes a decision.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="My offers"
+        description="Edit or withdraw pending offers before a customer makes a decision."
+      />
 
       <OffersClient initialOffers={offers} initialTab={validTab} />
     </div>

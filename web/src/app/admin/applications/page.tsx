@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { CheckSquare } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import {
   fetchAdminApplications,
@@ -10,23 +11,32 @@ import type {
   AdminApplicationRow,
   ApplicationStatus,
 } from "@/lib/admin/types";
-import { AdminDialog, AdminPagination } from "@/components/admin/admin-dialog";
+import { PageHeader } from "@/components/shell/page-header";
+import { Button } from "@/components/ui/button";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { Dialog } from "@/components/ui/dialog";
+import { FormField, Textarea } from "@/components/ui/form-controls";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import type { MenuItem } from "@/components/ui/popover";
+import { StatusChip } from "@/components/ui/status-chip";
+import { Tabs } from "@/components/ui/tabs";
+import { useToast } from "@/components/ui/toast";
 
-const STATUS_TABS: { value: ApplicationStatus; label: string }[] = [
-  { value: "pending", label: "Pending" },
-  { value: "approved", label: "Approved" },
-  { value: "rejected", label: "Rejected" },
-  { value: "suspended", label: "Suspended" },
+const STATUS_TABS: { key: ApplicationStatus; label: string }[] = [
+  { key: "pending", label: "Pending" },
+  { key: "approved", label: "Approved" },
+  { key: "rejected", label: "Rejected" },
+  { key: "suspended", label: "Suspended" },
 ];
 
 export default function AdminApplicationsPage() {
+  const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<ApplicationStatus>("pending");
   const [rows, setRows] = useState<AdminApplicationRow[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
 
   const [dialogTarget, setDialogTarget] = useState<{
     applicant: AdminApplicationRow;
@@ -46,7 +56,9 @@ export default function AdminApplicationsPage() {
       setTotalCount(result.totalCount);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Failed to load professional applications."
+        err instanceof Error
+          ? err.message
+          : "Failed to load professional applications."
       );
     } finally {
       setLoading(false);
@@ -81,220 +93,222 @@ export default function AdminApplicationsPage() {
         supabase,
         dialogTarget.applicant.profile_id,
         dialogTarget.decision,
-        trimmed || `${dialogTarget.decision === "approved" ? "Approved" : dialogTarget.decision === "rejected" ? "Rejected" : "Suspended"} by administrator.`
+        trimmed ||
+          `${
+            dialogTarget.decision === "approved"
+              ? "Approved"
+              : dialogTarget.decision === "rejected"
+                ? "Rejected"
+                : "Suspended"
+          } by administrator.`
       );
-      setFeedback(
-        `Updated ${dialogTarget.applicant.full_name} to "${dialogTarget.decision}".`
-      );
+      toast({
+        title: `Application ${dialogTarget.decision}`,
+        description: `${dialogTarget.applicant.full_name} updated to ${dialogTarget.decision}.`,
+        tone: "success",
+      });
       setDialogTarget(null);
       await loadApplications();
     } catch (err) {
       setDialogError(
-        err instanceof Error ? err.message : "Failed to submit application review."
+        err instanceof Error
+          ? err.message
+          : "Failed to submit application review."
       );
     } finally {
       setSubmitting(false);
     }
   }
 
+  const columns: DataTableColumn<AdminApplicationRow>[] = [
+    {
+      key: "applicant",
+      header: "Applicant",
+      render: (row) => (
+        <div className="min-w-0 max-w-sm space-y-1">
+          <div className="font-medium text-[var(--text)]">{row.full_name}</div>
+          <p className="text-xs text-[var(--text-muted)]">
+            Phone: {row.phone || "Not provided"}
+            {row.cnic ? ` · CNIC: ${row.cnic}` : ""}
+          </p>
+          {row.bio && (
+            <p className="line-clamp-2 text-xs text-[var(--text-muted)]">
+              {row.bio}
+            </p>
+          )}
+          {row.review_note && (
+            <p className="text-xs text-[var(--text)]">
+              Note: {row.review_note}
+            </p>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: "trades",
+      header: "Trades and areas",
+      render: (row) => (
+        <div className="max-w-xs space-y-1 text-xs">
+          <p className="text-[var(--text)]">
+            {row.trades.length > 0 ? row.trades.join(", ") : "None listed"}
+          </p>
+          <p className="text-[var(--text-muted)]">
+            {row.areas.length > 0 ? row.areas.join(", ") : "No areas"}
+          </p>
+          {row.skills && row.skills.length > 0 && (
+            <p className="text-[var(--text-muted)]">
+              Skills: {row.skills.join(", ")}
+            </p>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: "experience",
+      header: "Experience",
+      align: "right",
+      render: (row) => (
+        <span className="whitespace-nowrap tabular-nums text-[var(--text)]">
+          {row.years_experience ?? 0} yrs
+        </span>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (row) => <StatusChip status={row.status} />,
+    },
+    {
+      key: "applied",
+      header: "Applied",
+      render: (row) => (
+        <span className="whitespace-nowrap text-xs tabular-nums text-[var(--text-muted)]">
+          {new Date(row.applied_at).toLocaleDateString()}
+        </span>
+      ),
+    },
+  ];
+
+  function rowActions(row: AdminApplicationRow): MenuItem[] {
+    const items: MenuItem[] = [];
+    if (row.status !== "approved") {
+      items.push({
+        key: "approve",
+        label: "Approve",
+        onClick: () => openReviewModal(row, "approved"),
+      });
+    }
+    if (row.status !== "rejected") {
+      items.push({
+        key: "reject",
+        label: "Reject",
+        onClick: () => openReviewModal(row, "rejected"),
+      });
+    }
+    if (row.status !== "suspended") {
+      items.push({
+        key: "suspend",
+        label: "Suspend",
+        tone: "destructive",
+        dividerBefore: items.length > 0,
+        onClick: () => openReviewModal(row, "suspended"),
+      });
+    }
+    return items;
+  }
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#0C2A1B]">
-          Professional Applications
-        </h1>
-        <p className="mt-1 text-sm text-[#34453B]">
-          Review applicant credentials, trade skills, and coverage areas before granting marketplace access.
-        </p>
-      </div>
+      <PageHeader
+        title="Applications"
+        description="Review professional applicant credentials, trade skills, and coverage areas."
+      />
 
-      <div
-        role="tablist"
-        aria-label="Filter applications by status"
-        className="flex flex-wrap gap-2 border-b border-[#DCE8E0] pb-3"
-      >
-        {STATUS_TABS.map((tab) => {
-          const isSelected = activeTab === tab.value;
-          return (
-            <button
-              key={tab.value}
-              type="button"
-              role="tab"
-              aria-selected={isSelected}
-              onClick={() => {
-                setActiveTab(tab.value);
-                setPage(1);
-                setFeedback(null);
-              }}
-              className={`rounded-lg px-4 py-2 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F6B3E] ${
-                isSelected
-                  ? "bg-[#0F6B3E] !text-white text-white"
-                  : "border border-[#DCE8E0] bg-white text-[#34453B] hover:bg-[#F4FAF6]"
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+      <Tabs
+        items={STATUS_TABS}
+        value={activeTab}
+        ariaLabel="Filter applications by status"
+        onChange={(next) => {
+          setActiveTab(next);
+          setPage(1);
+        }}
+      />
 
-      {feedback && (
-        <div
-          role="status"
-          className="rounded-xl border border-[#CDE9D6] bg-[#E6F4EA] px-4 py-3 text-xs font-semibold text-[#0C2A1B]"
-        >
-          {feedback}
-        </div>
-      )}
-
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs font-medium text-red-800"
-        >
-          {error}
-        </div>
-      )}
-
-      <div className="overflow-hidden rounded-xl border border-[#DCE8E0] bg-white shadow-2xs">
-        {loading ? (
-          <div className="p-8 text-center text-xs text-[#6A7B70]">
-            Loading {activeTab} applications...
-          </div>
-        ) : rows.length === 0 ? (
-          <div className="p-10 text-center text-xs text-[#6A7B70]">
-            No {activeTab} applications found.
-          </div>
-        ) : (
-          <div className="divide-y divide-[#DCE8E0]">
-            {rows.map((row) => (
-              <article
-                key={row.profile_id}
-                className="flex flex-col justify-between gap-4 p-5 lg:flex-row lg:items-start"
-              >
-                <div className="space-y-2 max-w-3xl">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <h2 className="text-sm font-bold text-[#0C2A1B]">{row.full_name}</h2>
-                    <span className="rounded-full border border-[#DCE8E0] bg-[#F4FAF6] px-2.5 py-0.5 text-[11px] font-semibold text-[#34453B]">
-                      {row.years_experience ?? 0} yrs experience
-                    </span>
-                    <span className="text-xs text-[#6A7B70]">
-                      Phone: <strong>{row.phone || "Not provided"}</strong>
-                    </span>
-                    {row.cnic && (
-                      <span className="text-xs text-[#6A7B70]">
-                        CNIC: <strong>{row.cnic}</strong>
-                      </span>
-                    )}
-                    <span className="text-xs text-[#6A7B70]">
-                      Applied: {new Date(row.applied_at).toLocaleDateString()}
-                    </span>
-                  </div>
-
-                  {(row.father_name || row.residential_address || row.notification_preference) && (
-                    <div className="flex flex-wrap gap-4 text-xs text-[#6A7B70]">
-                      {row.father_name && (
-                        <span>
-                          Father&apos;s Name: <strong className="text-[#34453B]">{row.father_name}</strong>
-                        </span>
-                      )}
-                      {row.residential_address && (
-                        <span>
-                          Address: <strong className="text-[#34453B]">{row.residential_address}</strong>
-                        </span>
-                      )}
-                      {row.notification_preference && (
-                        <span>
-                          Notifications:{" "}
-                          <strong className="text-[#34453B]">
-                            {row.notification_preference === "all_jobs"
-                              ? "All Available Jobs"
-                              : "Matching Jobs Only"}
-                          </strong>
-                        </span>
-                      )}
-                    </div>
-                  )}
-
-                  <p className="text-xs leading-relaxed text-[#34453B]">
-                    {row.bio || "No biography submitted."}
-                  </p>
-
-                  <div className="flex flex-wrap gap-4 pt-1 text-xs">
-                    <div>
-                      <span className="font-semibold text-[#0C2A1B]">Trades: </span>
-                      {row.trades.length > 0 ? (
-                        <span className="text-[#34453B]">{row.trades.join(", ")}</span>
-                      ) : (
-                        <span className="text-[#6A7B70]">None listed</span>
-                      )}
-                    </div>
-                    {row.skills && row.skills.length > 0 && (
-                      <div>
-                        <span className="font-semibold text-[#0C2A1B]">Skills: </span>
-                        <span className="text-[#34453B]">{row.skills.join(", ")}</span>
-                      </div>
-                    )}
-                    <div>
-                      <span className="font-semibold text-[#0C2A1B]">Areas: </span>
-                      {row.areas.length > 0 ? (
-                        <span className="text-[#34453B]">{row.areas.join(", ")}</span>
-                      ) : (
-                        <span className="text-[#6A7B70]">None listed</span>
-                      )}
-                    </div>
-                  </div>
-
-                  {row.review_note && (
-                    <div className="rounded-lg border border-[#DCE8E0] bg-[#F8FBF9] px-3 py-2 text-xs text-[#34453B]">
-                      <strong>Review note:</strong> {row.review_note}
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  {row.status !== "approved" && (
-                    <button
-                      type="button"
-                      onClick={() => openReviewModal(row, "approved")}
-                      className="rounded-lg bg-[#0F6B3E] px-3.5 py-2 text-xs font-semibold !text-white text-white transition hover:bg-[#0B5430] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F6B3E]"
-                    >
-                      Approve
-                    </button>
-                  )}
-                  {row.status !== "rejected" && (
-                    <button
-                      type="button"
-                      onClick={() => openReviewModal(row, "rejected")}
-                      className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900 transition hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"
-                    >
-                      Reject
-                    </button>
-                  )}
-                  {row.status !== "suspended" && (
-                    <button
-                      type="button"
-                      onClick={() => openReviewModal(row, "suspended")}
-                      className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-800 transition hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
-                    >
-                      Suspend
-                    </button>
-                  )}
-                </div>
-              </article>
-            ))}
+      <DataTable
+        dense
+        columns={columns}
+        rows={rows}
+        getRowKey={(row) => row.profile_id}
+        loading={loading}
+        error={error}
+        onRetry={() => void loadApplications()}
+        rowActions={rowActions}
+        emptyState={{
+          icon: <CheckSquare className="h-6 w-6" />,
+          title: `No ${activeTab} applications`,
+          description: "Applications matching this status will appear here.",
+        }}
+        renderMobileCard={(row) => (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-[var(--text)]">
+                {row.full_name}
+              </span>
+              <StatusChip status={row.status} />
+            </div>
+            <p className="text-xs text-[var(--text-muted)]">
+              {row.years_experience ?? 0} yrs · {row.phone || "No phone"} ·{" "}
+              {new Date(row.applied_at).toLocaleDateString()}
+            </p>
+            <p className="text-xs text-[var(--text)]">
+              Trades: {row.trades.join(", ") || "None"}
+            </p>
+            <p className="text-xs text-[var(--text-muted)]">
+              Areas: {row.areas.join(", ") || "None"}
+            </p>
+            {row.bio && (
+              <p className="text-xs text-[var(--text-muted)]">{row.bio}</p>
+            )}
+            <div className="flex flex-wrap gap-2 pt-1">
+              {row.status !== "approved" && (
+                <Button
+                  size="sm"
+                  onClick={() => openReviewModal(row, "approved")}
+                >
+                  Approve
+                </Button>
+              )}
+              {row.status !== "rejected" && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => openReviewModal(row, "rejected")}
+                >
+                  Reject
+                </Button>
+              )}
+              {row.status !== "suspended" && (
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => openReviewModal(row, "suspended")}
+                >
+                  Suspend
+                </Button>
+              )}
+            </div>
           </div>
         )}
+        pagination={{
+          page,
+          pageSize: 20,
+          totalCount,
+          onPageChange: setPage,
+          itemLabel: "applications",
+        }}
+      />
 
-        <AdminPagination
-          page={page}
-          pageSize={20}
-          totalCount={totalCount}
-          onPageChange={setPage}
-        />
-      </div>
-
-      <AdminDialog
+      <Dialog
         open={Boolean(dialogTarget)}
         title={
           dialogTarget
@@ -302,10 +316,10 @@ export default function AdminApplicationsPage() {
                 dialogTarget.decision === "approved"
                   ? "Approve"
                   : dialogTarget.decision === "rejected"
-                  ? "Reject"
-                  : "Suspend"
+                    ? "Reject"
+                    : "Suspend"
               } ${dialogTarget.applicant.full_name}`
-            : "Review Application"
+            : "Review application"
         }
         description={
           dialogTarget?.decision === "approved"
@@ -313,54 +327,46 @@ export default function AdminApplicationsPage() {
             : "Confirm this decision. You may add a note for the applicant."
         }
         onClose={() => setDialogTarget(null)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDialogTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant={
+                dialogTarget?.decision === "suspended"
+                  ? "destructive"
+                  : "primary"
+              }
+              loading={submitting}
+              onClick={() => void submitDecision()}
+            >
+              {submitting ? "Saving..." : "Confirm decision"}
+            </Button>
+          </>
+        }
       >
         <div className="space-y-4">
-          <div>
-            <label
-              htmlFor="application-review-note"
-              className="block text-xs font-bold text-[#0C2A1B]"
-            >
-              Review Note
-            </label>
-            <textarea
-              id="application-review-note"
-              rows={3}
-              value={reviewNote}
-              onChange={(e) => setReviewNote(e.target.value)}
-              placeholder={
-                dialogTarget?.decision === "approved"
-                  ? "Add a verification note..."
-                  : "Add a note for the applicant..."
-              }
-              className="mt-1.5 w-full rounded-lg border border-[#DCE8E0] px-3 py-2 text-xs text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none"
-            />
-          </div>
+          <FormField label="Review note">
+            {({ id, describedBy }) => (
+              <Textarea
+                id={id}
+                aria-describedby={describedBy}
+                rows={3}
+                value={reviewNote}
+                onChange={(e) => setReviewNote(e.target.value)}
+                placeholder={
+                  dialogTarget?.decision === "approved"
+                    ? "Add a review note"
+                    : "Add a note for the applicant"
+                }
+              />
+            )}
+          </FormField>
 
-          {dialogError && (
-            <p role="alert" className="text-xs font-semibold text-red-700">
-              {dialogError}
-            </p>
-          )}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setDialogTarget(null)}
-              className="rounded-lg border border-[#DCE8E0] bg-white px-4 py-2 text-xs font-semibold text-[#34453B] hover:bg-[#F4FAF6]"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={submitDecision}
-              className="rounded-lg bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white hover:bg-[#0B5430] disabled:opacity-50"
-            >
-              {submitting ? "Saving..." : "Confirm Decision"}
-            </button>
-          </div>
+          {dialogError && <InlineAlert tone="danger">{dialogError}</InlineAlert>}
         </div>
-      </AdminDialog>
+      </Dialog>
     </div>
   );
 }

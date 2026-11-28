@@ -48,6 +48,9 @@ export interface CustomerJobRow {
   urgency: JobUrgency;
   status: JobStatus;
   assigned_professional_id: string | null;
+  target_professional_id?: string | null;
+  target_professional_name?: string | null;
+  preferred_date?: string | null;
   expires_at: string | null;
   work_started_at: string | null;
   professional_marked_done_at: string | null;
@@ -114,5 +117,63 @@ export interface CustomerNotificationItem {
   type: string;
   payload: Record<string, unknown>;
   read_at: string | null;
+  created_at: string;
+}
+
+export type ProfessionalSortBy =
+  | "popular"
+  | "rating"
+  | "experience"
+  | "reviews";
+
+export interface MarketplaceProfessional {
+  profile_id: string;
+  full_name: string;
+  avatar_url?: string | null;
+  bio: string | null;
+  years_experience: number;
+  availability: "available" | "busy" | "offline";
+  verified: boolean;
+  rating_count: number;
+  avg_rating: number | null;
+  avg_rating_bayes: number;
+  category_ids: number[];
+  category_names: string[];
+  skill_tags: string[];
+  area_ids: number[];
+  area_names: string[];
+  completed_jobs_count: number;
+  starting_price: number | null;
+  popularity_score: number;
+  updated_at: string;
+  is_self: boolean;
+}
+
+export interface MarketplaceProfessionalReview {
+  id: string;
+  job_id: string;
+  job_title: string | null;
+  reviewer_first_name: string;
+  rating: number;
+  comment: string | null;
+  created_at: string;
+}
+
+export interface MarketplaceProfessionalDetail extends MarketplaceProfessional {
+  reviews: MarketplaceProfessionalReview[];
+}
+
+export interface PopularPublicJob {
+  id: string;
+  title: string;
+  category_id: number;
+  category_name: string;
+  area_id: number;
+  area_name: string;
+  budget_min: number | null;
+  budget_max: number | null;
+  urgency: JobUrgency;
+  status: JobStatus;
+  offer_count: number;
   created_at: string;
 }

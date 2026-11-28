@@ -1,4 +1,5 @@
 import { createClient } from "@/utils/supabase/client";
+import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
 import type {
   AllowedJobActionsDto,
   AuditLogItemDto,
@@ -428,7 +429,7 @@ export async function fallbackGetTopAreas(n = 5): Promise<RankedGroupCountDto[]>
     (areasRes.data ?? []) as { id: number; name: string }[]
   ).map((a) => ({
     id: Number(a.id),
-    name: a.name,
+    name: formatAreaDisplayName(a.name),
     jobCount: counts.get(Number(a.id)) ?? 0,
   }));
 

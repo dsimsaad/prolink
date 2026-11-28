@@ -439,7 +439,7 @@ public sealed class AdminRepository : IAdminRepository
             SELECT id, customer_id, title, description, category_id, area_id,
                    budget_min, budget_max, urgency, status, assigned_professional_id,
                    expires_at, created_at, updated_at, work_started_at, professional_marked_done_at,
-                   approx_lat, approx_lng
+                   approx_lat, approx_lng, target_professional_id, preferred_date
             FROM public.jobs
             WHERE id = @jobId
               AND customer_id = @customerId
@@ -472,28 +472,34 @@ public sealed class AdminRepository : IAdminRepository
         bool publish,
         DateTimeOffset? expiresAt,
         JobLocationWrite? location = null,
+        Guid? targetProfessionalId = null,
+        DateOnly? preferredDate = null,
         CancellationToken ct = default)
     {
         string targetStatus = publish ? JobStateMachine.Open : JobStateMachine.Draft;
-        string eventNote = publish ? "Job published" : "Saved as draft";
+        string eventNote = targetProfessionalId.HasValue
+            ? (publish ? "Direct job request sent" : "Direct request saved as draft")
+            : (publish ? "Job published" : "Saved as draft");
 
         const string insertJobSql = @"
             INSERT INTO public.jobs (
                 customer_id, title, description, category_id, area_id,
                 budget_min, budget_max, urgency, status, expires_at,
-                approx_lat, approx_lng, created_at, updated_at
+                approx_lat, approx_lng, target_professional_id, preferred_date,
+                created_at, updated_at
             )
             VALUES (
                 @customerId, @title, @description, @categoryId, @areaId,
                 @budgetMin, @budgetMax, @urgency, @status, @expiresAt,
                 CASE WHEN @hasLocation THEN public.round_to_grid(@lat) ELSE NULL END,
                 CASE WHEN @hasLocation THEN public.round_to_grid(@lng) ELSE NULL END,
+                @targetProfessionalId, @preferredDate,
                 now(), now()
             )
             RETURNING id, customer_id, title, description, category_id, area_id,
                       budget_min, budget_max, urgency, status, assigned_professional_id,
                       expires_at, created_at, updated_at, work_started_at, professional_marked_done_at,
-                      approx_lat, approx_lng;";
+                      approx_lat, approx_lng, target_professional_id, preferred_date;";
 
         const string insertLocationSql = @"
             INSERT INTO public.job_locations (job_id, lat, lng, address_note, created_at, updated_at)
@@ -523,6 +529,8 @@ public sealed class AdminRepository : IAdminRepository
             cmd.Parameters.AddWithValue("hasLocation", location is not null);
             cmd.Parameters.AddWithValue("lat", location is not null ? location.Lat : 0m);
             cmd.Parameters.AddWithValue("lng", location is not null ? location.Lng : 0m);
+            cmd.Parameters.AddWithValue("targetProfessionalId", (object?)targetProfessionalId ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("preferredDate", (object?)preferredDate ?? DBNull.Value);
 
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             await reader.ReadAsync(ct);
@@ -1237,7 +1245,8 @@ public sealed class AdminRepository : IAdminRepository
         const string sql = @"
             SELECT id, customer_id, title, description, category_id, area_id,
                    budget_min, budget_max, urgency, status, assigned_professional_id,
-                   expires_at, created_at, updated_at, work_started_at, professional_marked_done_at
+                   expires_at, created_at, updated_at, work_started_at, professional_marked_done_at,
+                   approx_lat, approx_lng, target_professional_id, preferred_date
             FROM public.jobs
             WHERE id = @jobId
             LIMIT 1;";
@@ -2035,7 +2044,7 @@ public sealed class AdminRepository : IAdminRepository
             FROM public.jobs
             WHERE id = ANY(@jobIds::uuid[])
               AND (
-                  (status IN ('Open', 'Offers received') AND customer_id <> @professionalId)
+                  (status IN ('Open', 'Offers received') AND customer_id <> @professionalId AND (target_professional_id IS NULL OR target_professional_id = @professionalId))
                   OR assigned_professional_id = @professionalId
               );";
 
@@ -2084,12 +2093,71 @@ public sealed class AdminRepository : IAdminRepository
         return items;
     }
 
+    public async Task<bool> IsApprovedProfessionalAsync(
+        Guid professionalId,
+        CancellationToken ct = default)
+    {
+        const string sql = @"
+            SELECT EXISTS (
+                SELECT 1
+                FROM public.professional_profiles pp
+                JOIN public.profiles p ON p.id = pp.profile_id
+                WHERE pp.profile_id = @professionalId
+                  AND pp.status = 'approved'
+                  AND COALESCE(p.is_suspended, false) = false
+            );";
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("professionalId", professionalId);
+        object? result = await cmd.ExecuteScalarAsync(ct);
+        return result is true;
+    }
+
+    public async Task InsertDirectJobRequestNotificationAsync(
+        Guid jobId,
+        string jobTitle,
+        string urgency,
+        Guid targetProfessionalId,
+        CancellationToken ct = default)
+    {
+        const string insertSql = @"
+            INSERT INTO public.notifications (user_id, type, payload, created_at)
+            SELECT @userId, 'direct_job_request', @payload::jsonb, now()
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM public.notifications n
+                WHERE n.user_id = @userId
+                  AND n.type = 'direct_job_request'
+                  AND n.payload->>'job_id' = @jobIdText
+            );";
+
+        string payloadJson = JsonSerializer.Serialize(new
+        {
+            job_id = jobId,
+            title = jobTitle,
+            urgency,
+            direct = true,
+        });
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(insertSql, conn);
+        cmd.Parameters.AddWithValue("userId", targetProfessionalId);
+        cmd.Parameters.AddWithValue("jobIdText", jobId.ToString());
+        cmd.Parameters.Add(new NpgsqlParameter("payload", NpgsqlDbType.Jsonb) { Value = payloadJson });
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
     private static CustomerJobRecord ReadCustomerJobRecord(NpgsqlDataReader reader)
     {
         DateTimeOffset? workStartedAt = null;
         DateTimeOffset? professionalMarkedDoneAt = null;
         decimal? approxLat = null;
         decimal? approxLng = null;
+        Guid? targetProfessionalId = null;
+        DateOnly? preferredDate = null;
 
         if (reader.FieldCount > 14 && !reader.IsDBNull(14))
         {
@@ -2106,6 +2174,14 @@ public sealed class AdminRepository : IAdminRepository
         if (reader.FieldCount > 17 && !reader.IsDBNull(17))
         {
             approxLng = reader.GetDecimal(17);
+        }
+        if (reader.FieldCount > 18 && !reader.IsDBNull(18))
+        {
+            targetProfessionalId = reader.GetGuid(18);
+        }
+        if (reader.FieldCount > 19 && !reader.IsDBNull(19))
+        {
+            preferredDate = reader.GetFieldValue<DateOnly>(19);
         }
 
         return new CustomerJobRecord(
@@ -2126,7 +2202,9 @@ public sealed class AdminRepository : IAdminRepository
             workStartedAt,
             professionalMarkedDoneAt,
             approxLat,
-            approxLng);
+            approxLng,
+            targetProfessionalId,
+            preferredDate);
     }
 
     private static ProfessionalOfferRecord ReadProfessionalOfferRecord(NpgsqlDataReader reader)

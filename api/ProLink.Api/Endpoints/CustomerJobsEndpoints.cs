@@ -73,6 +73,32 @@ public static class CustomerJobsEndpoints
             return validationError;
         }
 
+        Guid? targetProfessionalId = request?.TargetProfessionalId;
+        if (targetProfessionalId.HasValue)
+        {
+            if (targetProfessionalId.Value == customerId)
+            {
+                return Results.BadRequest(new ApiErrorResponse(
+                    "self_targeted_request",
+                    "You cannot send a direct job request to yourself."));
+            }
+
+            if (!await repo.IsApprovedProfessionalAsync(targetProfessionalId.Value, ct))
+            {
+                return Results.NotFound(new ApiErrorResponse(
+                    "professional_not_found",
+                    "The selected professional is not currently available to accept requests."));
+            }
+        }
+
+        DateOnly? preferredDate = request?.PreferredDate;
+        if (preferredDate.HasValue && preferredDate.Value < DateOnly.FromDateTime(clock.UtcNow.UtcDateTime.AddDays(-1)))
+        {
+            return Results.BadRequest(new ApiErrorResponse(
+                "invalid_preferred_date",
+                "Preferred date cannot be in the past."));
+        }
+
         string cleanTitle = request!.Title!.Trim();
         string cleanDescription = request.Description!.Trim();
         string cleanUrgency = request.Urgency!.Trim().ToLowerInvariant();
@@ -90,12 +116,27 @@ public static class CustomerJobsEndpoints
             request.Publish,
             expiresAt,
             locationWrite,
+            targetProfessionalId,
+            preferredDate,
             ct);
 
         int matchedProfessionals = 0;
         if (request.Publish)
         {
-            matchedProfessionals = await SafeMatchAsync(matcher, created, ct);
+            if (created.TargetProfessionalId.HasValue)
+            {
+                await repo.InsertDirectJobRequestNotificationAsync(
+                    created.Id,
+                    created.Title,
+                    created.Urgency,
+                    created.TargetProfessionalId.Value,
+                    ct);
+                matchedProfessionals = 1;
+            }
+            else
+            {
+                matchedProfessionals = await SafeMatchAsync(matcher, created, ct);
+            }
         }
 
         areaName ??= await geo.GetAreaNameAsync(created.AreaId, ct);
@@ -833,6 +874,8 @@ public static class CustomerJobsEndpoints
             urgency = job.Urgency,
             status = job.Status,
             assignedProfessionalId = job.AssignedProfessionalId,
+            targetProfessionalId = job.TargetProfessionalId,
+            preferredDate = job.PreferredDate?.ToString("yyyy-MM-dd"),
             workStartedAt = job.WorkStartedAt,
             professionalMarkedDoneAt = job.ProfessionalMarkedDoneAt,
             expiresAt = job.ExpiresAt,

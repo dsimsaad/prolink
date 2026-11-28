@@ -1,15 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import {
-  getAdminAuditLog,
-  getAdminAuditSummary,
-} from "@/lib/api/admin";
+import { ScrollText } from "lucide-react";
+import { getAdminAuditLog, getAdminAuditSummary } from "@/lib/api/admin";
 import type {
   AuditLogItemDto,
   DailyAuditCountDto,
 } from "@/lib/admin/types";
-import { AdminPagination } from "@/components/admin/admin-dialog";
+import { PageHeader } from "@/components/shell/page-header";
+import { BarChart } from "@/components/ui/bar-chart";
+import { Card, CardHeader } from "@/components/ui/card";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { Input } from "@/components/ui/form-controls";
+import { StatusChip } from "@/components/ui/status-chip";
 
 export default function AdminAuditPage() {
   const [fromDate, setFromDate] = useState("");
@@ -45,7 +48,7 @@ export default function AdminAuditPage() {
       setError(
         err instanceof Error
           ? err.message
-          : "Failed to load audit log from the C# Engine API."
+          : "Failed to load audit log from the Engine API."
       );
     } finally {
       setLoading(false);
@@ -59,196 +62,185 @@ export default function AdminAuditPage() {
     return () => clearTimeout(timer);
   }, [loadAuditData]);
 
-  const maxDailyCount = Math.max(1, ...dailySummary.map((d) => d.count));
+  const hasActiveFilters = Boolean(fromDate || toDate);
+
+  function clearFilters() {
+    setFromDate("");
+    setToDate("");
+    setPage(1);
+  }
+
+  const columns: DataTableColumn<AuditLogItemDto>[] = [
+    {
+      key: "timestamp",
+      header: "Timestamp",
+      render: (item) => (
+        <span className="whitespace-nowrap text-xs tabular-nums text-[var(--text-muted)]">
+          {new Date(item.createdAt).toLocaleString()}
+        </span>
+      ),
+    },
+    {
+      key: "admin",
+      header: "Administrator",
+      render: (item) => (
+        <span className="font-medium text-[var(--text)]">{item.adminName}</span>
+      ),
+    },
+    {
+      key: "action",
+      header: "Action",
+      render: (item) => <StatusChip status="admin" label={item.action} />,
+    },
+    {
+      key: "target",
+      header: "Target",
+      render: (item) => (
+        <span className="text-xs text-[var(--text)]">
+          <strong className="font-medium">{item.targetType}</strong>:{" "}
+          <span className="font-mono text-[var(--text-muted)]">
+            {item.targetId}
+          </span>
+        </span>
+      ),
+    },
+    {
+      key: "details",
+      header: "Details",
+      render: (item) => (
+        <span className="block max-w-md truncate font-mono text-xs text-[var(--text-muted)]">
+          {item.details}
+        </span>
+      ),
+    },
+  ];
+
+  const chartData = dailySummary.map((d) => ({
+    label: d.date.slice(5),
+    fullLabel: d.date,
+    value: d.count,
+  }));
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#0C2A1B]">
-          Administrator Audit Log
-        </h1>
-        <p className="mt-1 text-sm text-[#34453B]">
-          Immutable log of administrative actions queried via BinarySearch range bounds in AuditIndex.
-        </p>
-      </div>
+      <PageHeader
+        title="Audit log"
+        description="Immutable log of administrative actions across the platform."
+      />
 
-      <section
-        aria-labelledby="audit-summary-heading"
-        className="rounded-xl border border-[#DCE8E0] bg-white p-5 shadow-2xs"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DCE8E0] pb-3">
-          <div>
-            <h2
-              id="audit-summary-heading"
-              className="text-sm font-bold text-[#0C2A1B]"
-            >
-              14-Day Administrative Activity Summary
-            </h2>
-            <p className="text-xs text-[#6A7B70]">
-              {totalInPeriod} total actions recorded over the last 14 days
-            </p>
-          </div>
-        </div>
+      <Card className="space-y-4">
+        <CardHeader
+          title="14-day administrative activity"
+          description={`${totalInPeriod} total actions recorded over the last 14 days`}
+        />
 
-        {dailySummary.length === 0 ? (
-          <p className="py-6 text-center text-xs text-[#6A7B70]">
+        {chartData.length === 0 ? (
+          <p className="py-6 text-center text-sm text-[var(--text-muted)]">
             No summary data available.
           </p>
         ) : (
-          <div className="mt-4 flex h-32 items-end gap-2 border-b border-[#DCE8E0] pb-2 pt-4">
-            {dailySummary.map((d) => {
-              const heightPct =
-                d.count === 0
-                  ? 5
-                  : Math.max(15, Math.round((d.count / maxDailyCount) * 100));
-              return (
-                <div
-                  key={d.date}
-                  className="flex flex-1 flex-col items-center justify-end gap-1 h-full"
+          <BarChart
+            data={chartData}
+            ariaLabel="Administrative actions per day over the last 14 days"
+            valueLabel="Actions"
+          />
+        )}
+      </Card>
+
+      <DataTable
+        dense
+        columns={columns}
+        rows={items}
+        getRowKey={(i) => i.id}
+        loading={loading}
+        error={error}
+        onRetry={() => void loadAuditData()}
+        showWakingHint
+        hasActiveFilters={hasActiveFilters}
+        onClearFilters={clearFilters}
+        emptyState={{
+          icon: <ScrollText className="h-6 w-6" />,
+          title: "No audit entries",
+          description: "Administrative actions will appear here as they occur.",
+        }}
+        toolbar={
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="flex flex-wrap items-end gap-3">
+              <div>
+                <label
+                  htmlFor="audit-from-date"
+                  className="mb-1 block text-xs font-medium text-[var(--text-muted)]"
                 >
-                  <span className="text-[10px] font-semibold text-[#0C2A1B]">
-                    {d.count}
-                  </span>
-                  <div
-                    style={{ height: `${heightPct}%` }}
-                    title={`${d.date}: ${d.count} actions`}
-                    className={`w-full max-w-[26px] rounded-t ${
-                      d.count > 0 ? "bg-[#0F6B3E]" : "bg-[#E6F4EA]"
-                    }`}
-                  />
-                  <span className="text-[10px] text-[#6A7B70]">
-                    {d.date.slice(5)}
-                  </span>
-                </div>
-              );
-            })}
+                  From date (UTC)
+                </label>
+                <Input
+                  id="audit-from-date"
+                  type="date"
+                  value={fromDate}
+                  onChange={(e) => {
+                    setFromDate(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="audit-to-date"
+                  className="mb-1 block text-xs font-medium text-[var(--text-muted)]"
+                >
+                  To date (UTC)
+                </label>
+                <Input
+                  id="audit-to-date"
+                  type="date"
+                  value={toDate}
+                  onChange={(e) => {
+                    setToDate(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </div>
+            </div>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="text-[13px] font-medium text-[var(--primary)] hover:underline"
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+        }
+        renderMobileCard={(item) => (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <StatusChip status="admin" label={item.action} />
+              <span className="text-xs tabular-nums text-[var(--text-muted)]">
+                {new Date(item.createdAt).toLocaleDateString()}
+              </span>
+            </div>
+            <p className="text-sm font-medium text-[var(--text)]">
+              {item.adminName}
+            </p>
+            <p className="text-xs text-[var(--text-muted)]">
+              {item.targetType}: {item.targetId}
+            </p>
+            <p className="truncate font-mono text-xs text-[var(--text-muted)]">
+              {item.details}
+            </p>
           </div>
         )}
-      </section>
-
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-[#DCE8E0] bg-white p-4 shadow-2xs">
-        <div>
-          <label
-            htmlFor="audit-from-date"
-            className="block text-xs font-bold text-[#0C2A1B]"
-          >
-            From Date (UTC)
-          </label>
-          <input
-            id="audit-from-date"
-            type="date"
-            value={fromDate}
-            onChange={(e) => {
-              setFromDate(e.target.value);
-              setPage(1);
-            }}
-            className="mt-1 rounded-lg border border-[#DCE8E0] px-3 py-1.5 text-xs text-[#0C2A1B]"
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor="audit-to-date"
-            className="block text-xs font-bold text-[#0C2A1B]"
-          >
-            To Date (UTC)
-          </label>
-          <input
-            id="audit-to-date"
-            type="date"
-            value={toDate}
-            onChange={(e) => {
-              setToDate(e.target.value);
-              setPage(1);
-            }}
-            className="mt-1 rounded-lg border border-[#DCE8E0] px-3 py-1.5 text-xs text-[#0C2A1B]"
-          />
-        </div>
-
-        {(fromDate || toDate) && (
-          <button
-            type="button"
-            onClick={() => {
-              setFromDate("");
-              setToDate("");
-              setPage(1);
-            }}
-            className="rounded-lg border border-[#DCE8E0] bg-white px-3 py-1.5 text-xs font-semibold text-[#34453B] hover:bg-[#F4FAF6]"
-          >
-            Reset Dates
-          </button>
-        )}
-      </div>
-
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs font-medium text-red-800"
-        >
-          {error}
-        </div>
-      )}
-
-      <div className="overflow-hidden rounded-xl border border-[#DCE8E0] bg-white shadow-2xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#DCE8E0] bg-[#F4FAF6] text-[11px] font-bold uppercase text-[#34453B]">
-              <tr>
-                <th className="px-4 py-3">Timestamp</th>
-                <th className="px-4 py-3">Administrator</th>
-                <th className="px-4 py-3">Action</th>
-                <th className="px-4 py-3">Target</th>
-                <th className="px-4 py-3">Details (JSON)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#DCE8E0]">
-              {loading ? (
-                <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-[#6A7B70]">
-                    Loading audit log...
-                  </td>
-                </tr>
-              ) : items.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-[#6A7B70]">
-                    No audit entries found for the selected window.
-                  </td>
-                </tr>
-              ) : (
-                items.map((item) => (
-                  <tr key={item.id} className="hover:bg-[#F8FBF9]">
-                    <td className="px-4 py-3 whitespace-nowrap text-[#34453B]">
-                      {new Date(item.createdAt).toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3 font-semibold text-[#0C2A1B]">
-                      {item.adminName}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="rounded-md bg-[#E6F4EA] px-2 py-0.5 font-mono text-[11px] font-bold text-[#0F6B3E]">
-                        {item.action}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-[#34453B]">
-                      <span className="font-semibold">{item.targetType}</span>:{" "}
-                      <span className="font-mono text-[11px]">{item.targetId}</span>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-[#34453B] max-w-md truncate">
-                      {item.details}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <AdminPagination
-          page={page}
-          pageSize={20}
-          totalCount={totalCount}
-          onPageChange={setPage}
-        />
-      </div>
+        pagination={{
+          page,
+          pageSize: 20,
+          totalCount,
+          onPageChange: setPage,
+          itemLabel: "entries",
+        }}
+      />
     </div>
   );
 }

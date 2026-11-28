@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
 import type {
   AdminApplicationRow,
   AdminCategoryRow,
@@ -140,13 +141,19 @@ export async function fetchAdminJobsByArea(
         lng: number | null;
         job_count: number;
       }[]
-    ).map((row) => ({
-      area_id: Number(row.area_id),
-      area_name: String(row.area_name),
-      lat: row.lat !== null && row.lat !== undefined ? Number(row.lat) : null,
-      lng: row.lng !== null && row.lng !== undefined ? Number(row.lng) : null,
-      job_count: Number(row.job_count ?? 0),
-    }));
+    ).map((row) => {
+      const lat =
+        row.lat !== null && row.lat !== undefined ? Number(row.lat) : null;
+      const lng =
+        row.lng !== null && row.lng !== undefined ? Number(row.lng) : null;
+      return {
+        area_id: Number(row.area_id),
+        area_name: formatAreaDisplayName(String(row.area_name), lat, lng),
+        lat,
+        lng,
+        job_count: Number(row.job_count ?? 0),
+      };
+    });
   }
 
   const start = new Date(Date.now() - safeDays * 86_400_000).toISOString();
@@ -162,13 +169,19 @@ export async function fetchAdminJobsByArea(
   }
 
   return ((areasRes.data ?? []) as { id: number; name: string; lat: number | null; lng: number | null }[])
-    .map((a) => ({
-      area_id: Number(a.id),
-      area_name: String(a.name),
-      lat: a.lat !== null && a.lat !== undefined ? Number(a.lat) : null,
-      lng: a.lng !== null && a.lng !== undefined ? Number(a.lng) : null,
-      job_count: counts.get(Number(a.id)) ?? 0,
-    }))
+    .map((a) => {
+      const lat =
+        a.lat !== null && a.lat !== undefined ? Number(a.lat) : null;
+      const lng =
+        a.lng !== null && a.lng !== undefined ? Number(a.lng) : null;
+      return {
+        area_id: Number(a.id),
+        area_name: formatAreaDisplayName(String(a.name), lat, lng),
+        lat,
+        lng,
+        job_count: counts.get(Number(a.id)) ?? 0,
+      };
+    })
     .sort((a, b) => b.job_count - a.job_count || a.area_name.localeCompare(b.area_name));
 }
 
@@ -238,7 +251,7 @@ export async function fetchAdminApplications(
 
   const areaNameById = new Map<number, string>();
   for (const a of (allAreasRes.data ?? []) as { id: number; name: string }[]) {
-    areaNameById.set(Number(a.id), a.name);
+    areaNameById.set(Number(a.id), formatAreaDisplayName(a.name));
   }
 
   const tradesByPro = new Map<string, string[]>();
@@ -575,7 +588,7 @@ export async function fetchAdminJobs(
 
   const areaMap = new Map<number, string>();
   for (const a of (areasRes.data ?? []) as { id: number; name: string }[]) {
-    areaMap.set(Number(a.id), a.name);
+    areaMap.set(Number(a.id), formatAreaDisplayName(a.name));
   }
 
   const userMap = new Map<string, string>();
@@ -696,7 +709,11 @@ export async function fetchAdminJobDetail(
     category_id: Number(rawJob.category_id),
     category_name: (catsRes.data as { name?: string } | null)?.name ?? `Category #${rawJob.category_id}`,
     area_id: Number(rawJob.area_id),
-    area_name: (areasRes.data as { name?: string } | null)?.name ?? `Area #${rawJob.area_id}`,
+    area_name: (areasRes.data as { name?: string } | null)?.name
+      ? formatAreaDisplayName(
+          String((areasRes.data as { name?: string }).name)
+        )
+      : `Area #${rawJob.area_id}`,
     customer_name: nameMap.get(rawJob.customer_id) ?? "Customer",
     assigned_professional_name: rawJob.assigned_professional_id
       ? nameMap.get(rawJob.assigned_professional_id) ?? "Assigned Pro"
@@ -818,7 +835,7 @@ export async function fetchAdminAreas(
   }
   return ((data ?? []) as { id: number; name: string; city: string }[]).map((a) => ({
     id: Number(a.id),
-    name: a.name,
+    name: formatAreaDisplayName(a.name),
     city: a.city,
   }));
 }

@@ -1,0 +1,209 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  Activity,
+  AlertTriangle,
+  BarChart3,
+  Briefcase,
+  CheckSquare,
+  Compass,
+  FileText,
+  FolderTree,
+  LayoutDashboard,
+  MessageSquare,
+  MessageSquareText,
+  Radio,
+  ScrollText,
+  User,
+  UserSearch,
+  Users,
+} from "lucide-react";
+import { cn } from "@/components/ui/cn";
+import { Tooltip } from "@/components/ui/tooltip";
+import {
+  isNavItemActive,
+  type NavIconKey,
+  type PortalConfig,
+} from "@/components/shell/portal-config";
+
+export function NavIcon({
+  iconKey,
+  className,
+}: {
+  iconKey: NavIconKey;
+  className?: string;
+}) {
+  const props = {
+    className: cn("h-5 w-5 shrink-0", className),
+    strokeWidth: 1.75,
+    "aria-hidden": true as const,
+  };
+
+  switch (iconKey) {
+    case "overview":
+      return <LayoutDashboard {...props} />;
+    case "professionals":
+      return <UserSearch {...props} />;
+    case "jobs":
+      return <Briefcase {...props} />;
+    case "messages":
+      return <MessageSquare {...props} />;
+    case "profile":
+      return <User {...props} />;
+    case "opportunities":
+      return <Compass {...props} />;
+    case "offers":
+      return <FileText {...props} />;
+    case "reviews":
+      return <MessageSquareText {...props} />;
+    case "performance":
+      return <BarChart3 {...props} />;
+    case "applications":
+      return <CheckSquare {...props} />;
+    case "disputes":
+      return <AlertTriangle {...props} />;
+    case "reports":
+      return <Activity {...props} />;
+    case "users":
+      return <Users {...props} />;
+    case "categories":
+      return <FolderTree {...props} />;
+    case "analytics":
+      return <BarChart3 {...props} />;
+    case "audit":
+      return <ScrollText {...props} />;
+    case "network":
+      return <Radio {...props} />;
+  }
+}
+
+export function SidebarNavList({
+  config,
+  collapsed = false,
+  onSelect,
+}: {
+  config: PortalConfig;
+  collapsed?: boolean;
+  onSelect?: () => void;
+}) {
+  const pathname = usePathname();
+  const totalItems = config.navGroups.reduce(
+    (sum, group) => sum + group.items.length,
+    0
+  );
+  const showGroupLabels = totalItems > 7 && !collapsed;
+
+  return (
+    <nav aria-label={`${config.roleLabel} navigation`} className="space-y-4">
+      {config.navGroups.map((group, idx) => (
+        <div key={group.label ?? idx} className="space-y-1">
+          {showGroupLabels && group.label && (
+            <p className="px-3 pb-1 pt-2 text-xs font-medium text-[var(--sidebar-muted)]">
+              {group.label}
+            </p>
+          )}
+          <ul className="space-y-1">
+            {group.items.map((item) => {
+              const active = isNavItemActive(item, pathname);
+              const link = (
+                <Link
+                  href={item.href}
+                  onClick={onSelect}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "group flex h-10 items-center rounded-full text-sm transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+                    collapsed ? "mx-auto w-10 justify-center px-0" : "gap-3 px-3.5",
+                    active
+                      ? "bg-gradient-to-r from-[#E6F4EA] to-[#E2F7F5] font-semibold text-[#0F6B3E] ring-1 ring-[#0F6B3E]/15 shadow-xs"
+                      : "font-medium text-[var(--sidebar-text)] hover:translate-x-0.5 hover:bg-[#EEF6F1] hover:text-[#0F6B3E]"
+                  )}
+                >
+                  <NavIcon
+                    iconKey={item.icon}
+                    className={cn(
+                      "transition-transform duration-150 group-hover:scale-110",
+                      active
+                        ? "text-[#0F6B3E]"
+                        : "text-[var(--sidebar-muted)] group-hover:text-[#0F6B3E]"
+                    )}
+                  />
+                  {!collapsed && <span className="truncate">{item.label}</span>}
+                  {collapsed && <span className="sr-only">{item.label}</span>}
+                </Link>
+              );
+
+              return (
+                <li key={item.href}>
+                  {collapsed ? (
+                    <Tooltip label={item.label} side="right" className="w-full">
+                      {link}
+                    </Tooltip>
+                  ) : (
+                    link
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+export function Sidebar({ config }: { config: PortalConfig }) {
+  return (
+    <aside
+      aria-label={`${config.roleLabel} sidebar`}
+      className="hidden sm:flex w-[72px] lg:w-64 shrink-0 flex-col border-r border-[var(--sidebar-border)] bg-[var(--sidebar-bg)]"
+    >
+      <div className="flex min-h-0 flex-1 flex-col">
+        {/* Brand logo */}
+        <div className="flex h-16 shrink-0 items-center justify-center border-b border-[var(--border)] px-4 lg:justify-start">
+          <Link
+            href={config.homeHref}
+            aria-label={`ProLink ${config.roleLabel}`}
+            className="flex flex-col items-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+          >
+            {/* Expanded logo */}
+            <span className="hidden lg:block">
+              <Image
+                src="/images/logo.png"
+                alt="ProLink"
+                width={126}
+                height={34}
+                priority
+                className="h-7 w-auto object-contain"
+              />
+            </span>
+
+            {/* Rail icon logo */}
+            <span className="block lg:hidden">
+              <Image
+                src="/green-circular-logo.png"
+                alt="ProLink"
+                width={32}
+                height={32}
+                priority
+                className="h-8 w-8 rounded-full object-contain"
+              />
+            </span>
+          </Link>
+        </div>
+
+        {/* Navigation list */}
+        <div className="flex-1 overflow-y-auto px-3 py-4">
+          <div className="hidden lg:block">
+            <SidebarNavList config={config} collapsed={false} />
+          </div>
+          <div className="block lg:hidden">
+            <SidebarNavList config={config} collapsed={true} />
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+}

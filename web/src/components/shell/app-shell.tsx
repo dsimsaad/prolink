@@ -1,0 +1,51 @@
+import type { ReactNode } from "react";
+import type { ProfessionalState } from "@/utils/professional";
+import type { ProfessionalAvailability } from "@/lib/pro/types";
+import { ToastProvider } from "@/components/ui/toast";
+import type { PortalId } from "@/components/shell/portal-config";
+import { PortalViewerProvider } from "@/components/shell/shell-context";
+import { AppShellFrame } from "@/components/shell/app-shell-frame";
+
+export interface AppShellProps {
+  portal: PortalId;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  role: "user" | "admin";
+  professionalState?: ProfessionalState;
+  reviewNote?: string | null;
+  initialAvailability?: ProfessionalAvailability;
+  initialUnreadNotifications?: number;
+  children: ReactNode;
+}
+
+export function AppShell({
+  portal,
+  userId,
+  userName,
+  userEmail,
+  role,
+  professionalState = "none",
+  reviewNote = null,
+  initialAvailability = "available",
+  initialUnreadNotifications = 0,
+  children,
+}: AppShellProps) {
+  return (
+    <ToastProvider>
+      <PortalViewerProvider
+        portal={portal}
+        userId={userId}
+        initialName={userName}
+        email={userEmail}
+        role={role}
+        professionalState={professionalState}
+        reviewNote={reviewNote}
+        initialAvailability={initialAvailability}
+        initialUnreadNotifications={initialUnreadNotifications}
+      >
+        <AppShellFrame portal={portal}>{children}</AppShellFrame>
+      </PortalViewerProvider>
+    </ToastProvider>
+  );
+}

@@ -3,20 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowRight,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  Compass,
-  Filter,
-  List,
-  Map as MapIcon,
-  MapPin,
-  Search,
-  Tag,
-  Users,
-} from "lucide-react";
+import { Compass, Search } from "lucide-react";
 import { getOpportunityTravelHints } from "@/lib/api/professional";
 import {
   formatBudgetRange,
@@ -30,8 +17,13 @@ import type {
   OpportunityJobRow,
 } from "@/lib/pro/types";
 import type { MapOpportunityMarker } from "@/lib/geo/helpers";
-import { JobStatusBadge } from "@/components/customer/customer-dialog";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Card, CardHeader } from "@/components/ui/card";
+import { DataTable, Pagination, type DataTableColumn } from "@/components/ui/data-table";
+import { Checkbox, Input, Select } from "@/components/ui/form-controls";
+import { StatusChip, UrgentMarker } from "@/components/ui/status-chip";
+import { SegmentedControl } from "@/components/ui/tabs";
 
 const PAGE_SIZE = 20;
 
@@ -62,6 +54,7 @@ export function OpportunitiesClient({
   >("all");
   const [keyword, setKeyword] = useState("");
   const [hideQuoted, setHideQuoted] = useState(false);
+  const [directOnly, setDirectOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [viewMode, setViewMode] = useState<"list" | "map">("list");
   const [travelHints, setTravelHints] = useState<Record<string, number>>({});
@@ -72,7 +65,6 @@ export function OpportunitiesClient({
   );
   const myAreaSet = useMemo(() => new Set(myAreaIds), [myAreaIds]);
 
-  // Order categories with the professional's own categories listed first
   const orderedCategories = useMemo(() => {
     const mine: CategoryOption[] = [];
     const others: CategoryOption[] = [];
@@ -86,11 +78,20 @@ export function OpportunitiesClient({
     return [...mine, ...others];
   }, [categories, myCategorySet]);
 
+  const directRequestCount = useMemo(
+    () => initialJobs.filter((j) => j.is_direct_request).length,
+    [initialJobs]
+  );
+
   const filteredJobs = useMemo(() => {
     const cleanQuery = keyword.trim().toLowerCase();
 
     const matches = initialJobs.filter((job) => {
-      if (!showAllMatches) {
+      if (directOnly && !job.is_direct_request) {
+        return false;
+      }
+
+      if (!showAllMatches && !job.is_direct_request) {
         if (myCategorySet.size > 0 && !myCategorySet.has(job.category_id)) {
           return false;
         }
@@ -159,6 +160,7 @@ export function OpportunitiesClient({
     selectedAreaId,
     urgencyFilter,
     hideQuoted,
+    directOnly,
     budgetFilter,
     keyword,
   ]);
@@ -207,6 +209,16 @@ export function OpportunitiesClient({
     return out;
   }, [pageItems]);
 
+  const hasActiveFilters =
+    showAllMatches ||
+    selectedCategoryId !== "all" ||
+    selectedAreaId !== "all" ||
+    urgencyFilter !== "all" ||
+    budgetFilter !== "all" ||
+    keyword.trim().length > 0 ||
+    hideQuoted ||
+    directOnly;
+
   function resetFilters() {
     setShowAllMatches(false);
     setSelectedCategoryId("all");
@@ -215,283 +227,298 @@ export function OpportunitiesClient({
     setBudgetFilter("all");
     setKeyword("");
     setHideQuoted(false);
+    setDirectOnly(false);
     setPage(1);
   }
 
-  return (
-    <div className="space-y-5">
-      {/* Filter Controls Card */}
-      <section
-        aria-label="Opportunity filters"
-        className="rounded-2xl border border-[#DCE8E0] bg-white p-5 shadow-2xs space-y-4"
-      >
-        <div className="flex flex-col justify-between gap-3 border-b border-[#DCE8E0] pb-3.5 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#0C2A1B]">
-            <Filter className="h-4 w-4 text-[#0F6B3E]" aria-hidden="true" />
-            <span>
-              {showAllMatches
-                ? "Showing all open Lahore opportunities"
-                : "Matched to your skills & service areas"}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] px-3 py-1.5 text-xs font-semibold text-[#0C2A1B]">
-              <input
-                type="checkbox"
-                checked={showAllMatches}
-                onChange={(e) => {
-                  setShowAllMatches(e.target.checked);
-                  setPage(1);
-                }}
-                className="h-3.5 w-3.5 rounded border-[#DCE8E0] text-[#0F6B3E] focus:ring-[#0F6B3E]"
-              />
-              <span>Show all categories &amp; areas</span>
-            </label>
-
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] px-3 py-1.5 text-xs font-semibold text-[#0C2A1B]">
-              <input
-                type="checkbox"
-                checked={hideQuoted}
-                onChange={(e) => {
-                  setHideQuoted(e.target.checked);
-                  setPage(1);
-                }}
-                className="h-3.5 w-3.5 rounded border-[#DCE8E0] text-[#0F6B3E] focus:ring-[#0F6B3E]"
-              />
-              <span>Hide jobs I already quoted</span>
-            </label>
-          </div>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {/* Keyword Search */}
-          <div className="sm:col-span-2 lg:col-span-1">
-            <label
-              htmlFor="opp-search"
-              className="block text-[11px] font-semibold text-[#6A7B70] mb-1"
-            >
-              Keyword search
-            </label>
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#6A7B70]"
-                aria-hidden="true"
-              />
-              <input
-                id="opp-search"
-                type="search"
-                value={keyword}
-                onChange={(e) => {
-                  setKeyword(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="Title or description..."
-                className="w-full rounded-xl border border-[#DCE8E0] bg-white pl-8 pr-3 py-2 text-xs text-[#0C2A1B] placeholder:text-[#6A7B70] focus:border-[#0F6B3E] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          {/* Category Filter (My Categories First) */}
-          <div>
-            <label
-              htmlFor="opp-category"
-              className="block text-[11px] font-semibold text-[#6A7B70] mb-1"
-            >
-              Trade category
-            </label>
-            <select
-              id="opp-category"
-              value={selectedCategoryId}
-              onChange={(e) => {
-                setSelectedCategoryId(e.target.value);
-                setPage(1);
-              }}
-              className="w-full rounded-xl border border-[#DCE8E0] bg-white px-3 py-2 text-xs font-medium text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none"
-            >
-              <option value="all">All categories</option>
-              {orderedCategories.map((cat) => (
-                <option key={cat.id} value={String(cat.id)}>
-                  {myCategorySet.has(cat.id)
-                    ? `★ ${cat.name} (Your skill)`
-                    : cat.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Area Filter */}
-          <div>
-            <label
-              htmlFor="opp-area"
-              className="block text-[11px] font-semibold text-[#6A7B70] mb-1"
-            >
-              Service area
-            </label>
-            <select
-              id="opp-area"
-              value={selectedAreaId}
-              onChange={(e) => {
-                setSelectedAreaId(e.target.value);
-                setPage(1);
-              }}
-              className="w-full rounded-xl border border-[#DCE8E0] bg-white px-3 py-2 text-xs font-medium text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none"
-            >
-              <option value="all">All Lahore areas</option>
-              {areas.map((area) => (
-                <option key={area.id} value={String(area.id)}>
-                  {myAreaSet.has(area.id)
-                    ? `★ ${area.name} (Your area)`
-                    : area.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Urgency Filter */}
-          <div>
-            <label
-              htmlFor="opp-urgency"
-              className="block text-[11px] font-semibold text-[#6A7B70] mb-1"
-            >
-              Urgency
-            </label>
-            <select
-              id="opp-urgency"
-              value={urgencyFilter}
-              onChange={(e) => {
-                setUrgencyFilter(
-                  e.target.value as "all" | "urgent" | "normal"
-                );
-                setPage(1);
-              }}
-              className="w-full rounded-xl border border-[#DCE8E0] bg-white px-3 py-2 text-xs font-medium text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none"
-            >
-              <option value="all">All urgencies</option>
-              <option value="urgent">Urgent only</option>
-              <option value="normal">Standard only</option>
-            </select>
-          </div>
-
-          {/* Budget Range Filter */}
-          <div>
-            <label
-              htmlFor="opp-budget"
-              className="block text-[11px] font-semibold text-[#6A7B70] mb-1"
-            >
-              Customer budget
-            </label>
-            <select
-              id="opp-budget"
-              value={budgetFilter}
-              onChange={(e) => {
-                setBudgetFilter(
-                  e.target.value as
-                    | "all"
-                    | "under_5k"
-                    | "5k_20k"
-                    | "over_20k"
-                    | "open_budget"
-                );
-                setPage(1);
-              }}
-              className="w-full rounded-xl border border-[#DCE8E0] bg-white px-3 py-2 text-xs font-medium text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none"
-            >
-              <option value="all">Any budget</option>
-              <option value="under_5k">Under PKR 5,000</option>
-              <option value="5k_20k">PKR 5,000 – 20,000</option>
-              <option value="over_20k">Above PKR 20,000</option>
-              <option value="open_budget">Open budget</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-[#6A7B70]">
-          <span>
-            Showing <strong>{filteredJobs.length}</strong>{" "}
-            {filteredJobs.length === 1 ? "opportunity" : "opportunities"} (sorted
-            urgent first, then newest)
-          </span>
-          <div className="flex flex-wrap items-center gap-3">
-            <div
-              role="group"
-              aria-label="Opportunities view"
-              className="inline-flex rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] p-0.5"
-            >
-              <button
-                type="button"
-                onClick={() => setViewMode("list")}
-                aria-pressed={viewMode === "list"}
-                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition ${
-                  viewMode === "list"
-                    ? "bg-[#0F6B3E] !text-white text-white"
-                    : "text-[#34453B] hover:text-[#0C2A1B]"
-                }`}
-              >
-                <List className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>List</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("map")}
-                aria-pressed={viewMode === "map"}
-                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition ${
-                  viewMode === "map"
-                    ? "bg-[#0F6B3E] !text-white text-white"
-                    : "text-[#34453B] hover:text-[#0C2A1B]"
-                }`}
-              >
-                <MapIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Map</span>
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="font-semibold text-[#0F6B3E] hover:underline"
-            >
-              Reset filters
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Opportunity Cards List or Approximate Map */}
-      {pageItems.length === 0 ? (
-        <div className="rounded-2xl border border-[#DCE8E0] bg-white p-10 text-center shadow-2xs">
-          <Compass
-            className="mx-auto h-8 w-8 text-[#6A7B70]"
-            aria-hidden="true"
+  const toolbar = (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-4">
+          <Checkbox
+            label="Show all categories and areas"
+            checked={showAllMatches}
+            onChange={(checked) => {
+              setShowAllMatches(checked);
+              setPage(1);
+            }}
           />
-          <h2 className="mt-3 text-sm font-bold text-[#0C2A1B]">
-            No matching opportunities found
-          </h2>
-          <p className="mx-auto mt-1 max-w-md text-xs text-[#6A7B70]">
-            {!showAllMatches
-              ? "Try enabling 'Show all categories & areas' to view open requests across all of Lahore."
-              : "No open customer jobs match your current filters right now."}
-          </p>
-          {!showAllMatches && (
-            <button
-              type="button"
-              onClick={() => setShowAllMatches(true)}
-              className="mt-4 inline-flex items-center rounded-xl bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white hover:bg-[#0A4D2B]"
-            >
-              Show all categories &amp; areas
-            </button>
+          <Checkbox
+            label="Hide jobs I already quoted"
+            checked={hideQuoted}
+            onChange={(checked) => {
+              setHideQuoted(checked);
+              setPage(1);
+            }}
+          />
+          {directRequestCount > 0 && (
+            <Checkbox
+              label={`Direct requests only (${directRequestCount})`}
+              checked={directOnly}
+              onChange={(checked) => {
+                setDirectOnly(checked);
+                setPage(1);
+              }}
+            />
           )}
         </div>
-      ) : viewMode === "map" ? (
-        <section className="rounded-2xl border border-[#DCE8E0] bg-white p-5 shadow-2xs space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-[#0C2A1B]">
-              Approximate job locations
-            </h2>
-            <span className="text-xs text-[#4E6357]">
-              Showing {mapMarkers.length} of {pageItems.length} opportunities on this page
-            </span>
+
+        <SegmentedControl
+          ariaLabel="Opportunities view"
+          value={viewMode}
+          onChange={setViewMode}
+          options={[
+            { key: "list", label: "List" },
+            { key: "map", label: "Map" },
+          ]}
+        />
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="relative sm:col-span-2 lg:col-span-1">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+            aria-hidden="true"
+          />
+          <label htmlFor="opp-search" className="sr-only">
+            Keyword search
+          </label>
+          <Input
+            id="opp-search"
+            type="search"
+            value={keyword}
+            onChange={(e) => {
+              setKeyword(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Keyword..."
+            className="pl-9"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="opp-category" className="sr-only">
+            Trade category
+          </label>
+          <Select
+            id="opp-category"
+            value={selectedCategoryId}
+            onChange={(e) => {
+              setSelectedCategoryId(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="all">All categories</option>
+            {orderedCategories.map((cat) => (
+              <option key={cat.id} value={String(cat.id)}>
+                {myCategorySet.has(cat.id)
+                  ? `${cat.name} (Your skill)`
+                  : cat.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+
+        <div>
+          <label htmlFor="opp-area" className="sr-only">
+            Service area
+          </label>
+          <Select
+            id="opp-area"
+            value={selectedAreaId}
+            onChange={(e) => {
+              setSelectedAreaId(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="all">All Lahore areas</option>
+            {areas.map((area) => (
+              <option key={area.id} value={String(area.id)}>
+                {myAreaSet.has(area.id)
+                  ? `${area.name} (Your area)`
+                  : area.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+
+        <div>
+          <label htmlFor="opp-urgency" className="sr-only">
+            Urgency
+          </label>
+          <Select
+            id="opp-urgency"
+            value={urgencyFilter}
+            onChange={(e) => {
+              setUrgencyFilter(
+                e.target.value as "all" | "urgent" | "normal"
+              );
+              setPage(1);
+            }}
+          >
+            <option value="all">All urgencies</option>
+            <option value="urgent">Urgent only</option>
+            <option value="normal">Standard only</option>
+          </Select>
+        </div>
+
+        <div>
+          <label htmlFor="opp-budget" className="sr-only">
+            Customer budget
+          </label>
+          <Select
+            id="opp-budget"
+            value={budgetFilter}
+            onChange={(e) => {
+              setBudgetFilter(
+                e.target.value as
+                  | "all"
+                  | "under_5k"
+                  | "5k_20k"
+                  | "over_20k"
+                  | "open_budget"
+              );
+              setPage(1);
+            }}
+          >
+            <option value="all">Any budget</option>
+            <option value="under_5k">Under PKR 5,000</option>
+            <option value="5k_20k">PKR 5,000 – 20,000</option>
+            <option value="over_20k">Above PKR 20,000</option>
+            <option value="open_budget">Open budget</option>
+          </Select>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-[var(--text-muted)]">
+        <span className="tabular-nums">
+          {filteredJobs.length}{" "}
+          {filteredJobs.length === 1 ? "opportunity" : "opportunities"} (urgent
+          first, then newest)
+        </span>
+        {hasActiveFilters && (
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="font-medium text-[var(--primary)] hover:underline"
+          >
+            Clear filters
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
+  const columns: DataTableColumn<OpportunityJobRow>[] = [
+    {
+      key: "title",
+      header: "Opportunity",
+      sortable: true,
+      sortValue: (j) => j.title,
+      render: (job) => (
+        <div className="min-w-0 max-w-md space-y-0.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/pro/opportunities/${job.id}`}
+              className="font-medium text-[var(--text)] hover:text-[var(--primary)] hover:underline"
+            >
+              {job.title}
+            </Link>
+            {job.is_direct_request && (
+              <StatusChip status="direct" label="Direct request" />
+            )}
+            {job.urgency === "urgent" && <UrgentMarker />}
           </div>
+          <p className="truncate text-xs text-[var(--text-muted)]">
+            {job.category_name} · {job.area_name}
+            {typeof travelHints[job.id] === "number"
+              ? ` · about ${travelHints[job.id]} min from base`
+              : ""}
+            {job.my_offer
+              ? ` · Quoted ${formatPkr(job.my_offer.price)}`
+              : ""}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "customer",
+      header: "Customer",
+      render: (job) => (
+        <span className="text-[var(--text-muted)]">
+          {job.customer_first_name}
+        </span>
+      ),
+    },
+    {
+      key: "budget",
+      header: "Budget",
+      align: "right",
+      render: (job) => (
+        <span className="whitespace-nowrap tabular-nums text-[var(--text)]">
+          {formatBudgetRange(job.budget_min, job.budget_max)}
+        </span>
+      ),
+    },
+    {
+      key: "offers",
+      header: "Offers",
+      align: "right",
+      sortable: true,
+      sortValue: (j) => j.active_offer_count,
+      render: (job) => (
+        <span className="tabular-nums text-[var(--text-muted)]">
+          {job.active_offer_count}
+        </span>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (job) =>
+        job.my_offer ? (
+          <StatusChip status="pending" label="Quoted" />
+        ) : (
+          <StatusChip status={job.status} />
+        ),
+    },
+    {
+      key: "posted",
+      header: "Posted",
+      sortable: true,
+      sortValue: (j) => j.created_at,
+      render: (job) => (
+        <span className="whitespace-nowrap tabular-nums text-[var(--text-muted)]">
+          {formatKarachiDate(job.created_at)}
+        </span>
+      ),
+    },
+    {
+      key: "action",
+      header: "",
+      align: "right",
+      render: (job) => (
+        <ButtonLink
+          href={`/pro/opportunities/${job.id}`}
+          variant={job.my_offer ? "secondary" : "primary"}
+          size="sm"
+        >
+          {job.my_offer ? "View quote" : "Quote"}
+        </ButtonLink>
+      ),
+    },
+  ];
+
+  if (viewMode === "map") {
+    return (
+      <div className="space-y-4">
+        <Card>{toolbar}</Card>
+
+        <Card className="space-y-4">
+          <CardHeader
+            title="Approximate job locations"
+            description={`Showing ${mapMarkers.length} of ${pageItems.length} opportunities on this page`}
+          />
           <DynamicMapPicker
             mode="view"
             areas={areas}
@@ -500,176 +527,98 @@ export function OpportunitiesClient({
             heightClassName="h-96"
           />
           {filteredJobs.length > PAGE_SIZE && (
-            <div className="flex items-center justify-between pt-2 text-xs text-[#34453B]">
-              <span>
-                Page <strong>{safePage}</strong> of{" "}
-                <strong>{totalPages}</strong>
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={safePage <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="rounded-lg border border-[#DCE8E0] bg-white px-3 py-1.5 font-semibold text-[#0C2A1B] hover:bg-[#F4FAF6] disabled:opacity-50"
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  disabled={safePage >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="rounded-lg border border-[#DCE8E0] bg-white px-3 py-1.5 font-semibold text-[#0C2A1B] hover:bg-[#F4FAF6] disabled:opacity-50"
-                >
-                  Next
-                </button>
-              </div>
-            </div>
+            <Pagination
+              page={safePage}
+              pageSize={PAGE_SIZE}
+              totalCount={filteredJobs.length}
+              onPageChange={setPage}
+              itemLabel="opportunities"
+              className="px-0 pb-0"
+            />
           )}
-        </section>
-      ) : (
-        <div className="space-y-3">
-          {pageItems.map((job) => {
-            const quoted = job.my_offer !== null;
-            return (
-              <article
-                key={job.id}
-                className="rounded-2xl border border-[#DCE8E0] bg-white p-5 shadow-2xs transition hover:border-[#0F6B3E]/40"
-              >
-                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-                  <div className="space-y-2 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <JobStatusBadge status={job.status} />
-                      {job.urgency === "urgent" && (
-                        <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                          Urgent
-                        </span>
-                      )}
-                      {quoted && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-[#E6F4EA] px-2.5 py-0.5 text-xs font-bold text-[#0F6B3E]">
-                          <CheckCircle2
-                            className="h-3 w-3"
-                            aria-hidden="true"
-                          />
-                          <span>
-                            You quoted ({formatPkr(job.my_offer?.price)})
-                          </span>
-                        </span>
-                      )}
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-[#6A7B70]">
-                        <Tag
-                          className="h-3.5 w-3.5 text-[#0F6B3E]"
-                          aria-hidden="true"
-                        />
-                        {job.category_name}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-[#6A7B70]">
-                        <MapPin
-                          className="h-3.5 w-3.5 text-[#0F6B3E]"
-                          aria-hidden="true"
-                        />
-                        {job.area_name}
-                      </span>
-                      {typeof travelHints[job.id] === "number" && (
-                        <span className="inline-flex items-center rounded-full border border-[#DCE8E0] bg-[#F8FBF9] px-2.5 py-0.5 text-[11px] font-medium text-[#34453B]">
-                          about {travelHints[job.id]} min from your base
-                        </span>
-                      )}
-                    </div>
+        </Card>
+      </div>
+    );
+  }
 
-                    <h2 className="text-base font-extrabold text-[#0C2A1B]">
-                      <Link
-                        href={`/pro/opportunities/${job.id}`}
-                        className="hover:text-[#0F6B3E]"
-                      >
-                        {job.title}
-                      </Link>
-                    </h2>
+  return (
+    <DataTable
+      columns={columns}
+      rows={pageItems}
+      getRowKey={(job) => job.id}
+      toolbar={toolbar}
+      hasActiveFilters={hasActiveFilters}
+      onClearFilters={resetFilters}
+      emptyState={{
+        icon: <Compass className="h-6 w-6" />,
+        title: "No matching opportunities",
+        description: showAllMatches
+          ? "No open customer jobs match your current filters right now."
+          : "Enable 'Show all categories and areas' to view open requests across all of Lahore.",
+        action: !showAllMatches ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setShowAllMatches(true)}
+          >
+            Show all categories and areas
+          </Button>
+        ) : undefined,
+      }}
+      renderMobileCard={(job) => (
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {job.my_offer ? (
+              <StatusChip
+                status="pending"
+                label={`Quoted ${formatPkr(job.my_offer.price)}`}
+              />
+            ) : (
+              <StatusChip status={job.status} />
+            )}
+            {job.urgency === "urgent" && <UrgentMarker />}
+          </div>
 
-                    <p className="line-clamp-2 text-xs leading-relaxed text-[#34453B]">
-                      {job.description}
-                    </p>
-                  </div>
+          <div>
+            <Link
+              href={`/pro/opportunities/${job.id}`}
+              className="text-sm font-semibold text-[var(--text)] hover:text-[var(--primary)]"
+            >
+              {job.title}
+            </Link>
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+              {job.category_name} · {job.area_name}
+              {typeof travelHints[job.id] === "number"
+                ? ` · about ${travelHints[job.id]} min from base`
+                : ""}
+            </p>
+          </div>
 
-                  <div className="shrink-0 text-left sm:text-right">
-                    <p className="text-[11px] font-medium text-[#6A7B70]">
-                      Customer budget
-                    </p>
-                    <p className="text-sm font-extrabold text-[#0C2A1B]">
-                      {formatBudgetRange(job.budget_min, job.budget_max)}
-                    </p>
-                    <p className="mt-1 text-[11px] text-[#6A7B70]">
-                      Posted by {job.customer_first_name}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#DCE8E0] pt-3.5 text-xs">
-                  <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#6A7B70]">
-                    <span className="inline-flex items-center gap-1">
-                      <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                      Posted {formatKarachiDate(job.created_at)}
-                    </span>
-                    {job.expires_at && (
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                        Expires {formatKarachiDate(job.expires_at)}
-                      </span>
-                    )}
-                    <span className="inline-flex items-center gap-1 font-semibold text-[#34453B]">
-                      <Users
-                        className="h-3.5 w-3.5 text-[#0F6B3E]"
-                        aria-hidden="true"
-                      />
-                      {job.active_offer_count}{" "}
-                      {job.active_offer_count === 1 ? "offer" : "offers"} so far
-                    </span>
-                  </div>
-
-                  <Link
-                    href={`/pro/opportunities/${job.id}`}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white transition hover:bg-[#0A4D2B]"
-                  >
-                    <span className="!text-white text-white">
-                      {quoted ? "View / edit your offer" : "View & send offer"}
-                    </span>
-                    <ArrowRight
-                      className="h-3.5 w-3.5 !text-white text-white"
-                      aria-hidden="true"
-                    />
-                  </Link>
-                </div>
-              </article>
-            );
-          })}
-
-          {filteredJobs.length > PAGE_SIZE && (
-            <div className="flex items-center justify-between rounded-2xl border border-[#DCE8E0] bg-white px-4 py-3 text-xs text-[#34453B]">
-              <span>
-                Page <strong>{safePage}</strong> of{" "}
-                <strong>{totalPages}</strong>
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={safePage <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="rounded-lg border border-[#DCE8E0] bg-white px-3 py-1.5 font-semibold text-[#0C2A1B] hover:bg-[#F4FAF6] disabled:opacity-50"
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  disabled={safePage >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="rounded-lg border border-[#DCE8E0] bg-white px-3 py-1.5 font-semibold text-[#0C2A1B] hover:bg-[#F4FAF6] disabled:opacity-50"
-                >
-                  Next
-                </button>
-              </div>
-            </div>
-          )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs tabular-nums text-[var(--text-muted)]">
+              <strong className="font-medium text-[var(--text)]">
+                {formatBudgetRange(job.budget_min, job.budget_max)}
+              </strong>{" "}
+              · {job.active_offer_count}{" "}
+              {job.active_offer_count === 1 ? "offer" : "offers"}
+            </span>
+            <ButtonLink
+              href={`/pro/opportunities/${job.id}`}
+              variant={job.my_offer ? "secondary" : "primary"}
+              size="sm"
+            >
+              {job.my_offer ? "View quote" : "Send offer"}
+            </ButtonLink>
+          </div>
         </div>
       )}
-    </div>
+      pagination={{
+        page: safePage,
+        pageSize: PAGE_SIZE,
+        totalCount: filteredJobs.length,
+        onPageChange: setPage,
+        itemLabel: "opportunities",
+      }}
+    />
   );
 }

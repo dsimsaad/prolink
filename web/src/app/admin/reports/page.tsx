@@ -2,33 +2,39 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { Activity } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
-import {
-  fetchAdminReports,
-  resolveReportRpc,
-} from "@/lib/admin/queries";
-import type {
-  AdminReportRow,
-  ReportStatus,
-} from "@/lib/admin/types";
-import { AdminDialog, AdminPagination } from "@/components/admin/admin-dialog";
+import { fetchAdminReports, resolveReportRpc } from "@/lib/admin/queries";
+import type { AdminReportRow, ReportStatus } from "@/lib/admin/types";
+import { PageHeader } from "@/components/shell/page-header";
+import { Button } from "@/components/ui/button";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { Dialog } from "@/components/ui/dialog";
+import { FormField, Textarea } from "@/components/ui/form-controls";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import type { MenuItem } from "@/components/ui/popover";
+import { StatusChip } from "@/components/ui/status-chip";
+import { Tabs } from "@/components/ui/tabs";
+import { useToast } from "@/components/ui/toast";
 
-const REPORT_STATUS_FILTERS: { value: ReportStatus | ""; label: string }[] = [
-  { value: "", label: "All" },
-  { value: "open", label: "Open" },
-  { value: "reviewing", label: "Reviewing" },
-  { value: "resolved", label: "Resolved" },
-  { value: "dismissed", label: "Dismissed" },
+const REPORT_STATUS_FILTERS: { key: "all" | ReportStatus; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "open", label: "Open" },
+  { key: "reviewing", label: "Reviewing" },
+  { key: "resolved", label: "Resolved" },
+  { key: "dismissed", label: "Dismissed" },
 ];
 
 export default function AdminReportsPage() {
-  const [statusFilter, setStatusFilter] = useState<ReportStatus | "">("open");
+  const { toast } = useToast();
+  const [statusFilter, setStatusFilter] = useState<"all" | ReportStatus>(
+    "open"
+  );
   const [rows, setRows] = useState<AdminReportRow[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
 
   const [dialogTarget, setDialogTarget] = useState<{
     report: AdminReportRow;
@@ -43,7 +49,12 @@ export default function AdminReportsPage() {
     setError(null);
     try {
       const supabase = createClient();
-      const result = await fetchAdminReports(supabase, statusFilter, page, 20);
+      const result = await fetchAdminReports(
+        supabase,
+        statusFilter === "all" ? "" : statusFilter,
+        page,
+        20
+      );
       setRows(result.rows);
       setTotalCount(result.totalCount);
     } catch (err) {
@@ -87,7 +98,10 @@ export default function AdminReportsPage() {
         dialogTarget.nextStatus,
         trimmed || "Marked under review by administrator"
       );
-      setFeedback(`Updated report status to "${dialogTarget.nextStatus}".`);
+      toast({
+        title: `Report marked ${dialogTarget.nextStatus}`,
+        tone: "success",
+      });
       setDialogTarget(null);
       await loadReports();
     } catch (err) {
@@ -99,192 +113,210 @@ export default function AdminReportsPage() {
     }
   }
 
+  const columns: DataTableColumn<AdminReportRow>[] = [
+    {
+      key: "reason",
+      header: "Report",
+      render: (report) => (
+        <div className="min-w-0 max-w-md space-y-1">
+          <div className="font-medium text-[var(--text)]">{report.reason}</div>
+          {report.details && (
+            <p className="line-clamp-2 text-xs text-[var(--text-muted)]">
+              {report.details}
+            </p>
+          )}
+          {report.resolution_note && (
+            <p className="text-xs text-[var(--text)]">
+              Resolution: {report.resolution_note}
+            </p>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: "target",
+      header: "Target",
+      render: (report) => (
+        <div className="space-y-0.5 text-xs">
+          {report.target_user_id && (
+            <p className="text-[var(--text)]">
+              User: {report.target_user_name}
+            </p>
+          )}
+          {report.target_job_id && (
+            <Link
+              href={`/admin/jobs/${report.target_job_id}`}
+              className="font-medium text-[var(--primary)] hover:underline"
+            >
+              {report.target_job_title}
+            </Link>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: "reporter",
+      header: "Reporter",
+      render: (report) => (
+        <span className="text-[var(--text-muted)]">{report.reporter_name}</span>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (report) => <StatusChip status={report.status} />,
+    },
+    {
+      key: "created",
+      header: "Reported",
+      render: (report) => (
+        <span className="whitespace-nowrap text-xs tabular-nums text-[var(--text-muted)]">
+          {new Date(report.created_at).toLocaleDateString()}
+        </span>
+      ),
+    },
+  ];
+
+  function rowActions(report: AdminReportRow): MenuItem[] {
+    const items: MenuItem[] = [];
+    if (report.status !== "reviewing") {
+      items.push({
+        key: "reviewing",
+        label: "Mark reviewing",
+        onClick: () => {
+          setDialogTarget({ report, nextStatus: "reviewing" });
+          setNote(report.resolution_note ?? "");
+          setDialogError(null);
+        },
+      });
+    }
+    if (report.status !== "resolved") {
+      items.push({
+        key: "resolved",
+        label: "Resolve",
+        onClick: () => {
+          setDialogTarget({ report, nextStatus: "resolved" });
+          setNote("");
+          setDialogError(null);
+        },
+      });
+    }
+    if (report.status !== "dismissed") {
+      items.push({
+        key: "dismissed",
+        label: "Dismiss",
+        onClick: () => {
+          setDialogTarget({ report, nextStatus: "dismissed" });
+          setNote("");
+          setDialogError(null);
+        },
+      });
+    }
+    return items;
+  }
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#0C2A1B]">
-          Trust & Safety Reports
-        </h1>
-        <p className="mt-1 text-sm text-[#34453B]">
-          Investigate user-submitted reports regarding users or jobs and record moderation decisions.
-        </p>
-      </div>
+      <PageHeader
+        title="Reports"
+        description="Investigate user-submitted reports regarding users or jobs and record moderation decisions."
+      />
 
-      <div
-        role="tablist"
-        aria-label="Filter reports by status"
-        className="flex flex-wrap gap-2 border-b border-[#DCE8E0] pb-3"
-      >
-        {REPORT_STATUS_FILTERS.map((item) => {
-          const isSelected = statusFilter === item.value;
-          return (
-            <button
-              key={item.label}
-              type="button"
-              role="tab"
-              aria-selected={isSelected}
-              onClick={() => {
-                setStatusFilter(item.value);
-                setPage(1);
-                setFeedback(null);
-              }}
-              className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
-                isSelected
-                  ? "bg-[#0F6B3E] !text-white text-white"
-                  : "border border-[#DCE8E0] bg-white text-[#34453B] hover:bg-[#F4FAF6]"
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
+      <Tabs
+        items={REPORT_STATUS_FILTERS}
+        value={statusFilter}
+        ariaLabel="Filter reports by status"
+        onChange={(next) => {
+          setStatusFilter(next);
+          setPage(1);
+        }}
+      />
 
-      {feedback && (
-        <div
-          role="status"
-          className="rounded-xl border border-[#CDE9D6] bg-[#E6F4EA] px-4 py-3 text-xs font-semibold text-[#0C2A1B]"
-        >
-          {feedback}
-        </div>
-      )}
-
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs font-medium text-red-800"
-        >
-          {error}
-        </div>
-      )}
-
-      <div className="overflow-hidden rounded-xl border border-[#DCE8E0] bg-white shadow-2xs">
-        {loading ? (
-          <div className="p-8 text-center text-xs text-[#6A7B70]">
-            Loading reports...
-          </div>
-        ) : rows.length === 0 ? (
-          <div className="p-10 text-center text-xs text-[#6A7B70]">
-            No reports found for this filter.
-          </div>
-        ) : (
-          <div className="divide-y divide-[#DCE8E0]">
-            {rows.map((report) => (
-              <article
-                key={report.id}
-                className="flex flex-col justify-between gap-4 p-5 lg:flex-row lg:items-start"
-              >
-                <div className="space-y-2 max-w-3xl">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
-                        report.status === "open"
-                          ? "bg-red-100 text-red-800"
-                          : report.status === "reviewing"
-                          ? "bg-amber-100 text-amber-900"
-                          : report.status === "resolved"
-                          ? "bg-[#E6F4EA] text-[#0F6B3E]"
-                          : "bg-gray-200 text-gray-700"
-                      }`}
-                    >
-                      {report.status}
-                    </span>
-                    <h2 className="text-sm font-bold text-[#0C2A1B]">
-                      {report.reason}
-                    </h2>
-                    <span className="text-xs text-[#6A7B70]">
-                      Reported by <strong>{report.reporter_name}</strong> on{" "}
-                      {new Date(report.created_at).toLocaleDateString()}
-                    </span>
-                  </div>
-
-                  {report.details && (
-                    <p className="text-xs leading-relaxed text-[#34453B]">
-                      {report.details}
-                    </p>
-                  )}
-
-                  <div className="flex flex-wrap gap-4 text-xs">
-                    {report.target_user_id && (
-                      <span>
-                        <strong>Target User:</strong> {report.target_user_name}
-                      </span>
-                    )}
-                    {report.target_job_id && (
-                      <span>
-                        <strong>Target Job:</strong>{" "}
-                        <Link
-                          href={`/admin/jobs/${report.target_job_id}`}
-                          className="font-semibold text-[#0F6B3E] hover:underline"
-                        >
-                          {report.target_job_title}
-                        </Link>
-                      </span>
-                    )}
-                  </div>
-
-                  {report.resolution_note && (
-                    <div className="rounded-lg border border-[#DCE8E0] bg-[#F8FBF9] px-3 py-2 text-xs text-[#34453B]">
-                      <strong>Resolution Note:</strong> {report.resolution_note}
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  {report.status !== "reviewing" && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDialogTarget({ report, nextStatus: "reviewing" });
-                        setNote(report.resolution_note ?? "");
-                        setDialogError(null);
-                      }}
-                      className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
-                    >
-                      Mark reviewing
-                    </button>
-                  )}
-                  {report.status !== "resolved" && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDialogTarget({ report, nextStatus: "resolved" });
-                        setNote("");
-                        setDialogError(null);
-                      }}
-                      className="rounded-lg bg-[#0F6B3E] px-3 py-1.5 text-xs font-semibold !text-white text-white hover:bg-[#0B5430]"
-                    >
-                      Resolve
-                    </button>
-                  )}
-                  {report.status !== "dismissed" && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDialogTarget({ report, nextStatus: "dismissed" });
-                        setNote("");
-                        setDialogError(null);
-                      }}
-                      className="rounded-lg border border-[#DCE8E0] bg-white px-3 py-1.5 text-xs font-semibold text-[#34453B] hover:bg-[#F4FAF6]"
-                    >
-                      Dismiss
-                    </button>
-                  )}
-                </div>
-              </article>
-            ))}
+      <DataTable
+        dense
+        columns={columns}
+        rows={rows}
+        getRowKey={(r) => r.id}
+        loading={loading}
+        error={error}
+        onRetry={() => void loadReports()}
+        rowActions={rowActions}
+        emptyState={{
+          icon: <Activity className="h-6 w-6" />,
+          title: "No reports found",
+          description: "No reports match this status filter.",
+        }}
+        renderMobileCard={(report) => (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <StatusChip status={report.status} />
+              <span className="text-xs tabular-nums text-[var(--text-muted)]">
+                {new Date(report.created_at).toLocaleDateString()}
+              </span>
+            </div>
+            <p className="text-sm font-semibold text-[var(--text)]">
+              {report.reason}
+            </p>
+            {report.details && (
+              <p className="text-xs text-[var(--text-muted)]">
+                {report.details}
+              </p>
+            )}
+            <p className="text-xs text-[var(--text-muted)]">
+              Reported by {report.reporter_name}
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {report.status !== "reviewing" && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setDialogTarget({ report, nextStatus: "reviewing" });
+                    setNote(report.resolution_note ?? "");
+                    setDialogError(null);
+                  }}
+                >
+                  Mark reviewing
+                </Button>
+              )}
+              {report.status !== "resolved" && (
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setDialogTarget({ report, nextStatus: "resolved" });
+                    setNote("");
+                    setDialogError(null);
+                  }}
+                >
+                  Resolve
+                </Button>
+              )}
+              {report.status !== "dismissed" && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setDialogTarget({ report, nextStatus: "dismissed" });
+                    setNote("");
+                    setDialogError(null);
+                  }}
+                >
+                  Dismiss
+                </Button>
+              )}
+            </div>
           </div>
         )}
+        pagination={{
+          page,
+          pageSize: 20,
+          totalCount,
+          onPageChange: setPage,
+          itemLabel: "reports",
+        }}
+      />
 
-        <AdminPagination
-          page={page}
-          pageSize={20}
-          totalCount={totalCount}
-          onPageChange={setPage}
-        />
-      </div>
-
-      <AdminDialog
+      <Dialog
         open={Boolean(dialogTarget)}
         title={
           dialogTarget
@@ -292,60 +324,47 @@ export default function AdminReportsPage() {
                 dialogTarget.nextStatus === "resolved"
                   ? "Resolve"
                   : dialogTarget.nextStatus === "dismissed"
-                  ? "Dismiss"
-                  : "Mark Reviewing"
-              } Report`
-            : "Update Report"
+                    ? "Dismiss"
+                    : "Mark reviewing"
+              } report`
+            : "Update report"
         }
         description="Record a clear note explaining how this report was handled."
         onClose={() => setDialogTarget(null)}
-      >
-        <div className="space-y-4">
-          <div>
-            <label
-              htmlFor="report-resolution-note"
-              className="block text-xs font-bold text-[#0C2A1B]"
-            >
-              Note{" "}
-              {dialogTarget?.nextStatus !== "reviewing" && (
-                <span className="text-red-700">(required)</span>
-              )}
-            </label>
-            <textarea
-              id="report-resolution-note"
-              rows={3}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Enter investigation notes or resolution summary..."
-              className="mt-1.5 w-full rounded-lg border border-[#DCE8E0] px-3 py-2 text-xs text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none"
-            />
-          </div>
-
-          {dialogError && (
-            <p role="alert" className="text-xs font-semibold text-red-700">
-              {dialogError}
-            </p>
-          )}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setDialogTarget(null)}
-              className="rounded-lg border border-[#DCE8E0] bg-white px-4 py-2 text-xs font-semibold text-[#34453B] hover:bg-[#F4FAF6]"
-            >
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDialogTarget(null)}>
               Cancel
-            </button>
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={handleConfirmReportAction}
-              className="rounded-lg bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white hover:bg-[#0B5430] disabled:opacity-50"
+            </Button>
+            <Button
+              loading={submitting}
+              onClick={() => void handleConfirmReportAction()}
             >
               {submitting ? "Saving..." : "Confirm"}
-            </button>
-          </div>
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <FormField
+            label="Note"
+            required={dialogTarget?.nextStatus !== "reviewing"}
+          >
+            {({ id, describedBy }) => (
+              <Textarea
+                id={id}
+                aria-describedby={describedBy}
+                rows={3}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Enter investigation notes or resolution summary"
+              />
+            )}
+          </FormField>
+
+          {dialogError && <InlineAlert tone="danger">{dialogError}</InlineAlert>}
         </div>
-      </AdminDialog>
+      </Dialog>
     </div>
   );
 }

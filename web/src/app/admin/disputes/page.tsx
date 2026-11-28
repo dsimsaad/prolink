@@ -6,7 +6,10 @@ import { AlertTriangle } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { fetchAdminJobs } from "@/lib/admin/queries";
 import type { AdminJobRow } from "@/lib/admin/types";
-import { AdminPagination } from "@/components/admin/admin-dialog";
+import { PageHeader } from "@/components/shell/page-header";
+import { ButtonLink } from "@/components/ui/button";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { StatusChip } from "@/components/ui/status-chip";
 
 export default function AdminDisputesPage() {
   const [rows, setRows] = useState<AdminJobRow[]>([]);
@@ -43,97 +46,124 @@ export default function AdminDisputesPage() {
     return () => clearTimeout(timer);
   }, [loadDisputes]);
 
+  const columns: DataTableColumn<AdminJobRow>[] = [
+    {
+      key: "job",
+      header: "Disputed job",
+      render: (job) => (
+        <div className="min-w-0 max-w-sm space-y-0.5">
+          <Link
+            href={`/admin/disputes/${job.id}`}
+            className="font-medium text-[var(--text)] hover:text-[var(--primary)] hover:underline"
+          >
+            {job.title}
+          </Link>
+          <p className="line-clamp-1 text-xs text-[var(--text-muted)]">
+            {job.description}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "location",
+      header: "Category and area",
+      render: (job) => (
+        <div className="text-xs">
+          <p className="font-medium text-[var(--text)]">{job.category_name}</p>
+          <p className="text-[var(--text-muted)]">{job.area_name}</p>
+        </div>
+      ),
+    },
+    {
+      key: "customer",
+      header: "Customer",
+      render: (job) => <span>{job.customer_name}</span>,
+    },
+    {
+      key: "professional",
+      header: "Assigned professional",
+      render: (job) => (
+        <span className="text-[var(--text-muted)]">
+          {job.assigned_professional_name || "Unassigned"}
+        </span>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (job) => <StatusChip status={job.status} />,
+    },
+    {
+      key: "updated",
+      header: "Updated",
+      render: (job) => (
+        <span className="whitespace-nowrap text-xs tabular-nums text-[var(--text-muted)]">
+          {new Date(job.updated_at).toLocaleDateString()}
+        </span>
+      ),
+    },
+    {
+      key: "action",
+      header: "",
+      align: "right",
+      render: (job) => (
+        <ButtonLink href={`/admin/disputes/${job.id}`} size="sm">
+          Resolve
+        </ButtonLink>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight text-[#0C2A1B]">
-          <AlertTriangle className="h-6 w-6 text-amber-600" aria-hidden="true" />
-          <span>Disputed Jobs Queue</span>
-        </h1>
-        <p className="mt-1 text-sm text-[#34453B]">
-          Review disputed jobs, inspect participant chat messages (unlocked by RLS for disputed jobs only), and record binding outcomes.
-        </p>
-      </div>
+      <PageHeader
+        title="Disputes"
+        description="Inspect disputed jobs, review participant transcripts, and record binding outcomes."
+      />
 
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs font-medium text-red-800"
-        >
-          {error}
-        </div>
-      )}
-
-      <div className="overflow-hidden rounded-xl border border-[#DCE8E0] bg-white shadow-2xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#DCE8E0] bg-[#F4FAF6] text-[11px] font-bold uppercase text-[#34453B]">
-              <tr>
-                <th className="px-4 py-3">Disputed Job</th>
-                <th className="px-4 py-3">Category / Area</th>
-                <th className="px-4 py-3">Customer</th>
-                <th className="px-4 py-3">Assigned Professional</th>
-                <th className="px-4 py-3">Updated</th>
-                <th className="px-4 py-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#DCE8E0]">
-              {loading ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-[#6A7B70]">
-                    Loading disputed jobs...
-                  </td>
-                </tr>
-              ) : rows.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-[#6A7B70]">
-                    No disputed jobs at the moment.
-                  </td>
-                </tr>
-              ) : (
-                rows.map((job) => (
-                  <tr key={job.id} className="hover:bg-[#F8FBF9]">
-                    <td className="px-4 py-3 font-bold text-[#0C2A1B]">
-                      <div>{job.title}</div>
-                      <div className="line-clamp-1 max-w-xs font-normal text-[#6A7B70]">
-                        {job.description}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-[#34453B]">
-                      <div className="font-semibold text-[#0C2A1B]">
-                        {job.category_name}
-                      </div>
-                      <div className="text-[11px] text-[#6A7B70]">{job.area_name}</div>
-                    </td>
-                    <td className="px-4 py-3 text-[#34453B]">{job.customer_name}</td>
-                    <td className="px-4 py-3 text-[#34453B]">
-                      {job.assigned_professional_name || "Unassigned"}
-                    </td>
-                    <td className="px-4 py-3 text-[#34453B]">
-                      {new Date(job.updated_at).toLocaleDateString()}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <Link
-                        href={`/admin/disputes/${job.id}`}
-                        className="rounded-lg bg-[#0F6B3E] px-3 py-1.5 text-xs font-semibold !text-white text-white hover:bg-[#0B5430]"
-                      >
-                        Review & Resolve
-                      </Link>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <AdminPagination
-          page={page}
-          pageSize={20}
-          totalCount={totalCount}
-          onPageChange={setPage}
-        />
-      </div>
+      <DataTable
+        dense
+        columns={columns}
+        rows={rows}
+        getRowKey={(j) => j.id}
+        loading={loading}
+        error={error}
+        onRetry={() => void loadDisputes()}
+        emptyState={{
+          icon: <AlertTriangle className="h-6 w-6" />,
+          title: "No disputed jobs",
+          description: "Disputed jobs requiring resolution will appear here.",
+        }}
+        renderMobileCard={(job) => (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <StatusChip status={job.status} />
+              <span className="text-xs tabular-nums text-[var(--text-muted)]">
+                {new Date(job.updated_at).toLocaleDateString()}
+              </span>
+            </div>
+            <Link
+              href={`/admin/disputes/${job.id}`}
+              className="block text-sm font-semibold text-[var(--text)] hover:text-[var(--primary)]"
+            >
+              {job.title}
+            </Link>
+            <p className="text-xs text-[var(--text-muted)]">
+              {job.customer_name} · {job.assigned_professional_name || "Unassigned"}
+            </p>
+            <ButtonLink href={`/admin/disputes/${job.id}`} size="sm">
+              Review and resolve
+            </ButtonLink>
+          </div>
+        )}
+        pagination={{
+          page,
+          pageSize: 20,
+          totalCount,
+          onPageChange: setPage,
+          itemLabel: "disputes",
+        }}
+      />
     </div>
   );
 }

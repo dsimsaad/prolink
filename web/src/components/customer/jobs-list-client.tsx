@@ -2,25 +2,20 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  Calendar,
-  Clock,
-  Edit3,
-  FolderOpen,
-  Inbox,
-  MapPin,
-  PlusCircle,
-  Search,
-  Tag,
-} from "lucide-react";
+import { FolderOpen, Plus, Search } from "lucide-react";
 import {
   formatBudgetRange,
   formatKarachiDate,
 } from "@/lib/customer/format";
 import type { CustomerJobRow } from "@/lib/customer/types";
-import { JobStatusBadge } from "@/components/customer/customer-dialog";
+import { ButtonLink } from "@/components/ui/button";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { Input } from "@/components/ui/form-controls";
+import type { MenuItem } from "@/components/ui/popover";
+import { StatusChip, UrgentMarker } from "@/components/ui/status-chip";
+import { Tabs } from "@/components/ui/tabs";
 
-type TabFilter =
+export type CustomerJobTabFilter =
   | "all"
   | "open"
   | "offers"
@@ -30,7 +25,7 @@ type TabFilter =
 
 const PAGE_SIZE = 20;
 
-const TABS: { key: TabFilter; label: string }[] = [
+const TABS: { key: CustomerJobTabFilter; label: string }[] = [
   { key: "all", label: "All" },
   { key: "open", label: "Open" },
   { key: "offers", label: "Offers received" },
@@ -39,7 +34,7 @@ const TABS: { key: TabFilter; label: string }[] = [
   { key: "closed", label: "Closed" },
 ];
 
-function matchesTab(job: CustomerJobRow, tab: TabFilter): boolean {
+function matchesTab(job: CustomerJobRow, tab: CustomerJobTabFilter): boolean {
   switch (tab) {
     case "all":
       return true;
@@ -63,17 +58,37 @@ function matchesTab(job: CustomerJobRow, tab: TabFilter): boolean {
   }
 }
 
-export function JobsListClient({ jobs }: { jobs: CustomerJobRow[] }) {
-  const [activeTab, setActiveTab] = useState<TabFilter>("all");
+export function JobsListClient({
+  jobs,
+  initialTab = "all",
+}: {
+  jobs: CustomerJobRow[];
+  initialTab?: CustomerJobTabFilter;
+}) {
+  const [activeTab, setActiveTab] = useState<CustomerJobTabFilter>(initialTab);
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
+
+  const tabItems = useMemo(
+    () =>
+      TABS.map((t) => ({
+        key: t.key,
+        label: t.label,
+        count: jobs.filter((j) => matchesTab(j, t.key)).length,
+      })),
+    [jobs]
+  );
 
   const filteredJobs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return jobs.filter((job) => {
       if (!matchesTab(job, activeTab)) return false;
       if (!q) return true;
-      return job.title.toLowerCase().includes(q);
+      return (
+        job.title.toLowerCase().includes(q) ||
+        job.category_name.toLowerCase().includes(q) ||
+        job.area_name.toLowerCase().includes(q)
+      );
     });
   }, [jobs, activeTab, searchQuery]);
 
@@ -84,230 +99,236 @@ export function JobsListClient({ jobs }: { jobs: CustomerJobRow[] }) {
     safePage * PAGE_SIZE
   );
 
+  const hasActiveFilters = activeTab !== "all" || searchQuery.trim().length > 0;
+
+  function clearFilters() {
+    setActiveTab("all");
+    setSearchQuery("");
+    setPage(1);
+  }
+
+  const columns: DataTableColumn<CustomerJobRow>[] = [
+    {
+      key: "title",
+      header: "Job",
+      sortable: true,
+      sortValue: (j) => j.title,
+      render: (job) => {
+        const href =
+          job.status === "Draft"
+            ? `/dashboard/jobs/${job.id}/edit`
+            : `/dashboard/jobs/${job.id}`;
+        return (
+          <div className="min-w-0 max-w-md space-y-0.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href={href}
+                className="font-medium text-[var(--text)] hover:text-[var(--primary)] hover:underline"
+              >
+                {job.title}
+              </Link>
+              {job.urgency === "urgent" && <UrgentMarker />}
+              {job.target_professional_id && (
+                <StatusChip status="direct" label="Direct request" />
+              )}
+            </div>
+            <p className="truncate text-xs text-[var(--text-muted)]">
+              {job.category_name} · {job.area_name}
+              {job.target_professional_name
+                ? ` · Sent to ${job.target_professional_name}`
+                : ""}
+            </p>
+          </div>
+        );
+      },
+    },
+    {
+      key: "status",
+      header: "Status",
+      sortable: true,
+      sortValue: (j) => j.status,
+      render: (job) => <StatusChip status={job.status} />,
+    },
+    {
+      key: "offers",
+      header: "Offers",
+      align: "right",
+      sortable: true,
+      sortValue: (j) => j.offer_count,
+      render: (job) => (
+        <span className="tabular-nums text-[var(--text)]">
+          {job.offer_count}
+          {job.pending_offer_count > 0 ? (
+            <span className="text-xs text-[var(--text-muted)]">
+              {" "}
+              ({job.pending_offer_count} pending)
+            </span>
+          ) : null}
+        </span>
+      ),
+    },
+    {
+      key: "budget",
+      header: "Budget",
+      align: "right",
+      render: (job) => (
+        <span className="whitespace-nowrap tabular-nums text-[var(--text)]">
+          {formatBudgetRange(job.budget_min, job.budget_max)}
+        </span>
+      ),
+    },
+    {
+      key: "created",
+      header: "Posted",
+      sortable: true,
+      sortValue: (j) => j.created_at,
+      render: (job) => (
+        <span className="whitespace-nowrap tabular-nums text-[var(--text-muted)]">
+          {formatKarachiDate(job.created_at)}
+        </span>
+      ),
+    },
+  ];
+
+  function rowActions(job: CustomerJobRow): MenuItem[] {
+    if (job.status === "Draft") {
+      return [
+        {
+          key: "edit",
+          label: "Edit draft",
+          href: `/dashboard/jobs/${job.id}/edit`,
+        },
+        {
+          key: "details",
+          label: "View details",
+          href: `/dashboard/jobs/${job.id}`,
+        },
+      ];
+    }
+    return [
+      {
+        key: "view",
+        label: "Open job",
+        href: `/dashboard/jobs/${job.id}`,
+      },
+    ];
+  }
+
   return (
-    <div className="space-y-5">
-      {/* Filter bar */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-[#DCE8E0] bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
-        <div
-          role="tablist"
-          aria-label="Filter jobs by status"
-          className="flex flex-wrap items-center gap-1.5"
-        >
-          {TABS.map((tab) => {
-            const selected = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => {
-                  setActiveTab(tab.key);
+    <div className="space-y-4">
+      <Tabs
+        items={tabItems}
+        value={activeTab}
+        ariaLabel="Filter jobs by status"
+        onChange={(next) => {
+          setActiveTab(next);
+          setPage(1);
+        }}
+      />
+
+      <DataTable
+        columns={columns}
+        rows={pageItems}
+        getRowKey={(job) => job.id}
+        rowActions={rowActions}
+        hasActiveFilters={hasActiveFilters}
+        onClearFilters={clearFilters}
+        emptyState={{
+          icon: <FolderOpen className="h-6 w-6" />,
+          title: "No jobs yet",
+          description:
+            "Create a job request to receive quotes from local professionals in Lahore.",
+          action: (
+            <ButtonLink
+              href="/dashboard/jobs/new"
+              icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+            >
+              Post a job
+            </ButtonLink>
+          ),
+        }}
+        toolbar={
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative w-full sm:max-w-xs">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+                aria-hidden="true"
+              />
+              <label htmlFor="jobs-title-search" className="sr-only">
+                Search jobs
+              </label>
+              <Input
+                id="jobs-title-search"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
                   setPage(1);
                 }}
-                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F6B3E] ${
-                  selected
-                    ? "bg-[#0F6B3E] !text-white text-white shadow-2xs"
-                    : "bg-[#F8FBF9] text-[#34453B] hover:bg-[#E6F4EA] hover:text-[#0C2A1B]"
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+                placeholder="Search by title, category, or area..."
+                className="pl-9"
+              />
+            </div>
 
-        <div className="relative w-full sm:w-64">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6A7B70]"
-            aria-hidden="true"
-          />
-          <label htmlFor="jobs-title-search" className="sr-only">
-            Search jobs by title
-          </label>
-          <input
-            id="jobs-title-search"
-            type="search"
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Search by job title..."
-            className="w-full rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] py-2 pl-9 pr-3 text-xs text-[#0C2A1B] placeholder:text-[#6A7B70] focus:border-[#0F6B3E] focus:bg-white focus:outline-none"
-          />
-        </div>
-      </div>
-
-      {/* Job cards or empty state */}
-      {pageItems.length === 0 ? (
-        <div className="rounded-2xl border border-[#DCE8E0] bg-white p-8 text-center shadow-2xs">
-          <FolderOpen
-            className="mx-auto h-8 w-8 text-[#6A7B70]"
-            aria-hidden="true"
-          />
-          <h2 className="mt-3 text-sm font-bold text-[#0C2A1B]">
-            No matching jobs found
-          </h2>
-          <p className="mx-auto mt-1 max-w-md text-xs text-[#6A7B70]">
-            {jobs.length === 0
-              ? "You have not posted any jobs yet. Create a request to receive quotes from professionals in Lahore."
-              : "Try switching tabs or clearing your title search filter."}
-          </p>
-          <div className="mt-4">
-            <Link
-              href="/dashboard/jobs/new"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white transition hover:bg-[#0A4D2B]"
-            >
-              <PlusCircle className="h-4 w-4 !text-white text-white" aria-hidden="true" />
-              <span className="!text-white text-white">Post a job</span>
-            </Link>
+            <div className="flex items-center gap-3 text-[13px] tabular-nums text-[var(--text-muted)]">
+              <span>
+                {filteredJobs.length}{" "}
+                {filteredJobs.length === 1 ? "job" : "jobs"}
+              </span>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="font-medium text-[var(--primary)] hover:underline"
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
           </div>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {pageItems.map((job) => {
-            const isDraft = job.status === "Draft";
-            const isOpen =
-              job.status === "Open" || job.status === "Offers received";
-            const primaryHref = isDraft
+        }
+        renderMobileCard={(job) => {
+          const href =
+            job.status === "Draft"
               ? `/dashboard/jobs/${job.id}/edit`
               : `/dashboard/jobs/${job.id}`;
-
-            return (
-              <article
-                key={job.id}
-                className="rounded-2xl border border-[#DCE8E0] bg-white p-5 shadow-2xs transition hover:border-[#0F6B3E]/40"
-              >
-                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                  <div className="min-w-0 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <JobStatusBadge status={job.status} />
-                      {job.urgency === "urgent" && (
-                        <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
-                          Urgent
-                        </span>
-                      )}
-                      <span className="inline-flex items-center gap-1 text-xs text-[#6A7B70]">
-                        <Tag className="h-3 w-3 text-[#0F6B3E]" aria-hidden="true" />
-                        {job.category_name}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-xs text-[#6A7B70]">
-                        <MapPin className="h-3 w-3 text-[#0F6B3E]" aria-hidden="true" />
-                        {job.area_name}
-                      </span>
-                    </div>
-
-                    <h2 className="text-sm font-bold text-[#0C2A1B] sm:text-base">
-                      <Link
-                        href={primaryHref}
-                        className="hover:text-[#0F6B3E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F6B3E]"
-                      >
-                        {job.title}
-                      </Link>
-                    </h2>
-
-                    <p className="line-clamp-2 text-xs text-[#34453B]">
-                      {job.description}
-                    </p>
-                  </div>
-
-                  <div className="flex shrink-0 flex-row items-center justify-between gap-3 sm:flex-col sm:items-end">
-                    <p className="text-xs font-bold text-[#0C2A1B]">
-                      {formatBudgetRange(job.budget_min, job.budget_max)}
-                    </p>
-                    <div className="flex items-center gap-2">
-                      {isDraft && (
-                        <Link
-                          href={`/dashboard/jobs/${job.id}`}
-                          className="rounded-xl border border-[#DCE8E0] bg-white px-3 py-1.5 text-xs font-semibold text-[#34453B] hover:bg-[#F4FAF6]"
-                        >
-                          Details
-                        </Link>
-                      )}
-                      <Link
-                        href={primaryHref}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#E6F4EA] px-3.5 py-1.5 text-xs font-semibold text-[#0F6B3E] transition hover:bg-[#0F6B3E] hover:text-white"
-                      >
-                        {isDraft ? (
-                          <>
-                            <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Edit draft</span>
-                          </>
-                        ) : (
-                          <span>View job</span>
-                        )}
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#DCE8E0] pt-3 text-[11px] text-[#6A7B70]">
-                  <div className="flex flex-wrap items-center gap-4">
-                    <span className="inline-flex items-center gap-1">
-                      <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                      Posted {formatKarachiDate(job.created_at)}
-                    </span>
-                    {isOpen && job.expires_at && (
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                        Expires {formatKarachiDate(job.expires_at)}
-                      </span>
-                    )}
-                  </div>
-
-                  <span className="inline-flex items-center gap-1 font-semibold text-[#34453B]">
-                    <Inbox className="h-3.5 w-3.5 text-[#0F6B3E]" aria-hidden="true" />
-                    {job.offer_count === 0
-                      ? "No offers yet"
-                      : `${job.offer_count} ${
-                          job.offer_count === 1 ? "offer" : "offers"
-                        }${
-                          job.pending_offer_count > 0
-                            ? ` (${job.pending_offer_count} pending)`
-                            : ""
-                        }`}
-                  </span>
-                </div>
-              </article>
-            );
-          })}
-
-          {/* Pagination (20 per page) */}
-          {filteredJobs.length > PAGE_SIZE && (
-            <div className="flex items-center justify-between rounded-2xl border border-[#DCE8E0] bg-white px-4 py-3 text-xs text-[#34453B]">
-              <span>
-                Showing <strong>{(safePage - 1) * PAGE_SIZE + 1}</strong>–
-                <strong>
-                  {Math.min(filteredJobs.length, safePage * PAGE_SIZE)}
-                </strong>{" "}
-                of <strong>{filteredJobs.length}</strong> jobs
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={safePage <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="rounded-lg border border-[#DCE8E0] bg-white px-3 py-1.5 font-semibold text-[#0C2A1B] hover:bg-[#F4FAF6] disabled:cursor-not-allowed disabled:opacity-50"
+          return (
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusChip status={job.status} />
+                {job.urgency === "urgent" && <UrgentMarker />}
+              </div>
+              <div>
+                <Link
+                  href={href}
+                  className="text-sm font-semibold text-[var(--text)] hover:text-[var(--primary)]"
                 >
-                  Previous
-                </button>
-                <span className="px-2 font-medium">
-                  Page {safePage} of {totalPages}
+                  {job.title}
+                </Link>
+                <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                  {job.category_name} · {job.area_name}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+                <span className="tabular-nums font-medium text-[var(--text)]">
+                  {formatBudgetRange(job.budget_min, job.budget_max)}
                 </span>
-                <button
-                  type="button"
-                  disabled={safePage >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="rounded-lg border border-[#DCE8E0] bg-white px-3 py-1.5 font-semibold text-[#0C2A1B] hover:bg-[#F4FAF6] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Next
-                </button>
+                <span className="tabular-nums">
+                  {job.offer_count} {job.offer_count === 1 ? "offer" : "offers"} ·{" "}
+                  {formatKarachiDate(job.created_at)}
+                </span>
               </div>
             </div>
-          )}
-        </div>
-      )}
+          );
+        }}
+        pagination={{
+          page: safePage,
+          pageSize: PAGE_SIZE,
+          totalCount: filteredJobs.length,
+          onPageChange: setPage,
+          itemLabel: "jobs",
+        }}
+      />
     </div>
   );
 }

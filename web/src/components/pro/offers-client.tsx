@@ -1,18 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  AlertCircle,
-  ArrowRight,
-  CheckCircle2,
-  Edit3,
-  FileText,
-  MapPin,
-  Tag,
-  Trash2,
-} from "lucide-react";
+import { Edit3, ExternalLink, FileText, Trash2 } from "lucide-react";
 import {
   updateProfessionalOffer,
   withdrawProfessionalOffer,
@@ -23,11 +14,17 @@ import {
   formatPkr,
 } from "@/lib/customer/format";
 import type { OfferStatus, ProfessionalOfferRow } from "@/lib/pro/types";
-import {
-  CustomerDialog,
-  JobStatusBadge,
-  WakingServerBanner,
-} from "@/components/customer/customer-dialog";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { Dialog } from "@/components/ui/dialog";
+import { FormField, Input, Textarea } from "@/components/ui/form-controls";
+import { InlineAlert, WakingServerAlert } from "@/components/ui/inline-alert";
+import type { MenuItem } from "@/components/ui/popover";
+import { StatusChip } from "@/components/ui/status-chip";
+import { Tabs } from "@/components/ui/tabs";
+import { useToast } from "@/components/ui/toast";
+
+const PAGE_SIZE = 20;
 
 const TABS: { key: OfferStatus; label: string }[] = [
   { key: "pending", label: "Pending" },
@@ -44,13 +41,13 @@ export function OffersClient({
   initialTab?: OfferStatus;
 }) {
   const router = useRouter();
+  const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<OfferStatus>(initialTab);
+  const [page, setPage] = useState(1);
   const [wakingUp, setWakingUp] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
-  // Edit dialog state
   const [editingOffer, setEditingOffer] =
     useState<ProfessionalOfferRow | null>(null);
   const [priceInput, setPriceInput] = useState("");
@@ -58,22 +55,33 @@ export function OffersClient({
   const [etaMinutesInput, setEtaMinutesInput] = useState("60");
   const [messageInput, setMessageInput] = useState("");
 
-  // Withdraw dialog state
   const [withdrawingOffer, setWithdrawingOffer] =
     useState<ProfessionalOfferRow | null>(null);
 
-  const tabCounts = {
-    pending: initialOffers.filter((o) => o.status === "pending").length,
-    accepted: initialOffers.filter((o) => o.status === "accepted").length,
-    rejected: initialOffers.filter((o) => o.status === "rejected").length,
-    withdrawn: initialOffers.filter((o) => o.status === "withdrawn").length,
-  };
+  const tabItems = useMemo(
+    () =>
+      TABS.map((t) => ({
+        key: t.key,
+        label: t.label,
+        count: initialOffers.filter((o) => o.status === t.key).length,
+      })),
+    [initialOffers]
+  );
 
-  const visibleOffers = initialOffers.filter((o) => o.status === activeTab);
+  const visibleOffers = useMemo(
+    () => initialOffers.filter((o) => o.status === activeTab),
+    [initialOffers, activeTab]
+  );
+
+  const totalPages = Math.max(1, Math.ceil(visibleOffers.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageItems = visibleOffers.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
 
   function openEditDialog(offer: ProfessionalOfferRow) {
     setErrorMessage(null);
-    setStatusNotice(null);
     setEditingOffer(offer);
     setPriceInput(String(offer.price));
     setInspectionFeeInput(String(offer.inspection_fee));
@@ -134,7 +142,7 @@ export function OffersClient({
         { onWakingUp: setWakingUp }
       );
       setEditingOffer(null);
-      setStatusNotice("Your pending offer was updated.");
+      toast({ title: "Pending offer updated", tone: "success" });
       router.refresh();
     } catch (err) {
       setErrorMessage(
@@ -154,7 +162,7 @@ export function OffersClient({
         onWakingUp: setWakingUp,
       });
       setWithdrawingOffer(null);
-      setStatusNotice("Your offer has been withdrawn.");
+      toast({ title: "Offer withdrawn", tone: "info" });
       router.refresh();
     } catch (err) {
       setErrorMessage(
@@ -165,252 +173,247 @@ export function OffersClient({
     }
   }
 
-  return (
-    <div className="space-y-5">
-      <WakingServerBanner visible={wakingUp} />
-
-      {errorMessage && (
-        <div
-          role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800"
-        >
-          <AlertCircle
-            className="mt-0.5 h-4 w-4 shrink-0 text-red-600"
-            aria-hidden="true"
-          />
-          <span>{errorMessage}</span>
-        </div>
-      )}
-
-      {statusNotice && (
-        <div
-          role="status"
-          className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-[#E6F4EA] px-4 py-3 text-xs font-medium text-[#0C2A1B]"
-        >
-          <CheckCircle2
-            className="mt-0.5 h-4 w-4 shrink-0 text-[#0F6B3E]"
-            aria-hidden="true"
-          />
-          <span>{statusNotice}</span>
-        </div>
-      )}
-
-      {/* Status Tabs */}
-      <div
-        role="tablist"
-        aria-label="Filter offers by status"
-        className="flex flex-wrap gap-2 rounded-2xl border border-[#DCE8E0] bg-white p-2 shadow-2xs"
-      >
-        {TABS.map((tab) => {
-          const active = activeTab === tab.key;
-          const count = tabCounts[tab.key];
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setActiveTab(tab.key)}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-                active
-                  ? "bg-[#0F6B3E] !text-white text-white shadow-2xs"
-                  : "text-[#34453B] hover:bg-[#F4FAF6] hover:text-[#0C2A1B]"
-              }`}
-            >
-              <span className={active ? "!text-white text-white" : ""}>
-                {tab.label}
-              </span>
-              <span
-                className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                  active
-                    ? "bg-white/20 !text-white text-white"
-                    : "bg-[#F4FAF6] text-[#0F6B3E]"
-                }`}
-              >
-                {count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Offers List */}
-      {visibleOffers.length === 0 ? (
-        <div className="rounded-2xl border border-[#DCE8E0] bg-white p-10 text-center shadow-2xs">
-          <FileText
-            className="mx-auto h-8 w-8 text-[#6A7B70]"
-            aria-hidden="true"
-          />
-          <h2 className="mt-3 text-sm font-bold text-[#0C2A1B]">
-            No{" "}
-            {activeTab === "rejected"
-              ? "declined"
-              : activeTab}{" "}
-            offers
-          </h2>
-          <p className="mx-auto mt-1 max-w-md text-xs text-[#6A7B70]">
-            {activeTab === "pending"
-              ? "Browse open customer jobs in Lahore and send quotes to see them here."
-              : "Offers in this status will appear here."}
-          </p>
-          {activeTab === "pending" && (
+  const columns: DataTableColumn<ProfessionalOfferRow>[] = [
+    {
+      key: "job",
+      header: "Job",
+      sortable: true,
+      sortValue: (o) => o.job_title,
+      render: (offer) => {
+        const href =
+          offer.status === "accepted"
+            ? `/pro/jobs/${offer.job_id}`
+            : `/pro/opportunities/${offer.job_id}`;
+        return (
+          <div className="min-w-0 max-w-md space-y-0.5">
             <Link
-              href="/pro/opportunities"
-              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white hover:bg-[#0A4D2B]"
+              href={href}
+              className="font-medium text-[var(--text)] hover:text-[var(--primary)] hover:underline"
             >
-              <span className="!text-white text-white">
-                Browse opportunities
-              </span>
-              <ArrowRight
-                className="h-3.5 w-3.5 !text-white text-white"
-                aria-hidden="true"
-              />
+              {offer.job_title}
             </Link>
-          )}
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {visibleOffers.map((offer) => {
-            const canModify =
-              offer.status === "pending" &&
-              (offer.job_status === "Open" ||
-                offer.job_status === "Offers received");
+            <p className="truncate text-xs text-[var(--text-muted)]">
+              {offer.category_name} · {offer.area_name}
+            </p>
+          </div>
+        );
+      },
+    },
+    {
+      key: "price",
+      header: "Quote",
+      align: "right",
+      sortable: true,
+      sortValue: (o) => o.price,
+      render: (offer) => (
+        <span className="whitespace-nowrap font-medium tabular-nums text-[var(--text)]">
+          {formatPkr(offer.price)}
+        </span>
+      ),
+    },
+    {
+      key: "inspection",
+      header: "Inspection fee",
+      align: "right",
+      render: (offer) => (
+        <span className="whitespace-nowrap tabular-nums text-[var(--text-muted)]">
+          {offer.inspection_fee > 0 ? formatPkr(offer.inspection_fee) : "None"}
+        </span>
+      ),
+    },
+    {
+      key: "eta",
+      header: "Arrival",
+      render: (offer) => (
+        <span className="whitespace-nowrap text-[var(--text-muted)]">
+          {formatEtaMinutes(offer.eta_minutes)}
+        </span>
+      ),
+    },
+    {
+      key: "jobStatus",
+      header: "Job status",
+      render: (offer) => <StatusChip status={offer.job_status} />,
+    },
+    {
+      key: "offerStatus",
+      header: "Offer status",
+      render: (offer) => (
+        <StatusChip
+          status={offer.status}
+          label={offer.status === "rejected" ? "Declined" : undefined}
+        />
+      ),
+    },
+    {
+      key: "sent",
+      header: "Sent",
+      sortable: true,
+      sortValue: (o) => o.created_at,
+      render: (offer) => (
+        <span className="whitespace-nowrap text-xs tabular-nums text-[var(--text-muted)]">
+          {formatKarachiDateTime(offer.created_at)}
+        </span>
+      ),
+    },
+  ];
 
-            const targetHref =
-              offer.status === "accepted"
-                ? `/pro/jobs/${offer.job_id}`
-                : `/pro/opportunities/${offer.job_id}`;
+  function rowActions(offer: ProfessionalOfferRow): MenuItem[] {
+    const targetHref =
+      offer.status === "accepted"
+        ? `/pro/jobs/${offer.job_id}`
+        : `/pro/opportunities/${offer.job_id}`;
+    const canModify =
+      offer.status === "pending" &&
+      (offer.job_status === "Open" || offer.job_status === "Offers received");
 
-            return (
-              <article
-                key={offer.id}
-                className="rounded-2xl border border-[#DCE8E0] bg-white p-5 shadow-2xs space-y-3"
-              >
-                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
-                          offer.status === "accepted"
-                            ? "bg-[#0F6B3E] !text-white text-white"
-                            : offer.status === "pending"
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-stone-200 text-stone-700"
-                        }`}
-                      >
-                        {offer.status === "rejected"
-                          ? "Declined"
-                          : offer.status}
-                      </span>
-                      <JobStatusBadge status={offer.job_status} />
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-[#6A7B70]">
-                        <Tag
-                          className="h-3.5 w-3.5 text-[#0F6B3E]"
-                          aria-hidden="true"
-                        />
-                        {offer.category_name}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-[#6A7B70]">
-                        <MapPin
-                          className="h-3.5 w-3.5 text-[#0F6B3E]"
-                          aria-hidden="true"
-                        />
-                        {offer.area_name}
-                      </span>
-                    </div>
+    const items: MenuItem[] = [
+      {
+        key: "open",
+        label: offer.status === "accepted" ? "Open assigned job" : "View job",
+        href: targetHref,
+        icon: <ExternalLink className="h-4 w-4" />,
+      },
+    ];
 
-                    <h2 className="text-base font-extrabold text-[#0C2A1B]">
-                      <Link
-                        href={targetHref}
-                        className="hover:text-[#0F6B3E]"
-                      >
-                        {offer.job_title}
-                      </Link>
-                    </h2>
+    if (canModify) {
+      items.push(
+        {
+          key: "edit",
+          label: "Edit offer",
+          icon: <Edit3 className="h-4 w-4" />,
+          disabled: busyAction !== null,
+          onClick: () => openEditDialog(offer),
+        },
+        {
+          key: "withdraw",
+          label: "Withdraw offer",
+          icon: <Trash2 className="h-4 w-4" />,
+          tone: "destructive",
+          disabled: busyAction !== null,
+          dividerBefore: true,
+          onClick: () => setWithdrawingOffer(offer),
+        }
+      );
+    }
 
-                    <div className="flex flex-wrap items-center gap-4 text-xs text-[#34453B]">
-                      <span>
-                        Quoted price:{" "}
-                        <strong className="text-[#0F6B3E]">
-                          {formatPkr(offer.price)}
-                        </strong>
-                      </span>
-                      <span>
-                        Inspection fee:{" "}
-                        <strong>
-                          {offer.inspection_fee > 0
-                            ? formatPkr(offer.inspection_fee)
-                            : "None (PKR 0)"}
-                        </strong>
-                      </span>
-                      <span>
-                        Arrival:{" "}
-                        <strong>{formatEtaMinutes(offer.eta_minutes)}</strong>
-                      </span>
-                    </div>
-                  </div>
+    return items;
+  }
 
-                  <div className="text-left sm:text-right">
-                    <p className="text-base font-extrabold text-[#0F6B3E]">
-                      {formatPkr(offer.price)}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-[#6A7B70]">
-                      Sent {formatKarachiDateTime(offer.created_at)}
-                    </p>
-                  </div>
-                </div>
+  return (
+    <div className="space-y-4">
+      <WakingServerAlert visible={wakingUp} />
 
-                {offer.message && (
-                  <p className="rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] p-3 text-xs text-[#0C2A1B]">
-                    {offer.message}
-                  </p>
-                )}
+      {errorMessage && <InlineAlert tone="danger">{errorMessage}</InlineAlert>}
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#DCE8E0] pt-3 text-xs">
-                  <Link
-                    href={targetHref}
-                    className="inline-flex items-center gap-1 font-semibold text-[#0F6B3E] hover:underline"
+      <Tabs
+        items={tabItems}
+        value={activeTab}
+        ariaLabel="Filter offers by status"
+        onChange={(next) => {
+          setActiveTab(next);
+          setPage(1);
+        }}
+      />
+
+      <DataTable
+        columns={columns}
+        rows={pageItems}
+        getRowKey={(o) => o.id}
+        rowActions={rowActions}
+        emptyState={{
+          icon: <FileText className="h-6 w-6" />,
+          title: `No ${activeTab === "rejected" ? "declined" : activeTab} offers`,
+          description:
+            activeTab === "pending"
+              ? "Browse open customer jobs in Lahore and send quotes to see them here."
+              : "Offers in this status will appear here.",
+          action:
+            activeTab === "pending" ? (
+              <ButtonLink href="/pro/opportunities">
+                Browse opportunities
+              </ButtonLink>
+            ) : undefined,
+        }}
+        renderMobileCard={(offer) => {
+          const targetHref =
+            offer.status === "accepted"
+              ? `/pro/jobs/${offer.job_id}`
+              : `/pro/opportunities/${offer.job_id}`;
+          const canModify =
+            offer.status === "pending" &&
+            (offer.job_status === "Open" ||
+              offer.job_status === "Offers received");
+
+          return (
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusChip
+                  status={offer.status}
+                  label={offer.status === "rejected" ? "Declined" : undefined}
+                />
+                <StatusChip status={offer.job_status} />
+              </div>
+
+              <div>
+                <Link
+                  href={targetHref}
+                  className="text-sm font-semibold text-[var(--text)] hover:text-[var(--primary)]"
+                >
+                  {offer.job_title}
+                </Link>
+                <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                  {offer.category_name} · {offer.area_name}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+                <span className="font-semibold tabular-nums text-[var(--text)]">
+                  {formatPkr(offer.price)}
+                </span>
+                <span>
+                  Arrival {formatEtaMinutes(offer.eta_minutes)} · Fee{" "}
+                  {offer.inspection_fee > 0
+                    ? formatPkr(offer.inspection_fee)
+                    : "None"}
+                </span>
+              </div>
+
+              {canModify && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={busyAction !== null}
+                    onClick={() => openEditDialog(offer)}
                   >
-                    <span>
-                      {offer.status === "accepted"
-                        ? "Open assigned job"
-                        : "View job details"}
-                    </span>
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
-
-                  {canModify && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={busyAction !== null}
-                        onClick={() => openEditDialog(offer)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-[#DCE8E0] bg-white px-3 py-1.5 text-xs font-semibold text-[#0C2A1B] hover:bg-[#F4FAF6]"
-                      >
-                        <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Edit</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={busyAction !== null}
-                        onClick={() => setWithdrawingOffer(offer)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Withdraw</span>
-                      </button>
-                    </div>
-                  )}
+                    Edit
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={busyAction !== null}
+                    onClick={() => setWithdrawingOffer(offer)}
+                    className="text-[var(--danger)] hover:bg-[var(--danger-soft)]"
+                  >
+                    Withdraw
+                  </Button>
                 </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
+              )}
+            </div>
+          );
+        }}
+        pagination={{
+          page: safePage,
+          pageSize: PAGE_SIZE,
+          totalCount: visibleOffers.length,
+          onPageChange: setPage,
+          itemLabel: "offers",
+        }}
+      />
 
-      {/* Edit Offer Modal */}
-      <CustomerDialog
+      {/* Edit Offer Dialog */}
+      <Dialog
         open={editingOffer !== null}
         title="Edit pending offer"
         description={
@@ -419,142 +422,137 @@ export function OffersClient({
             : undefined
         }
         onClose={() => setEditingOffer(null)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setEditingOffer(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="edit-offer-modal-form"
+              loading={Boolean(busyAction?.startsWith("edit-"))}
+              disabled={busyAction !== null && !busyAction.startsWith("edit-")}
+            >
+              {busyAction?.startsWith("edit-") ? "Saving..." : "Save changes"}
+            </Button>
+          </>
+        }
       >
         {editingOffer && (
-          <form onSubmit={(e) => void handleSaveEdit(e)} className="space-y-4">
-            <div>
-              <label
-                htmlFor="modal-offer-price"
-                className="block text-xs font-semibold text-[#0C2A1B]"
-              >
-                Quoted price (PKR) <span className="text-red-600">*</span>
-              </label>
-              <input
-                id="modal-offer-price"
-                type="number"
-                required
-                min={1}
-                max={10000000}
-                value={priceInput}
-                onChange={(e) => setPriceInput(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2 text-xs text-[#0C2A1B]"
-              />
-            </div>
+          <form
+            id="edit-offer-modal-form"
+            onSubmit={(e) => void handleSaveEdit(e)}
+            className="space-y-4"
+          >
+            <FormField label="Quoted price (PKR)" required>
+              {({ id, describedBy }) => (
+                <Input
+                  id={id}
+                  aria-describedby={describedBy}
+                  type="number"
+                  required
+                  min={1}
+                  max={10000000}
+                  value={priceInput}
+                  onChange={(e) => setPriceInput(e.target.value)}
+                />
+              )}
+            </FormField>
 
-            <div>
-              <label
-                htmlFor="modal-offer-fee"
-                className="block text-xs font-semibold text-[#0C2A1B]"
-              >
-                Inspection fee (PKR) <span className="text-red-600">*</span>
-              </label>
-              <input
-                id="modal-offer-fee"
-                type="number"
-                required
-                min={0}
-                max={100000}
-                value={inspectionFeeInput}
-                onChange={(e) => setInspectionFeeInput(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2 text-xs text-[#0C2A1B]"
-              />
-            </div>
+            <FormField label="Inspection fee (PKR)" required>
+              {({ id, describedBy }) => (
+                <Input
+                  id={id}
+                  aria-describedby={describedBy}
+                  type="number"
+                  required
+                  min={0}
+                  max={100000}
+                  value={inspectionFeeInput}
+                  onChange={(e) => setInspectionFeeInput(e.target.value)}
+                />
+              )}
+            </FormField>
 
-            <div>
-              <label
-                htmlFor="modal-offer-eta"
-                className="block text-xs font-semibold text-[#0C2A1B]"
-              >
-                Arrival time (minutes) <span className="text-red-600">*</span>
-              </label>
-              <input
-                id="modal-offer-eta"
-                type="number"
-                required
-                min={10}
-                max={10080}
-                value={etaMinutesInput}
-                onChange={(e) => setEtaMinutesInput(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2 text-xs text-[#0C2A1B]"
-              />
-            </div>
+            <FormField label="Arrival time (minutes)" required>
+              {({ id, describedBy }) => (
+                <Input
+                  id={id}
+                  aria-describedby={describedBy}
+                  type="number"
+                  required
+                  min={10}
+                  max={10080}
+                  value={etaMinutesInput}
+                  onChange={(e) => setEtaMinutesInput(e.target.value)}
+                />
+              )}
+            </FormField>
 
-            <div>
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="modal-offer-msg"
-                  className="block text-xs font-semibold text-[#0C2A1B]"
-                >
-                  Message (optional)
-                </label>
-                <span className="text-[11px] text-[#6A7B70]">
+            <FormField
+              label="Message (optional)"
+              rightSlot={
+                <span className="text-xs tabular-nums text-[var(--text-muted)]">
                   {messageInput.length} / 500
                 </span>
-              </div>
-              <textarea
-                id="modal-offer-msg"
-                rows={3}
-                maxLength={500}
-                value={messageInput}
-                onChange={(e) => setMessageInput(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2 text-xs text-[#0C2A1B]"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => setEditingOffer(null)}
-                className="rounded-xl border border-[#DCE8E0] bg-white px-4 py-2 text-xs font-semibold text-[#0C2A1B]"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={busyAction !== null}
-                className="rounded-xl bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white hover:bg-[#0A4D2B] disabled:opacity-60"
-              >
-                {busyAction ? "Saving..." : "Save changes"}
-              </button>
-            </div>
+              }
+            >
+              {({ id, describedBy }) => (
+                <Textarea
+                  id={id}
+                  aria-describedby={describedBy}
+                  rows={3}
+                  maxLength={500}
+                  value={messageInput}
+                  onChange={(e) => setMessageInput(e.target.value)}
+                />
+              )}
+            </FormField>
           </form>
         )}
-      </CustomerDialog>
+      </Dialog>
 
-      {/* Withdraw Offer Modal */}
-      <CustomerDialog
+      {/* Withdraw Offer Dialog */}
+      <Dialog
         open={withdrawingOffer !== null}
-        title="Withdraw your offer?"
+        title="Withdraw your offer"
         description="Once you withdraw an offer on a job, you cannot submit another offer for the same job."
         onClose={() => setWithdrawingOffer(null)}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setWithdrawingOffer(null)}
+            >
+              Keep offer
+            </Button>
+            <Button
+              variant="destructive"
+              loading={Boolean(busyAction?.startsWith("withdraw-"))}
+              disabled={busyAction !== null && !busyAction.startsWith("withdraw-")}
+              onClick={() => void handleConfirmWithdraw()}
+            >
+              {busyAction?.startsWith("withdraw-")
+                ? "Withdrawing..."
+                : "Withdraw offer"}
+            </Button>
+          </>
+        }
       >
         {withdrawingOffer && (
-          <div className="space-y-4 text-xs">
-            <p className="text-[#34453B]">
-              Withdraw your quote of{" "}
-              <strong>{formatPkr(withdrawingOffer.price)}</strong> for{" "}
-              <strong>{withdrawingOffer.job_title}</strong>?
-            </p>
-            <div className="flex justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setWithdrawingOffer(null)}
-                className="rounded-xl border border-[#DCE8E0] bg-white px-4 py-2 font-semibold text-[#0C2A1B]"
-              >
-                Keep offer
-              </button>
-              <button
-                type="button"
-                disabled={busyAction !== null}
-                onClick={() => void handleConfirmWithdraw()}
-                className="rounded-xl bg-red-600 px-4 py-2 font-semibold !text-white text-white hover:bg-red-700 disabled:opacity-60"
-              >
-                {busyAction ? "Withdrawing..." : "Confirm withdraw"}
-              </button>
-            </div>
-          </div>
+          <p className="text-sm text-[var(--text-muted)]">
+            Withdraw your quote of{" "}
+            <strong className="font-semibold text-[var(--text)]">
+              {formatPkr(withdrawingOffer.price)}
+            </strong>{" "}
+            for{" "}
+            <strong className="font-semibold text-[var(--text)]">
+              {withdrawingOffer.job_title}
+            </strong>
+            ?
+          </p>
         )}
-      </CustomerDialog>
+      </Dialog>
     </div>
   );
 }

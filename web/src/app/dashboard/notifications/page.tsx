@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { fetchCustomerNotifications } from "@/lib/customer/queries";
 import { NotificationsClient } from "@/components/customer/notifications-client";
+import { PageHeader } from "@/components/shell/page-header";
 
 export default async function CustomerNotificationsPage() {
   const cookieStore = await cookies();
@@ -20,17 +21,10 @@ export default async function CustomerNotificationsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <span className="text-[11px] font-bold uppercase tracking-wider text-[#0F6B3E]">
-          Activity Alerts
-        </span>
-        <h1 className="mt-1 text-xl font-extrabold tracking-tight text-[#0C2A1B] sm:text-2xl">
-          Notifications
-        </h1>
-        <p className="mt-1 text-xs text-[#6A7B70]">
-          Stay updated on new offers and job status changes.
-        </p>
-      </div>
+      <PageHeader
+        title="Notifications"
+        description="Updates on new offers and job status changes."
+      />
 
       <NotificationsClient initialItems={notifications} />
     </div>

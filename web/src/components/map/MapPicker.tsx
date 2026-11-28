@@ -3,7 +3,16 @@
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Crosshair, LocateFixed, MapPin, Search, Trash2 } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Crosshair,
+  Loader2,
+  LocateFixed,
+  MapPin,
+  Search,
+  Trash2,
+} from "lucide-react";
 import {
   boundsCenter,
   computeFallbackBounds,
@@ -19,6 +28,12 @@ import {
   type MapOpportunityMarker,
   type ServiceAreaBounds,
 } from "@/lib/geo/helpers";
+import {
+  formatAreaDisplayName,
+  resolveNearestLahorePlace,
+  searchLocalLahorePlaces,
+  type LocationSearchResult,
+} from "@/lib/geo/lahore-places";
 import { syncMapLayers } from "@/components/map/map-layers";
 
 export interface MapPickerProps {
@@ -26,6 +41,8 @@ export interface MapPickerProps {
   areas: GeoArea[];
   value?: LatLngPoint | null;
   onChange?: (point: LatLngPoint | null) => void;
+  onLocationLabelChange?: (label: string | null) => void;
+  selectedLabel?: string | null;
   approximateCircle?: (LatLngPoint & { label?: string }) | null;
   coverageCircles?: MapCoverageCircle[];
   markers?: MapOpportunityMarker[];
@@ -37,15 +54,15 @@ export interface MapPickerProps {
 
 function getGeolocationErrorMessage(code: number): string {
   if (code === 1) {
-    return "Location permission was denied. Pick a point on the map or use the service area list.";
+    return "Location permission was denied. Type your location above or click directly on the map.";
   }
   if (code === 2) {
-    return "Your device could not determine a location right now. Pick a point on the map instead.";
+    return "Your device could not determine a location right now. Type your location above or click the map.";
   }
   if (code === 3) {
-    return "Location lookup timed out after 10 seconds. Pick a point on the map instead.";
+    return "Location lookup timed out after 10 seconds. Type your location above or click the map.";
   }
-  return "Could not read your current location. Pick a point on the map instead.";
+  return "Could not read your current location. Type your location above or click the map.";
 }
 
 export function MapPicker({
@@ -53,6 +70,8 @@ export function MapPicker({
   areas,
   value = null,
   onChange,
+  onLocationLabelChange,
+  selectedLabel = null,
   approximateCircle = null,
   coverageCircles,
   markers,
@@ -65,6 +84,8 @@ export function MapPicker({
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
   const initialCenterRef = useRef<LatLngPoint | null>(null);
+  const searchBoxRef = useRef<HTMLDivElement | null>(null);
+  const reverseSeqRef = useRef(0);
 
   const [bounds, setBounds] = useState<ServiceAreaBounds>(() =>
     computeFallbackBounds(areas)
@@ -73,60 +94,176 @@ export function MapPicker({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [tileError, setTileError] = useState<boolean>(false);
   const [locating, setLocating] = useState<boolean>(false);
+
   const [areaQuery, setAreaQuery] = useState<string>("");
+  const [resultsOpen, setResultsOpen] = useState<boolean>(false);
+  const [remoteResults, setRemoteResults] = useState<LocationSearchResult[]>(
+    []
+  );
+  const [searchingPlaces, setSearchingPlaces] = useState<boolean>(false);
+  const [resolvedPlaceLabel, setResolvedPlaceLabel] = useState<string | null>(
+    null
+  );
+  const [flyTarget, setFlyTarget] = useState<{
+    lat: number;
+    lng: number;
+    zoom: number;
+    seq: number;
+  } | null>(null);
 
   const boundsRef = useRef(bounds);
   const areasRef = useRef(areas);
   const onChangeRef = useRef(onChange);
+  const onLocationLabelChangeRef = useRef(onLocationLabelChange);
 
   useEffect(() => {
     boundsRef.current = bounds;
     areasRef.current = areas;
     onChangeRef.current = onChange;
-  }, [bounds, areas, onChange]);
+    onLocationLabelChangeRef.current = onLocationLabelChange;
+  }, [bounds, areas, onChange, onLocationLabelChange]);
 
-  // Client-side centroid preview only; the server snap via snap_to_area is authoritative.
   const previewArea = useMemo(() => {
     if (!value) return null;
     return findNearestAreaPreview(value.lat, value.lng, areas);
   }, [value, areas]);
 
-  const filteredAreas = useMemo(() => {
-    const q = areaQuery.trim().toLowerCase();
-    const withCoords = areas.filter(
-      (a): a is GeoArea & { lat: number; lng: number } =>
-        typeof a.lat === "number" && typeof a.lng === "number"
-    );
-    if (!q) return [];
-    return withCoords
-      .filter((a) => a.name.toLowerCase().includes(q))
-      .slice(0, 6);
-  }, [areas, areaQuery]);
+  const displayLocationLabel = useMemo(() => {
+    if (!value) return null;
+    if (resolvedPlaceLabel) return resolvedPlaceLabel;
+    if (selectedLabel) return selectedLabel;
+    if (previewArea) {
+      return formatAreaDisplayName(
+        previewArea.name,
+        previewArea.lat,
+        previewArea.lng
+      );
+    }
+    return resolveNearestLahorePlace(value.lat, value.lng);
+  }, [value, resolvedPlaceLabel, selectedLabel, previewArea]);
 
-  const applyCandidatePoint = useCallback((lat: number, lng: number) => {
-    const activeBounds = boundsRef.current;
-    if (!isInsideServiceArea(lat, lng, activeBounds)) {
-      setErrorMessage("That point is outside our current service area.");
-      setStatusMessage("Selected point is outside our current service area.");
-      return false;
+  const localMatches = useMemo(
+    () => searchLocalLahorePlaces(areaQuery),
+    [areaQuery]
+  );
+
+  const combinedResults = useMemo(() => {
+    const merged: LocationSearchResult[] = [];
+    const seen = new Set<string>();
+
+    for (const item of [...localMatches, ...remoteResults]) {
+      const key = item.label.trim().toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(item);
+      if (merged.length >= 8) break;
     }
 
-    const rounded: LatLngPoint = {
-      lat: Number(lat.toFixed(6)),
-      lng: Number(lng.toFixed(6)),
+    return merged;
+  }, [localMatches, remoteResults]);
+
+  useEffect(() => {
+    const q = areaQuery.trim();
+    if (mode !== "pick" || !resultsOpen || q.length < 2) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setSearchingPlaces(true);
+      void fetch(`/api/geo/search?q=${encodeURIComponent(q)}`, {
+        signal: controller.signal,
+      })
+        .then(async (res) => {
+          if (!res.ok) return { results: [] as LocationSearchResult[] };
+          return (await res.json()) as { results?: LocationSearchResult[] };
+        })
+        .then((data) => {
+          if (Array.isArray(data.results)) {
+            setRemoteResults(data.results);
+          }
+        })
+        .catch(() => {
+          // Local matches remain visible even if remote lookup fails/aborts
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) {
+            setSearchingPlaces(false);
+          }
+        });
+    }, 280);
+
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
     };
-    const nearest = findNearestAreaPreview(
-      rounded.lat,
-      rounded.lng,
-      areasRef.current
-    );
-    setErrorMessage(null);
-    setStatusMessage(
-      nearest ? `Pin placed. Area: ${nearest.name}.` : "Pin placed."
-    );
-    onChangeRef.current?.(rounded);
-    return true;
-  }, []);
+  }, [areaQuery, resultsOpen, mode]);
+
+  useEffect(() => {
+    if (!resultsOpen) return;
+
+    function handleOutsideClick(e: MouseEvent) {
+      if (
+        searchBoxRef.current &&
+        !searchBoxRef.current.contains(e.target as Node)
+      ) {
+        setResultsOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [resultsOpen]);
+
+  const applyCandidatePoint = useCallback(
+    (lat: number, lng: number, explicitLabel?: string) => {
+      const activeBounds = boundsRef.current;
+      if (!isInsideServiceArea(lat, lng, activeBounds)) {
+        setErrorMessage(
+          "That location is outside our current service area in Lahore."
+        );
+        setStatusMessage("Selected location is outside our service area.");
+        return false;
+      }
+
+      const rounded: LatLngPoint = {
+        lat: Number(lat.toFixed(6)),
+        lng: Number(lng.toFixed(6)),
+      };
+      const quickLabel =
+        explicitLabel?.trim() || resolveNearestLahorePlace(rounded.lat, rounded.lng);
+
+      setErrorMessage(null);
+      setResolvedPlaceLabel(quickLabel);
+      setStatusMessage(`Location selected: ${quickLabel}.`);
+      onChangeRef.current?.(rounded);
+      onLocationLabelChangeRef.current?.(quickLabel);
+
+      if (!explicitLabel) {
+        const seq = ++reverseSeqRef.current;
+        void fetch(
+          `/api/geo/reverse?lat=${encodeURIComponent(rounded.lat)}&lng=${encodeURIComponent(rounded.lng)}`
+        )
+          .then(async (res) => {
+            if (!res.ok) return null;
+            return (await res.json()) as { label?: string };
+          })
+          .then((data) => {
+            if (seq !== reverseSeqRef.current || !data?.label) return;
+            setResolvedPlaceLabel(data.label);
+            onLocationLabelChangeRef.current?.(data.label);
+          })
+          .catch(() => {
+            // Quick nearest-place label already set
+          });
+      } else {
+        reverseSeqRef.current += 1;
+      }
+
+      return true;
+    },
+    []
+  );
 
   useEffect(() => {
     let active = true;
@@ -266,9 +403,12 @@ export function MapPicker({
   }
 
   function handleClearPin() {
+    reverseSeqRef.current += 1;
     setErrorMessage(null);
+    setResolvedPlaceLabel(null);
     setStatusMessage("Pin cleared.");
     onChange?.(null);
+    onLocationLabelChange?.(null);
   }
 
   function handleUseCurrentLocation() {
@@ -296,79 +436,223 @@ export function MapPicker({
     );
   }
 
-  function handleJumpToArea(area: GeoArea) {
-    if (typeof area.lat !== "number" || typeof area.lng !== "number") return;
-    mapRef.current?.flyTo([area.lat, area.lng], 14, { duration: 0.4 });
-    setAreaQuery(area.name);
-    setStatusMessage(`Moved map view to ${area.name}.`);
+  useEffect(() => {
+    if (!flyTarget) return;
+    mapRef.current?.flyTo([flyTarget.lat, flyTarget.lng], flyTarget.zoom, {
+      duration: 0.45,
+    });
+  }, [flyTarget]);
+
+  function handleSelectSearchResult(result: LocationSearchResult) {
+    if (!isInsideServiceArea(result.lat, result.lng, bounds)) {
+      setErrorMessage(
+        "That location is outside our current service area in Lahore."
+      );
+      setStatusMessage("Selected location is outside our service area.");
+      return;
+    }
+
+    const rounded: LatLngPoint = {
+      lat: Number(result.lat.toFixed(6)),
+      lng: Number(result.lng.toFixed(6)),
+    };
+    setErrorMessage(null);
+    setResolvedPlaceLabel(result.label);
+    setStatusMessage(`Location selected: ${result.label}.`);
+    setAreaQuery(result.label);
+    setResultsOpen(false);
+    setFlyTarget((prev) => ({
+      lat: rounded.lat,
+      lng: rounded.lng,
+      zoom: 15,
+      seq: (prev?.seq ?? 0) + 1,
+    }));
+    onChange?.(rounded);
+    onLocationLabelChange?.(result.label);
+  }
+
+  function handleSearchKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Escape") {
+      setResultsOpen(false);
+      return;
+    }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (combinedResults.length === 0) return;
+      const firstInBounds = combinedResults.find((item) =>
+        isInsideServiceArea(item.lat, item.lng, bounds)
+      );
+      if (firstInBounds) {
+        handleSelectSearchResult(firstInBounds);
+      } else {
+        setErrorMessage(
+          "No matching place inside our Lahore service area. Try another neighborhood or click on the map."
+        );
+      }
+    }
   }
 
   return (
     <div className="space-y-3">
       {mode === "pick" && (
         <div className="space-y-2.5">
-          <p className="text-xs text-[#34453B]">
+          <p className="text-xs text-[var(--text-muted)]">
             {instructionsText ??
-              "Click the map or drag the pin to set a location. You can also search an area or place a pin at the map centre."}
+              "Type your location to check if it is in our Lahore service area, click on the map, or use GPS."}
           </p>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative flex-1">
-              <Search
-                className="pointer-events-none absolute left-3 top-3.5 h-3.5 w-3.5 text-[#4E6357]"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={areaQuery}
-                onChange={(e) => setAreaQuery(e.target.value)}
-                aria-label="Search service areas on map"
-                placeholder="Search service area to jump..."
-                className="min-h-[44px] w-full rounded-xl border border-[#DCE8E0] bg-white pl-9 pr-3 text-xs text-[#0C2A1B] placeholder:text-[#4E6357] focus:border-[#0F6B3E] focus:outline-none"
-              />
+          <div ref={searchBoxRef} className="relative">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="relative flex-1">
+                <Search
+                  className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[var(--text-muted)]"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={areaQuery}
+                  onFocus={() => {
+                    if (areaQuery.trim().length >= 2) {
+                      setResultsOpen(true);
+                    }
+                  }}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    setAreaQuery(nextVal);
+                    if (nextVal.trim().length >= 2) {
+                      setResultsOpen(true);
+                    } else {
+                      setResultsOpen(false);
+                      setRemoteResults([]);
+                      setSearchingPlaces(false);
+                    }
+                  }}
+                  onKeyDown={handleSearchKeyDown}
+                  aria-label="Type your location in Lahore"
+                  placeholder="Type your location (e.g. Gulberg, DHA Phase 5, Model Town)..."
+                  className="min-h-[44px] w-full rounded-full border-[1.5px] border-[#CFE0D5] bg-[#FAFCFB] pl-10 pr-9 text-sm text-[var(--text)] placeholder:text-[#788A80] shadow-[0_1px_2px_rgba(12,42,27,0.04)] transition-all duration-150 hover:border-[#8BBFA1] hover:bg-[#FFFFFF] focus:border-[#0F6B3E] focus:bg-[#FFFFFF] focus:outline-none focus:ring-4 focus:ring-[#0F6B3E]/12"
+                />
+                {searchingPlaces && (
+                  <Loader2
+                    className="pointer-events-none absolute right-3.5 top-3.5 h-4 w-4 animate-spin text-[var(--primary)]"
+                    aria-hidden="true"
+                  />
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleUseCurrentLocation}
+                disabled={locating}
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2 text-sm font-medium text-[var(--text)] hover:bg-[var(--surface-muted)] disabled:opacity-60"
+              >
+                <LocateFixed
+                  className="h-4 w-4 text-[var(--primary)]"
+                  aria-hidden="true"
+                />
+                <span>{locating ? "Locating..." : "Use my location"}</span>
+              </button>
             </div>
 
-            <button
-              type="button"
-              onClick={handleUseCurrentLocation}
-              disabled={locating}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0C2A1B] hover:bg-[#F4FAF6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F6B3E] disabled:opacity-60"
-            >
-              <LocateFixed className="h-4 w-4 text-[#0F6B3E]" aria-hidden="true" />
-              <span>{locating ? "Locating..." : "Use my current location"}</span>
-            </button>
+            {resultsOpen && areaQuery.trim().length >= 2 && (
+              <div
+                role="listbox"
+                aria-label="Matching locations"
+                className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-64 overflow-y-auto rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-[var(--shadow-popover)]"
+              >
+                {combinedResults.length === 0 ? (
+                  <div className="px-3 py-2.5 text-xs text-[var(--text-muted)]">
+                    {searchingPlaces
+                      ? "Searching Lahore locations..."
+                      : "No matching place found — try another neighborhood name or click directly on the map."}
+                  </div>
+                ) : (
+                  combinedResults.map((item) => {
+                    const inside = isInsideServiceArea(
+                      item.lat,
+                      item.lng,
+                      bounds
+                    );
+                    if (!inside) {
+                      return (
+                        <div
+                          key={item.id}
+                          className="flex items-center justify-between gap-3 rounded-[var(--radius-control)] px-3 py-2 text-left opacity-75"
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <AlertCircle
+                              className="h-4 w-4 shrink-0 text-[var(--danger)]"
+                              aria-hidden="true"
+                            />
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium text-[var(--text)]">
+                                {item.label}
+                              </p>
+                              {item.subtitle && (
+                                <p className="truncate text-xs text-[var(--text-muted)]">
+                                  {item.subtitle}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                          <span className="shrink-0 rounded-full bg-[var(--danger-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--danger)]">
+                            Outside service area
+                          </span>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleSelectSearchResult(item)}
+                        className="flex w-full items-center justify-between gap-3 rounded-[var(--radius-control)] px-3 py-2 text-left transition-colors duration-150 hover:bg-[#EEF6F1]"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <MapPin
+                            className="h-4 w-4 shrink-0 text-[#0F6B3E]"
+                            aria-hidden="true"
+                          />
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-[var(--text)]">
+                              {item.label}
+                            </p>
+                            {item.subtitle && (
+                              <p className="truncate text-xs text-[var(--text-muted)]">
+                                {item.subtitle}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#E7F7EE] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6B3E]">
+                          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                          <span>In service area</span>
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            )}
           </div>
-
-          {filteredAreas.length > 0 && (
-            <div className="flex flex-wrap gap-1.5" role="list" aria-label="Matching areas">
-              {filteredAreas.map((area) => (
-                <button
-                  key={area.id}
-                  type="button"
-                  onClick={() => handleJumpToArea(area)}
-                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] px-3 py-1.5 text-xs font-semibold text-[#0C2A1B] hover:bg-[#E6F4EA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F6B3E]"
-                >
-                  <MapPin className="h-3.5 w-3.5 text-[#0F6B3E]" aria-hidden="true" />
-                  <span>{area.name}</span>
-                </button>
-              ))}
-            </div>
-          )}
         </div>
       )}
 
-      <div className="relative overflow-hidden rounded-xl border border-[#DCE8E0]">
+      <div className="relative overflow-hidden rounded-[var(--radius-surface)] border border-[var(--border)]">
         <div
           ref={containerRef}
           className={`prolink-map-canvas w-full ${heightClassName}`}
-          aria-label={mode === "pick" ? "Interactive service area map" : "Location map"}
+          aria-label={
+            mode === "pick" ? "Interactive service area map" : "Location map"
+          }
         />
         {mode === "pick" && (
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 flex items-center justify-center"
           >
-            <span className="h-3 w-3 rounded-full border-2 border-[#0F6B3E] bg-white/80 shadow-xs" />
+            <span className="h-3 w-3 rounded-full border-2 border-[var(--primary)] bg-[var(--surface)]/80" />
           </div>
         )}
       </div>
@@ -376,16 +660,17 @@ export function MapPicker({
       {tileError && (
         <p
           role="status"
-          className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+          className="rounded-[var(--radius-control)] border border-[var(--warning)]/25 bg-[var(--warning-soft)] px-3 py-2 text-xs text-[var(--warning)]"
         >
-          Map tiles could not load. You can still select a service area from the list.
+          Map tiles could not load. You can still type your neighborhood above to
+          select a covered location.
         </p>
       )}
 
       {errorMessage && (
         <p
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
+          className="rounded-[var(--radius-control)] border border-[var(--danger)]/25 bg-[var(--danger-soft)] px-3 py-2 text-xs font-medium text-[var(--danger)]"
         >
           {errorMessage}
         </p>
@@ -397,9 +682,12 @@ export function MapPicker({
             <button
               type="button"
               onClick={handlePlaceAtCenter}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0C2A1B] hover:bg-[#F4FAF6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F6B3E]"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2 text-sm font-medium text-[var(--text)] hover:bg-[var(--surface-muted)]"
             >
-              <Crosshair className="h-4 w-4 text-[#0F6B3E]" aria-hidden="true" />
+              <Crosshair
+                className="h-4 w-4 text-[var(--primary)]"
+                aria-hidden="true"
+              />
               <span>Place pin at map centre</span>
             </button>
 
@@ -407,7 +695,7 @@ export function MapPicker({
               <button
                 type="button"
                 onClick={handleClearPin}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F6B3E]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--danger)]/30 bg-[var(--surface)] px-4 py-2 text-sm font-medium text-[var(--danger)] hover:bg-[var(--danger-soft)]"
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
                 <span>Clear pin</span>
@@ -415,10 +703,10 @@ export function MapPicker({
             )}
           </div>
 
-          {previewArea && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C5E6D0] bg-[#E6F4EA] px-3 py-1 text-xs font-semibold text-[#0A4F30]">
+          {displayLocationLabel && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E7F7EE] px-3 py-1 text-xs font-semibold text-[#0F6B3E]">
               <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Area: {previewArea.name}</span>
+              <span>Selected: {displayLocationLabel}</span>
             </span>
           )}
         </div>

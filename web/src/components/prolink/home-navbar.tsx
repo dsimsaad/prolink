@@ -12,6 +12,7 @@ import { siteConfig } from "@/config/site";
 export const services = siteConfig.categories.map((category) => category.name);
 
 const navigation = [
+  { href: "/dashboard/professionals", label: "Find Professionals" },
   { href: "/services", label: "Services" },
   { href: "/features", label: "Features" },
   { href: "/about", label: "About" },
@@ -164,7 +165,7 @@ export function HomeNavbar() {
           ) : (
             <Link
               href="/sign-in"
-              className="inline-flex items-center rounded-xl border border-[#0F6B3E] bg-white px-4 py-2 text-sm font-semibold text-[#0F6B3E] transition-all duration-200 hover:bg-[#F4FAF6] hover:border-[#0B5632] hover:text-[#0B5632]"
+              className="inline-flex items-center rounded-full border border-[#0F6B3E] bg-white px-5 py-2 text-sm font-semibold text-[#0F6B3E] transition-all duration-200 hover:bg-[#F4FAF6] hover:border-[#0B5632] hover:text-[#0B5632]"
             >
               Sign in
             </Link>
@@ -180,7 +181,7 @@ export function HomeNavbar() {
                     : "/become-professional"
                   : "/become-professional/sign-in?mode=signup"
               }
-              className="inline-flex items-center gap-2 rounded-xl border border-white bg-[#0F6B3E] px-4 py-2 text-sm font-semibold !text-white text-white shadow-xs transition-all duration-200 hover:bg-[#0B5632] active:scale-[0.98]"
+              className="inline-flex items-center gap-2 rounded-full border border-white bg-[#0F6B3E] px-5 py-2 text-sm font-semibold !text-white text-white shadow-xs transition-all duration-200 hover:bg-[#0B5632] active:scale-[0.98]"
             >
               <span>
                 {isLoggedIn && proState === "approved"
@@ -195,7 +196,7 @@ export function HomeNavbar() {
         {/* Mobile Hamburger Toggle Button */}
         <button
           type="button"
-          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border)] p-2.5 text-[var(--ink)] transition hover:bg-[var(--surface-mint)] lg:hidden"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[var(--border)] p-2.5 text-[var(--ink)] transition hover:bg-[var(--surface-mint)] lg:hidden"
           onClick={() => setMenuOpen((v) => !v)}
           aria-expanded={menuOpen}
           aria-label={menuOpen ? "Close navigation" : "Open navigation"}
@@ -232,7 +233,7 @@ export function HomeNavbar() {
               <Link
                 key={item.href}
                 href={item.href}
-                className="inline-flex min-h-[44px] items-center rounded-xl px-4 py-3 text-sm font-medium text-[var(--muted)] transition hover:bg-[var(--surface-mint)] hover:text-[var(--ink)]"
+                className="inline-flex min-h-[44px] items-center rounded-full px-4 py-3 text-sm font-medium text-[var(--muted)] transition hover:bg-[var(--surface-mint)] hover:text-[var(--ink)]"
                 onClick={() => setMenuOpen(false)}
               >
                 {item.label}
@@ -244,14 +245,14 @@ export function HomeNavbar() {
                 <>
                   <Link
                     href={isAdmin ? "/admin" : "/dashboard"}
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border)] px-4 py-3 text-center text-sm font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-mint)]"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[var(--border)] px-4 py-3 text-center text-sm font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-mint)]"
                     onClick={() => setMenuOpen(false)}
                   >
                     {isAdmin ? "Admin portal" : "Dashboard"}
                   </Link>
                   <button
                     type="button"
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-red-50 px-4 py-3 text-center text-sm font-semibold text-red-700 transition hover:bg-red-100"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-red-50 px-4 py-3 text-center text-sm font-semibold text-red-700 transition hover:bg-red-100"
                     onClick={async () => {
                       await handleSignOut();
                       setUserMenuOpen(false);
@@ -265,7 +266,7 @@ export function HomeNavbar() {
                 <>
                   <Link
                     href="/sign-in"
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#0F6B3E] bg-white px-4 py-3 text-center text-sm font-semibold text-[#0F6B3E] transition hover:bg-[#F4FAF6]"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[#0F6B3E] bg-white px-4 py-3 text-center text-sm font-semibold text-[#0F6B3E] transition hover:bg-[#F4FAF6]"
                     onClick={() => setMenuOpen(false)}
                   >
                     Sign in
@@ -278,7 +279,7 @@ export function HomeNavbar() {
                           : "/become-professional"
                         : "/become-professional/sign-in?mode=signup"
                     }
-                    className="mobile-become-pro-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-white bg-[#0F6B3E] px-4 py-3 text-center text-sm font-semibold !text-white text-white shadow-xs transition hover:bg-[#0B5632]"
+                    className="mobile-become-pro-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-white bg-[#0F6B3E] px-4 py-3 text-center text-sm font-semibold !text-white text-white shadow-xs transition hover:bg-[#0B5632]"
                     onClick={() => setMenuOpen(false)}
                   >
                     <span className="!text-white text-white">

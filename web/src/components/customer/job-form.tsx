@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { AlertCircle, CheckCircle2, Info, MapPin, Sparkles, X } from "lucide-react";
+import { MapPin, Tag, X } from "lucide-react";
 import {
   createCustomerJob,
   publishCustomerJob,
@@ -17,8 +16,22 @@ import {
   stripControlChars,
   type LatLngPoint,
 } from "@/lib/geo/helpers";
-import { CustomerDialog, WakingServerBanner } from "@/components/customer/customer-dialog";
+import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Card, CardDivider, CardHeader } from "@/components/ui/card";
+import {
+  FormField,
+  Input,
+  RadioGroup,
+  Select,
+  StickyFormBar,
+  Textarea,
+} from "@/components/ui/form-controls";
+import { InlineAlert, WakingServerAlert } from "@/components/ui/inline-alert";
+import { KeyValueList } from "@/components/ui/key-value-list";
+import { StatusChip } from "@/components/ui/status-chip";
+import { useToast } from "@/components/ui/toast";
 
 interface JobFormProps {
   mode: "create" | "edit";
@@ -51,6 +64,18 @@ export function JobForm({
   initialValues,
 }: JobFormProps) {
   const router = useRouter();
+  const { toast } = useToast();
+
+  const initialSeedAreaId =
+    initialValues?.areaId ?? defaultAreaId ?? (areas[0]?.id ?? 0);
+  const initialSeedArea = areas.find((a) => a.id === initialSeedAreaId) ?? null;
+  const initialPin: LatLngPoint | null = initialValues?.location
+    ? { lat: initialValues.location.lat, lng: initialValues.location.lng }
+    : initialSeedArea &&
+        typeof initialSeedArea.lat === "number" &&
+        typeof initialSeedArea.lng === "number"
+      ? { lat: initialSeedArea.lat, lng: initialSeedArea.lng }
+      : null;
 
   const [title, setTitle] = useState(initialValues?.title ?? "");
   const [description, setDescription] = useState(initialValues?.description ?? "");
@@ -58,9 +83,7 @@ export function JobForm({
   const [categoryId, setCategoryId] = useState<number>(
     initialValues?.categoryId ?? (categories[0]?.id ?? 0)
   );
-  const [areaId, setAreaId] = useState<number>(
-    initialValues?.areaId ?? defaultAreaId ?? (areas[0]?.id ?? 0)
-  );
+  const [areaId, setAreaId] = useState<number>(initialSeedAreaId);
   const [budgetMinRaw, setBudgetMinRaw] = useState(
     initialValues?.budgetMin !== null && initialValues?.budgetMin !== undefined
       ? String(initialValues.budgetMin)
@@ -74,17 +97,19 @@ export function JobForm({
   const [urgency, setUrgency] = useState<JobUrgency>(
     initialValues?.urgency ?? "normal"
   );
-  const [pin, setPin] = useState<LatLngPoint | null>(
-    initialValues?.location
-      ? { lat: initialValues.location.lat, lng: initialValues.location.lng }
-      : null
-  );
+  const [pin, setPin] = useState<LatLngPoint | null>(initialPin);
   const [addressNote, setAddressNote] = useState<string>(
     initialValues?.location?.addressNote ?? ""
   );
-  const [mapDialogOpen, setMapDialogOpen] = useState(false);
-  const [resolvedAreaName, setResolvedAreaName] = useState<string | null>(null);
-  const pickButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [resolvedAreaName, setResolvedAreaName] = useState<string | null>(
+    initialSeedArea
+      ? formatAreaDisplayName(
+          initialSeedArea.name,
+          initialSeedArea.lat,
+          initialSeedArea.lng
+        )
+      : null
+  );
   const hadInitialPin = Boolean(initialValues?.location);
 
   const [suggestedCat, setSuggestedCat] = useState<{
@@ -110,42 +135,28 @@ export function JobForm({
     [categories, categoryId]
   );
 
-  const selectedAreaName = useMemo(
-    () =>
-      resolvedAreaName ??
-      areas.find((a) => a.id === areaId)?.name ??
-      "Not selected",
-    [areas, areaId, resolvedAreaName]
-  );
-
-  const pinPreviewArea = useMemo(() => {
-    if (!pin) return null;
-    return findNearestAreaPreview(pin.lat, pin.lng, areas);
-  }, [pin, areas]);
+  const selectedAreaName = useMemo(() => {
+    if (resolvedAreaName) return resolvedAreaName;
+    const area = areas.find((a) => a.id === areaId);
+    if (area) return formatAreaDisplayName(area.name, area.lat, area.lng);
+    return "Not selected";
+  }, [areas, areaId, resolvedAreaName]);
 
   function handlePinChange(nextPin: LatLngPoint | null) {
     setPin(nextPin);
-    setResolvedAreaName(null);
     if (nextPin) {
       const snapped = findNearestAreaPreview(nextPin.lat, nextPin.lng, areas);
       if (snapped) {
         setAreaId(snapped.id);
       }
     } else {
+      setResolvedAreaName(null);
       setAddressNote("");
     }
   }
 
-  function closeMapDialog() {
-    setMapDialogOpen(false);
-    requestAnimationFrame(() => {
-      pickButtonRef.current?.focus();
-    });
-  }
-
   const combinedText = `${title.trim()} ${description.trim()}`.trim();
 
-  // Optional category suggestion from /jobs/suggest-category after user types description
   useEffect(() => {
     if (dismissedSuggestion || combinedText.length < 25) {
       return;
@@ -227,8 +238,8 @@ export function JobForm({
       return "Please select an active service category.";
     }
 
-    if (!areaId || !areas.some((a) => a.id === areaId)) {
-      return "Please select a service area in Lahore.";
+    if (!pin || !areaId || !areas.some((a) => a.id === areaId)) {
+      return "Please search or select your job location on the Lahore map.";
     }
 
     return parseBudgetValues().error;
@@ -279,8 +290,14 @@ export function JobForm({
         );
         if (created.areaName) {
           setAreaId(created.areaId);
-          setResolvedAreaName(created.areaName);
+          setResolvedAreaName(
+            formatAreaDisplayName(created.areaName, pin?.lat, pin?.lng)
+          );
         }
+        toast({
+          title: publish ? "Job published" : "Draft saved",
+          tone: "success",
+        });
         router.push(`/dashboard/jobs/${created.id}`);
         router.refresh();
       } else if (jobId) {
@@ -300,13 +317,19 @@ export function JobForm({
         );
         if (updated.areaName) {
           setAreaId(updated.areaId);
-          setResolvedAreaName(updated.areaName);
+          setResolvedAreaName(
+            formatAreaDisplayName(updated.areaName, pin?.lat, pin?.lng)
+          );
         }
 
         if (publish) {
           await publishCustomerJob(jobId, { onWakingUp: setWakingUp });
         }
 
+        toast({
+          title: publish ? "Job published" : "Draft changes saved",
+          tone: "success",
+        });
         router.push(`/dashboard/jobs/${jobId}`);
         router.refresh();
       }
@@ -329,479 +352,336 @@ export function JobForm({
       className="space-y-6"
       noValidate
     >
-      <WakingServerBanner visible={wakingUp} />
+      <WakingServerAlert visible={wakingUp} />
 
-      {errorMsg && (
-        <div
-          role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800"
-        >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
+      {errorMsg && <InlineAlert tone="danger">{errorMsg}</InlineAlert>}
 
-      {/* Section 1: What */}
-      <section className="rounded-2xl border border-[#DCE8E0] bg-white p-5 sm:p-6 shadow-2xs space-y-5">
-        <div className="border-b border-[#DCE8E0] pb-3">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#0F6B3E]">
-            Step 1 of 3 · What
-          </span>
-          <h2 className="mt-0.5 text-base font-bold text-[#0C2A1B]">
-            What service do you need?
-          </h2>
-          <p className="mt-0.5 text-xs text-[#6A7B70]">
-            Choose a trade category and describe the issue clearly so professionals can send accurate quotes.
-          </p>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="category-filter"
-              className="block text-xs font-semibold text-[#0C2A1B]"
-            >
-              Filter categories
-            </label>
-            <input
-              id="category-filter"
-              type="search"
-              value={categorySearch}
-              onChange={(e) => setCategorySearch(e.target.value)}
-              placeholder="Search e.g. Plumbing, Electrical, AC..."
-              className="mt-1.5 w-full rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] px-3.5 py-2 text-xs text-[#0C2A1B] placeholder:text-[#6A7B70] focus:border-[#0F6B3E] focus:bg-white focus:outline-none"
+      <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+        {/* Form column */}
+        <div className="space-y-6 lg:col-span-8">
+          {/* Section 1: Job details */}
+          <Card className="space-y-4">
+            <CardHeader
+              title="Job details"
+              description="Choose a trade category and describe what needs to be done."
             />
-          </div>
 
-          <div>
-            <label
-              htmlFor="job-category"
-              className="block text-xs font-semibold text-[#0C2A1B]"
-            >
-              Service category <span className="text-red-600">*</span>
-            </label>
-            <select
-              id="job-category"
-              value={categoryId}
-              onChange={(e) => setCategoryId(Number(e.target.value))}
-              required
-              className="mt-1.5 w-full rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2 text-xs font-medium text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none"
-            >
-              {filteredCategories.length === 0 ? (
-                <option value={categoryId}>{selectedCategoryName}</option>
-              ) : (
-                filteredCategories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </option>
-                ))
+            <FormField label="Filter categories">
+              {({ id, describedBy }) => (
+                <Input
+                  id={id}
+                  aria-describedby={describedBy}
+                  type="search"
+                  value={categorySearch}
+                  onChange={(e) => setCategorySearch(e.target.value)}
+                  placeholder="Search e.g. Plumbing, Electrical, AC"
+                />
               )}
-            </select>
-          </div>
-        </div>
+            </FormField>
 
-        {activeSuggestion && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-[#E6F4EA]/70 px-3.5 py-2 text-xs text-[#0C2A1B]">
-            <span className="flex items-center gap-2 font-medium">
-              <Sparkles className="h-3.5 w-3.5 text-[#0F6B3E]" aria-hidden="true" />
-              <span>
-                Suggested category: <strong>{activeSuggestion.name}</strong>
-              </span>
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setCategoryId(activeSuggestion.id);
-                  setSuggestedCat(null);
-                }}
-                className="rounded-lg bg-[#0F6B3E] px-2.5 py-1 text-[11px] font-semibold !text-white text-white hover:bg-[#0A4D2B]"
-              >
-                Apply
-              </button>
-              <button
-                type="button"
-                onClick={() => setDismissedSuggestion(true)}
-                aria-label="Dismiss category suggestion"
-                className="rounded-lg p-1 text-[#6A7B70] hover:bg-white hover:text-[#0C2A1B]"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div>
-          <div className="flex items-center justify-between">
-            <label htmlFor="job-title" className="block text-xs font-semibold text-[#0C2A1B]">
-              Job title <span className="text-red-600">*</span>
-            </label>
-            <span className="text-[11px] text-[#6A7B70]">
-              {title.trim().length} / 120 characters (min 5)
-            </span>
-          </div>
-          <input
-            id="job-title"
-            type="text"
-            maxLength={120}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. Replace leaking kitchen sink P-trap and mixer tap"
-            required
-            className="mt-1.5 w-full rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2.5 text-xs text-[#0C2A1B] placeholder:text-[#6A7B70] focus:border-[#0F6B3E] focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between">
-            <label
-              htmlFor="job-description"
-              className="block text-xs font-semibold text-[#0C2A1B]"
-            >
-              Problem description <span className="text-red-600">*</span>
-            </label>
-            <span
-              className={`text-[11px] ${
-                description.trim().length > 0 && description.trim().length < 20
-                  ? "font-semibold text-amber-700"
-                  : "text-[#6A7B70]"
-              }`}
-            >
-              {description.trim().length} / 2000 characters (min 20)
-            </span>
-          </div>
-          <textarea
-            id="job-description"
-            rows={4}
-            maxLength={2000}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Describe what needs to be repaired or installed, whether spare parts are needed, and any access notes..."
-            required
-            className="mt-1.5 w-full rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2.5 text-xs text-[#0C2A1B] placeholder:text-[#6A7B70] focus:border-[#0F6B3E] focus:outline-none"
-          />
-        </div>
-      </section>
-
-      {/* Section 2: Where & When */}
-      <section className="rounded-2xl border border-[#DCE8E0] bg-white p-5 sm:p-6 shadow-2xs space-y-5">
-        <div className="border-b border-[#DCE8E0] pb-3">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#0F6B3E]">
-            Step 2 of 3 · Where & When
-          </span>
-          <h2 className="mt-0.5 text-base font-bold text-[#0C2A1B]">
-            Location & urgency
-          </h2>
-          <p className="mt-0.5 text-xs text-[#6A7B70]">
-            Select your neighbourhood in Lahore and how soon you need a professional.
-          </p>
-        </div>
-
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div>
-            <label htmlFor="job-area" className="block text-xs font-semibold text-[#0C2A1B]">
-              Service area (Lahore) <span className="text-red-600">*</span>
-            </label>
-            <select
-              id="job-area"
-              value={areaId}
-              disabled={Boolean(pin)}
-              onChange={(e) => setAreaId(Number(e.target.value))}
-              required
-              className="mt-1.5 w-full rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2.5 text-xs font-medium text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none disabled:cursor-not-allowed disabled:bg-[#F4FAF6]"
-            >
-              {areas.map((area) => (
-                <option key={area.id} value={area.id}>
-                  {area.name}
-                </option>
-              ))}
-            </select>
-            {pin && (
-              <p className="mt-1 text-[11px] text-[#4E6357]">
-                Locked to the area matched by your pin. Clear the pin to pick manually.
-              </p>
-            )}
-          </div>
-
-          <fieldset>
-            <legend className="block text-xs font-semibold text-[#0C2A1B]">
-              Urgency <span className="text-red-600">*</span>
-            </legend>
-            <div className="mt-1.5 grid grid-cols-2 gap-3">
-              <label
-                className={`flex cursor-pointer flex-col rounded-xl border p-3 text-xs transition ${
-                  urgency === "normal"
-                    ? "border-[#0F6B3E] bg-[#E6F4EA]/60 text-[#0C2A1B] font-semibold"
-                    : "border-[#DCE8E0] bg-white text-[#34453B] hover:bg-[#F4FAF6]"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="urgency"
-                  value="normal"
-                  checked={urgency === "normal"}
-                  onChange={() => setUrgency("normal")}
-                  className="sr-only"
-                />
-                <span>Normal</span>
-                <span className="mt-0.5 text-[11px] font-normal text-[#6A7B70]">
-                  Standard scheduling
-                </span>
-              </label>
-
-              <label
-                className={`flex cursor-pointer flex-col rounded-xl border p-3 text-xs transition ${
-                  urgency === "urgent"
-                    ? "border-amber-600 bg-amber-50 text-amber-950 font-semibold"
-                    : "border-[#DCE8E0] bg-white text-[#34453B] hover:bg-[#F4FAF6]"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="urgency"
-                  value="urgent"
-                  checked={urgency === "urgent"}
-                  onChange={() => setUrgency("urgent")}
-                  className="sr-only"
-                />
-                <span>Urgent</span>
-                <span className="mt-0.5 text-[11px] font-normal text-[#6A7B70]">
-                  Prioritized in alerts
-                </span>
-              </label>
-            </div>
-          </fieldset>
-        </div>
-
-        {/* Optional map pin & private address note */}
-        <div className="rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] p-4 space-y-3">
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-            <div>
-              <h3 className="text-xs font-bold text-[#0C2A1B]">
-                Location (optional)
-              </h3>
-              <p className="mt-0.5 text-[11px] text-[#4E6357]">
-                Professionals see your area and an approximate point until you accept an offer.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                ref={pickButtonRef}
-                type="button"
-                onClick={() => setMapDialogOpen(true)}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0C2A1B] hover:bg-[#E6F4EA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F6B3E]"
-              >
-                <MapPin className="h-4 w-4 text-[#0F6B3E]" aria-hidden="true" />
-                <span>{pin ? "Change pin" : "Pick on map"}</span>
-              </button>
-
-              {pin && (
-                <button
-                  type="button"
-                  onClick={() => handlePinChange(null)}
-                  className="inline-flex min-h-[44px] items-center rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
+            <FormField label="Service category" required>
+              {({ id, describedBy }) => (
+                <Select
+                  id={id}
+                  aria-describedby={describedBy}
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(Number(e.target.value))}
+                  required
                 >
-                  Clear pin
-                </button>
+                  {filteredCategories.length === 0 ? (
+                    <option value={categoryId}>{selectedCategoryName}</option>
+                  ) : (
+                    filteredCategories.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.name}
+                      </option>
+                    ))
+                  )}
+                </Select>
               )}
-            </div>
-          </div>
+            </FormField>
 
-          {pin && (
-            <div className="space-y-3 border-t border-[#DCE8E0] pt-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C5E6D0] bg-[#E6F4EA] px-3 py-1 text-xs font-semibold text-[#0A4F30]">
-                  <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+            {activeSuggestion && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--primary-soft)] px-3.5 py-2.5 text-sm text-[var(--text)]">
+                <span className="inline-flex items-center gap-2">
+                  <Tag className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
                   <span>
-                    Area: {resolvedAreaName ?? pinPreviewArea?.name ?? selectedAreaName}, from your pin
+                    Suggested category: <strong>{activeSuggestion.name}</strong>
                   </span>
                 </span>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between">
-                  <label
-                    htmlFor="job-address-note"
-                    className="block text-xs font-semibold text-[#0C2A1B]"
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setCategoryId(activeSuggestion.id);
+                      setSuggestedCat(null);
+                    }}
                   >
-                    Address note (optional)
-                  </label>
-                  <span className="text-[11px] text-[#4E6357]">
-                    {stripControlChars(addressNote).trim().length} / 200
-                  </span>
+                    Apply
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => setDismissedSuggestion(true)}
+                    aria-label="Dismiss category suggestion"
+                    className="rounded-full p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface)] hover:text-[var(--text)]"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
                 </div>
-                <textarea
-                  id="job-address-note"
-                  rows={2}
-                  maxLength={200}
-                  value={addressNote}
-                  onChange={(e) => setAddressNote(e.target.value)}
-                  placeholder="House number, floor, gate, or nearby landmark"
-                  className="mt-1.5 w-full rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2 text-xs text-[#0C2A1B] placeholder:text-[#6A7B70] focus:border-[#0F6B3E] focus:outline-none"
-                />
-                <p className="mt-1 text-[11px] text-[#4E6357]">
-                  Only you and your hired professional can see this.
-                </p>
               </div>
-            </div>
-          )}
-        </div>
-      </section>
+            )}
 
-      {/* Section 3: Budget */}
-      <section className="rounded-2xl border border-[#DCE8E0] bg-white p-5 sm:p-6 shadow-2xs space-y-5">
-        <div className="border-b border-[#DCE8E0] pb-3">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#0F6B3E]">
-            Step 3 of 3 · Budget
-          </span>
-          <h2 className="mt-0.5 text-base font-bold text-[#0C2A1B]">
-            Estimated budget in PKR (optional)
-          </h2>
-          <p className="mt-0.5 text-xs text-[#6A7B70]">
-            Leave blank if you prefer open quotes from professionals.
-          </p>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="budget-min"
-              className="block text-xs font-semibold text-[#0C2A1B]"
+            <FormField
+              label="Job title"
+              required
+              helperText="Between 5 and 120 characters."
+              rightSlot={
+                <span className="text-xs tabular-nums text-[var(--text-muted)]">
+                  {title.trim().length} / 120
+                </span>
+              }
             >
-              Minimum budget (PKR)
-            </label>
-            <input
-              id="budget-min"
-              type="number"
-              min={0}
-              step={100}
-              value={budgetMinRaw}
-              onChange={(e) => setBudgetMinRaw(e.target.value)}
-              placeholder="e.g. 1500"
-              className="mt-1.5 w-full rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2.5 text-xs text-[#0C2A1B] placeholder:text-[#6A7B70] focus:border-[#0F6B3E] focus:outline-none"
+              {({ id, describedBy }) => (
+                <Input
+                  id={id}
+                  aria-describedby={describedBy}
+                  type="text"
+                  maxLength={120}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. Replace leaking kitchen sink P-trap and mixer tap"
+                  required
+                />
+              )}
+            </FormField>
+
+            <FormField
+              label="Problem description"
+              required
+              helperText="Between 20 and 2000 characters."
+              rightSlot={
+                <span
+                  className={`text-xs tabular-nums ${
+                    description.trim().length > 0 && description.trim().length < 20
+                      ? "font-medium text-[var(--warning)]"
+                      : "text-[var(--text-muted)]"
+                  }`}
+                >
+                  {description.trim().length} / 2000
+                </span>
+              }
+            >
+              {({ id, describedBy }) => (
+                <Textarea
+                  id={id}
+                  aria-describedby={describedBy}
+                  rows={4}
+                  maxLength={2000}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Describe what needs to be repaired or installed, whether parts are needed, and access notes"
+                  required
+                />
+              )}
+            </FormField>
+          </Card>
+
+          {/* Section 2: Map Location and urgency */}
+          <Card className="space-y-4">
+            <CardHeader
+              title="Location on map and urgency"
+              description="Type your location to confirm it is in our service area, or pick directly on the map."
             />
-          </div>
 
-          <div>
-            <label
-              htmlFor="budget-max"
-              className="block text-xs font-semibold text-[#0C2A1B]"
-            >
-              Maximum budget (PKR)
-            </label>
-            <input
-              id="budget-max"
-              type="number"
-              min={0}
-              step={100}
-              value={budgetMaxRaw}
-              onChange={(e) => setBudgetMaxRaw(e.target.value)}
-              placeholder="e.g. 3500"
-              className="mt-1.5 w-full rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2.5 text-xs text-[#0C2A1B] placeholder:text-[#6A7B70] focus:border-[#0F6B3E] focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <div className="flex items-start gap-2.5 rounded-xl border border-[#DCE8E0] bg-[#F4FAF6] px-4 py-3 text-xs text-[#34453B]">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0F6B3E]" aria-hidden="true" />
-          <span>
-            Prices are agreed directly with the professional; ProLink does not process payments.
-          </span>
-        </div>
-      </section>
-
-      {/* Review summary & submit buttons */}
-      <section className="rounded-2xl border border-[#DCE8E0] bg-white p-5 sm:p-6 shadow-2xs space-y-4">
-        <div className="flex items-center gap-2 text-xs font-bold text-[#0F6B3E]">
-          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-          <span>Review summary before posting</span>
-        </div>
-
-        <dl className="grid gap-3 rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] p-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <dt className="text-[11px] text-[#6A7B70]">Category</dt>
-            <dd className="mt-0.5 font-semibold text-[#0C2A1B]">{selectedCategoryName}</dd>
-          </div>
-          <div>
-            <dt className="text-[11px] text-[#6A7B70]">Service area</dt>
-            <dd className="mt-0.5 font-semibold text-[#0C2A1B]">{selectedAreaName}</dd>
-          </div>
-          <div>
-            <dt className="text-[11px] text-[#6A7B70]">Urgency</dt>
-            <dd className="mt-0.5 font-semibold capitalize text-[#0C2A1B]">{urgency}</dd>
-          </div>
-          <div>
-            <dt className="text-[11px] text-[#6A7B70]">Budget range</dt>
-            <dd className="mt-0.5 font-semibold text-[#0C2A1B]">
-              {formatBudgetRange(parsedBudget.min, parsedBudget.max)}
-            </dd>
-          </div>
-        </dl>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-          <Link
-            href={mode === "edit" && jobId ? `/dashboard/jobs/${jobId}` : "/dashboard/jobs"}
-            className="rounded-xl border border-[#DCE8E0] bg-white px-4 py-2.5 text-xs font-semibold text-[#34453B] transition hover:bg-[#F4FAF6]"
-          >
-            Cancel
-          </Link>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              disabled={submittingAction !== null}
-              onClick={() => void handleSubmit(false)}
-              className="rounded-xl border border-[#DCE8E0] bg-white px-4 py-2.5 text-xs font-semibold text-[#0C2A1B] transition hover:bg-[#F4FAF6] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {submittingAction === "draft"
-                ? "Saving draft..."
-                : mode === "edit"
-                  ? "Save draft changes"
-                  : "Save as draft"}
-            </button>
-
-            <button
-              type="submit"
-              disabled={submittingAction !== null}
-              className="rounded-xl bg-[#0F6B3E] px-5 py-2.5 text-xs font-semibold !text-white text-white shadow-2xs transition hover:bg-[#0A4D2B] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {submittingAction === "publish"
-                ? "Publishing job..."
-                : mode === "edit"
-                  ? "Publish job"
-                  : "Post job"}
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <CustomerDialog
-        open={mapDialogOpen}
-        title="Pick job location"
-        description="Set a pin inside our service area. Only you and your hired professional see the exact point."
-        onClose={closeMapDialog}
-      >
-        {mapDialogOpen && (
-          <div className="space-y-4">
             <DynamicMapPicker
               mode="pick"
               areas={areas}
               value={pin}
               onChange={handlePinChange}
+              onLocationLabelChange={setResolvedAreaName}
+              selectedLabel={resolvedAreaName}
+              heightClassName="h-72"
+              instructionsText="Type your neighborhood in Lahore to verify coverage, click the map, or use GPS. Only you and your hired professional see the exact pin."
             />
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={closeMapDialog}
-                className="min-h-[44px] rounded-xl bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white hover:bg-[#0A4D2B]"
-              >
-                Done
-              </button>
+
+            {pin && (
+              <div className="space-y-3 pt-1">
+                <div className="flex items-center gap-2">
+                  <MapPin
+                    className="h-4 w-4 text-[var(--primary)]"
+                    aria-hidden="true"
+                  />
+                  <StatusChip
+                    status="Open"
+                    label={`Location: ${selectedAreaName}`}
+                  />
+                </div>
+
+                <FormField
+                  label="Address note (optional)"
+                  helperText="Only visible to you and your hired professional."
+                  rightSlot={
+                    <span className="text-xs tabular-nums text-[var(--text-muted)]">
+                      {stripControlChars(addressNote).trim().length} / 200
+                    </span>
+                  }
+                >
+                  {({ id, describedBy }) => (
+                    <Textarea
+                      id={id}
+                      aria-describedby={describedBy}
+                      rows={2}
+                      maxLength={200}
+                      value={addressNote}
+                      onChange={(e) => setAddressNote(e.target.value)}
+                      placeholder="House number, floor, gate, or nearby landmark"
+                    />
+                  )}
+                </FormField>
+              </div>
+            )}
+
+            <CardDivider />
+
+            <RadioGroup
+              legend="Urgency"
+              name="urgency"
+              required
+              value={urgency}
+              onChange={setUrgency}
+              options={[
+                {
+                  value: "normal",
+                  label: "Normal",
+                  description: "Standard scheduling",
+                },
+                {
+                  value: "urgent",
+                  label: "Urgent",
+                  description: "Prioritized in matching alerts",
+                },
+              ]}
+            />
+          </Card>
+
+          {/* Section 3: Budget */}
+          <Card className="space-y-4">
+            <CardHeader
+              title="Estimated budget in PKR (optional)"
+              description="Leave blank if you prefer open quotes from professionals."
+            />
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField label="Minimum budget (PKR)">
+                {({ id, describedBy }) => (
+                  <Input
+                    id={id}
+                    aria-describedby={describedBy}
+                    type="number"
+                    min={0}
+                    step={100}
+                    value={budgetMinRaw}
+                    onChange={(e) => setBudgetMinRaw(e.target.value)}
+                    placeholder="e.g. 1500"
+                  />
+                )}
+              </FormField>
+
+              <FormField label="Maximum budget (PKR)">
+                {({ id, describedBy }) => (
+                  <Input
+                    id={id}
+                    aria-describedby={describedBy}
+                    type="number"
+                    min={0}
+                    step={100}
+                    value={budgetMaxRaw}
+                    onChange={(e) => setBudgetMaxRaw(e.target.value)}
+                    placeholder="e.g. 3500"
+                  />
+                )}
+              </FormField>
             </div>
-          </div>
-        )}
-      </CustomerDialog>
+
+            <InlineAlert tone="info">
+              Prices are agreed directly with the professional. ProLink does not
+              process payments.
+            </InlineAlert>
+          </Card>
+
+          {/* Sticky bottom action bar on phones */}
+          <StickyFormBar>
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <ButtonLink
+                href={
+                  mode === "edit" && jobId
+                    ? `/dashboard/jobs/${jobId}`
+                    : "/dashboard/jobs"
+                }
+                variant="ghost"
+              >
+                Cancel
+              </ButtonLink>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="secondary"
+                  loading={submittingAction === "draft"}
+                  disabled={submittingAction !== null && submittingAction !== "draft"}
+                  onClick={() => void handleSubmit(false)}
+                >
+                  {submittingAction === "draft"
+                    ? "Saving..."
+                    : mode === "edit"
+                      ? "Save draft"
+                      : "Save as draft"}
+                </Button>
+
+                <Button
+                  type="submit"
+                  loading={submittingAction === "publish"}
+                  disabled={submittingAction !== null && submittingAction !== "publish"}
+                >
+                  {submittingAction === "publish"
+                    ? "Publishing..."
+                    : mode === "edit"
+                      ? "Publish job"
+                      : "Post job"}
+                </Button>
+              </div>
+            </div>
+          </StickyFormBar>
+        </div>
+
+        {/* Summary card beside form on desktop */}
+        <aside className="lg:sticky lg:top-6 lg:col-span-4">
+          <Card className="space-y-4">
+            <CardHeader title="Summary" />
+            <KeyValueList
+              items={[
+                { label: "Category", value: selectedCategoryName },
+                { label: "Location", value: selectedAreaName },
+                {
+                  label: "Urgency",
+                  value: urgency === "urgent" ? "Urgent" : "Normal",
+                },
+                {
+                  label: "Budget",
+                  value: (
+                    <span className="tabular-nums">
+                      {formatBudgetRange(parsedBudget.min, parsedBudget.max)}
+                    </span>
+                  ),
+                },
+                {
+                  label: "Map pin",
+                  value: pin ? "Placed on map" : "Not selected yet",
+                },
+              ]}
+            />
+          </Card>
+        </aside>
+      </div>
     </form>
   );
 }

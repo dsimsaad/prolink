@@ -1,33 +1,46 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  AlertCircle,
-  Briefcase,
+  ArrowLeft,
   CheckCircle2,
   KeyRound,
-  Lock,
   Mail,
   MapPin,
+  Pencil,
   Phone,
-  Shield,
-  Sparkles,
+  ShieldCheck,
+  User,
 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { siteConfig } from "@/config/site";
+import type { AreaOption } from "@/lib/customer/types";
 import {
-  isValidPakistaniPhone,
-  normalizePakistaniPhone,
-} from "@/lib/customer/format";
+  findNearestAreaPreview,
+  type LatLngPoint,
+} from "@/lib/geo/helpers";
 import {
+  formatAreaDisplayName,
+  resolveNearestLahorePlace,
+} from "@/lib/geo/lahore-places";
+import {
+  formatPakistaniMobilePhone,
   normalizePakistaniMobilePhone,
   sanitizePakistaniPhoneInput,
 } from "@/utils/phone";
-import type { AreaOption } from "@/lib/customer/types";
 import type { ProfessionalState } from "@/utils/professional";
-import { useCustomerViewer } from "@/components/customer/customer-shell";
+import { useCustomerViewer } from "@/components/shell/shell-context";
+import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
 import { ChangePasswordModal } from "@/components/prolink/change-password-modal";
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Card, CardDivider, CardHeader } from "@/components/ui/card";
+import { FormField, Input } from "@/components/ui/form-controls";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import { KeyValueList } from "@/components/ui/key-value-list";
+import { StatusChip } from "@/components/ui/status-chip";
+import { useToast } from "@/components/ui/toast";
 
 interface ProfileClientProps {
   customerId: string;
@@ -37,18 +50,6 @@ interface ProfileClientProps {
   initialPhone: string;
   areas: AreaOption[];
   professionalState: ProfessionalState;
-  reviewNote: string | null;
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "U";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-function displayValue(value: string | null | undefined, fallback = "Not set") {
-  return value && value.trim().length ? value : fallback;
 }
 
 export function ProfileClient({
@@ -59,51 +60,86 @@ export function ProfileClient({
   initialPhone,
   areas,
   professionalState,
-  reviewNote,
 }: ProfileClientProps) {
   const router = useRouter();
   const { refreshHeaderCounts } = useCustomerViewer();
+  const { toast } = useToast();
 
-  const [editing, setEditing] = useState(false);
-  const [fullName, setFullName] = useState(initialFullName);
-  const [areaId, setAreaId] = useState<number>(
-    initialAreaId ?? (areas[0]?.id ?? 0)
+  const initialDigits = initialPhone.replace(/\D/g, "").slice(0, 11);
+  const initialMatchedArea =
+    initialAreaId !== null
+      ? areas.find((a) => a.id === initialAreaId) ?? null
+      : null;
+  const initialCoords: LatLngPoint | null =
+    initialMatchedArea &&
+    typeof initialMatchedArea.lat === "number" &&
+    typeof initialMatchedArea.lng === "number"
+      ? { lat: initialMatchedArea.lat, lng: initialMatchedArea.lng }
+      : null;
+
+  const [savedAreaId, setSavedAreaId] = useState<number | null>(initialAreaId);
+  const [savedCoords, setSavedCoords] = useState<LatLngPoint | null>(
+    initialCoords
   );
-  const [phone, setPhone] = useState(initialPhone.replace(/\D/g, "").slice(0, 11));
+  const [savedCustomLabel, setSavedCustomLabel] = useState<string | null>(null);
+  const [savedPhone, setSavedPhone] = useState<string>(initialDigits);
+
+  const [isEditing, setIsEditing] = useState(false);
+  const [pin, setPin] = useState<LatLngPoint | null>(initialCoords);
+  const [draftLocationLabel, setDraftLocationLabel] = useState<string | null>(
+    null
+  );
+  const [phone, setPhone] = useState<string>(initialDigits);
 
   const [savingProfile, setSavingProfile] = useState(false);
-  const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
-
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
 
-  const currentAreaName =
-    areas.find((a) => a.id === areaId)?.name ||
-    areas.find((a) => a.id === initialAreaId)?.name ||
-    "Lahore";
+  const displayName = initialFullName.trim() || "Customer";
 
-  function handleCancelEdit() {
-    setFullName(initialFullName);
-    setAreaId(initialAreaId ?? (areas[0]?.id ?? 0));
-    setPhone(initialPhone.replace(/\D/g, "").slice(0, 11));
-    setEditing(false);
+  const savedAreaName = useMemo(() => {
+    if (savedCustomLabel) return savedCustomLabel;
+    if (savedAreaId !== null) {
+      const area = areas.find((a) => a.id === savedAreaId);
+      if (area) {
+        return formatAreaDisplayName(area.name, area.lat, area.lng);
+      }
+    }
+    if (savedCoords) {
+      return resolveNearestLahorePlace(savedCoords.lat, savedCoords.lng);
+    }
+    return "Not set";
+  }, [areas, savedAreaId, savedCoords, savedCustomLabel]);
+
+  const formattedSavedPhone =
+    formatPakistaniMobilePhone(savedPhone) || "Not added yet";
+
+  function enterEditMode() {
+    setPin(savedCoords);
+    setDraftLocationLabel(savedAreaName === "Not set" ? null : savedAreaName);
+    setPhone(savedPhone);
     setProfileError(null);
-    setProfileNotice(null);
+    setIsEditing(true);
   }
 
-  function handlePhoneChange(e: React.ChangeEvent<HTMLInputElement>) {
-    setPhone(sanitizePakistaniPhoneInput(e.target.value));
+  function cancelEditMode() {
+    setPin(savedCoords);
+    setDraftLocationLabel(null);
+    setPhone(savedPhone);
+    setProfileError(null);
+    setIsEditing(false);
   }
 
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
-    setProfileNotice(null);
     setProfileError(null);
 
-    const cleanPhone = phone.trim() ? normalizePakistaniMobilePhone(phone.trim()) : "";
+    const cleanPhone = phone.trim()
+      ? normalizePakistaniMobilePhone(phone.trim())
+      : "";
     if (phone.trim() && !cleanPhone) {
       setProfileError(
-        "Phone number must be a valid 11-digit Pakistani mobile number starting with 03 (prefixes 036, 038, and 039 are not allowed)."
+        "Phone number must be an 11-digit Pakistani mobile number starting with 03 (prefixes 036, 038, and 039 are not allowed)."
       );
       return;
     }
@@ -112,10 +148,37 @@ export function ProfileClient({
     const supabase = createClient();
 
     try {
+      let nextAreaId = savedAreaId;
+      let nextLabel = savedCustomLabel;
+
+      if (pin) {
+        let snappedId: number | null = null;
+        const { data: rpcId, error: snapErr } = await supabase.rpc(
+          "snap_to_area",
+          {
+            p_lat: pin.lat,
+            p_lng: pin.lng,
+          }
+        );
+        if (!snapErr && rpcId !== null && rpcId !== undefined) {
+          snappedId = Number(rpcId);
+        } else {
+          snappedId =
+            findNearestAreaPreview(pin.lat, pin.lng, areas)?.id ?? savedAreaId;
+        }
+        nextAreaId = snappedId;
+        nextLabel =
+          draftLocationLabel?.trim() ||
+          resolveNearestLahorePlace(pin.lat, pin.lng);
+      } else {
+        nextAreaId = null;
+        nextLabel = null;
+      }
+
       const { error: updateProfErr } = await supabase
         .from("profiles")
         .update({
-          area_id: areaId || null,
+          area_id: nextAreaId,
         })
         .eq("id", customerId);
 
@@ -138,338 +201,359 @@ export function ProfileClient({
           throw new Error(phoneErr.message);
         }
         setPhone(cleanPhone);
+        setSavedPhone(cleanPhone);
       }
 
-      setProfileNotice("Profile details updated successfully.");
-      setEditing(false);
+      setSavedAreaId(nextAreaId);
+      setSavedCoords(pin);
+      setSavedCustomLabel(nextLabel);
+      toast({ title: "Profile details saved", tone: "success" });
       refreshHeaderCounts();
       router.refresh();
+      setIsEditing(false);
     } catch (err) {
-      setProfileError(
-        err instanceof Error ? err.message : "Could not update your profile."
-      );
+      const msg =
+        err instanceof Error ? err.message : "Could not update your profile.";
+      setProfileError(msg);
+      toast({ title: "Could not save profile", description: msg, tone: "error" });
     } finally {
       setSavingProfile(false);
     }
   }
 
-  const roleBadgeLabel =
+  const roleLabel =
     professionalState === "approved"
-      ? "Approved Professional"
+      ? "Customer and Professional"
       : professionalState === "pending"
-        ? "Application Under Review"
-        : "Customer Account";
+        ? "Customer (Professional application pending)"
+        : "Customer";
 
   return (
-    <div className="space-y-6">
-      {/* Main 2-Column Grid (Darsgah Layout Style) */}
-      <div className="grid gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
-        {/* Left Column: User Summary & Identity Card */}
-        <aside className="overflow-hidden rounded-[18px] border border-[#DCE8E0] bg-white shadow-2xs">
-          {/* Card Header with Large Square Avatar */}
-          <div className="border-b border-[#DCE8E0] bg-[#F4FAF6] p-6">
-            <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl bg-[#0F6B3E] text-2xl font-bold text-white shadow-sm">
-              {getInitials(fullName || "Customer")}
-            </div>
-            <h2 className="mt-5 text-2xl font-bold leading-tight tracking-tight text-[#0C2A1B]">
-              {fullName || "Customer"}
-            </h2>
-            <div className="mt-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#0F6B3E]">
-              {professionalState === "approved" && (
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              <span>{roleBadgeLabel}</span>
-            </div>
-          </div>
-
-          {/* Quick Details List */}
-          <div className="grid gap-4 p-5 text-sm">
-            <div className="flex items-start gap-3">
-              <span className="mt-0.5 text-[#0F6B3E]">
-                <Mail className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-[#6A7B70]">
-                  Account Email
-                </p>
-                <p className="mt-0.5 break-words font-semibold text-[#0C2A1B] text-xs sm:text-sm">
-                  {displayValue(email)}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3">
-              <span className="mt-0.5 text-[#0F6B3E]">
-                <Phone className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-[#6A7B70]">
-                  Contact Phone
-                </p>
-                <p className="mt-0.5 break-words font-semibold text-[#0C2A1B] text-xs sm:text-sm">
-                  {displayValue(phone)}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3">
-              <span className="mt-0.5 text-[#0F6B3E]">
-                <MapPin className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-[#6A7B70]">
-                  Default Area
-                </p>
-                <p className="mt-0.5 break-words font-semibold text-[#0C2A1B] text-xs sm:text-sm">
-                  {currentAreaName}, {siteConfig.city}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3">
-              <span className="mt-0.5 text-[#0F6B3E]">
-                <Shield className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-[#6A7B70]">
-                  Account Status
-                </p>
-                <p className="mt-0.5 break-words font-semibold text-[#0C2A1B] text-xs sm:text-sm">
-                  Active Verified
-                </p>
-              </div>
-            </div>
-          </div>
-        </aside>
-
-        {/* Right Column: Profile Information (View Mode / Edit Mode) */}
-        <section className="rounded-[18px] border border-[#DCE8E0] bg-white p-6 shadow-2xs">
-          <div className="mb-6">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#0F6B3E]">
-              Account Details
-            </p>
-            <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#0C2A1B]">
-              Profile Information
-            </h2>
-            <p className="mt-1 text-sm text-[#6A7B70]">
-              {editing
-                ? "Update your personal details, default service area in Lahore, and contact phone."
-                : "Review your account details and switch into edit mode when needed."}
-            </p>
-          </div>
-
-          {/* Feedback alerts */}
-          {profileNotice && (
+    <div className="w-full space-y-6">
+      {!isEditing ? (
+        <div className="space-y-6">
+          {/* Full-width Profile Showcase Card */}
+          <Card padding="none" className="overflow-hidden">
             <div
-              role="status"
-              className="mb-5 flex items-center gap-2 rounded-xl bg-[#E6F4EA] border border-[#86EFAC] px-4 py-3 text-sm font-semibold text-[#166534]"
-            >
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#0F6B3E]" aria-hidden="true" />
-              <span>{profileNotice}</span>
-            </div>
-          )}
-
-          {profileError && (
-            <div
-              role="alert"
-              className="mb-5 flex items-center gap-2 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm font-semibold text-red-700"
-            >
-              <AlertCircle className="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
-              <span>{profileError}</span>
-            </div>
-          )}
-
-          {editing ? (
-            /* Edit Form Mode */
-            <form onSubmit={(e) => void handleSaveProfile(e)} className="space-y-4">
-              <div className="grid gap-4 md:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="edit-fullName"
-                    className="block text-xs font-semibold text-[#0C2A1B] mb-1.5"
-                  >
-                    Full Name
-                  </label>
-                  <div className="flex items-center gap-2 rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] px-3.5 py-2.5 text-sm text-[#6A7B70]">
-                    <Lock className="h-3.5 w-3.5 shrink-0 text-[#6A7B70]" aria-hidden="true" />
-                    <input
-                      id="edit-fullName"
-                      type="text"
-                      readOnly
-                      disabled
-                      value={fullName}
-                      className="w-full bg-transparent text-sm text-[#6A7B70] cursor-not-allowed focus:outline-none"
-                    />
+              aria-hidden="true"
+              className="h-2 w-full bg-gradient-to-r from-[#0B5632] via-[#0F6B3E] to-[#0D7A6F]"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+              <div className="flex min-w-0 items-center gap-4">
+                <div className="shrink-0 rounded-full ring-4 ring-[#E6F4EA]">
+                  <Avatar name={displayName} size="lg" />
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="truncate text-xl font-semibold text-[var(--text)]">
+                      {displayName}
+                    </h2>
+                    <StatusChip status="active" />
                   </div>
-                  <p className="mt-1 text-[11px] text-[#6A7B70]">
-                    Contact support if you need to update your registered name.
+                  <p className="truncate text-sm text-[var(--text-muted)]">
+                    {email || "No email"}
                   </p>
                 </div>
+              </div>
 
-                <div>
-                  <label
-                    htmlFor="edit-phone"
-                    className="block text-xs font-semibold text-[#0C2A1B] mb-1.5"
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C5E6D0] bg-[#E7F7EE] px-3 py-1 text-xs font-semibold text-[#0F6B3E]">
+                  <User className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{roleLabel}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B2EBE6] bg-[#E2F7F5] px-3 py-1 text-xs font-semibold text-[#0E645E]">
+                  <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{savedAreaName !== "Not set" ? savedAreaName : `${siteConfig.city}, Pakistan`}</span>
+                </span>
+              </div>
+            </div>
+          </Card>
+
+          {/* Full-width 2-Column Display-Only Details Grid */}
+          <div className="grid gap-6 lg:grid-cols-12">
+            <Card className="space-y-5 lg:col-span-7">
+              <CardHeader
+                title="Personal and contact details"
+                description="Your verified customer account information and saved Lahore location."
+              />
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="flex items-start gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-4">
+                  <span
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E7F7EE] text-[#0F6B3E]"
+                    aria-hidden="true"
                   >
-                    Contact Phone (11 digits, 03XXXXXXXXX)
-                  </label>
-                  <input
-                    id="edit-phone"
+                    <User className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-[var(--text-muted)]">
+                      Registered name
+                    </p>
+                    <p className="mt-0.5 truncate text-sm font-semibold text-[var(--text)]">
+                      {displayName}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-4">
+                  <span
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E6F4FE] text-[#0B5C8F]"
+                    aria-hidden="true"
+                  >
+                    <Mail className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-[var(--text-muted)]">
+                      Email address
+                    </p>
+                    <p className="mt-0.5 truncate text-sm font-semibold text-[var(--text)]">
+                      {email || "Not set"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-4">
+                  <span
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E2F7F5] text-[#0E645E]"
+                    aria-hidden="true"
+                  >
+                    <MapPin className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-[var(--text-muted)]">
+                      Location in Lahore
+                    </p>
+                    <p className="mt-0.5 truncate text-sm font-semibold text-[var(--text)]">
+                      {savedAreaName}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-4">
+                  <span
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FEF3DB] text-[#B45309]"
+                    aria-hidden="true"
+                  >
+                    <Phone className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-[var(--text-muted)]">
+                      Contact phone
+                    </p>
+                    <p className="mt-0.5 truncate text-sm font-semibold tabular-nums text-[var(--text)]">
+                      {formattedSavedPhone}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {savedCoords && (
+                <div className="space-y-2 pt-1">
+                  <p className="text-xs font-medium text-[var(--text-muted)]">
+                    Saved location on map
+                  </p>
+                  <DynamicMapPicker
+                    mode="view"
+                    areas={areas}
+                    approximateCircle={{
+                      lat: savedCoords.lat,
+                      lng: savedCoords.lng,
+                      label: savedAreaName,
+                    }}
+                    heightClassName="h-44"
+                  />
+                </div>
+              )}
+            </Card>
+
+            <Card className="space-y-4 lg:col-span-5">
+              <CardHeader
+                title="Account overview and privacy"
+                description="How your contact details are protected on ProLink."
+              />
+
+              <KeyValueList
+                items={[
+                  { label: "Account role", value: roleLabel },
+                  { label: "Operating city", value: `${siteConfig.city}, Pakistan` },
+                  {
+                    label: "Phone visibility",
+                    value: (
+                      <span className="inline-flex items-center gap-1.5 text-[var(--primary)]">
+                        <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>Shared only after accepting an offer</span>
+                      </span>
+                    ),
+                  },
+                  {
+                    label: "Password protection",
+                    value: (
+                      <span className="inline-flex items-center gap-1.5 text-[var(--success)]">
+                        <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>Active</span>
+                      </span>
+                    ),
+                  },
+                ]}
+              />
+
+              <CardDivider />
+
+              <p className="text-[13px] text-[var(--text-muted)]">
+                Need to change your registered name, email address, or close your
+                account? Contact{" "}
+                <a
+                  href={`mailto:${siteConfig.supportEmail}`}
+                  className="font-medium text-[var(--primary)] hover:underline"
+                >
+                  {siteConfig.supportEmail}
+                </a>
+                .
+              </p>
+            </Card>
+          </div>
+
+          {/* Bottom Edit Profile Action Bar */}
+          <Card className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0 space-y-0.5">
+              <h3 className="text-base font-semibold text-[var(--text)]">
+                Manage your profile settings
+              </h3>
+              <p className="text-sm text-[var(--text-muted)]">
+                Pin your location on the map, update your contact phone number,
+                or change your password.
+              </p>
+            </div>
+            <Button
+              variant="primary"
+              onClick={enterEditMode}
+              icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+            >
+              Edit profile
+            </Button>
+          </Card>
+        </div>
+      ) : (
+        <div className="dash-page-enter grid gap-6 lg:grid-cols-12 lg:items-start">
+          <Card className="space-y-5 lg:col-span-7">
+            <CardHeader
+              title="Edit location and contact"
+              description="Type your location to verify service availability or pick directly on the map."
+            />
+
+            {profileError && (
+              <InlineAlert tone="danger">{profileError}</InlineAlert>
+            )}
+
+            <form
+              onSubmit={(e) => void handleSaveProfile(e)}
+              className="space-y-5"
+            >
+              <div className="space-y-2">
+                <p className="text-sm font-medium text-[var(--text)]">
+                  Your location in Lahore
+                </p>
+                <DynamicMapPicker
+                  mode="pick"
+                  areas={areas}
+                  value={pin}
+                  onChange={setPin}
+                  onLocationLabelChange={setDraftLocationLabel}
+                  selectedLabel={draftLocationLabel}
+                  heightClassName="h-64"
+                  instructionsText="Type your location above to check if it is in our service area, click on the map, or use GPS."
+                />
+              </div>
+
+              <FormField
+                label="Contact phone"
+                helperText="11 digits starting with 03 (for example 03001234567). Shared only after accepting an offer."
+              >
+                {({ id, describedBy }) => (
+                  <Input
+                    id={id}
+                    aria-describedby={describedBy}
                     type="tel"
                     autoComplete="tel"
                     inputMode="numeric"
                     maxLength={11}
                     pattern="03[0-57][0-9]{8}"
                     value={phone}
-                    onChange={handlePhoneChange}
+                    onChange={(e) =>
+                      setPhone(sanitizePakistaniPhoneInput(e.target.value))
+                    }
                     placeholder="03001234567"
-                    className="w-full rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2.5 text-sm text-[#0C2A1B] placeholder:text-[#6A7B70] focus:border-[#0F6B3E] focus:ring-1 focus:ring-[#0F6B3E] focus:outline-none"
                   />
-                  <p className="mt-1 text-[11px] text-[#6A7B70]">
-                    Only shared with a professional after you accept their offer.
-                  </p>
-                </div>
+                )}
+              </FormField>
 
-                <div>
-                  <label
-                    htmlFor="edit-area"
-                    className="block text-xs font-semibold text-[#0C2A1B] mb-1.5"
-                  >
-                    Default Area in Lahore
-                  </label>
-                  <select
-                    id="edit-area"
-                    value={areaId}
-                    onChange={(e) => setAreaId(Number(e.target.value))}
-                    className="w-full rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2.5 text-sm font-medium text-[#0C2A1B] focus:border-[#0F6B3E] focus:ring-1 focus:ring-[#0F6B3E] focus:outline-none"
-                  >
-                    {areas.map((area) => (
-                      <option key={area.id} value={area.id}>
-                        {area.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="edit-email"
-                    className="block text-xs font-semibold text-[#0C2A1B] mb-1.5"
-                  >
-                    Account Email
-                  </label>
-                  <div className="flex items-center gap-2 rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] px-3.5 py-2.5 text-sm text-[#6A7B70]">
-                    <Lock className="h-3.5 w-3.5 shrink-0 text-[#6A7B70]" aria-hidden="true" />
-                    <span className="truncate">{email}</span>
-                  </div>
-                  <p className="mt-1 text-[11px] text-[#6A7B70]">
-                    Contact support if you need to change your login email.
-                  </p>
-                </div>
-              </div>
-
-              {/* Action buttons in Edit Mode */}
-              <div className="mt-6 flex flex-wrap justify-end gap-3 pt-2">
-                <button
+              <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                <Button type="submit" loading={savingProfile}>
+                  {savingProfile ? "Saving..." : "Save changes"}
+                </Button>
+                <Button
                   type="button"
-                  onClick={handleCancelEdit}
+                  variant="secondary"
                   disabled={savingProfile}
-                  className="rounded-xl border border-[#DCE8E0] bg-white px-4 py-2.5 text-xs font-semibold text-[#0C2A1B] transition hover:bg-[#F4FAF6] disabled:opacity-50"
+                  onClick={cancelEditMode}
                 >
                   Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingProfile}
-                  className="rounded-xl bg-[#0F6B3E] px-5 py-2.5 text-xs font-semibold !text-white text-white transition hover:bg-[#0A4D2B] disabled:opacity-50 shadow-xs"
-                >
-                  {savingProfile ? "Saving changes..." : "Save Profile"}
-                </button>
+                </Button>
               </div>
             </form>
-          ) : (
-            /* View Mode - Tiles Grid matching Darsgah */
-            <div>
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="rounded-[16px] border border-[#DCE8E0]/70 bg-[#F4FAF6] p-4">
-                  <p className="text-xs font-bold uppercase tracking-wide text-[#6A7B70]">
-                    Full Name
-                  </p>
-                  <p className="mt-2 font-semibold text-[#0C2A1B] text-sm">
-                    {displayValue(fullName)}
-                  </p>
-                </div>
+          </Card>
 
-                <div className="rounded-[16px] border border-[#DCE8E0]/70 bg-[#F4FAF6] p-4">
-                  <p className="text-xs font-bold uppercase tracking-wide text-[#6A7B70]">
-                    Contact Phone
-                  </p>
-                  <p className="mt-2 font-semibold text-[#0C2A1B] text-sm">
-                    {displayValue(phone)}
-                  </p>
-                </div>
+          <Card className="space-y-4 lg:col-span-5">
+            <CardHeader
+              title="Password and account security"
+              description="Update your password or return to your read-only profile."
+            />
 
-                <div className="rounded-[16px] border border-[#DCE8E0]/70 bg-[#F4FAF6] p-4">
-                  <p className="text-xs font-bold uppercase tracking-wide text-[#6A7B70]">
-                    Email Address
-                  </p>
-                  <p className="mt-2 break-words font-semibold text-[#0C2A1B] text-sm">
-                    {displayValue(email)}
-                  </p>
-                </div>
-
-                <div className="rounded-[16px] border border-[#DCE8E0]/70 bg-[#F4FAF6] p-4">
-                  <p className="text-xs font-bold uppercase tracking-wide text-[#6A7B70]">
-                    Default Area
-                  </p>
-                  <p className="mt-2 font-semibold text-[#0C2A1B] text-sm">
-                    {currentAreaName}
-                  </p>
-                </div>
-
-                <div className="rounded-[16px] border border-[#DCE8E0]/70 bg-[#F4FAF6] p-4">
-                  <p className="text-xs font-bold uppercase tracking-wide text-[#6A7B70]">
-                    City & Region
-                  </p>
-                  <p className="mt-2 font-semibold text-[#0C2A1B] text-sm">
-                    {siteConfig.city}, Pakistan
-                  </p>
-                </div>
-
-                <div className="rounded-[16px] border border-[#DCE8E0]/70 bg-[#F4FAF6] p-4">
-                  <p className="text-xs font-bold uppercase tracking-wide text-[#6A7B70]">
-                    Role Context
-                  </p>
-                  <p className="mt-2 font-semibold text-[#0C2A1B] text-sm">
-                    {professionalState === "approved"
-                      ? "Dual Role (Customer & Professional)"
-                      : "Household Customer"}
-                  </p>
-                </div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium text-[var(--text)]">
+                  Password
+                </p>
+                <p className="text-[13px] text-[var(--text-muted)]">
+                  Change the password you use to sign in to ProLink.
+                </p>
               </div>
-
-              {/* Action buttons in View Mode */}
-              <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setPasswordModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] px-4 py-2.5 text-xs font-semibold text-[#0C2A1B] transition hover:bg-[#E6F4EA]"
-                >
-                  <KeyRound className="h-4 w-4 text-[#0F6B3E]" aria-hidden="true" />
-                  <span>Change Password</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditing(true)}
-                  className="rounded-xl bg-[#0F6B3E] px-5 py-2.5 text-xs font-semibold !text-white text-white transition hover:bg-[#0A4D2B] shadow-xs"
-                >
-                  Edit Profile
-                </button>
-              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setPasswordModalOpen(true)}
+                icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
+              >
+                Change password
+              </Button>
             </div>
-          )}
-        </section>
-      </div>
+
+            <CardDivider />
+
+            <p className="text-[13px] text-[var(--text-muted)]">
+              To update your registered name, email address, or request account
+              deletion, email{" "}
+              <a
+                href={`mailto:${siteConfig.supportEmail}`}
+                className="font-medium text-[var(--primary)] hover:underline"
+              >
+                {siteConfig.supportEmail}
+              </a>
+              .
+            </p>
+
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={cancelEditMode}
+              icon={<ArrowLeft className="h-4 w-4" aria-hidden="true" />}
+            >
+              Back to profile
+            </Button>
+          </Card>
+        </div>
+      )}
 
       <ChangePasswordModal
         isOpen={passwordModalOpen}

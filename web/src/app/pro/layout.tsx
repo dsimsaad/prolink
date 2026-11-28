@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { getProfessionalState } from "@/utils/professional";
-import { ProShell } from "@/components/pro/pro-shell";
+import { AppShell } from "@/components/shell/app-shell";
 import type { ProfessionalAvailability } from "@/lib/pro/types";
 import { siteConfig } from "@/config/site";
 
@@ -76,14 +76,18 @@ export default async function ProfessionalLayout({
     "Professional";
 
   return (
-    <ProShell
-      professionalId={user.id}
-      professionalName={fullName}
-      professionalEmail={user.email ?? ""}
+    <AppShell
+      portal="professional"
+      userId={user.id}
+      userName={fullName}
+      userEmail={user.email ?? ""}
+      role="user"
+      professionalState={proInfo.state}
+      reviewNote={proInfo.reviewNote}
       initialAvailability={initialAvailability}
       initialUnreadNotifications={unreadCount ?? 0}
     >
       {children}
-    </ProShell>
+    </AppShell>
   );
 }

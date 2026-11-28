@@ -6,6 +6,7 @@ import {
   fetchCustomerJobDetail,
 } from "@/lib/customer/queries";
 import { JobForm } from "@/components/customer/job-form";
+import { PageHeader } from "@/components/shell/page-header";
 
 export default async function EditDraftJobPage({
   params,
@@ -39,17 +40,15 @@ export default async function EditDraftJobPage({
 
   return (
     <div className="space-y-6">
-      <div>
-        <span className="text-[11px] font-bold uppercase tracking-wider text-[#0F6B3E]">
-          Edit Draft
-        </span>
-        <h1 className="mt-1 text-xl font-extrabold tracking-tight text-[#0C2A1B] sm:text-2xl">
-          Edit draft job
-        </h1>
-        <p className="mt-1 text-xs text-[#6A7B70]">
-          Update your draft details below or publish the job to begin receiving offers.
-        </p>
-      </div>
+      <PageHeader
+        title="Edit draft job"
+        description="Update your draft details or publish the job to start receiving offers."
+        breadcrumbs={[
+          { label: "My jobs", href: "/dashboard/jobs" },
+          { label: job.title, href: `/dashboard/jobs/${job.id}` },
+          { label: "Edit draft" },
+        ]}
+      />
 
       <JobForm
         mode="edit"

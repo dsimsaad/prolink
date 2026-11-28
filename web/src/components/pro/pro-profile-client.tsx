@@ -1,29 +1,42 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
-  AlertCircle,
+  Briefcase,
+  Camera,
   CheckCircle2,
   KeyRound,
-  Lock,
-  LogOut,
-  Mail,
   MapPin,
-  ShieldCheck,
-  Star,
+  Pencil,
+  Phone,
+  RotateCcw,
   Tag,
 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { siteConfig } from "@/config/site";
 import { formatKarachiDate } from "@/lib/customer/format";
 import {
+  getDefaultProfessionalImage,
+  getTradeTheme,
+} from "@/lib/customer/marketplace-images";
+import {
+  formatAreaDisplayName,
+  resolveNearestLahorePlace,
+} from "@/lib/geo/lahore-places";
+import {
   previewProfessionalLocation,
   saveProfessionalLocation,
   type ProLocationCoverageResponse,
 } from "@/lib/api/professional";
-import type { LatLngPoint, MapCoverageCircle } from "@/lib/geo/helpers";
 import {
+  findNearestAreaPreview,
+  type LatLngPoint,
+  type MapCoverageCircle,
+} from "@/lib/geo/helpers";
+import {
+  formatPakistaniMobilePhone,
   normalizePakistaniMobilePhone,
   sanitizePakistaniPhoneInput,
 } from "@/utils/phone";
@@ -33,14 +46,61 @@ import type {
   ProfessionalAvailability,
   ProfessionalProfileFullData,
 } from "@/lib/pro/types";
-import { useProViewer } from "@/components/pro/pro-shell";
+import { useProViewer } from "@/components/shell/shell-context";
 import { ChangePasswordModal } from "@/components/prolink/change-password-modal";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Card, CardDivider, CardHeader } from "@/components/ui/card";
+import {
+  FormField,
+  Input,
+  Select,
+  StickyFormBar,
+  Textarea,
+} from "@/components/ui/form-controls";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import { KeyValueList } from "@/components/ui/key-value-list";
+import { RatingDisplay } from "@/components/ui/rating-display";
+import { StatusChip } from "@/components/ui/status-chip";
+import { useToast } from "@/components/ui/toast";
 
 interface ProProfileClientProps {
   initialProfile: ProfessionalProfileFullData;
   categories: CategoryOption[];
   areas: AreaOption[];
+}
+
+interface SavedProfileSnapshot {
+  bio: string;
+  avatarUrl: string;
+  yearsExperience: string;
+  availability: ProfessionalAvailability;
+  categoryIds: number[];
+  areaIds: number[];
+  phone: string;
+}
+
+function availabilityPill(avail: ProfessionalAvailability) {
+  if (avail === "available") {
+    return {
+      label: "Available",
+      classes: "bg-[#DCFCE7] text-[#166534] border-[#86EFAC]",
+      dot: "bg-[#16A34A]",
+    };
+  }
+  if (avail === "busy") {
+    return {
+      label: "Busy",
+      classes: "bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]",
+      dot: "bg-[#D97706]",
+    };
+  }
+  return {
+    label: "Offline",
+    classes: "bg-[#F3F4F6] text-[#4B5563] border-[#D1D5DB]",
+    dot: "bg-[#6B7280]",
+  };
 }
 
 export function ProProfileClient({
@@ -50,8 +110,24 @@ export function ProProfileClient({
 }: ProProfileClientProps) {
   const router = useRouter();
   const { setAvailabilityState, refreshHeaderCounts } = useProViewer();
+  const { toast } = useToast();
+
+  const initialDigits = initialProfile.phone.replace(/\D/g, "").slice(0, 11);
+
+  const [savedSnapshot, setSavedSnapshot] = useState<SavedProfileSnapshot>({
+    bio: initialProfile.bio,
+    avatarUrl: initialProfile.avatar_url ?? "",
+    yearsExperience: String(initialProfile.years_experience),
+    availability: initialProfile.availability,
+    categoryIds: initialProfile.category_ids,
+    areaIds: initialProfile.area_ids,
+    phone: initialDigits,
+  });
+
+  const [isEditing, setIsEditing] = useState(false);
 
   const [bio, setBio] = useState(initialProfile.bio);
+  const [avatarUrl, setAvatarUrl] = useState(initialProfile.avatar_url ?? "");
   const [yearsExperience, setYearsExperience] = useState<string>(
     String(initialProfile.years_experience)
   );
@@ -64,24 +140,55 @@ export function ProProfileClient({
   const [selectedAreaIds, setSelectedAreaIds] = useState<number[]>(
     initialProfile.area_ids
   );
-  const [phone, setPhone] = useState(
-    initialProfile.phone.replace(/\D/g, "").slice(0, 11)
-  );
+  const [phone, setPhone] = useState(initialDigits);
 
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
 
+  const initialBasePin: LatLngPoint | null = useMemo(() => {
+    if (initialProfile.base_location) {
+      return {
+        lat: initialProfile.base_location.lat,
+        lng: initialProfile.base_location.lng,
+      };
+    }
+    if (
+      initialProfile.default_area_id !== null &&
+      initialProfile.default_area_id !== undefined
+    ) {
+      const matched = areas.find((a) => a.id === initialProfile.default_area_id);
+      if (
+        matched &&
+        typeof matched.lat === "number" &&
+        typeof matched.lng === "number"
+      ) {
+        return { lat: matched.lat, lng: matched.lng };
+      }
+    }
+    return null;
+  }, [initialProfile.base_location, initialProfile.default_area_id, areas]);
+
   const [mapOpen, setMapOpen] = useState(false);
-  const [basePin, setBasePin] = useState<LatLngPoint | null>(
-    initialProfile.base_location
-      ? {
-          lat: initialProfile.base_location.lat,
-          lng: initialProfile.base_location.lng,
-        }
-      : null
+  const [basePin, setBasePin] = useState<LatLngPoint | null>(initialBasePin);
+  const [savedHomeAreaId, setSavedHomeAreaId] = useState<number | null>(
+    initialProfile.base_location?.base_area_id ??
+      initialProfile.default_area_id ??
+      null
   );
+
+  const homeLocationLabel = useMemo(() => {
+    if (savedHomeAreaId !== null) {
+      const area = areas.find((a) => a.id === savedHomeAreaId);
+      if (area) {
+        return formatAreaDisplayName(area.name, area.lat, area.lng);
+      }
+    }
+    if (basePin) {
+      return resolveNearestLahorePlace(basePin.lat, basePin.lng);
+    }
+    return "Not set";
+  }, [areas, savedHomeAreaId, basePin]);
   const [travelMinutes, setTravelMinutes] = useState<number>(
     initialProfile.base_location?.travel_minutes ?? 30
   );
@@ -89,7 +196,6 @@ export function ProProfileClient({
     useState<ProLocationCoverageResponse | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [savingLocation, setSavingLocation] = useState(false);
-  const [locationNotice, setLocationNotice] = useState<string | null>(null);
   const [locationError, setLocationError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -160,6 +266,34 @@ export function ProProfileClient({
     return out;
   }, [activeCoverage, areas]);
 
+  function enterEditMode() {
+    setBio(savedSnapshot.bio);
+    setAvatarUrl(savedSnapshot.avatarUrl);
+    setYearsExperience(savedSnapshot.yearsExperience);
+    setAvailability(savedSnapshot.availability);
+    setSelectedCategoryIds(savedSnapshot.categoryIds);
+    setSelectedAreaIds(savedSnapshot.areaIds);
+    setPhone(savedSnapshot.phone);
+    setErrorMessage(null);
+    setLocationError(null);
+    setMapOpen(true);
+    setIsEditing(true);
+  }
+
+  function handleCancelEdit() {
+    setBio(savedSnapshot.bio);
+    setAvatarUrl(savedSnapshot.avatarUrl);
+    setYearsExperience(savedSnapshot.yearsExperience);
+    setAvailability(savedSnapshot.availability);
+    setSelectedCategoryIds(savedSnapshot.categoryIds);
+    setSelectedAreaIds(savedSnapshot.areaIds);
+    setPhone(savedSnapshot.phone);
+    setErrorMessage(null);
+    setLocationError(null);
+    setMapOpen(false);
+    setIsEditing(false);
+  }
+
   async function handleSaveBaseLocation() {
     if (!basePin) {
       setLocationError("Pick a base location on the map before saving.");
@@ -167,7 +301,6 @@ export function ProProfileClient({
     }
 
     setLocationError(null);
-    setLocationNotice(null);
     setSavingLocation(true);
     try {
       const saved = await saveProfessionalLocation({
@@ -175,14 +308,38 @@ export function ProProfileClient({
         lng: basePin.lng,
         travelMinutes,
       });
+      const coveredIds = saved.covered.map((c) => c.areaId);
       setCoveragePreview(saved);
-      setSelectedAreaIds(saved.covered.map((c) => c.areaId));
-      setLocationNotice("Base location and covered service areas saved.");
+      setSelectedAreaIds(coveredIds);
+      setSavedHomeAreaId(saved.homeArea.id);
+      setSavedSnapshot((prev) => ({
+        ...prev,
+        areaIds: coveredIds,
+      }));
+      const supabase = createClient();
+      const { error: syncErr } = await supabase
+        .from("profiles")
+        .update({ area_id: saved.homeArea.id })
+        .eq("id", initialProfile.profile_id);
+      if (syncErr) {
+        console.warn("Could not sync customer area_id:", syncErr.message);
+      }
+      refreshHeaderCounts();
+      toast({
+        title: "Base location saved",
+        description: "Covered service areas have been updated.",
+        tone: "success",
+      });
       router.refresh();
     } catch (err) {
-      setLocationError(
-        err instanceof Error ? err.message : "Could not save base location."
-      );
+      const msg =
+        err instanceof Error ? err.message : "Could not save base location.";
+      setLocationError(msg);
+      toast({
+        title: "Could not save base location",
+        description: msg,
+        tone: "error",
+      });
     } finally {
       setSavingLocation(false);
     }
@@ -200,21 +357,8 @@ export function ProProfileClient({
     });
   }
 
-  function toggleArea(id: number) {
-    setSelectedAreaIds((prev) => {
-      if (prev.includes(id)) {
-        return prev.filter((item) => item !== id);
-      }
-      if (prev.length >= 12) {
-        return prev;
-      }
-      return [...prev, id];
-    });
-  }
-
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    setNotice(null);
     setErrorMessage(null);
 
     const cleanBio = bio.trim();
@@ -234,8 +378,19 @@ export function ProProfileClient({
       return;
     }
 
-    if (selectedAreaIds.length < 1 || selectedAreaIds.length > 12) {
-      setErrorMessage("Please select between 1 and 12 service areas.");
+    let areaIdsToSave = selectedAreaIds;
+    if (areaIdsToSave.length < 1 && basePin) {
+      const snapped = findNearestAreaPreview(basePin.lat, basePin.lng, areas);
+      if (snapped) {
+        areaIdsToSave = [snapped.id];
+        setSelectedAreaIds(areaIdsToSave);
+      }
+    }
+
+    if (areaIdsToSave.length < 1 || areaIdsToSave.length > 12) {
+      setErrorMessage(
+        "Please pick your location on the map and save your service reach first."
+      );
       return;
     }
 
@@ -244,7 +399,7 @@ export function ProProfileClient({
       const normalized = normalizePakistaniMobilePhone(phone.trim());
       if (!normalized) {
         setErrorMessage(
-          "Phone number must be a valid 11-digit Pakistani mobile number starting with 03 (prefixes 036, 038, and 039 are not allowed)."
+          "Phone number must be an 11-digit Pakistani mobile number starting with 03 (prefixes 036, 038, and 039 are not allowed)."
         );
         return;
       }
@@ -260,7 +415,7 @@ export function ProProfileClient({
         p_years: years,
         p_availability: availability,
         p_category_ids: selectedCategoryIds,
-        p_area_ids: selectedAreaIds,
+        p_area_ids: areaIdsToSave,
         p_phone: cleanPhone,
       });
 
@@ -268,572 +423,878 @@ export function ProProfileClient({
         throw new Error(error.message);
       }
 
+      const trimmedAvatar = avatarUrl.trim();
+      const savedAvatarTrimmed = savedSnapshot.avatarUrl.trim();
+      if (trimmedAvatar !== savedAvatarTrimmed) {
+        const nextAvatar = trimmedAvatar.length > 0 ? trimmedAvatar : null;
+        const { error: avatarRpcError } = await supabase.rpc(
+          "update_my_professional_avatar",
+          { p_avatar_url: nextAvatar }
+        );
+        if (avatarRpcError) {
+          const { error: avatarColError } = await supabase
+            .from("professional_profiles")
+            .update({ avatar_url: nextAvatar })
+            .eq("profile_id", initialProfile.profile_id);
+          if (avatarColError) {
+            throw new Error(
+              "Profile details saved, but saving a custom photo requires applying migration 016_direct_professional_requests.sql in Supabase."
+            );
+          }
+        }
+      }
+
+      const nextPhone = cleanPhone ?? "";
       if (cleanPhone) {
         setPhone(cleanPhone);
       }
+
+      const syncAreaId =
+        activeCoverage?.homeArea?.id ??
+        (basePin
+          ? findNearestAreaPreview(basePin.lat, basePin.lng, areas)?.id
+          : null) ??
+        savedHomeAreaId ??
+        areaIdsToSave[0] ??
+        null;
+
+      if (syncAreaId !== null && syncAreaId !== undefined) {
+        const { error: syncErr } = await supabase
+          .from("profiles")
+          .update({ area_id: syncAreaId })
+          .eq("id", initialProfile.profile_id);
+        if (syncErr) {
+          console.warn("Could not sync customer area_id:", syncErr.message);
+        } else {
+          setSavedHomeAreaId(syncAreaId);
+        }
+      }
+
+      setSavedSnapshot({
+        bio: cleanBio,
+        avatarUrl: trimmedAvatar,
+        yearsExperience: String(years),
+        availability,
+        categoryIds: [...selectedCategoryIds],
+        areaIds: [...areaIdsToSave],
+        phone: nextPhone,
+      });
+
       setAvailabilityState(availability);
       refreshHeaderCounts();
-      setNotice("Your professional profile has been updated.");
+      toast({ title: "Profile saved", tone: "success" });
       router.refresh();
+      setMapOpen(false);
+      setIsEditing(false);
     } catch (err) {
-      setErrorMessage(
+      const msg =
         err instanceof Error
           ? err.message
-          : "Could not save your professional profile."
-      );
+          : "Could not save your professional profile.";
+      setErrorMessage(msg);
+      toast({
+        title: "Could not save profile",
+        description: msg,
+        tone: "error",
+      });
     } finally {
       setSaving(false);
     }
   }
 
-  async function handleSignOut() {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    window.location.replace("/");
-  }
+  const displayCategoryIds = isEditing
+    ? selectedCategoryIds
+    : savedSnapshot.categoryIds;
+  const displayAreaIds = isEditing ? selectedAreaIds : savedSnapshot.areaIds;
 
   const selectedCategoryNames = categories
-    .filter((c) => selectedCategoryIds.includes(c.id))
+    .filter((c) => displayCategoryIds.includes(c.id))
     .map((c) => c.name);
 
   const selectedAreaNames = areas
-    .filter((a) => selectedAreaIds.includes(a.id))
-    .map((a) => a.name);
+    .filter((a) => displayAreaIds.includes(a.id))
+    .map((a) => formatAreaDisplayName(a.name, a.lat, a.lng));
+
+  const activeAvatar = isEditing ? avatarUrl.trim() : savedSnapshot.avatarUrl.trim();
+  const previewCoverSrc =
+    activeAvatar ||
+    getDefaultProfessionalImage(selectedCategoryNames, initialProfile.profile_id);
+
+  const primaryTradeTheme = getTradeTheme(
+    selectedCategoryNames[0] ?? "Home Service"
+  );
+  const availInfo = availabilityPill(
+    isEditing ? availability : savedSnapshot.availability
+  );
+  const displayYears = Number(
+    isEditing ? yearsExperience : savedSnapshot.yearsExperience
+  ) || 0;
+  const displayBio = (isEditing ? bio : savedSnapshot.bio).trim();
+
+  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErrorMessage(null);
+
+    if (!file.type.startsWith("image/")) {
+      setErrorMessage("Please select a JPEG, PNG, or WebP image file.");
+      return;
+    }
+
+    try {
+      const objectUrl = URL.createObjectURL(file);
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new window.Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error("Could not read the selected image."));
+        el.src = objectUrl;
+      });
+      URL.revokeObjectURL(objectUrl);
+
+      const targetW = 640;
+      const targetH = 400;
+      const canvas = document.createElement("canvas");
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        throw new Error("Browser canvas is unavailable.");
+      }
+
+      // Cover-crop center to crisp 16:10 marketplace card aspect ratio
+      const scale = Math.max(targetW / img.width, targetH / img.height);
+      const drawW = img.width * scale;
+      const drawH = img.height * scale;
+      const offsetX = (targetW - drawW) / 2;
+      const offsetY = (targetH - drawH) / 2;
+      ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+      setAvatarUrl(dataUrl);
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Could not process selected photo."
+      );
+    } finally {
+      e.target.value = "";
+    }
+  }
 
   return (
-    <div className="space-y-6">
-      <div className="grid gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
-        {/* Right: Base location coverage card + professional profile information */}
-        <div className="order-2 space-y-6">
-          <section className="rounded-[18px] border border-[#DCE8E0] bg-white p-6 shadow-2xs space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#0F6B3E]">
-                  Base location &amp; reach
-                </p>
-                <h2 className="mt-1 text-xl font-bold tracking-tight text-[#0C2A1B]">
-                  Service area
-                </h2>
-                <p className="mt-1 text-xs text-[#4E6357]">
-                  Customers see the areas you serve, never your exact pin.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setMapOpen((prev) => !prev)}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0C2A1B] hover:bg-[#F4FAF6]"
-              >
-                <MapPin className="h-4 w-4 text-[#0F6B3E]" aria-hidden="true" />
-                <span>
-                  {mapOpen
-                    ? "Hide map"
-                    : basePin
-                      ? "Show on map"
-                      : "Pick on map"}
-                </span>
-              </button>
-            </div>
-
-            {locationNotice && (
-              <div
-                role="status"
-                className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-[#E6F4EA] px-4 py-3 text-xs font-medium text-[#0C2A1B]"
-              >
-                <CheckCircle2
-                  className="mt-0.5 h-4 w-4 shrink-0 text-[#0F6B3E]"
-                  aria-hidden="true"
-                />
-                <span>{locationNotice}</span>
-              </div>
-            )}
-
-            {locationError && (
-              <div
-                role="alert"
-                className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800"
-              >
-                <AlertCircle
-                  className="mt-0.5 h-4 w-4 shrink-0 text-red-600"
-                  aria-hidden="true"
-                />
-                <span>{locationError}</span>
-              </div>
-            )}
-
-            {mapOpen && (
-              <DynamicMapPicker
-                mode="pick"
-                areas={areas}
-                value={basePin}
-                onChange={(nextPin) => {
-                  setBasePin(nextPin);
-                  if (!nextPin) {
-                    setCoveragePreview(null);
-                  }
-                  setLocationNotice(null);
-                }}
-                coverageCircles={coverageCircles}
-                instructionsText="Click the map or drag your base pin to preview nearby service areas."
-              />
-            )}
-
-            <div className="space-y-2 rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] p-4">
-              <div className="flex items-center justify-between text-xs">
-                <label
-                  htmlFor="pro-travel-minutes"
-                  className="font-semibold text-[#0C2A1B]"
-                >
-                  Travel time from base
-                </label>
-                <span className="font-bold text-[#0F6B3E]">
-                  {travelMinutes} min
-                </span>
-              </div>
-              <input
-                id="pro-travel-minutes"
-                type="range"
-                min={5}
-                max={90}
-                step={5}
-                value={travelMinutes}
-                onChange={(e) => {
-                  setTravelMinutes(Number(e.target.value));
-                  setLocationNotice(null);
-                }}
-                className="w-full accent-[#0F6B3E]"
-              />
-              <div className="flex justify-between text-[11px] text-[#4E6357]">
-                <span>5 min</span>
-                <span>30 min</span>
-                <span>60 min</span>
-                <span>90 min</span>
-              </div>
-            </div>
-
-            {previewLoading && (
-              <p className="text-xs text-[#4E6357]">
-                Updating covered areas...
-              </p>
-            )}
-
-            {activeCoverage && activeCoverage.covered.length > 0 && (
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-[#0C2A1B]">
-                  Covered areas ({activeCoverage.covered.length})
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {activeCoverage.covered.map((item) => (
+    <div className="w-full space-y-6">
+      {!isEditing ? (
+        <div className="space-y-6">
+          {/* Full-width 2-Column Display-Only Professional Showcase */}
+          <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+            {/* Left Column (5/12): Public Marketplace Card + Verification & Contact */}
+            <aside className="space-y-6 lg:col-span-5">
+              <Card padding="none" className="overflow-hidden">
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--surface-muted)]">
+                  <Image
+                    src={previewCoverSrc}
+                    alt={`${initialProfile.full_name} marketplace cover`}
+                    fill
+                    unoptimized
+                    sizes="(max-width: 1024px) 100vw, 40vw"
+                    className="object-cover"
+                  />
+                  <div
+                    className={`absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r ${primaryTradeTheme.accentBar}`}
+                  />
+                  <span
+                    className={`absolute left-3.5 top-3.5 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${availInfo.classes}`}
+                  >
                     <span
-                      key={item.areaId}
-                      className="inline-flex items-center gap-1 rounded-full border border-[#C5E6D0] bg-[#E6F4EA] px-2.5 py-1 text-[11px] font-semibold text-[#0A4F30]"
-                    >
-                      {item.name}, {item.minutes} min
-                    </span>
-                  ))}
-                </div>
-                {activeCoverage.truncated && (
-                  <p className="text-[11px] text-[#4E6357]">
-                    Limited to the 12 nearest areas.
-                  </p>
-                )}
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <span className="text-[11px] text-[#4E6357]">
-                {basePin
-                  ? "Saving updates your base pin and replaces your covered service areas."
-                  : "Open the map to place your base pin."}
-              </span>
-              <button
-                type="button"
-                onClick={() => void handleSaveBaseLocation()}
-                disabled={!basePin || savingLocation}
-                className="min-h-[44px] rounded-xl bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white hover:bg-[#0A4D2B] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {savingLocation ? "Saving..." : "Save"}
-              </button>
-            </div>
-          </section>
-
-          <section className="rounded-[18px] border border-[#DCE8E0] bg-white p-6 shadow-2xs space-y-5">
-          <div className="mb-6">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#0F6B3E]">
-              Professional details
-            </p>
-            <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#0C2A1B]">
-              Profile Information
-            </h2>
-            <p className="mt-1 text-sm text-[#6A7B70]">
-              Keep your skills, availability, service areas, and contact details current.
-            </p>
-          </div>
-
-          {notice && (
-            <div
-              role="status"
-              className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-[#E6F4EA] px-4 py-3 text-xs font-medium text-[#0C2A1B]"
-            >
-              <CheckCircle2
-                className="mt-0.5 h-4 w-4 shrink-0 text-[#0F6B3E]"
-                aria-hidden="true"
-              />
-              <span>{notice}</span>
-            </div>
-          )}
-
-          {errorMessage && (
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800"
-            >
-              <AlertCircle
-                className="mt-0.5 h-4 w-4 shrink-0 text-red-600"
-                aria-hidden="true"
-              />
-              <span>{errorMessage}</span>
-            </div>
-          )}
-
-          <form onSubmit={(e) => void handleSave(e)} className="space-y-5">
-            {/* Bio */}
-            <div>
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="pro-bio"
-                  className="block text-xs font-semibold text-[#0C2A1B]"
-                >
-                  Professional bio (30–1,000 characters){" "}
-                  <span className="text-red-600">*</span>
-                </label>
-                <span
-                  className={`text-[11px] font-semibold ${
-                    bio.trim().length < 30
-                      ? "text-amber-700"
-                      : "text-[#6A7B70]"
-                  }`}
-                >
-                  {bio.trim().length} / 1000
-                </span>
-              </div>
-              <textarea
-                id="pro-bio"
-                rows={4}
-                required
-                minLength={30}
-                maxLength={1000}
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
-                placeholder="Describe your trade skills, tools, and experience serving customers in Lahore..."
-                className="mt-1.5 w-full rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2.5 text-xs text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none"
-              />
-            </div>
-
-            {/* Years, Availability, Phone */}
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div>
-                <label
-                  htmlFor="pro-years"
-                  className="block text-xs font-semibold text-[#0C2A1B]"
-                >
-                  Years of experience (0–60){" "}
-                  <span className="text-red-600">*</span>
-                </label>
-                <input
-                  id="pro-years"
-                  type="number"
-                  required
-                  min={0}
-                  max={60}
-                  value={yearsExperience}
-                  onChange={(e) => setYearsExperience(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2 text-xs text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="pro-availability"
-                  className="block text-xs font-semibold text-[#0C2A1B]"
-                >
-                  Availability <span className="text-red-600">*</span>
-                </label>
-                <select
-                  id="pro-availability"
-                  value={availability}
-                  onChange={(e) =>
-                    setAvailability(
-                      e.target.value as ProfessionalAvailability
-                    )
-                  }
-                  className="mt-1.5 w-full rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2 text-xs font-medium text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none"
-                >
-                  <option value="available">Available</option>
-                  <option value="busy">Busy</option>
-                  <option value="offline">Offline</option>
-                </select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="pro-phone"
-                  className="block text-xs font-semibold text-[#0C2A1B]"
-                >
-                  Mobile phone (03XXXXXXXXX)
-                </label>
-                <input
-                  id="pro-phone"
-                  type="tel"
-                  inputMode="numeric"
-                  maxLength={11}
-                  value={phone}
-                  onChange={(e) =>
-                    setPhone(sanitizePakistaniPhoneInput(e.target.value))
-                  }
-                  placeholder="03001234567"
-                  className="mt-1.5 w-full rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2 text-xs text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none"
-                />
-              </div>
-            </div>
-
-            {/* Categories (1..5) */}
-            <fieldset>
-              <div className="flex items-center justify-between">
-                <legend className="text-xs font-semibold text-[#0C2A1B]">
-                  Trade categories (select 1 to 5){" "}
-                  <span className="text-red-600">*</span>
-                </legend>
-                <span className="text-[11px] font-semibold text-[#0F6B3E]">
-                  {selectedCategoryIds.length} / 5 selected
-                </span>
-              </div>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {categories.map((cat) => {
-                  const selected = selectedCategoryIds.includes(cat.id);
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => toggleCategory(cat.id)}
-                      aria-pressed={selected}
-                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                        selected
-                          ? "border-[#0F6B3E] bg-[#E6F4EA] text-[#0F6B3E]"
-                          : "border-[#DCE8E0] bg-white text-[#34453B] hover:bg-[#F4FAF6]"
-                      }`}
-                    >
-                      <Tag className="h-3 w-3" aria-hidden="true" />
-                      <span>{cat.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </fieldset>
-
-            {/* Areas (1..12) */}
-            <fieldset>
-              <div className="flex items-center justify-between">
-                <legend className="text-xs font-semibold text-[#0C2A1B]">
-                  Choose areas manually (select 1 to 12){" "}
-                  <span className="text-red-600">*</span>
-                </legend>
-                <span className="text-[11px] font-semibold text-[#0F6B3E]">
-                  {selectedAreaIds.length} / 12 selected
-                </span>
-              </div>
-              <p className="mt-1 text-[11px] text-[#4E6357]">
-                If you use both the map above and this manual list, the last saved choice wins.
-              </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {areas.map((area) => {
-                  const selected = selectedAreaIds.includes(area.id);
-                  return (
-                    <button
-                      key={area.id}
-                      type="button"
-                      onClick={() => toggleArea(area.id)}
-                      aria-pressed={selected}
-                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                        selected
-                          ? "border-[#0F6B3E] bg-[#E6F4EA] text-[#0F6B3E]"
-                          : "border-[#DCE8E0] bg-white text-[#34453B] hover:bg-[#F4FAF6]"
-                      }`}
-                    >
-                      <MapPin className="h-3 w-3" aria-hidden="true" />
-                      <span>{area.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </fieldset>
-
-            <div className="pt-2">
-              <button
-                type="submit"
-                disabled={saving}
-                className="inline-flex items-center rounded-xl bg-[#0F6B3E] px-5 py-2.5 text-xs font-semibold !text-white text-white hover:bg-[#0A4D2B] disabled:opacity-60"
-              >
-                {saving ? "Saving changes..." : "Save professional profile"}
-              </button>
-            </div>
-          </form>
-          </section>
-        </div>
-
-        {/* Left: identity summary and account controls */}
-        <aside className="order-1 space-y-6">
-          {/* "How customers see you" Preview Card */}
-          <section className="overflow-hidden rounded-[18px] border border-[#DCE8E0] bg-white shadow-2xs">
-            <div className="border-b border-[#DCE8E0] bg-[#F4FAF6] p-6">
-              <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-[#0F6B3E] text-2xl font-bold text-white shadow-sm">
-                {initialProfile.full_name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}
-              </div>
-              <h2 className="mt-5 text-2xl font-bold leading-tight tracking-tight text-[#0C2A1B]">
-                {initialProfile.full_name}
-              </h2>
-              <div className="mt-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#0F6B3E]">
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Approved Professional</span>
-              </div>
-            </div>
-
-            <div className="space-y-4 p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-extrabold text-[#0C2A1B]">
-                    {initialProfile.full_name}
-                  </h3>
-                  <p className="text-[11px] text-[#6A7B70]">
-                    {Number(yearsExperience) || 0}{" "}
-                    {Number(yearsExperience) === 1 ? "year" : "years"} experience
-                  </p>
-                </div>
-
-                {initialProfile.rating_count <= 0 ? (
-                  <span className="inline-flex items-center rounded-md border border-[#DCE8E0] bg-[#E6F4EA] px-2.5 py-0.5 text-[11px] font-bold text-[#0F6B3E]">
-                    New
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
-                    <Star
-                      className="h-3 w-3 fill-amber-500 text-amber-500"
+                      className={`h-1.5 w-1.5 rounded-full ${availInfo.dot}`}
                       aria-hidden="true"
                     />
-                    <span>{initialProfile.avg_rating_bayes.toFixed(1)}</span>
-                    <span className="text-amber-700">
-                      ({initialProfile.rating_count})
-                    </span>
+                    <span>{availInfo.label}</span>
                   </span>
-                )}
-              </div>
+                </div>
 
-              <p className="text-xs leading-relaxed text-[#34453B]">
-                {bio.trim() || "Your professional bio will appear here."}
-              </p>
+                <div className="space-y-4 p-5">
+                  <div className="flex items-center gap-3.5">
+                    <div className="shrink-0 rounded-full ring-4 ring-[#E6F4EA]">
+                      <Avatar name={initialProfile.full_name} size="lg" />
+                    </div>
+                    <div className="min-w-0">
+                      <h2 className="truncate text-lg font-semibold text-[var(--text)]">
+                        {initialProfile.full_name}
+                      </h2>
+                      <div className="mt-1 flex flex-wrap items-center gap-2">
+                        <StatusChip
+                          status="approved"
+                          label="Approved professional"
+                        />
+                        <RatingDisplay
+                          ratingCount={initialProfile.rating_count}
+                          avgRating={initialProfile.avg_rating_bayes}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </Card>
 
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {selectedCategoryNames.map((name) => (
-                  <span
-                    key={name}
-                    className="inline-flex items-center rounded-md border border-[#DCE8E0] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#0F6B3E]"
-                  >
-                    {name}
-                  </span>
-                ))}
-              </div>
-
-              {selectedAreaNames.length > 0 && (
-                <p className="text-[11px] text-[#6A7B70]">
-                  Areas: {selectedAreaNames.join(", ")}
-                </p>
-              )}
-            </div>
-          </section>
-
-          {/* Read-Only Application Review Status & Account Security */}
-          <section className="rounded-[18px] border border-[#DCE8E0] bg-white p-5 shadow-2xs space-y-4">
-            <h2 className="text-sm font-bold text-[#0C2A1B] border-b border-[#DCE8E0] pb-3">
-              Application status &amp; account security
-            </h2>
-
-            <div className="space-y-3 text-xs">
-              <div className="flex items-start gap-2.5 rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] p-3.5">
-                <ShieldCheck
-                  className="mt-0.5 h-4 w-4 shrink-0 text-[#0F6B3E]"
-                  aria-hidden="true"
+              <Card className="space-y-4">
+                <CardHeader
+                  title="Verification and contact"
+                  description="Account details visible for verification and accepted jobs."
                 />
-                <div>
-                  <p className="font-bold text-[#0C2A1B]">
-                    Reviewed by our team
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-[#6A7B70]">
-                    Status: Approved{" "}
-                    {initialProfile.reviewed_at
-                      ? `on ${formatKarachiDate(initialProfile.reviewed_at)}`
-                      : ""}
-                  </p>
-                </div>
-              </div>
 
-              <div className="flex items-center justify-between rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] p-3.5">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Mail
-                    className="h-4 w-4 shrink-0 text-[#6A7B70]"
-                    aria-hidden="true"
-                  />
-                  <span className="truncate font-semibold text-[#0C2A1B]">
-                    {initialProfile.email}
-                  </span>
-                </div>
-                <span className="inline-flex items-center gap-1 text-[11px] text-[#6A7B70]">
-                  <Lock className="h-3 w-3" aria-hidden="true" />
-                  Read-only
-                </span>
-              </div>
+                <KeyValueList
+                  items={[
+                    {
+                      label: "Account role",
+                      value: "Customer and Professional",
+                    },
+                    {
+                      label: "Team review",
+                      value: initialProfile.reviewed_at
+                        ? `Approved on ${formatKarachiDate(initialProfile.reviewed_at)}`
+                        : "Approved",
+                    },
+                    {
+                      label: "Account email",
+                      value: initialProfile.email || "—",
+                    },
+                    {
+                      label: "Contact phone",
+                      value: (
+                        <span className="inline-flex items-center gap-1.5 tabular-nums">
+                          <Phone
+                            className="h-3.5 w-3.5 text-[var(--primary)]"
+                            aria-hidden="true"
+                          />
+                          <span>
+                            {formatPakistaniMobilePhone(savedSnapshot.phone) ||
+                              "Not added yet"}
+                          </span>
+                        </span>
+                      ),
+                    },
+                    {
+                      label: "Home location",
+                      value: homeLocationLabel,
+                    },
+                    {
+                      label: "Service reach",
+                      value: basePin
+                        ? `${travelMinutes} min travel radius`
+                        : "Base pin not set yet",
+                    },
+                  ]}
+                />
 
-              <div className="flex flex-wrap gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setPasswordModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0C2A1B] hover:bg-[#F4FAF6]"
-                >
-                  <KeyRound
-                    className="h-3.5 w-3.5 text-[#0F6B3E]"
-                    aria-hidden="true"
-                  />
-                  <span>Change password</span>
-                </button>
+                <CardDivider />
 
-                <button
-                  type="button"
-                  onClick={() => void handleSignOut()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
-                >
-                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Sign out</span>
-                </button>
-              </div>
-
-              <div className="border-t border-[#DCE8E0] pt-3 text-[11px] text-[#6A7B70]">
-                <p className="font-semibold text-[#34453B]">
-                  Contact support to remove your professional profile
-                </p>
-                <p className="mt-0.5">
-                  To deactivate or remove your professional profile, email{" "}
+                <p className="text-xs text-[var(--text-muted)]">
+                  Need to update your registered name, email address, or
+                  deactivate your account? Email{" "}
                   <a
                     href={`mailto:${siteConfig.supportEmail}`}
-                    className="font-semibold text-[#0F6B3E] hover:underline"
+                    className="font-medium text-[var(--primary)] hover:underline"
                   >
                     {siteConfig.supportEmail}
                   </a>
                   .
                 </p>
-              </div>
+              </Card>
+            </aside>
+
+            {/* Right Column (7/12): Bio, Summary Metrics, Specialties & Coverage Areas */}
+            <div className="space-y-6 lg:col-span-7">
+              <Card className="space-y-5">
+                <CardHeader
+                  title="About and experience"
+                  description="How customers see your background in Find professionals."
+                />
+
+                <p className="text-sm leading-relaxed text-[var(--text)]">
+                  {displayBio || "Your professional bio has not been added yet."}
+                </p>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="flex items-center gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-3.5">
+                    <span
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E7F7EE] text-[#0F6B3E]"
+                      aria-hidden="true"
+                    >
+                      <Briefcase className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-[var(--text-muted)]">
+                        Experience
+                      </p>
+                      <p className="text-sm font-semibold tabular-nums text-[var(--text)]">
+                        {displayYears}{" "}
+                        {displayYears === 1 ? "year" : "years"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-3.5">
+                    <span
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E2F7F5] text-[#0E645E]"
+                      aria-hidden="true"
+                    >
+                      <CheckCircle2 className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-[var(--text-muted)]">
+                        Availability
+                      </p>
+                      <p className="text-sm font-semibold text-[var(--text)]">
+                        {availInfo.label}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-3.5">
+                    <span
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E6F4FE] text-[#0B5C8F]"
+                      aria-hidden="true"
+                    >
+                      <Tag className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-[var(--text-muted)]">
+                        Active trades
+                      </p>
+                      <p className="text-sm font-semibold tabular-nums text-[var(--text)]">
+                        {selectedCategoryNames.length} selected
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-3.5">
+                    <span
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FEF3DB] text-[#B45309]"
+                      aria-hidden="true"
+                    >
+                      <MapPin className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-[var(--text-muted)]">
+                        Lahore service areas
+                      </p>
+                      <p className="text-sm font-semibold tabular-nums text-[var(--text)]">
+                        {selectedAreaNames.length} covered
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </Card>
+
+              <Card className="space-y-4">
+                <CardHeader
+                  title="Trade specialties"
+                  description="Categories where customers can find and hire you."
+                />
+                {selectedCategoryNames.length > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {selectedCategoryNames.map((catName) => {
+                      const theme = getTradeTheme(catName);
+                      return (
+                        <span
+                          key={catName}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${theme.badgeBg} ${theme.badgeText} ${theme.pillBorder}`}
+                        >
+                          <Tag className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{catName}</span>
+                        </span>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-sm text-[var(--text-muted)]">
+                    No trade categories selected yet.
+                  </p>
+                )}
+              </Card>
+
+              <Card className="space-y-4">
+                <CardHeader
+                  title="Lahore service areas"
+                  description="Neighborhoods currently covered by your profile."
+                />
+                {selectedAreaNames.length > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {selectedAreaNames.map((areaName) => (
+                      <span
+                        key={areaName}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1 text-xs font-medium text-[var(--text)]"
+                      >
+                        <MapPin
+                          className="h-3.5 w-3.5 text-[var(--primary)]"
+                          aria-hidden="true"
+                        />
+                        <span>{areaName}</span>
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-[var(--text-muted)]">
+                    No service areas configured yet.
+                  </p>
+                )}
+
+                {basePin && (
+                  <div className="space-y-2 pt-1">
+                    <p className="text-xs font-medium text-[var(--text-muted)]">
+                      Base location and coverage on map ({travelMinutes} min reach)
+                    </p>
+                    <DynamicMapPicker
+                      mode="view"
+                      areas={areas}
+                      approximateCircle={{
+                        lat: basePin.lat,
+                        lng: basePin.lng,
+                        label: "Your base location",
+                      }}
+                      coverageCircles={coverageCircles}
+                      heightClassName="h-44"
+                    />
+                  </div>
+                )}
+              </Card>
             </div>
-          </section>
-        </aside>
-      </div>
+          </div>
+
+          {/* Bottom Edit Profile Action Bar */}
+          <Card className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0 space-y-0.5">
+              <h3 className="text-base font-semibold text-[var(--text)]">
+                Manage your profile
+              </h3>
+              <p className="text-sm text-[var(--text-muted)]">
+                Update your photo, bio, skills, Lahore location and service
+                reach, contact phone, or password — synced across both Customer
+                and Professional portals.
+              </p>
+            </div>
+            <Button
+              variant="primary"
+              onClick={enterEditMode}
+              icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+            >
+              Edit profile
+            </Button>
+          </Card>
+        </div>
+      ) : (
+        <div className="dash-page-enter space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+            <p className="text-sm font-semibold text-[var(--text)]">
+              Editing profile
+            </p>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={saving || savingLocation}
+              onClick={handleCancelEdit}
+            >
+              Cancel
+            </Button>
+          </div>
+
+          <div className="grid gap-6 xl:grid-cols-12 xl:items-start">
+            {/* Left column (5/12): Live preview, base location map & security */}
+            <aside className="space-y-6 xl:col-span-5">
+              <Card className="space-y-4">
+                <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface-muted)]">
+                  <Image
+                    src={previewCoverSrc}
+                    alt={`${initialProfile.full_name} marketplace cover`}
+                    fill
+                    unoptimized
+                    sizes="380px"
+                    className="object-cover"
+                  />
+                </div>
+
+                <div className="flex items-center gap-3.5">
+                  <Avatar name={initialProfile.full_name} size="lg" />
+                  <div className="min-w-0">
+                    <h2 className="truncate text-base font-semibold text-[var(--text)]">
+                      {initialProfile.full_name}
+                    </h2>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <StatusChip
+                        status="approved"
+                        label="Approved professional"
+                      />
+                      <RatingDisplay
+                        ratingCount={initialProfile.rating_count}
+                        avgRating={initialProfile.avg_rating_bayes}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </Card>
+
+              <Card className="space-y-4">
+                <CardHeader
+                  title="Base location and service reach"
+                  description="Customers see the areas you serve, never your exact pin."
+                  action={
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setMapOpen((prev) => !prev)}
+                      icon={<MapPin className="h-4 w-4" aria-hidden="true" />}
+                    >
+                      {mapOpen
+                        ? "Hide map"
+                        : basePin
+                          ? "Show on map"
+                          : "Pick on map"}
+                    </Button>
+                  }
+                />
+
+                {locationError && (
+                  <InlineAlert tone="danger">{locationError}</InlineAlert>
+                )}
+
+                {mapOpen && (
+                  <DynamicMapPicker
+                    mode="pick"
+                    areas={areas}
+                    value={basePin}
+                    onChange={(nextPin) => {
+                      setBasePin(nextPin);
+                      if (!nextPin) {
+                        setCoveragePreview(null);
+                      }
+                    }}
+                    coverageCircles={coverageCircles}
+                    instructionsText="Type your location above to verify it is in our service area, or click on the map to set your reach."
+                  />
+                )}
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-sm">
+                    <label
+                      htmlFor="pro-travel-minutes"
+                      className="font-medium text-[var(--text)]"
+                    >
+                      Travel time from base
+                    </label>
+                    <span className="font-semibold tabular-nums text-[var(--primary)]">
+                      {travelMinutes} min
+                    </span>
+                  </div>
+                  <input
+                    id="pro-travel-minutes"
+                    type="range"
+                    min={5}
+                    max={90}
+                    step={5}
+                    value={travelMinutes}
+                    onChange={(e) => setTravelMinutes(Number(e.target.value))}
+                    className="w-full accent-[var(--primary)]"
+                  />
+                  <div className="flex justify-between text-xs tabular-nums text-[var(--text-muted)]">
+                    <span>5 min</span>
+                    <span>30 min</span>
+                    <span>60 min</span>
+                    <span>90 min</span>
+                  </div>
+                </div>
+
+                {previewLoading && (
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Updating covered areas...
+                  </p>
+                )}
+
+                {activeCoverage && activeCoverage.covered.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-[13px] font-medium text-[var(--text)]">
+                      Covered areas ({activeCoverage.covered.length})
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {activeCoverage.covered.map((item) => (
+                        <StatusChip
+                          key={item.areaId}
+                          status="Open"
+                          label={`${formatAreaDisplayName(item.name)}, ${item.minutes} min`}
+                        />
+                      ))}
+                    </div>
+                    {activeCoverage.truncated && (
+                      <p className="text-xs text-[var(--text-muted)]">
+                        Limited to the 12 nearest areas.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <span className="text-[13px] text-[var(--text-muted)]">
+                    {basePin
+                      ? "Saving updates your base pin and replaces covered areas."
+                      : "Open the map to place your base pin."}
+                  </span>
+                  <Button
+                    size="sm"
+                    loading={savingLocation}
+                    disabled={!basePin || savingLocation}
+                    onClick={() => void handleSaveBaseLocation()}
+                  >
+                    {savingLocation ? "Saving..." : "Save location"}
+                  </Button>
+                </div>
+              </Card>
+
+              <Card className="space-y-4">
+                <CardHeader title="Security" />
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-medium text-[var(--text)]">
+                      Password
+                    </p>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Update your account password.
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setPasswordModalOpen(true)}
+                    icon={<KeyRound className="h-3.5 w-3.5" aria-hidden="true" />}
+                  >
+                    Change password
+                  </Button>
+                </div>
+              </Card>
+            </aside>
+
+            {/* Right column (7/12): Full professional details edit form */}
+            <div className="space-y-6 xl:col-span-7">
+              <Card className="space-y-4">
+                <CardHeader
+                  title="Edit professional details"
+                  description="Keep your skills, availability, service areas, and contact details current."
+                />
+
+                {errorMessage && (
+                  <InlineAlert tone="danger">{errorMessage}</InlineAlert>
+                )}
+
+                <form
+                  onSubmit={(e) => void handleSave(e)}
+                  className="space-y-5"
+                >
+                  <div className="space-y-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-medium text-[var(--text)]">
+                          Marketplace profile photo
+                        </p>
+                        <p className="text-xs text-[var(--text-muted)]">
+                          Displayed on your card in Find professionals. If left
+                          empty, a default trade photo is shown.
+                        </p>
+                      </div>
+                      {avatarUrl.trim() && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setAvatarUrl("")}
+                          icon={
+                            <RotateCcw
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                          }
+                        >
+                          Use default photo
+                        </Button>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                      <label className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-[13px] font-medium text-[var(--text)] hover:bg-[var(--surface-muted)]">
+                        <Camera
+                          className="h-4 w-4 text-[var(--primary)]"
+                          aria-hidden="true"
+                        />
+                        <span>Upload photo</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={(e) => void handlePhotoUpload(e)}
+                          className="sr-only"
+                        />
+                      </label>
+
+                      <div className="min-w-0 flex-1">
+                        <label htmlFor="pro-avatar-url" className="sr-only">
+                          Or paste photo URL
+                        </label>
+                        <Input
+                          id="pro-avatar-url"
+                          type="url"
+                          value={avatarUrl.startsWith("data:") ? "" : avatarUrl}
+                          onChange={(e) => setAvatarUrl(e.target.value)}
+                          placeholder={
+                            avatarUrl.startsWith("data:")
+                              ? "Custom uploaded photo active"
+                              : "Or paste an https:// image URL"
+                          }
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <FormField
+                    label="Professional bio"
+                    required
+                    helperText="Between 30 and 1,000 characters."
+                    rightSlot={
+                      <span
+                        className={`text-xs tabular-nums ${
+                          bio.trim().length < 30
+                            ? "font-medium text-[var(--warning)]"
+                            : "text-[var(--text-muted)]"
+                        }`}
+                      >
+                        {bio.trim().length} / 1000
+                      </span>
+                    }
+                  >
+                    {({ id, describedBy }) => (
+                      <Textarea
+                        id={id}
+                        aria-describedby={describedBy}
+                        rows={4}
+                        required
+                        minLength={30}
+                        maxLength={1000}
+                        value={bio}
+                        onChange={(e) => setBio(e.target.value)}
+                        placeholder="Describe your trade skills, tools, and experience serving customers in Lahore"
+                      />
+                    )}
+                  </FormField>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <FormField label="Years of experience (0–60)" required>
+                      {({ id, describedBy }) => (
+                        <Input
+                          id={id}
+                          aria-describedby={describedBy}
+                          type="number"
+                          required
+                          min={0}
+                          max={60}
+                          value={yearsExperience}
+                          onChange={(e) => setYearsExperience(e.target.value)}
+                        />
+                      )}
+                    </FormField>
+
+                    <FormField label="Availability" required>
+                      {({ id, describedBy }) => (
+                        <Select
+                          id={id}
+                          aria-describedby={describedBy}
+                          value={availability}
+                          onChange={(e) =>
+                            setAvailability(
+                              e.target.value as ProfessionalAvailability
+                            )
+                          }
+                        >
+                          <option value="available">Available</option>
+                          <option value="busy">Busy</option>
+                          <option value="offline">Offline</option>
+                        </Select>
+                      )}
+                    </FormField>
+                  </div>
+
+                  <FormField
+                    label="Mobile phone (03XXXXXXXXX)"
+                    helperText="Shared with customers only after they accept your offer."
+                  >
+                    {({ id, describedBy }) => (
+                      <Input
+                        id={id}
+                        aria-describedby={describedBy}
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={11}
+                        value={phone}
+                        onChange={(e) =>
+                          setPhone(sanitizePakistaniPhoneInput(e.target.value))
+                        }
+                        placeholder="03001234567"
+                      />
+                    )}
+                  </FormField>
+
+                  <fieldset className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <legend className="text-sm font-medium text-[var(--text)]">
+                        Trade categories (select 1 to 5){" "}
+                        <span
+                          className="text-[var(--danger)]"
+                          aria-hidden="true"
+                        >
+                          *
+                        </span>
+                      </legend>
+                      <span className="text-xs font-medium tabular-nums text-[var(--primary)]">
+                        {selectedCategoryIds.length} / 5 selected
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {categories.map((cat) => {
+                        const selected = selectedCategoryIds.includes(cat.id);
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() => toggleCategory(cat.id)}
+                            aria-pressed={selected}
+                            className={`inline-flex min-h-[40px] sm:min-h-[36px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition-colors duration-150 ${
+                              selected
+                                ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
+                                : "border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-muted)]"
+                            }`}
+                          >
+                            <Tag className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{cat.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+
+                  <StickyFormBar>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={saving}
+                      onClick={handleCancelEdit}
+                    >
+                      Cancel
+                    </Button>
+                    <Button type="submit" loading={saving}>
+                      {saving ? "Saving..." : "Save profile"}
+                    </Button>
+                  </StickyFormBar>
+                </form>
+              </Card>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ChangePasswordModal
         isOpen={passwordModalOpen}

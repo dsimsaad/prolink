@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Plus, Search } from "lucide-react";
+import { FolderTree, Plus, Search } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import {
   createCategoryRpc,
@@ -9,21 +9,32 @@ import {
   updateCategoryRpc,
 } from "@/lib/admin/queries";
 import type { AdminCategoryRow } from "@/lib/admin/types";
-import { AdminDialog } from "@/components/admin/admin-dialog";
+import { PageHeader } from "@/components/shell/page-header";
+import { Button } from "@/components/ui/button";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { Dialog } from "@/components/ui/dialog";
+import { FormField, Input, Select } from "@/components/ui/form-controls";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import type { MenuItem } from "@/components/ui/popover";
+import { StatusChip } from "@/components/ui/status-chip";
+import { useToast } from "@/components/ui/toast";
 
 export default function AdminCategoriesPage() {
+  const { toast } = useToast();
   const [categories, setCategories] = useState<AdminCategoryRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
 
   const [newName, setNewName] = useState("");
   const [newParentId, setNewParentId] = useState<string>("");
+  const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
 
-  const [renameTarget, setRenameTarget] = useState<AdminCategoryRow | null>(null);
+  const [renameTarget, setRenameTarget] = useState<AdminCategoryRow | null>(
+    null
+  );
   const [renameValue, setRenameValue] = useState("");
   const [renameError, setRenameError] = useState<string | null>(null);
   const [savingRename, setSavingRename] = useState(false);
@@ -55,24 +66,23 @@ export default function AdminCategoriesPage() {
     e.preventDefault();
     const trimmed = newName.trim();
     if (trimmed.length < 2 || trimmed.length > 60) {
-      setError("Category name must be between 2 and 60 characters.");
+      setCreateError("Category name must be between 2 and 60 characters.");
       return;
     }
 
     setCreating(true);
-    setError(null);
-    setFeedback(null);
+    setCreateError(null);
     try {
       const supabase = createClient();
       const parentId = newParentId ? Number(newParentId) : null;
       await createCategoryRpc(supabase, trimmed, parentId);
       setNewName("");
       setNewParentId("");
-      setFeedback(`Created category "${trimmed}".`);
       setCreateOpen(false);
+      toast({ title: `Created category "${trimmed}"`, tone: "success" });
       await loadCategories();
     } catch (err) {
-      setError(
+      setCreateError(
         err instanceof Error ? err.message : "Failed to create category."
       );
     } finally {
@@ -81,20 +91,24 @@ export default function AdminCategoriesPage() {
   }
 
   async function handleToggleActive(category: AdminCategoryRow) {
-    setError(null);
-    setFeedback(null);
     try {
       const supabase = createClient();
       const nextActive = !category.is_active;
       await updateCategoryRpc(supabase, category.id, category.name, nextActive);
-      setFeedback(
-        `${nextActive ? "Activated" : "Deactivated"} "${category.name}".`
-      );
+      toast({
+        title: `${nextActive ? "Activated" : "Deactivated"} "${category.name}"`,
+        tone: "success",
+      });
       await loadCategories();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to update category state."
-      );
+      toast({
+        title: "Could not update category",
+        description:
+          err instanceof Error
+            ? err.message
+            : "Failed to update category state.",
+        tone: "error",
+      });
     }
   }
 
@@ -116,7 +130,7 @@ export default function AdminCategoriesPage() {
         trimmed,
         renameTarget.is_active
       );
-      setFeedback(`Renamed category to "${trimmed}".`);
+      toast({ title: `Renamed category to "${trimmed}"`, tone: "success" });
       setRenameTarget(null);
       await loadCategories();
     } catch (err) {
@@ -136,234 +150,266 @@ export default function AdminCategoriesPage() {
     category.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
   );
 
+  const columns: DataTableColumn<AdminCategoryRow>[] = [
+    {
+      key: "id",
+      header: "ID",
+      render: (cat) => (
+        <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+          #{cat.id}
+        </span>
+      ),
+    },
+    {
+      key: "name",
+      header: "Category name",
+      sortable: true,
+      sortValue: (c) => c.name,
+      render: (cat) => (
+        <span className="font-medium text-[var(--text)]">{cat.name}</span>
+      ),
+    },
+    {
+      key: "parent",
+      header: "Parent",
+      render: (cat) => (
+        <span className="text-[var(--text-muted)]">
+          {cat.parent_id
+            ? parentNameMap.get(cat.parent_id) ?? `#${cat.parent_id}`
+            : "—"}
+        </span>
+      ),
+    },
+    {
+      key: "jobs",
+      header: "Jobs",
+      align: "right",
+      sortable: true,
+      sortValue: (c) => c.job_count,
+      render: (cat) => (
+        <span className="font-medium tabular-nums">{cat.job_count}</span>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (cat) => (
+        <StatusChip status={cat.is_active ? "active" : "inactive"} />
+      ),
+    },
+  ];
+
+  function rowActions(cat: AdminCategoryRow): MenuItem[] {
+    return [
+      {
+        key: "rename",
+        label: "Rename",
+        onClick: () => {
+          setRenameTarget(cat);
+          setRenameValue(cat.name);
+          setRenameError(null);
+        },
+      },
+      {
+        key: "toggle",
+        label: cat.is_active ? "Deactivate" : "Activate",
+        onClick: () => void handleToggleActive(cat),
+      },
+    ];
+  }
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#0C2A1B]">
-          Service Categories
-        </h1>
-        <p className="mt-1 text-sm text-[#34453B]">
-          Create, rename, activate, and deactivate service categories across the ProLink marketplace.
-        </p>
-      </div>
+      <PageHeader
+        title="Categories"
+        description="Create, rename, activate, and deactivate marketplace service categories."
+        primaryAction={{
+          label: "Create category",
+          icon: <Plus className="h-4 w-4" aria-hidden="true" />,
+          onClick: () => {
+            setCreateError(null);
+            setNewName("");
+            setNewParentId("");
+            setCreateOpen(true);
+          },
+        }}
+      />
 
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#DCE8E0] bg-white p-4 shadow-2xs">
-        <label className="relative min-w-[220px] flex-1" htmlFor="category-search">
-          <span className="sr-only">Search categories</span>
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6A7B70]" aria-hidden="true" />
-          <input
-            id="category-search"
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search categories..."
-            className="w-full rounded-lg border border-[#DCE8E0] py-2 pl-9 pr-3 text-xs text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none"
-          />
-        </label>
-        <button
-          type="button"
-          onClick={() => { setError(null); setNewName(""); setNewParentId(""); setCreateOpen(true); }}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white hover:bg-[#0B5430]"
-        >
-          <Plus className="h-3.5 w-3.5 !text-white text-white" aria-hidden="true" />
-          <span className="!text-white text-white">Create Category</span>
-        </button>
-      </div>
+      <DataTable
+        dense
+        columns={columns}
+        rows={filteredCategories}
+        getRowKey={(c) => String(c.id)}
+        loading={loading}
+        error={error}
+        onRetry={() => void loadCategories()}
+        rowActions={rowActions}
+        hasActiveFilters={search.trim().length > 0}
+        onClearFilters={() => setSearch("")}
+        emptyState={{
+          icon: <FolderTree className="h-6 w-6" />,
+          title: "No categories found",
+          description: "Create a service category to organize marketplace jobs.",
+        }}
+        toolbar={
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="relative w-full sm:max-w-xs">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+                aria-hidden="true"
+              />
+              <label htmlFor="category-search" className="sr-only">
+                Search categories
+              </label>
+              <Input
+                id="category-search"
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search categories..."
+                className="pl-9"
+              />
+            </div>
 
-      {feedback && (
-        <div
-          role="status"
-          className="rounded-xl border border-[#CDE9D6] bg-[#E6F4EA] px-4 py-3 text-xs font-semibold text-[#0C2A1B]"
-        >
-          {feedback}
-        </div>
-      )}
+            <span className="text-[13px] tabular-nums text-[var(--text-muted)]">
+              {filteredCategories.length}{" "}
+              {filteredCategories.length === 1 ? "category" : "categories"}
+            </span>
+          </div>
+        }
+        renderMobileCard={(cat) => (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-[var(--text)]">
+                {cat.name}
+              </span>
+              <StatusChip status={cat.is_active ? "active" : "inactive"} />
+            </div>
+            <p className="text-xs tabular-nums text-[var(--text-muted)]">
+              #{cat.id} · {cat.job_count} jobs
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setRenameTarget(cat);
+                  setRenameValue(cat.name);
+                  setRenameError(null);
+                }}
+              >
+                Rename
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => void handleToggleActive(cat)}
+              >
+                {cat.is_active ? "Deactivate" : "Activate"}
+              </Button>
+            </div>
+          </div>
+        )}
+      />
 
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs font-medium text-red-800"
-        >
-          {error}
-        </div>
-      )}
-
-      <div className="overflow-hidden rounded-xl border border-[#DCE8E0] bg-white shadow-2xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#DCE8E0] bg-[#F4FAF6] text-[11px] font-bold uppercase text-[#34453B]">
-              <tr>
-                <th className="px-4 py-3">ID</th>
-                <th className="px-4 py-3">Category Name</th>
-                <th className="px-4 py-3">Parent</th>
-                <th className="px-4 py-3">Job Count</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#DCE8E0]">
-              {loading ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-[#6A7B70]">
-                    Loading categories...
-                  </td>
-                </tr>
-              ) : filteredCategories.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-[#6A7B70]">
-                    {search ? "No categories match your search." : "No categories found."}
-                  </td>
-                </tr>
-              ) : (
-                filteredCategories.map((cat) => (
-                  <tr key={cat.id} className="hover:bg-[#F8FBF9]">
-                    <td className="px-4 py-3 font-mono text-[#6A7B70]">#{cat.id}</td>
-                    <td className="px-4 py-3 font-bold text-[#0C2A1B]">{cat.name}</td>
-                    <td className="px-4 py-3 text-[#34453B]">
-                      {cat.parent_id
-                        ? parentNameMap.get(cat.parent_id) ?? `#${cat.parent_id}`
-                        : "—"}
-                    </td>
-                    <td className="px-4 py-3 font-semibold text-[#0C2A1B]">
-                      {cat.job_count}
-                    </td>
-                    <td className="px-4 py-3">
-                      {cat.is_active ? (
-                        <span className="inline-block rounded-full bg-[#E6F4EA] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6B3E]">
-                          Active
-                        </span>
-                      ) : (
-                        <span className="inline-block rounded-full bg-gray-200 px-2.5 py-0.5 text-[11px] font-semibold text-gray-700">
-                          Inactive
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRenameTarget(cat);
-                            setRenameValue(cat.name);
-                            setRenameError(null);
-                          }}
-                          className="rounded-lg border border-[#DCE8E0] bg-white px-3 py-1.5 text-xs font-semibold text-[#0C2A1B] hover:bg-[#F4FAF6]"
-                        >
-                          Rename
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleActive(cat)}
-                          className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                            cat.is_active
-                              ? "border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
-                              : "bg-[#0F6B3E] !text-white text-white hover:bg-[#0B5430]"
-                          }`}
-                        >
-                          {cat.is_active ? "Deactivate" : "Activate"}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <AdminDialog
+      <Dialog
         open={createOpen}
-        title="Create Category"
-        description="Add a category to the marketplace. Category names must be 2 to 60 characters."
+        title="Create category"
+        description="Category names must be 2 to 60 characters."
         onClose={() => setCreateOpen(false)}
-      >
-        <form onSubmit={handleCreateCategory} className="space-y-4">
-          <div>
-            <label htmlFor="new-category-name" className="block text-xs font-bold text-[#0C2A1B]">Category Name</label>
-            <input
-              id="new-category-name"
-              type="text"
-              minLength={2}
-              maxLength={60}
-              required
-              autoFocus
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="e.g. Solar Panel Maintenance"
-              className="mt-1.5 w-full rounded-lg border border-[#DCE8E0] px-3 py-2 text-xs text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none"
-            />
-          </div>
-          <div>
-            <label htmlFor="new-category-parent" className="block text-xs font-bold text-[#0C2A1B]">Parent Category</label>
-            <select
-              id="new-category-parent"
-              value={newParentId}
-              onChange={(e) => setNewParentId(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-[#DCE8E0] bg-white px-3 py-2 text-xs text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setCreateOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="create-category-form"
+              loading={creating}
             >
-              <option value="">None (Top-level)</option>
-              {categories.map((category) => <option key={category.id} value={String(category.id)}>{category.name}</option>)}
-            </select>
-          </div>
-          {error && <p role="alert" className="text-xs font-semibold text-red-700">{error}</p>}
-          <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setCreateOpen(false)} className="rounded-lg border border-[#DCE8E0] bg-white px-4 py-2 text-xs font-semibold text-[#34453B] hover:bg-[#F4FAF6]">Cancel</button>
-            <button type="submit" disabled={creating} className="rounded-lg bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white hover:bg-[#0B5430] disabled:opacity-50">{creating ? "Creating..." : "Create Category"}</button>
-          </div>
-        </form>
-      </AdminDialog>
+              {creating ? "Creating..." : "Create category"}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="create-category-form"
+          onSubmit={handleCreateCategory}
+          className="space-y-4"
+        >
+          <FormField label="Category name" required>
+            {({ id, describedBy }) => (
+              <Input
+                id={id}
+                aria-describedby={describedBy}
+                type="text"
+                minLength={2}
+                maxLength={60}
+                required
+                autoFocus
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="e.g. Solar Panel Maintenance"
+              />
+            )}
+          </FormField>
 
-      <AdminDialog
+          <FormField label="Parent category">
+            {({ id, describedBy }) => (
+              <Select
+                id={id}
+                aria-describedby={describedBy}
+                value={newParentId}
+                onChange={(e) => setNewParentId(e.target.value)}
+              >
+                <option value="">None (top-level)</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={String(category.id)}>
+                    {category.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+
+          {createError && <InlineAlert tone="danger">{createError}</InlineAlert>}
+        </form>
+      </Dialog>
+
+      <Dialog
         open={Boolean(renameTarget)}
-        title={renameTarget ? `Rename "${renameTarget.name}"` : "Rename Category"}
+        title={renameTarget ? `Rename "${renameTarget.name}"` : "Rename category"}
         description="Category names must be 2 to 60 characters and unique ignoring case."
         onClose={() => setRenameTarget(null)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setRenameTarget(null)}>
+              Cancel
+            </Button>
+            <Button loading={savingRename} onClick={() => void handleConfirmRename()}>
+              {savingRename ? "Saving..." : "Save name"}
+            </Button>
+          </>
+        }
       >
         <div className="space-y-4">
-          <div>
-            <label
-              htmlFor="rename-category-input"
-              className="block text-xs font-bold text-[#0C2A1B]"
-            >
-              Category Name
-            </label>
-            <input
-              id="rename-category-input"
-              type="text"
-              minLength={2}
-              maxLength={60}
-              value={renameValue}
-              onChange={(e) => setRenameValue(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-[#DCE8E0] px-3 py-2 text-xs text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none"
-            />
-          </div>
+          <FormField label="Category name" required>
+            {({ id, describedBy }) => (
+              <Input
+                id={id}
+                aria-describedby={describedBy}
+                type="text"
+                minLength={2}
+                maxLength={60}
+                value={renameValue}
+                onChange={(e) => setRenameValue(e.target.value)}
+              />
+            )}
+          </FormField>
 
-          {renameError && (
-            <p role="alert" className="text-xs font-semibold text-red-700">
-              {renameError}
-            </p>
-          )}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setRenameTarget(null)}
-              className="rounded-lg border border-[#DCE8E0] bg-white px-4 py-2 text-xs font-semibold text-[#34453B] hover:bg-[#F4FAF6]"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={savingRename}
-              onClick={handleConfirmRename}
-              className="rounded-lg bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white hover:bg-[#0B5430] disabled:opacity-50"
-            >
-              {savingRename ? "Saving..." : "Save Name"}
-            </button>
-          </div>
+          {renameError && <InlineAlert tone="danger">{renameError}</InlineAlert>}
         </div>
-      </AdminDialog>
+      </Dialog>
     </div>
   );
 }

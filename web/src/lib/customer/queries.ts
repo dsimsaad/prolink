@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
+import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
 import type {
   AreaOption,
   AssignedProfessionalCardData,
@@ -40,12 +41,18 @@ export async function fetchActiveCategoriesAndAreas(): Promise<{
     is_active: Boolean(row.is_active),
   }));
 
-  const areas: AreaOption[] = (areaRes.data ?? []).map((row) => ({
-    id: Number(row.id),
-    name: String(row.name),
-    lat: row.lat !== null && row.lat !== undefined ? Number(row.lat) : null,
-    lng: row.lng !== null && row.lng !== undefined ? Number(row.lng) : null,
-  }));
+  const areas: AreaOption[] = (areaRes.data ?? []).map((row) => {
+    const lat =
+      row.lat !== null && row.lat !== undefined ? Number(row.lat) : null;
+    const lng =
+      row.lng !== null && row.lng !== undefined ? Number(row.lng) : null;
+    return {
+      id: Number(row.id),
+      name: formatAreaDisplayName(String(row.name), lat, lng),
+      lat,
+      lng,
+    };
+  });
 
   return { categories, areas };
 }
@@ -75,7 +82,7 @@ export async function fetchCustomerJobs(
 
   const jobIds = rawJobs.map((j) => String(j.id));
 
-  const [offersRes, reviewsRes] = await Promise.all([
+  const [offersRes, reviewsRes, directMetaRes] = await Promise.all([
     supabase
       .from("offers")
       .select("job_id, status")
@@ -84,7 +91,44 @@ export async function fetchCustomerJobs(
       .from("reviews")
       .select("job_id")
       .in("job_id", jobIds),
+    supabase
+      .from("jobs")
+      .select("id, target_professional_id, preferred_date")
+      .in("id", jobIds),
   ]);
+
+  const directMetaMap = new Map<
+    string,
+    { targetId: string | null; preferredDate: string | null }
+  >();
+  if (!directMetaRes.error && Array.isArray(directMetaRes.data)) {
+    for (const row of directMetaRes.data) {
+      directMetaMap.set(String(row.id), {
+        targetId: row.target_professional_id
+          ? String(row.target_professional_id)
+          : null,
+        preferredDate: row.preferred_date ? String(row.preferred_date) : null,
+      });
+    }
+  }
+
+  const targetIds = Array.from(
+    new Set(
+      Array.from(directMetaMap.values())
+        .map((m) => m.targetId)
+        .filter((v): v is string => Boolean(v))
+    )
+  );
+  const targetNameMap = new Map<string, string>();
+  if (targetIds.length > 0) {
+    const { data: targetProfiles } = await supabase
+      .from("profiles")
+      .select("id, full_name")
+      .in("id", targetIds);
+    for (const p of targetProfiles ?? []) {
+      targetNameMap.set(String(p.id), String(p.full_name || "Professional"));
+    }
+  }
 
   const categoryMap = new Map<number, string>();
   for (const c of catsRes.data ?? []) {
@@ -93,7 +137,7 @@ export async function fetchCustomerJobs(
 
   const areaMap = new Map<number, string>();
   for (const a of areasRes.data ?? []) {
-    areaMap.set(Number(a.id), String(a.name));
+    areaMap.set(Number(a.id), formatAreaDisplayName(String(a.name)));
   }
 
   const offerCounts = new Map<string, { total: number; pending: number }>();
@@ -116,6 +160,8 @@ export async function fetchCustomerJobs(
   return rawJobs.map((job) => {
     const id = String(job.id);
     const counts = offerCounts.get(id) ?? { total: 0, pending: 0 };
+    const directMeta = directMetaMap.get(id);
+    const targetId = directMeta?.targetId ?? null;
     return {
       id,
       customer_id: String(job.customer_id),
@@ -136,6 +182,11 @@ export async function fetchCustomerJobs(
       assigned_professional_id: job.assigned_professional_id
         ? String(job.assigned_professional_id)
         : null,
+      target_professional_id: targetId,
+      target_professional_name: targetId
+        ? targetNameMap.get(targetId) ?? "Professional"
+        : null,
+      preferred_date: directMeta?.preferredDate ?? null,
       expires_at: job.expires_at ? String(job.expires_at) : null,
       work_started_at: job.work_started_at ? String(job.work_started_at) : null,
       professional_marked_done_at: job.professional_marked_done_at
@@ -188,7 +239,7 @@ export async function fetchCustomerJobDetail(
     };
   }
 
-  const [catRes, areaRes, rawOffersRes, rawEventsRes, reviewRes, jobLocRes, allAreasRes] =
+  const [catRes, areaRes, rawOffersRes, rawEventsRes, reviewRes, jobLocRes, allAreasRes, directMetaRes] =
     await Promise.all([
       supabase
         .from("categories")
@@ -226,7 +277,21 @@ export async function fetchCustomerJobDetail(
         .from("areas")
         .select("id, name, lat, lng")
         .order("name", { ascending: true }),
+      supabase
+        .from("jobs")
+        .select("target_professional_id, preferred_date")
+        .eq("id", jobId)
+        .maybeSingle(),
     ]);
+
+  const targetProfessionalId =
+    !directMetaRes.error && directMetaRes.data?.target_professional_id
+      ? String(directMetaRes.data.target_professional_id)
+      : null;
+  const preferredDate =
+    !directMetaRes.error && directMetaRes.data?.preferred_date
+      ? String(directMetaRes.data.preferred_date)
+      : null;
 
   const rawOffers = rawOffersRes.data ?? [];
   const rawEvents = rawEventsRes.data ?? [];
@@ -242,6 +307,9 @@ export async function fetchCustomerJobDetail(
   }
   if (rawJob.assigned_professional_id) {
     profileIds.add(String(rawJob.assigned_professional_id));
+  }
+  if (targetProfessionalId) {
+    profileIds.add(targetProfessionalId);
   }
 
   const profileIdsList = Array.from(profileIds);
@@ -381,6 +449,11 @@ export async function fetchCustomerJobDetail(
     assigned_professional_id: rawJob.assigned_professional_id
       ? String(rawJob.assigned_professional_id)
       : null,
+    target_professional_id: targetProfessionalId,
+    target_professional_name: targetProfessionalId
+      ? nameMap.get(targetProfessionalId) ?? "Professional"
+      : null,
+    preferred_date: preferredDate,
     expires_at: rawJob.expires_at ? String(rawJob.expires_at) : null,
     work_started_at: rawJob.work_started_at
       ? String(rawJob.work_started_at)
@@ -391,7 +464,13 @@ export async function fetchCustomerJobDetail(
     created_at: String(rawJob.created_at),
     updated_at: String(rawJob.updated_at),
     category_name: catRes.data?.name ? String(catRes.data.name) : "General",
-    area_name: areaRes.data?.name ? String(areaRes.data.name) : "Lahore",
+    area_name: areaRes.data?.name
+      ? formatAreaDisplayName(
+          String(areaRes.data.name),
+          jobLocRes.data?.lat !== undefined ? Number(jobLocRes.data.lat) : null,
+          jobLocRes.data?.lng !== undefined ? Number(jobLocRes.data.lng) : null
+        )
+      : "Lahore",
     offer_count: offers.length,
     pending_offer_count: offers.filter((o) => o.status === "pending").length,
     has_review: review !== null,
@@ -408,12 +487,18 @@ export async function fetchCustomerJobDetail(
         }
       : null;
 
-  const areas: AreaOption[] = (allAreasRes.data ?? []).map((row) => ({
-    id: Number(row.id),
-    name: String(row.name),
-    lat: row.lat !== null && row.lat !== undefined ? Number(row.lat) : null,
-    lng: row.lng !== null && row.lng !== undefined ? Number(row.lng) : null,
-  }));
+  const areas: AreaOption[] = (allAreasRes.data ?? []).map((row) => {
+    const lat =
+      row.lat !== null && row.lat !== undefined ? Number(row.lat) : null;
+    const lng =
+      row.lng !== null && row.lng !== undefined ? Number(row.lng) : null;
+    return {
+      id: Number(row.id),
+      name: formatAreaDisplayName(String(row.name), lat, lng),
+      lat,
+      lng,
+    };
+  });
 
   return {
     job,

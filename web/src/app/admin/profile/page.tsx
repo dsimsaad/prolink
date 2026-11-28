@@ -1,25 +1,37 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { KeyRound, Mail, Phone, Shield, UserPen } from "lucide-react";
-import { createClient } from "@/utils/supabase/client";
-import { useAdminViewer } from "@/components/admin/admin-shell";
 import {
-  normalizePakistaniMobilePhone,
+  ArrowLeft,
+  Calendar,
+  KeyRound,
+  Mail,
+  Pencil,
+  Phone,
+  ShieldCheck,
+  User,
+} from "lucide-react";
+import { createClient } from "@/utils/supabase/client";
+import { useAdminViewer } from "@/components/shell/shell-context";
+import {
   formatPakistaniMobilePhone,
+  normalizePakistaniMobilePhone,
   sanitizePakistaniPhoneInput,
 } from "@/utils/phone";
 import { ChangePasswordModal } from "@/components/prolink/change-password-modal";
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "A";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
+import { PageHeader } from "@/components/shell/page-header";
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Card, CardDivider, CardHeader } from "@/components/ui/card";
+import { FormField, Input } from "@/components/ui/form-controls";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import { KeyValueList } from "@/components/ui/key-value-list";
+import { StatusChip } from "@/components/ui/status-chip";
+import { useToast } from "@/components/ui/toast";
 
 export default function AdminProfilePage() {
   const { adminId, adminName, adminEmail, refreshProfile } = useAdminViewer();
+  const { toast } = useToast();
 
   const [fullName, setFullName] = useState(adminName);
   const [phone, setPhone] = useState("");
@@ -27,11 +39,9 @@ export default function AdminProfilePage() {
   const [loading, setLoading] = useState(true);
 
   const [isEditing, setIsEditing] = useState(false);
-  const [formName, setFormName] = useState(adminName);
   const [formPhone, setFormPhone] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
 
   const loadProfile = useCallback(async () => {
@@ -59,9 +69,9 @@ export default function AdminProfilePage() {
 
       setFullName(loadedName);
       setPhone(loadedPhone);
-      setJoinedAt(profRes.data?.created_at ?? authRes.data.user?.created_at ?? null);
-
-      setFormName(loadedName);
+      setJoinedAt(
+        profRes.data?.created_at ?? authRes.data.user?.created_at ?? null
+      );
       setFormPhone(loadedPhone.replace(/\D/g, "").slice(0, 11));
     } catch (err) {
       setError(
@@ -79,17 +89,30 @@ export default function AdminProfilePage() {
     return () => clearTimeout(timer);
   }, [loadProfile]);
 
+  function enterEditMode() {
+    setFormPhone(phone.replace(/\D/g, "").slice(0, 11));
+    setError(null);
+    setIsEditing(true);
+  }
+
+  function cancelEditMode() {
+    setFormPhone(phone.replace(/\D/g, "").slice(0, 11));
+    setError(null);
+    setIsEditing(false);
+  }
+
   async function handleSave(e: FormEvent) {
     e.preventDefault();
     const normalizedPhone = normalizePakistaniMobilePhone(formPhone);
     if (!normalizedPhone) {
-      setError("Enter a valid Pakistani mobile number (e.g. 0300-1234567). Prefixes 036, 038, and 039 are not allowed.");
+      setError(
+        "Enter a valid 11-digit Pakistani mobile number (e.g. 03001234567). Prefixes 036, 038, and 039 are not allowed."
+      );
       return;
     }
 
     setSaving(true);
     setError(null);
-    setFeedback(null);
 
     try {
       const supabase = createClient();
@@ -104,218 +127,281 @@ export default function AdminProfilePage() {
       }
 
       setPhone(normalizedPhone);
-      setIsEditing(false);
-      setFeedback("Your profile has been updated.");
+      setFormPhone(normalizedPhone);
+      toast({ title: "Profile updated", tone: "success" });
       refreshProfile?.();
+      setIsEditing(false);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to save profile changes."
-      );
+      const msg =
+        err instanceof Error ? err.message : "Failed to save profile changes.";
+      setError(msg);
+      toast({
+        title: "Could not save profile",
+        description: msg,
+        tone: "error",
+      });
     } finally {
       setSaving(false);
     }
   }
 
-  function handlePhoneChange(e: React.ChangeEvent<HTMLInputElement>) {
-    setFormPhone(sanitizePakistaniPhoneInput(e.target.value));
-  }
-
-  const initials = getInitials(fullName);
+  const formattedPhone = formatPakistaniMobilePhone(phone) || "Not added yet";
+  const formattedJoined = joinedAt
+    ? new Date(joinedAt).toLocaleDateString()
+    : "Date unavailable";
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#0C2A1B]">
-            Administrator Profile
-          </h1>
-          <p className="mt-1 text-sm text-[#34453B]">
-            View and manage your personal administrator profile details.
-          </p>
-        </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Profile"
+        description="View your administrator profile and update your contact phone or password when needed."
+      />
 
-        {!isEditing && (
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setPasswordModalOpen(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DCE8E0] bg-[#F8FBF9] px-3.5 py-2 text-xs font-semibold text-[#0C2A1B] transition hover:bg-[#E6F4EA]"
-            >
-              <KeyRound className="h-4 w-4 text-[#0F6B3E]" aria-hidden="true" />
-              <span>Change Password</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setFormName(fullName);
-                setFormPhone(phone);
-                setFeedback(null);
-                setError(null);
-                setIsEditing(true);
-              }}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white shadow-2xs transition hover:bg-[#0B5430] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F6B3E]"
-            >
-              <UserPen className="h-4 w-4 !text-white text-white" aria-hidden="true" />
-              <span className="!text-white text-white">Edit Profile</span>
-            </button>
-          </div>
-        )}
-      </div>
+      {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
-      {feedback && (
-        <div
-          role="status"
-          className="rounded-xl border border-[#CDE9D6] bg-[#E6F4EA] px-4 py-3 text-xs font-semibold text-[#0C2A1B]"
-        >
-          {feedback}
-        </div>
-      )}
-
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs font-medium text-red-800"
-        >
-          {error}
-        </div>
-      )}
-
-      <div className="overflow-hidden rounded-xl border border-[#DCE8E0] bg-white shadow-2xs">
-        {/* Top Banner & Avatar */}
-        <div className="border-b border-[#DCE8E0] bg-[#F4FAF6] p-6">
-          <div className="flex flex-wrap items-center gap-5">
-            <span className="inline-flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-[#0F6B3E] text-xl font-extrabold !text-white text-white shadow-sm">
-              {initials}
-            </span>
-
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="text-lg font-extrabold text-[#0C2A1B]">
-                  {loading ? "Loading..." : fullName}
-                </h2>
-                <span className="inline-flex items-center gap-1 rounded-full border border-[#CDE9D6] bg-[#E6F4EA] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6B3E]">
-                  <Shield className="h-3 w-3" aria-hidden="true" />
-                  <span>Administrator</span>
-                </span>
+      {!isEditing ? (
+        <div className="space-y-6">
+          {/* Full-width Identity Showcase Card */}
+          <Card padding="none" className="overflow-hidden">
+            <div
+              aria-hidden="true"
+              className="h-2 w-full bg-gradient-to-r from-[#0B5632] via-[#0F6B3E] to-[#0D7A6F]"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+              <div className="flex min-w-0 items-center gap-4">
+                <div className="shrink-0 rounded-full ring-4 ring-[#E6F4EA]">
+                  <Avatar name={fullName} size="lg" />
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="truncate text-xl font-semibold text-[var(--text)]">
+                      {loading ? "Loading..." : fullName}
+                    </h2>
+                    <StatusChip status="admin" label="Administrator" />
+                  </div>
+                  <p className="truncate text-sm text-[var(--text-muted)]">
+                    {adminEmail || "No email"}
+                  </p>
+                </div>
               </div>
-              <p className="flex items-center gap-1.5 text-xs text-[#6A7B70]">
-                <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{adminEmail || "No email"}</span>
+
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C5E6D0] bg-[#E7F7EE] px-3 py-1 text-xs font-semibold text-[#0F6B3E]">
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Platform Operations</span>
+              </span>
+            </div>
+          </Card>
+
+          {/* Full-width 2-Column Display-Only Details Grid */}
+          <div className="grid gap-6 lg:grid-cols-12">
+            <Card className="space-y-5 lg:col-span-7">
+              <CardHeader
+                title="Administrator details"
+                description="Account details associated with your ProLink admin portal."
+              />
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="flex items-start gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-4">
+                  <span
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E7F7EE] text-[#0F6B3E]"
+                    aria-hidden="true"
+                  >
+                    <User className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-[var(--text-muted)]">
+                      Full name
+                    </p>
+                    <p className="mt-0.5 truncate text-sm font-semibold text-[var(--text)]">
+                      {loading ? "Loading..." : fullName}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-4">
+                  <span
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E6F4FE] text-[#0B5C8F]"
+                    aria-hidden="true"
+                  >
+                    <Mail className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-[var(--text-muted)]">
+                      Email address
+                    </p>
+                    <p className="mt-0.5 truncate text-sm font-semibold text-[var(--text)]">
+                      {adminEmail || "—"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-4">
+                  <span
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FEF3DB] text-[#B45309]"
+                    aria-hidden="true"
+                  >
+                    <Phone className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-[var(--text-muted)]">
+                      Phone number
+                    </p>
+                    <p className="mt-0.5 truncate text-sm font-semibold tabular-nums text-[var(--text)]">
+                      {formattedPhone}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-4">
+                  <span
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F1ECFE] text-[#5B35A5]"
+                    aria-hidden="true"
+                  >
+                    <Calendar className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-[var(--text-muted)]">
+                      Member since
+                    </p>
+                    <p className="mt-0.5 truncate text-sm font-semibold tabular-nums text-[var(--text)]">
+                      {formattedJoined}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </Card>
+
+            <Card className="space-y-4 lg:col-span-5">
+              <CardHeader
+                title="Access and security"
+                description="Current administrator permissions and authentication status."
+              />
+
+              <KeyValueList
+                items={[
+                  { label: "Portal role", value: "Administrator" },
+                  { label: "Account status", value: <StatusChip status="active" /> },
+                  {
+                    label: "Audit trail",
+                    value: "All moderation actions logged",
+                  },
+                  {
+                    label: "Password authentication",
+                    value: "Enabled",
+                  },
+                ]}
+              />
+            </Card>
+          </div>
+
+          {/* Bottom Edit Profile Action Bar */}
+          <Card className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0 space-y-0.5">
+              <h3 className="text-base font-semibold text-[var(--text)]">
+                Manage administrator settings
+              </h3>
+              <p className="text-sm text-[var(--text-muted)]">
+                Update your contact phone number or change your account
+                password.
               </p>
             </div>
-          </div>
+            <Button
+              variant="primary"
+              onClick={enterEditMode}
+              icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+            >
+              Edit profile
+            </Button>
+          </Card>
         </div>
+      ) : (
+        <div className="dash-page-enter grid gap-6 lg:grid-cols-12 lg:items-start">
+          <Card className="space-y-4 lg:col-span-7">
+            <CardHeader
+              title="Edit contact details"
+              description="Update your administrator contact phone number."
+            />
 
-        {/* View Details or Edit Form */}
-        {isEditing ? (
-          <form onSubmit={handleSave} className="space-y-5 p-6">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="profile-full-name"
-                  className="block text-xs font-bold text-[#0C2A1B]"
+            <form onSubmit={handleSave} className="space-y-4">
+              <FormField
+                label="Phone number"
+                required
+                helperText="11 digits starting with 03 (for example 03001234567)."
+              >
+                {({ id, describedBy }) => (
+                  <Input
+                    id={id}
+                    aria-describedby={describedBy}
+                    type="tel"
+                    required
+                    autoComplete="tel"
+                    inputMode="numeric"
+                    maxLength={11}
+                    pattern="03[0-57][0-9]{8}"
+                    value={formPhone}
+                    onChange={(e) =>
+                      setFormPhone(sanitizePakistaniPhoneInput(e.target.value))
+                    }
+                    placeholder="03001234567"
+                  />
+                )}
+              </FormField>
+
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                <Button type="submit" loading={saving}>
+                  {saving ? "Saving..." : "Save changes"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={saving}
+                  onClick={cancelEditMode}
                 >
-                  Full Name
-                </label>
-                <input
-                  id="profile-full-name"
-                  type="text"
-                  readOnly
-                  disabled
-                  value={formName}
-                  className="mt-1.5 w-full rounded-lg border border-[#DCE8E0] bg-gray-50 px-3 py-2 text-xs text-[#6A7B70] cursor-not-allowed"
-                />
+                  Cancel
+                </Button>
               </div>
+            </form>
+          </Card>
 
+          <Card className="space-y-4 lg:col-span-5">
+            <CardHeader
+              title="Security"
+              description="Update the password for your administrator account."
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <label
-                  htmlFor="profile-phone"
-                  className="block text-xs font-bold text-[#0C2A1B]"
-                >
-                  Phone Number
-                </label>
-                <input
-                  id="profile-phone"
-                  type="tel"
-                  required
-                  autoComplete="tel"
-                  inputMode="numeric"
-                  maxLength={11}
-                  pattern="03[0-57][0-9]{8}"
-                  value={formPhone}
-                  onChange={handlePhoneChange}
-                  placeholder="03001234567"
-                  className="mt-1.5 w-full rounded-lg border border-[#DCE8E0] px-3 py-2 text-xs text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none"
-                />
+                <p className="text-sm font-medium text-[var(--text)]">
+                  Password
+                </p>
+                <p className="text-[13px] text-[var(--text-muted)]">
+                  Change the password you use to sign in to ProLink.
+                </p>
               </div>
-
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setPasswordModalOpen(true)}
+                icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
+              >
+                Change password
+              </Button>
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-[#DCE8E0] pt-4">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsEditing(false);
-                  setError(null);
-                }}
-                className="rounded-lg border border-[#DCE8E0] bg-white px-4 py-2 text-xs font-semibold text-[#34453B] hover:bg-[#F4FAF6]"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded-lg bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white hover:bg-[#0B5430] disabled:opacity-50"
-              >
-                {saving ? "Saving..." : "Save Changes"}
-              </button>
-            </div>
-          </form>
-        ) : (
-          <div className="p-6">
-            <dl className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
-              <div className="rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] p-4">
-                <dt className="text-[11px] font-bold uppercase tracking-wider text-[#6A7B70]">
-                  Full Name
-                </dt>
-                <dd className="mt-1 text-sm font-bold text-[#0C2A1B]">
-                  {fullName}
-                </dd>
-              </div>
+            <CardDivider />
 
-              <div className="rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] p-4">
-                <dt className="text-[11px] font-bold uppercase tracking-wider text-[#6A7B70]">
-                  Email Address
-                </dt>
-                <dd className="mt-1 text-sm font-bold text-[#0C2A1B]">
-                  {adminEmail || "—"}
-                </dd>
-              </div>
-
-              <div className="rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] p-4">
-                <dt className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6A7B70]">
-                  <Phone className="h-3 w-3" aria-hidden="true" />
-                  <span>Phone Number</span>
-                </dt>
-                <dd className="mt-1 text-sm font-bold text-[#0C2A1B]">
-                  {formatPakistaniMobilePhone(phone) || "Not added yet"}
-                </dd>
-              </div>
-
-              <div className="rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] p-4">
-                <dt className="text-[11px] font-bold uppercase tracking-wider text-[#6A7B70]">
-                  Member Since
-                </dt>
-                <dd className="mt-1 text-sm font-bold text-[#0C2A1B]">
-                  {joinedAt
-                    ? new Date(joinedAt).toLocaleDateString()
-                    : "Date unavailable"}
-                </dd>
-              </div>
-            </dl>
-          </div>
-        )}
-      </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={cancelEditMode}
+              icon={<ArrowLeft className="h-4 w-4" aria-hidden="true" />}
+            >
+              Back to profile
+            </Button>
+          </Card>
+        </div>
+      )}
 
       <ChangePasswordModal
         isOpen={passwordModalOpen}

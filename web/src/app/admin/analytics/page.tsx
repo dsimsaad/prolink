@@ -17,6 +17,12 @@ import type {
 } from "@/lib/admin/types";
 import type { GeoArea, MapDemandCircle } from "@/lib/geo/helpers";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
+import { PageHeader } from "@/components/shell/page-header";
+import { BarChart, HorizontalBarChart } from "@/components/ui/bar-chart";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/empty-state";
+import { SkeletonPage } from "@/components/ui/skeleton";
 
 export default function AdminAnalyticsPage() {
   const [funnel, setFunnel] = useState<FunnelAnalyticsDto | null>(null);
@@ -51,7 +57,7 @@ export default function AdminAnalyticsPage() {
       setError(
         err instanceof Error
           ? err.message
-          : "Failed to load analytics data from the C# Engine API."
+          : "Failed to load analytics data from the Engine API."
       );
     } finally {
       setLoading(false);
@@ -92,239 +98,131 @@ export default function AdminAnalyticsPage() {
     return () => clearTimeout(timer);
   }, [loadAnalytics]);
 
-  const maxFunnel = Math.max(
-    1,
-    funnel?.posted ?? 0,
-    funnel?.receivedOffers ?? 0,
-    funnel?.assigned ?? 0,
-    funnel?.completed ?? 0
-  );
-  const maxCategoryCount = Math.max(1, ...topCategories.map((c) => c.jobCount));
-  const maxAreaCount = Math.max(1, ...topAreas.map((a) => a.jobCount));
-  const maxDailyCount = Math.max(1, ...dailyJobs.map((d) => d.job_count));
+  const dailyChartData = dailyJobs.map((d) => ({
+    label: d.day.slice(8),
+    fullLabel: d.day,
+    value: d.job_count,
+  }));
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#0C2A1B]">
-          Marketplace Analytics
-        </h1>
-        <p className="mt-1 text-sm text-[#34453B]">
-          Conversion funnel, top categories and areas ranked via MinHeap.TopK + MergeSort (cached in LruCache), and 30-day job volume.
-        </p>
-      </div>
+      <PageHeader
+        title="Analytics"
+        description="Conversion funnel, top categories and areas, and 30-day job demand."
+      />
 
       {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs font-medium text-red-800"
-        >
-          {error}
-        </div>
+        <ErrorState
+          message={error}
+          onRetry={() => void loadAnalytics()}
+          showWakingHint
+        />
       )}
 
       {loading && !funnel ? (
-        <div className="p-8 text-center text-xs text-[#6A7B70]">
-          Loading analytics...
-        </div>
+        <SkeletonPage />
       ) : (
         <>
-          <section
-            aria-labelledby="funnel-heading"
-            className="rounded-xl border border-[#DCE8E0] bg-white p-5 shadow-2xs"
-          >
-            <h2 id="funnel-heading" className="text-sm font-bold text-[#0C2A1B]">
-              Job Conversion Funnel
-            </h2>
-            <p className="text-xs text-[#6A7B70]">
-              Progression from job creation to offer submission, professional assignment, and final completion
-            </p>
-
+          <Card className="space-y-4">
+            <CardHeader
+              title="Job conversion funnel"
+              description="Progression from job creation to offers, assignment, and completion"
+            />
             {funnel && (
-              <div className="mt-4 space-y-3">
-                {[
-                  { label: "Jobs Posted", value: funnel.posted },
-                  { label: "Received Offers", value: funnel.receivedOffers },
-                  { label: "Assigned to Pro", value: funnel.assigned },
-                  { label: "Completed", value: funnel.completed },
-                ].map((stage) => {
-                  const widthPct = Math.max(
-                    4,
-                    Math.round((stage.value / maxFunnel) * 100)
-                  );
-                  return (
-                    <div key={stage.label} className="space-y-1">
-                      <div className="flex justify-between text-xs font-semibold text-[#0C2A1B]">
-                        <span>{stage.label}</span>
-                        <span>{stage.value}</span>
-                      </div>
-                      <div className="h-3 w-full overflow-hidden rounded-full bg-[#E6F4EA]">
-                        <div
-                          style={{ width: `${widthPct}%` }}
-                          className="h-full rounded-full bg-[#0F6B3E]"
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <HorizontalBarChart
+                items={[
+                  { id: "posted", label: "Jobs posted", value: funnel.posted },
+                  {
+                    id: "offers",
+                    label: "Received offers",
+                    value: funnel.receivedOffers,
+                  },
+                  {
+                    id: "assigned",
+                    label: "Assigned to professional",
+                    value: funnel.assigned,
+                  },
+                  {
+                    id: "completed",
+                    label: "Completed",
+                    value: funnel.completed,
+                  },
+                ]}
+              />
             )}
-          </section>
+          </Card>
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <section
-              aria-labelledby="top-cats-heading"
-              className="rounded-xl border border-[#DCE8E0] bg-white p-5 shadow-2xs"
-            >
-              <h2
-                id="top-cats-heading"
-                className="text-sm font-bold text-[#0C2A1B]"
-              >
-                Top 5 Service Categories
-              </h2>
-              <p className="text-xs text-[#6A7B70]">
-                Computed with MinHeap.TopK + MergeSort
-              </p>
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Card className="space-y-4">
+              <CardHeader title="Top 5 service categories" />
+              {topCategories.length === 0 ? (
+                <p className="text-sm text-[var(--text-muted)]">
+                  No category data.
+                </p>
+              ) : (
+                <HorizontalBarChart
+                  unitLabel="jobs"
+                  items={topCategories.map((c) => ({
+                    id: c.id,
+                    label: c.name,
+                    value: c.jobCount,
+                  }))}
+                />
+              )}
+            </Card>
 
-              <div className="mt-4 space-y-3">
-                {topCategories.length === 0 ? (
-                  <p className="text-xs text-[#6A7B70]">No category data.</p>
-                ) : (
-                  topCategories.map((cat) => {
-                    const widthPct = Math.max(
-                      6,
-                      Math.round((cat.jobCount / maxCategoryCount) * 100)
-                    );
-                    return (
-                      <div key={cat.id} className="space-y-1">
-                        <div className="flex justify-between text-xs font-semibold text-[#0C2A1B]">
-                          <span>{cat.name}</span>
-                          <span>{cat.jobCount} jobs</span>
-                        </div>
-                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#E6F4EA]">
-                          <div
-                            style={{ width: `${widthPct}%` }}
-                            className="h-full rounded-full bg-[#0F6B3E]"
-                          />
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </section>
-
-            <section
-              aria-labelledby="top-areas-heading"
-              className="rounded-xl border border-[#DCE8E0] bg-white p-5 shadow-2xs"
-            >
-              <h2
-                id="top-areas-heading"
-                className="text-sm font-bold text-[#0C2A1B]"
-              >
-                Top 5 Service Areas
-              </h2>
-              <p className="text-xs text-[#6A7B70]">
-                Computed with MinHeap.TopK + MergeSort
-              </p>
-
-              <div className="mt-4 space-y-3">
-                {topAreas.length === 0 ? (
-                  <p className="text-xs text-[#6A7B70]">No area data.</p>
-                ) : (
-                  topAreas.map((area) => {
-                    const widthPct = Math.max(
-                      6,
-                      Math.round((area.jobCount / maxAreaCount) * 100)
-                    );
-                    return (
-                      <div key={area.id} className="space-y-1">
-                        <div className="flex justify-between text-xs font-semibold text-[#0C2A1B]">
-                          <span>{area.name}</span>
-                          <span>{area.jobCount} jobs</span>
-                        </div>
-                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#E6F4EA]">
-                          <div
-                            style={{ width: `${widthPct}%` }}
-                            className="h-full rounded-full bg-[#0F6B3E]"
-                          />
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </section>
+            <Card className="space-y-4">
+              <CardHeader title="Top 5 service areas" />
+              {topAreas.length === 0 ? (
+                <p className="text-sm text-[var(--text-muted)]">
+                  No area data.
+                </p>
+              ) : (
+                <HorizontalBarChart
+                  unitLabel="jobs"
+                  items={topAreas.map((a) => ({
+                    id: a.id,
+                    label: a.name,
+                    value: a.jobCount,
+                  }))}
+                />
+              )}
+            </Card>
           </div>
 
-          <section
-            aria-labelledby="analytics-daily-heading"
-            className="rounded-xl border border-[#DCE8E0] bg-white p-5 shadow-2xs"
-          >
-            <h2
-              id="analytics-daily-heading"
-              className="text-sm font-bold text-[#0C2A1B]"
-            >
-              Jobs Per Day (Last 30 Days)
-            </h2>
-            <div className="mt-4 flex h-44 items-end gap-1.5 border-b border-[#DCE8E0] pb-2 pt-4 overflow-x-auto">
-              {dailyJobs.map((d) => {
-                const heightPct =
-                  d.job_count === 0
-                    ? 4
-                    : Math.max(
-                        12,
-                        Math.round((d.job_count / maxDailyCount) * 100)
-                      );
-                return (
-                  <div
-                    key={d.day}
-                    className="flex min-w-[18px] flex-1 flex-col items-center justify-end gap-1 h-full"
-                  >
-                    <span className="text-[9px] font-semibold text-[#0C2A1B]">
-                      {d.job_count}
-                    </span>
-                    <div
-                      style={{ height: `${heightPct}%` }}
-                      title={`${d.day}: ${d.job_count} jobs`}
-                      className={`w-full rounded-t ${
-                        d.job_count > 0 ? "bg-[#0F6B3E]" : "bg-[#E6F4EA]"
-                      }`}
-                    />
-                    <span className="text-[9px] text-[#6A7B70]">
-                      {d.day.slice(8)}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
+          <Card className="space-y-4">
+            <CardHeader
+              title="Jobs per day (last 30 days)"
+              description="Daily job volume across all categories"
+            />
+            {dailyChartData.length === 0 ? (
+              <p className="text-sm text-[var(--text-muted)]">
+                No daily data available.
+              </p>
+            ) : (
+              <BarChart
+                data={dailyChartData}
+                ariaLabel="Jobs created per day over the last 30 days"
+                valueLabel="Jobs"
+              />
+            )}
+          </Card>
 
-          <section
-            aria-labelledby="demand-by-area-heading"
-            className="rounded-xl border border-[#DCE8E0] bg-white p-5 shadow-2xs space-y-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2
-                  id="demand-by-area-heading"
-                  className="text-sm font-bold text-[#0C2A1B]"
+          <Card className="space-y-4">
+            <CardHeader
+              title="Demand by area"
+              description="Jobs created per service area over the last 30 days"
+              action={
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setShowDemandMap((prev) => !prev)}
+                  icon={<MapPin className="h-4 w-4" aria-hidden="true" />}
                 >
-                  Demand by area
-                </h2>
-                <p className="text-xs text-[#6A7B70]">
-                  Jobs created per service area over the last 30 days
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowDemandMap((prev) => !prev)}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0C2A1B] hover:bg-[#F4FAF6]"
-              >
-                <MapPin className="h-4 w-4 text-[#0F6B3E]" aria-hidden="true" />
-                <span>{showDemandMap ? "Hide map" : "Show on map"}</span>
-              </button>
-            </div>
+                  {showDemandMap ? "Hide map" : "Show on map"}
+                </Button>
+              }
+            />
 
             {showDemandMap && (
               <DynamicMapPicker
@@ -336,31 +234,43 @@ export default function AdminAnalyticsPage() {
             )}
 
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-b border-[#DCE8E0] text-[#4E6357]">
-                    <th scope="col" className="py-2 pr-4 font-semibold">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)]">
+                  <tr>
+                    <th
+                      scope="col"
+                      className="px-4 py-2.5 text-[13px] font-medium text-[var(--text-muted)]"
+                    >
                       Service area
                     </th>
-                    <th scope="col" className="py-2 text-right font-semibold">
+                    <th
+                      scope="col"
+                      className="px-4 py-2.5 text-right text-[13px] font-medium text-[var(--text-muted)]"
+                    >
                       Jobs (last 30 days)
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#DCE8E0]">
+                <tbody className="divide-y divide-[var(--border)]">
                   {areaDemand.length === 0 ? (
                     <tr>
-                      <td colSpan={2} className="py-4 text-center text-[#6A7B70]">
+                      <td
+                        colSpan={2}
+                        className="px-4 py-6 text-center text-sm text-[var(--text-muted)]"
+                      >
                         No area demand records available.
                       </td>
                     </tr>
                   ) : (
                     areaDemand.map((row) => (
-                      <tr key={row.area_id}>
-                        <td className="py-2 pr-4 font-medium text-[#0C2A1B]">
+                      <tr
+                        key={row.area_id}
+                        className="h-11 hover:bg-[var(--surface-muted)]/60"
+                      >
+                        <td className="px-4 py-2 font-medium text-[var(--text)]">
                           {row.area_name}
                         </td>
-                        <td className="py-2 text-right font-semibold text-[#0F6B3E]">
+                        <td className="px-4 py-2 text-right font-medium tabular-nums text-[var(--text)]">
                           {row.job_count}
                         </td>
                       </tr>
@@ -369,7 +279,7 @@ export default function AdminAnalyticsPage() {
                 </tbody>
               </table>
             </div>
-          </section>
+          </Card>
         </>
       )}
     </div>

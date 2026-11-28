@@ -1,22 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  AlertCircle,
   AlertTriangle,
-  ArrowLeft,
-  Calendar,
   CheckCircle2,
-  Clock,
   MapPin,
-  MessageSquare,
   Phone,
   Play,
-  Star,
-  Tag,
-  User,
 } from "lucide-react";
 import {
   disputeProfessionalJob,
@@ -38,12 +29,19 @@ import type {
   JobReviewItem,
   ProfessionalAssignedJobRow,
 } from "@/lib/pro/types";
-import {
-  CustomerDialog,
-  JobStatusBadge,
-  WakingServerBanner,
-} from "@/components/customer/customer-dialog";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
+import { PageHeader } from "@/components/shell/page-header";
+import { Button } from "@/components/ui/button";
+import { Card, CardDivider, CardHeader } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
+import { FormField, Textarea } from "@/components/ui/form-controls";
+import { InlineAlert, WakingServerAlert } from "@/components/ui/inline-alert";
+import { KeyValueList } from "@/components/ui/key-value-list";
+import type { MenuItem } from "@/components/ui/popover";
+import { RatingDisplay } from "@/components/ui/rating-display";
+import { StatusChip, UrgentMarker } from "@/components/ui/status-chip";
+import { Timeline } from "@/components/ui/timeline";
+import { useToast } from "@/components/ui/toast";
 
 interface ProJobDetailClientProps {
   job: ProfessionalAssignedJobRow;
@@ -63,12 +61,12 @@ export function ProJobDetailClient({
   areas = [],
 }: ProJobDetailClientProps) {
   const router = useRouter();
+  const { toast } = useToast();
   const [showMap, setShowMap] = useState(false);
 
   const [wakingUp, setWakingUp] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
   const [disputeDialogOpen, setDisputeDialogOpen] = useState(false);
   const [disputeReason, setDisputeReason] = useState("");
@@ -83,13 +81,14 @@ export function ProJobDetailClient({
 
   async function handleStartWork() {
     setErrorMessage(null);
-    setStatusNotice(null);
     setBusyAction("start");
     try {
       await startProfessionalJob(job.id, { onWakingUp: setWakingUp });
-      setStatusNotice(
-        "Work started! The customer has been notified that work is now in progress."
-      );
+      toast({
+        title: "Work started",
+        description: "The customer has been notified.",
+        tone: "success",
+      });
       router.refresh();
     } catch (err) {
       setErrorMessage(
@@ -102,13 +101,14 @@ export function ProJobDetailClient({
 
   async function handleMarkDone() {
     setErrorMessage(null);
-    setStatusNotice(null);
     setBusyAction("mark-done");
     try {
       await markProfessionalJobDone(job.id, { onWakingUp: setWakingUp });
-      setStatusNotice(
-        "Work marked as done! Waiting for the customer to confirm completion."
-      );
+      toast({
+        title: "Work marked as done",
+        description: "Waiting for the customer to confirm completion.",
+        tone: "success",
+      });
       router.refresh();
     } catch (err) {
       setErrorMessage(
@@ -127,7 +127,6 @@ export function ProJobDetailClient({
     }
 
     setErrorMessage(null);
-    setStatusNotice(null);
     setBusyAction("dispute");
     try {
       await disputeProfessionalJob(job.id, cleanReason, {
@@ -135,9 +134,11 @@ export function ProJobDetailClient({
       });
       setDisputeDialogOpen(false);
       setDisputeReason("");
-      setStatusNotice(
-        "Problem reported. This job has been marked as Disputed for review."
-      );
+      toast({
+        title: "Problem reported",
+        description: "This job has been marked as Disputed for review.",
+        tone: "info",
+      });
       router.refresh();
     } catch (err) {
       setErrorMessage(
@@ -148,463 +149,350 @@ export function ProJobDetailClient({
     }
   }
 
+  const primaryAction = canStartWork
+    ? {
+        label: busyAction === "start" ? "Starting..." : "Start work",
+        onClick: () => void handleStartWork(),
+        loading: busyAction === "start",
+        disabled: busyAction !== null && busyAction !== "start",
+        icon: <Play className="h-4 w-4" aria-hidden="true" />,
+      }
+    : canMarkDone
+      ? {
+          label:
+            busyAction === "mark-done"
+              ? "Marking done..."
+              : "Mark work as done",
+          onClick: () => void handleMarkDone(),
+          loading: busyAction === "mark-done",
+          disabled: busyAction !== null && busyAction !== "mark-done",
+          icon: <CheckCircle2 className="h-4 w-4" aria-hidden="true" />,
+        }
+      : undefined;
+
+  const moreActions: MenuItem[] = canReportProblem
+    ? [
+        {
+          key: "dispute",
+          label: "Report a problem",
+          icon: <AlertTriangle className="h-4 w-4" />,
+          disabled: busyAction !== null,
+          onClick: () => setDisputeDialogOpen(true),
+        },
+      ]
+    : [];
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <Link
-          href="/pro/jobs"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#34453B] hover:text-[#0F6B3E]"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Back to My jobs</span>
-        </Link>
-      </div>
-
-      <WakingServerBanner visible={wakingUp} />
-
-      {errorMessage && (
-        <div
-          role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800"
-        >
-          <AlertCircle
-            className="mt-0.5 h-4 w-4 shrink-0 text-red-600"
-            aria-hidden="true"
-          />
-          <span>{errorMessage}</span>
-        </div>
-      )}
-
-      {statusNotice && (
-        <div
-          role="status"
-          className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-[#E6F4EA] px-4 py-3 text-xs font-medium text-[#0C2A1B]"
-        >
-          <CheckCircle2
-            className="mt-0.5 h-4 w-4 shrink-0 text-[#0F6B3E]"
-            aria-hidden="true"
-          />
-          <span>{statusNotice}</span>
-        </div>
-      )}
-
-      {/* Job Summary Card */}
-      <section className="rounded-2xl border border-[#DCE8E0] bg-white p-5 sm:p-6 shadow-2xs space-y-4">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <JobStatusBadge status={job.status} />
-              {job.urgency === "urgent" && (
-                <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                  Urgent
-                </span>
-              )}
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-[#6A7B70]">
-                <Tag
-                  className="h-3.5 w-3.5 text-[#0F6B3E]"
-                  aria-hidden="true"
-                />
-                {job.category_name}
-              </span>
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-[#6A7B70]">
-                <MapPin
-                  className="h-3.5 w-3.5 text-[#0F6B3E]"
-                  aria-hidden="true"
-                />
-                {job.area_name}
-              </span>
-            </div>
-
-            <h1 className="text-lg font-extrabold tracking-tight text-[#0C2A1B] sm:text-xl">
-              {job.title}
-            </h1>
-          </div>
-
-          <div className="text-left sm:text-right">
-            <p className="text-[11px] font-medium text-[#6A7B70]">
-              {job.agreed_price !== null
-                ? "Agreed quote (direct with customer)"
-                : "Customer budget"}
-            </p>
-            <p className="text-base font-extrabold text-[#0F6B3E]">
-              {job.agreed_price !== null
-                ? formatPkr(job.agreed_price)
-                : formatBudgetRange(job.budget_min, job.budget_max)}
-            </p>
-            {job.agreed_inspection_fee !== null && (
-              <p className="mt-0.5 text-[11px] text-[#6A7B70]">
-                Inspection fee:{" "}
-                {job.agreed_inspection_fee > 0
-                  ? formatPkr(job.agreed_inspection_fee)
-                  : "None"}{" "}
-                {job.agreed_eta_minutes
-                  ? `· ETA ${formatEtaMinutes(job.agreed_eta_minutes)}`
-                  : ""}
-              </p>
-            )}
-          </div>
-        </div>
-
-        <p className="whitespace-pre-line rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] p-4 text-xs leading-relaxed text-[#0C2A1B]">
-          {job.description}
-        </p>
-
-        {isWaitingCustomerConfirm && (
-          <div
-            role="status"
-            className="flex items-start gap-2.5 rounded-xl border border-emerald-300 bg-[#E6F4EA] p-4 text-xs text-[#0C2A1B]"
-          >
-            <Clock
-              className="mt-0.5 h-4 w-4 shrink-0 text-[#0F6B3E]"
-              aria-hidden="true"
-            />
-            <div>
-              <p className="font-bold text-[#0C2A1B]">
-                Waiting for the customer to confirm
-              </p>
-              <p className="mt-0.5 text-[11px] text-[#34453B]">
-                You marked the work as done on{" "}
-                {formatKarachiDateTime(job.professional_marked_done_at)}. The
-                customer has been notified to confirm completion.
-              </p>
-            </div>
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#DCE8E0] pt-4 text-xs">
-          <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#6A7B70]">
-            <span className="inline-flex items-center gap-1">
-              <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-              Created {formatKarachiDate(job.created_at)}
-            </span>
-            {job.work_started_at && (
-              <span className="inline-flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                Started {formatKarachiDateTime(job.work_started_at)}
-              </span>
-            )}
-          </div>
-
-          {/* Action Buttons by Status */}
+      <PageHeader
+        title={job.title}
+        breadcrumbs={[
+          { label: "My jobs", href: "/pro/jobs" },
+          { label: job.title },
+        ]}
+        status={
           <div className="flex flex-wrap items-center gap-2">
-            {canStartWork && (
-              <button
-                type="button"
-                disabled={busyAction !== null}
-                onClick={() => void handleStartWork()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white hover:bg-[#0A4D2B] disabled:opacity-60"
-              >
-                <Play
-                  className="h-3.5 w-3.5 !text-white text-white"
-                  aria-hidden="true"
-                />
-                <span className="!text-white text-white">
-                  {busyAction === "start" ? "Starting..." : "Start work"}
-                </span>
-              </button>
-            )}
-
-            {canMarkDone && (
-              <button
-                type="button"
-                disabled={busyAction !== null}
-                onClick={() => void handleMarkDone()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white hover:bg-[#0A4D2B] disabled:opacity-60"
-              >
-                <CheckCircle2
-                  className="h-3.5 w-3.5 !text-white text-white"
-                  aria-hidden="true"
-                />
-                <span className="!text-white text-white">
-                  {busyAction === "mark-done"
-                    ? "Marking done..."
-                    : "Mark work as done"}
-                </span>
-              </button>
-            )}
-
-            {canReportProblem && (
-              <button
-                type="button"
-                disabled={busyAction !== null}
-                onClick={() => setDisputeDialogOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
-              >
-                <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Report a problem</span>
-              </button>
-            )}
+            <StatusChip status={job.status} />
+            {job.urgency === "urgent" && <UrgentMarker />}
           </div>
-        </div>
-      </section>
+        }
+        primaryAction={primaryAction}
+        moreActions={moreActions}
+      />
 
-      {/* Customer Contact Card (Unlocked after offer acceptance via RLS) */}
-      <section className="rounded-2xl border border-[#DCE8E0] bg-white p-5 sm:p-6 shadow-2xs">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#0F6B3E]">
-              Customer Contact (Unlocked upon acceptance)
-            </span>
-            <h2 className="flex items-center gap-2 text-base font-bold text-[#0C2A1B]">
-              <User
-                className="h-4 w-4 text-[#0F6B3E]"
-                aria-hidden="true"
-              />
-              <span>{job.customer_name}</span>
-            </h2>
-            <p className="text-xs text-[#6A7B70]">
-              Coordinate arrival time and exact location directly with the
-              customer. Prices are settled directly—ProLink does not handle
-              payments.
-            </p>
-          </div>
+      <WakingServerAlert visible={wakingUp} />
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {customerPhone ? (
-              <a
-                href={`tel:${customerPhone}`}
-                className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-[#E6F4EA] px-3.5 py-2 text-xs font-bold text-[#0F6B3E] hover:bg-emerald-100"
-              >
-                <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{formatPakistaniPhoneDisplay(customerPhone)}</span>
-              </a>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] px-3 py-2 text-xs text-[#6A7B70]">
-                <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Phone not listed</span>
-              </span>
-            )}
+      {errorMessage && <InlineAlert tone="danger">{errorMessage}</InlineAlert>}
 
-            <button
-              type="button"
-              disabled
-              aria-disabled="true"
-              className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] px-3.5 py-2 text-xs font-semibold text-[#6A7B70]"
-            >
-              <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Chat (coming soon)</span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {jobLocation && (
-        <section className="rounded-2xl border border-[#DCE8E0] bg-white p-5 sm:p-6 shadow-2xs space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-bold text-[#0C2A1B]">
-                Job location
-              </h2>
-              <p className="text-xs text-[#6A7B70]">
-                {job.area_name} · Shared with you after offer acceptance.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowMap((prev) => !prev)}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0C2A1B] hover:bg-[#F4FAF6]"
-            >
-              <MapPin className="h-4 w-4 text-[#0F6B3E]" aria-hidden="true" />
-              <span>{showMap ? "Hide map" : "Show on map"}</span>
-            </button>
-          </div>
-
-          {jobLocation.address_note && (
-            <p className="rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] px-3.5 py-2.5 text-xs text-[#0C2A1B]">
-              <span className="font-semibold">Address note: </span>
-              {jobLocation.address_note}
-            </p>
-          )}
-
-          {showMap && (
-            <DynamicMapPicker
-              mode="view"
-              areas={areas}
-              value={{ lat: jobLocation.lat, lng: jobLocation.lng }}
-            />
-          )}
-
-          <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
-            <a
-              href={`https://www.openstreetmap.org/?mlat=${jobLocation.lat}&mlon=${jobLocation.lng}#map=17/${jobLocation.lat}/${jobLocation.lng}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-[44px] items-center rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] px-3.5 py-2 font-semibold text-[#0F6B3E] hover:bg-[#E6F4EA]"
-            >
-              Open in OpenStreetMap
-            </a>
-            <a
-              href={`https://www.google.com/maps/search/?api=1&query=${jobLocation.lat},${jobLocation.lng}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-[44px] items-center rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] px-3.5 py-2 font-semibold text-[#0F6B3E] hover:bg-[#E6F4EA]"
-            >
-              Open in Google Maps
-            </a>
-          </div>
-        </section>
+      {isWaitingCustomerConfirm && (
+        <InlineAlert tone="info" title="Waiting for the customer to confirm">
+          You marked the work as done on{" "}
+          {formatKarachiDateTime(job.professional_marked_done_at)}. The customer
+          has been notified to confirm completion.
+        </InlineAlert>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Customer Review Section (for Completed jobs) */}
-        <section className="rounded-2xl border border-[#DCE8E0] bg-white p-5 sm:p-6 shadow-2xs lg:col-span-6 space-y-4">
-          <div className="border-b border-[#DCE8E0] pb-3">
-            <h2 className="text-base font-bold text-[#0C2A1B]">
-              Customer review
-            </h2>
-            <p className="text-xs text-[#6A7B70]">
-              Feedback submitted by {job.customer_name} after job completion
-            </p>
-          </div>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+        {/* Side column (first on mobile) */}
+        <aside className="order-1 space-y-6 lg:order-2 lg:sticky lg:top-6">
+          <Card className="space-y-4">
+            <CardHeader title="Job facts" />
+            <KeyValueList
+              items={[
+                { label: "Category", value: job.category_name },
+                { label: "Service area", value: job.area_name },
+                {
+                  label:
+                    job.agreed_price !== null
+                      ? "Agreed quote"
+                      : "Customer budget",
+                  value: (
+                    <span className="tabular-nums font-semibold">
+                      {job.agreed_price !== null
+                        ? formatPkr(job.agreed_price)
+                        : formatBudgetRange(job.budget_min, job.budget_max)}
+                    </span>
+                  ),
+                },
+                ...(job.agreed_inspection_fee !== null
+                  ? [
+                      {
+                        label: "Inspection fee",
+                        value: (
+                          <span className="tabular-nums">
+                            {job.agreed_inspection_fee > 0
+                              ? formatPkr(job.agreed_inspection_fee)
+                              : "None"}
+                          </span>
+                        ),
+                      },
+                    ]
+                  : []),
+                ...(job.agreed_eta_minutes
+                  ? [
+                      {
+                        label: "Agreed ETA",
+                        value: formatEtaMinutes(job.agreed_eta_minutes),
+                      },
+                    ]
+                  : []),
+                {
+                  label: "Created",
+                  value: (
+                    <span className="tabular-nums">
+                      {formatKarachiDate(job.created_at)}
+                    </span>
+                  ),
+                },
+                ...(job.work_started_at
+                  ? [
+                      {
+                        label: "Work started",
+                        value: (
+                          <span className="tabular-nums">
+                            {formatKarachiDateTime(job.work_started_at)}
+                          </span>
+                        ),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          </Card>
 
-          {job.status !== "Completed" ? (
-            <p className="py-6 text-center text-xs text-[#6A7B70]">
-              The customer can leave a review once the job is confirmed as
-              Completed.
-            </p>
-          ) : review ? (
-            <div className="rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] p-4 space-y-2">
-              <div
-                className="flex items-center gap-1"
-                aria-label={`Rated ${review.rating} out of 5 stars`}
-              >
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <Star
-                    key={star}
-                    className={`h-4 w-4 ${
-                      star <= review.rating
-                        ? "fill-amber-500 text-amber-500"
-                        : "text-stone-300"
-                    }`}
-                    aria-hidden="true"
-                  />
-                ))}
-                <span className="ml-2 text-xs font-bold text-[#0C2A1B]">
-                  {review.rating} / 5
-                </span>
-              </div>
-              {review.comment ? (
-                <p className="text-xs text-[#0C2A1B]">{review.comment}</p>
+          <Card className="space-y-4">
+            <CardHeader
+              title="Customer contact"
+              description="Unlocked upon offer acceptance"
+            />
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-[var(--text)]">
+                {job.customer_name}
+              </p>
+              <p className="text-[13px] text-[var(--text-muted)]">
+                Coordinate arrival time and exact location directly with the
+                customer. Prices are settled directly.
+              </p>
+            </div>
+
+            <CardDivider />
+
+            <div className="space-y-2">
+              {customerPhone ? (
+                <a
+                  href={`tel:${customerPhone}`}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-[var(--primary)] bg-[var(--primary-soft)] px-4 py-2 text-sm font-medium text-[var(--primary)] hover:bg-[var(--primary)] hover:text-[var(--on-primary)]"
+                >
+                  <Phone className="h-4 w-4" aria-hidden="true" />
+                  <span className="tabular-nums">
+                    {formatPakistaniPhoneDisplay(customerPhone)}
+                  </span>
+                </a>
               ) : (
-                <p className="text-xs italic text-[#6A7B70]">
-                  No written comment provided.
+                <p className="text-[13px] text-[var(--text-muted)]">
+                  Phone number not listed.
                 </p>
               )}
-              <p className="text-[11px] text-[#6A7B70]">
-                Submitted {formatKarachiDateTime(review.created_at)}
+              <p className="text-xs text-[var(--text-muted)]">
+                In-app chat is not available yet. Call the customer directly.
               </p>
             </div>
-          ) : (
-            <div className="py-6 text-center">
-              <Star
-                className="mx-auto h-7 w-7 text-[#6A7B70]"
-                aria-hidden="true"
+          </Card>
+
+          {jobLocation && (
+            <Card className="space-y-3">
+              <CardHeader
+                title="Job location"
+                description={`Shared after offer acceptance (${job.area_name})`}
+                action={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setShowMap((prev) => !prev)}
+                    icon={<MapPin className="h-3.5 w-3.5" aria-hidden="true" />}
+                  >
+                    {showMap ? "Hide map" : "Show map"}
+                  </Button>
+                }
               />
-              <p className="mt-2 text-xs font-semibold text-[#0C2A1B]">
-                No review yet
-              </p>
-              <p className="mt-1 text-[11px] text-[#6A7B70]">
-                The customer has not submitted a rating for this completed job
-                yet.
-              </p>
-            </div>
-          )}
-        </section>
 
-        {/* Status Timeline */}
-        <section className="rounded-2xl border border-[#DCE8E0] bg-white p-5 sm:p-6 shadow-2xs lg:col-span-6 space-y-4">
-          <div className="border-b border-[#DCE8E0] pb-3">
-            <h2 className="text-base font-bold text-[#0C2A1B]">
-              Status timeline
-            </h2>
-            <p className="text-xs text-[#6A7B70]">
-              Recorded events from job creation to completion
-            </p>
-          </div>
+              {jobLocation.address_note && (
+                <p className="text-[13px] text-[var(--text)]">
+                  <span className="font-medium text-[var(--text-muted)]">
+                    Address note:{" "}
+                  </span>
+                  {jobLocation.address_note}
+                </p>
+              )}
 
-          {events.length === 0 ? (
-            <p className="py-6 text-center text-xs text-[#6A7B70]">
-              No status events recorded yet.
-            </p>
-          ) : (
-            <ol className="relative border-l border-[#DCE8E0] ml-2 space-y-4 pl-4">
-              {events.map((ev) => (
-                <li key={ev.id} className="relative text-xs">
-                  <span
-                    className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-[#0F6B3E]"
-                    aria-hidden="true"
-                  />
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-bold text-[#0C2A1B]">
-                      {ev.from_status
-                        ? `${ev.from_status} → ${ev.to_status}`
-                        : ev.to_status}
-                    </span>
-                    <span className="text-[11px] text-[#6A7B70]">
-                      {formatKarachiDateTime(ev.at)}
-                    </span>
-                  </div>
-                  {ev.note && (
-                    <p className="mt-1 text-xs text-[#34453B]">{ev.note}</p>
-                  )}
-                </li>
-              ))}
-            </ol>
+              {showMap && (
+                <DynamicMapPicker
+                  mode="view"
+                  areas={areas}
+                  value={{ lat: jobLocation.lat, lng: jobLocation.lng }}
+                />
+              )}
+
+              <div className="flex flex-wrap gap-2 pt-1 text-xs">
+                <a
+                  href={`https://www.openstreetmap.org/?mlat=${jobLocation.lat}&mlon=${jobLocation.lng}#map=17/${jobLocation.lat}/${jobLocation.lng}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[40px] items-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-1.5 font-medium text-[var(--text)] hover:bg-[var(--surface-muted)]"
+                >
+                  Open in OpenStreetMap
+                </a>
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${jobLocation.lat},${jobLocation.lng}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[40px] items-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-1.5 font-medium text-[var(--text)] hover:bg-[var(--surface-muted)]"
+                >
+                  Open in Google Maps
+                </a>
+              </div>
+            </Card>
           )}
-        </section>
+        </aside>
+
+        {/* Main column */}
+        <div className="order-2 space-y-6 lg:order-1">
+          <Card className="space-y-3">
+            <CardHeader title="Job description" />
+            <p className="whitespace-pre-line text-[15px] leading-relaxed text-[var(--text)]">
+              {job.description}
+            </p>
+          </Card>
+
+          <Card className="space-y-4">
+            <CardHeader
+              title="Customer review"
+              description={`Feedback submitted by ${job.customer_name} after job completion`}
+            />
+
+            {job.status !== "Completed" ? (
+              <p className="py-4 text-sm text-[var(--text-muted)]">
+                The customer can leave a review once the job is confirmed as
+                Completed.
+              </p>
+            ) : review ? (
+              <div className="space-y-2">
+                <RatingDisplay singleRating={review.rating} />
+                {review.comment ? (
+                  <p className="text-sm text-[var(--text)]">{review.comment}</p>
+                ) : (
+                  <p className="text-sm text-[var(--text-muted)]">
+                    No written comment provided.
+                  </p>
+                )}
+                <p className="text-xs tabular-nums text-[var(--text-muted)]">
+                  Submitted {formatKarachiDateTime(review.created_at)}
+                </p>
+              </div>
+            ) : (
+              <p className="py-4 text-sm text-[var(--text-muted)]">
+                No review submitted yet for this completed job.
+              </p>
+            )}
+          </Card>
+
+          <Card className="space-y-4">
+            <CardHeader
+              title="Status timeline"
+              description="Recorded events from job creation to completion"
+            />
+
+            {events.length === 0 ? (
+              <p className="py-4 text-sm text-[var(--text-muted)]">
+                No status events recorded yet.
+              </p>
+            ) : (
+              <Timeline
+                items={events.map((ev) => ({
+                  id: ev.id,
+                  title: ev.from_status
+                    ? `${ev.from_status} → ${ev.to_status}`
+                    : ev.to_status,
+                  note: ev.note,
+                  timestamp: formatKarachiDateTime(ev.at),
+                }))}
+              />
+            )}
+          </Card>
+        </div>
       </div>
 
-      {/* Report a Problem Modal */}
-      <CustomerDialog
+      <Dialog
         open={disputeDialogOpen}
         title="Report a problem with this job"
         description="Describe the issue clearly (at least 10 characters). The job will be marked as Disputed for administrator review."
         onClose={() => setDisputeDialogOpen(false)}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              disabled={busyAction !== null}
+              onClick={() => setDisputeDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              loading={busyAction === "dispute"}
+              disabled={
+                (busyAction !== null && busyAction !== "dispute") ||
+                disputeReason.trim().length < 10
+              }
+              onClick={() => void handleConfirmDispute()}
+            >
+              {busyAction === "dispute" ? "Submitting..." : "Submit report"}
+            </Button>
+          </>
+        }
       >
-        <div className="space-y-4 text-xs">
-          <div>
-            <div className="flex items-center justify-between">
-              <label
-                htmlFor="pro-dispute-reason"
-                className="block font-semibold text-[#0C2A1B]"
-              >
-                Reason for dispute <span className="text-red-600">*</span>
-              </label>
-              <span className="text-[11px] text-[#6A7B70]">
-                {disputeReason.trim().length} / 1000
-              </span>
-            </div>
-            <textarea
-              id="pro-dispute-reason"
+        <FormField
+          label="Reason for dispute"
+          required
+          helperText="Minimum 10 characters."
+          rightSlot={
+            <span className="text-xs tabular-nums text-[var(--text-muted)]">
+              {disputeReason.trim().length} / 1000
+            </span>
+          }
+        >
+          {({ id, describedBy }) => (
+            <Textarea
+              id={id}
+              aria-describedby={describedBy}
               rows={4}
               maxLength={1000}
               value={disputeReason}
               onChange={(e) => setDisputeReason(e.target.value)}
-              placeholder="Explain what happened (minimum 10 characters)..."
-              className="mt-1.5 w-full rounded-xl border border-[#DCE8E0] bg-white px-3.5 py-2.5 text-xs text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none"
+              placeholder="Explain what happened"
             />
-          </div>
-
-          <div className="flex justify-end gap-2.5">
-            <button
-              type="button"
-              disabled={busyAction !== null}
-              onClick={() => setDisputeDialogOpen(false)}
-              className="rounded-xl border border-[#DCE8E0] bg-white px-4 py-2 font-semibold text-[#0C2A1B]"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={busyAction !== null}
-              onClick={() => void handleConfirmDispute()}
-              className="rounded-xl bg-amber-600 px-4 py-2 font-semibold !text-white text-white hover:bg-amber-700 disabled:opacity-60"
-            >
-              {busyAction === "dispute" ? "Submitting..." : "Submit report"}
-            </button>
-          </div>
-        </div>
-      </CustomerDialog>
+          )}
+        </FormField>
+      </Dialog>
     </div>
   );
 }

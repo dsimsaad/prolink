@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, CheckCircle2, MessageSquareLock } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { fetchAdminJobDetail } from "@/lib/admin/queries";
 import { resolveDisputedJob } from "@/lib/api/admin";
@@ -13,11 +12,23 @@ import type {
   AdminJobRow,
   AdminOfferRow,
 } from "@/lib/admin/types";
-import { AdminDialog } from "@/components/admin/admin-dialog";
+import { PageHeader } from "@/components/shell/page-header";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Card, CardDivider, CardHeader } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
+import { ErrorState } from "@/components/ui/empty-state";
+import { FormField, Select, Textarea } from "@/components/ui/form-controls";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import { KeyValueList } from "@/components/ui/key-value-list";
+import { SkeletonPage } from "@/components/ui/skeleton";
+import { StatusChip } from "@/components/ui/status-chip";
+import { Timeline } from "@/components/ui/timeline";
+import { useToast } from "@/components/ui/toast";
 
 export default function AdminDisputeDetailPage() {
   const params = useParams<{ id: string }>();
   const jobId = params.id;
+  const { toast } = useToast();
 
   const [job, setJob] = useState<AdminJobRow | null>(null);
   const [offers, setOffers] = useState<AdminOfferRow[]>([]);
@@ -26,10 +37,11 @@ export default function AdminDisputeDetailPage() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
 
   const [resolveModalOpen, setResolveModalOpen] = useState(false);
-  const [outcome, setOutcome] = useState<"completed" | "cancelled">("completed");
+  const [outcome, setOutcome] = useState<"completed" | "cancelled">(
+    "completed"
+  );
   const [note, setNote] = useState("");
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [resolving, setResolving] = useState(false);
@@ -72,9 +84,11 @@ export default function AdminDisputeDetailPage() {
     setResolveError(null);
     try {
       const res = await resolveDisputedJob(jobId, outcome, trimmed);
-      setFeedback(
-        `Dispute resolved as "${res.outcome}" (${res.previousStatus} → ${res.newStatus}).`
-      );
+      toast({
+        title: "Dispute resolved",
+        description: `${res.previousStatus} → ${res.newStatus}`,
+        tone: "success",
+      });
       setResolveModalOpen(false);
       await loadDispute();
     } catch (err) {
@@ -87,272 +101,222 @@ export default function AdminDisputeDetailPage() {
   }
 
   if (loading) {
-    return (
-      <div className="p-8 text-center text-xs text-[#6A7B70]">
-        Loading dispute investigation...
-      </div>
-    );
+    return <SkeletonPage />;
   }
 
   if (error || !job) {
     return (
-      <div className="space-y-4">
-        <Link
-          href="/admin/disputes"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F6B3E] hover:underline"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to Disputes
-        </Link>
-        <div
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800"
-        >
-          {error || "Disputed job not found."}
-        </div>
-      </div>
+      <ErrorState
+        title="Disputed job not found"
+        message={error || "The requested dispute case could not be loaded."}
+        onRetry={() => void loadDispute()}
+        secondaryAction={
+          <ButtonLink href="/admin/disputes" variant="secondary" size="sm">
+            Back to disputes
+          </ButtonLink>
+        }
+      />
     );
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <Link
-            href="/admin/disputes"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F6B3E] hover:underline"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" /> Back to Disputes
-          </Link>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-[#0C2A1B]">
-            Dispute Review: {job.title}
-          </h1>
-          <p className="mt-0.5 text-xs text-[#6A7B70]">
-            Customer: <strong>{job.customer_name}</strong> · Assigned Pro:{" "}
-            <strong>{job.assigned_professional_name || "Unassigned"}</strong>
-          </p>
-        </div>
+      <PageHeader
+        title={job.title}
+        breadcrumbs={[
+          { label: "Disputes", href: "/admin/disputes" },
+          { label: job.title },
+        ]}
+        status={<StatusChip status={job.status} />}
+        primaryAction={
+          job.status === "Disputed"
+            ? {
+                label: "Resolve dispute",
+                icon: <CheckCircle2 className="h-4 w-4" aria-hidden="true" />,
+                onClick: () => {
+                  setOutcome("completed");
+                  setNote("");
+                  setResolveError(null);
+                  setResolveModalOpen(true);
+                },
+              }
+            : undefined
+        }
+      />
 
-        {job.status === "Disputed" && (
-          <button
-            type="button"
-            onClick={() => {
-              setOutcome("completed");
-              setNote("");
-              setResolveError(null);
-              setResolveModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F6B3E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0B5430]"
-          >
-            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-            <span>Resolve Dispute</span>
-          </button>
-        )}
-      </div>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+        <aside className="order-1 space-y-6 lg:order-2 lg:sticky lg:top-6">
+          <Card className="space-y-4">
+            <CardHeader title="Case summary" />
+            <KeyValueList
+              items={[
+                { label: "Customer", value: job.customer_name },
+                {
+                  label: "Assigned professional",
+                  value: job.assigned_professional_name || "Unassigned",
+                },
+                { label: "Category", value: job.category_name },
+                { label: "Area", value: job.area_name },
+              ]}
+            />
+            <CardDivider />
+            <p className="text-sm leading-relaxed text-[var(--text)]">
+              {job.description}
+            </p>
+          </Card>
 
-      {feedback && (
-        <div
-          role="status"
-          className="rounded-xl border border-[#CDE9D6] bg-[#E6F4EA] px-4 py-3 text-xs font-semibold text-[#0C2A1B]"
-        >
-          {feedback}
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section className="rounded-xl border border-[#DCE8E0] bg-white p-5 shadow-2xs lg:col-span-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-[#DCE8E0] pb-3">
-            <h2 className="text-sm font-bold text-[#0C2A1B]">Job & Offers Summary</h2>
-            <span
-              className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                job.status === "Disputed"
-                  ? "bg-red-100 text-red-800"
-                  : "bg-[#E6F4EA] text-[#0F6B3E]"
-              }`}
-            >
-              {job.status}
-            </span>
-          </div>
-
-          <p className="text-xs leading-relaxed text-[#34453B]">
-            {job.description}
-          </p>
-
-          <div className="border-t border-[#DCE8E0] pt-3">
-            <h3 className="text-xs font-bold text-[#0C2A1B]">
-              Offers ({offers.length})
-            </h3>
+          <Card className="space-y-3">
+            <CardHeader title={`Offers (${offers.length})`} />
             {offers.length === 0 ? (
-              <p className="mt-2 text-xs text-[#6A7B70]">No offers recorded.</p>
+              <p className="text-sm text-[var(--text-muted)]">
+                No offers recorded.
+              </p>
             ) : (
-              <ul className="mt-2 divide-y divide-[#DCE8E0] text-xs">
+              <ul className="divide-y divide-[var(--border)] text-sm">
                 {offers.map((o) => (
-                  <li key={o.id} className="py-2">
-                    <div className="flex justify-between font-semibold text-[#0C2A1B]">
-                      <span>{o.professional_name}</span>
-                      <span>PKR {o.price.toLocaleString()}</span>
+                  <li key={o.id} className="py-2.5 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium text-[var(--text)]">
+                        {o.professional_name}
+                      </span>
+                      <span className="font-semibold tabular-nums text-[var(--text)]">
+                        PKR {o.price.toLocaleString()}
+                      </span>
                     </div>
-                    <div className="text-[11px] text-[#6A7B70]">
-                      Status: {o.status}
-                    </div>
+                    <StatusChip status={o.status} />
                   </li>
                 ))}
               </ul>
             )}
-          </div>
+          </Card>
+        </aside>
 
-          <div className="border-t border-[#DCE8E0] pt-3">
-            <h3 className="text-xs font-bold text-[#0C2A1B]">
-              Status Timeline ({events.length})
-            </h3>
-            <ol className="mt-2 divide-y divide-[#DCE8E0] text-xs">
-              {events.map((ev) => (
-                <li key={ev.id} className="py-2 space-y-1">
-                  <div className="flex justify-between font-semibold text-[#0C2A1B]">
-                    <span>
-                      {ev.from_status ?? "Created"} → {ev.to_status}
-                    </span>
-                    <span className="text-[10px] text-[#6A7B70]">
-                      {new Date(ev.at).toLocaleDateString()}
-                    </span>
-                  </div>
-                  {ev.note && (
-                    <p className="rounded bg-[#F4FAF6] px-2 py-1 text-[11px] text-[#0C2A1B]">
-                      {ev.note}
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
+        <div className="order-2 space-y-6 lg:order-1">
+          <Card className="space-y-4">
+            <CardHeader
+              title="Conversation transcript"
+              description="Administrators can read chat messages only while job status is Disputed."
+            />
 
-        <section className="rounded-xl border border-[#DCE8E0] bg-white p-5 shadow-2xs lg:col-span-7 flex flex-col">
-          <div className="flex items-center justify-between border-b border-[#DCE8E0] pb-3">
-            <div>
-              <h2 className="flex items-center gap-2 text-sm font-bold text-[#0C2A1B]">
-                <MessageSquareLock
-                  className="h-4 w-4 text-[#0F6B3E]"
-                  aria-hidden="true"
-                />
-                <span>Dispute Evidence: Conversation Transcript</span>
-              </h2>
-              <p className="text-xs text-[#6A7B70]">
-                Privacy policy: Administrators can read chat messages only while the job status is Disputed.
+            {messages.length === 0 ? (
+              <p className="py-8 text-center text-sm text-[var(--text-muted)]">
+                {job.status === "Disputed"
+                  ? "No chat messages were exchanged in this job's conversation."
+                  : "Chat transcript is locked because this job is no longer in Disputed status."}
               </p>
-            </div>
-          </div>
-
-          {messages.length === 0 ? (
-            <div className="py-12 text-center text-xs text-[#6A7B70]">
-              {job.status === "Disputed"
-                ? "No chat messages were exchanged in this job's conversation."
-                : "Chat transcript is locked because this job is no longer in Disputed status."}
-            </div>
-          ) : (
-            <div className="mt-4 space-y-3 max-h-[460px] overflow-y-auto pr-1">
-              {messages.map((msg) => {
-                const isCustomer = msg.sender_id === job.customer_id;
-                return (
-                  <div
-                    key={msg.id}
-                    className={`rounded-xl border p-3 text-xs ${
-                      isCustomer
-                        ? "border-[#DCE8E0] bg-[#F8FBF9]"
-                        : "border-[#CDE9D6] bg-[#E6F4EA]"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between font-bold text-[#0C2A1B]">
-                      <span>
-                        {msg.sender_name}{" "}
-                        <span className="font-normal text-[#6A7B70]">
-                          ({isCustomer ? "Customer" : "Professional"})
+            ) : (
+              <div className="max-h-[460px] space-y-3 overflow-y-auto pr-1">
+                {messages.map((msg) => {
+                  const isCustomer = msg.sender_id === job.customer_id;
+                  return (
+                    <div
+                      key={msg.id}
+                      className={`rounded-[var(--radius-control)] border p-3 text-sm ${
+                        isCustomer
+                          ? "border-[var(--border)] bg-[var(--surface-muted)]"
+                          : "border-[var(--primary)]/30 bg-[var(--primary-soft)]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium text-[var(--text)]">
+                          {msg.sender_name}{" "}
+                          <span className="text-xs font-normal text-[var(--text-muted)]">
+                            ({isCustomer ? "Customer" : "Professional"})
+                          </span>
                         </span>
-                      </span>
-                      <span className="text-[10px] font-normal text-[#6A7B70]">
-                        {new Date(msg.created_at).toLocaleString()}
-                      </span>
+                        <span className="text-xs tabular-nums text-[var(--text-muted)]">
+                          {new Date(msg.created_at).toLocaleString()}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 leading-relaxed text-[var(--text)]">
+                        {msg.body}
+                      </p>
                     </div>
-                    <p className="mt-1.5 leading-relaxed text-[#0C2A1B]">
-                      {msg.body}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+
+          <Card className="space-y-4">
+            <CardHeader title={`Status timeline (${events.length})`} />
+            {events.length === 0 ? (
+              <p className="text-sm text-[var(--text-muted)]">
+                No events recorded.
+              </p>
+            ) : (
+              <Timeline
+                items={events.map((ev) => ({
+                  id: ev.id,
+                  title: `${ev.from_status ?? "Created"} → ${ev.to_status}`,
+                  note: ev.note,
+                  timestamp: new Date(ev.at).toLocaleDateString(),
+                }))}
+              />
+            )}
+          </Card>
+        </div>
       </div>
 
-      <AdminDialog
+      <Dialog
         open={resolveModalOpen}
-        title="Resolve Disputed Job"
-        description="Choose the final job outcome and record a resolution note. This updates jobs.status, job_events, and admin_actions in a single transaction."
+        title="Resolve disputed job"
+        description="Choose the final outcome and record a resolution note. This updates jobs.status, job_events, and admin_actions atomically."
         onClose={() => setResolveModalOpen(false)}
-      >
-        <div className="space-y-4">
-          <div>
-            <label
-              htmlFor="dispute-outcome-select"
-              className="block text-xs font-bold text-[#0C2A1B]"
-            >
-              Resolution Outcome
-            </label>
-            <select
-              id="dispute-outcome-select"
-              value={outcome}
-              onChange={(e) =>
-                setOutcome(e.target.value as "completed" | "cancelled")
-              }
-              className="mt-1.5 w-full rounded-lg border border-[#DCE8E0] bg-white px-3 py-2 text-xs text-[#0C2A1B]"
-            >
-              <option value="completed">Mark Job Completed</option>
-              <option value="cancelled">Mark Job Cancelled</option>
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="dispute-resolution-note"
-              className="block text-xs font-bold text-[#0C2A1B]"
-            >
-              Resolution Note{" "}
-              <span className="text-red-700">(required, min 10 characters)</span>
-            </label>
-            <textarea
-              id="dispute-resolution-note"
-              rows={3}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Summarize the findings and why this outcome was chosen..."
-              className="mt-1.5 w-full rounded-lg border border-[#DCE8E0] px-3 py-2 text-xs text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none"
-            />
-          </div>
-
-          {resolveError && (
-            <p role="alert" className="text-xs font-semibold text-red-700">
-              {resolveError}
-            </p>
-          )}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
+        footer={
+          <>
+            <Button
+              variant="secondary"
               onClick={() => setResolveModalOpen(false)}
-              className="rounded-lg border border-[#DCE8E0] bg-white px-4 py-2 text-xs font-semibold text-[#34453B] hover:bg-[#F4FAF6]"
             >
               Cancel
-            </button>
-            <button
-              type="button"
-              disabled={resolving}
-              onClick={handleConfirmResolve}
-              className="rounded-lg bg-[#0F6B3E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0B5430] disabled:opacity-50"
+            </Button>
+            <Button
+              loading={resolving}
+              onClick={() => void handleConfirmResolve()}
             >
-              {resolving ? "Resolving..." : "Confirm Resolution"}
-            </button>
-          </div>
+              {resolving ? "Resolving..." : "Confirm resolution"}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <FormField label="Resolution outcome">
+            {({ id, describedBy }) => (
+              <Select
+                id={id}
+                aria-describedby={describedBy}
+                value={outcome}
+                onChange={(e) =>
+                  setOutcome(e.target.value as "completed" | "cancelled")
+                }
+              >
+                <option value="completed">Mark job completed</option>
+                <option value="cancelled">Mark job cancelled</option>
+              </Select>
+            )}
+          </FormField>
+
+          <FormField
+            label="Resolution note"
+            required
+            helperText="Minimum 10 characters."
+          >
+            {({ id, describedBy }) => (
+              <Textarea
+                id={id}
+                aria-describedby={describedBy}
+                rows={3}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Summarize the findings and why this outcome was chosen"
+              />
+            )}
+          </FormField>
+
+          {resolveError && <InlineAlert tone="danger">{resolveError}</InlineAlert>}
         </div>
-      </AdminDialog>
+      </Dialog>
     </div>
   );
 }

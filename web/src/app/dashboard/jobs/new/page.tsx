@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { fetchActiveCategoriesAndAreas } from "@/lib/customer/queries";
 import { JobForm } from "@/components/customer/job-form";
+import { PageHeader } from "@/components/shell/page-header";
 
 export default async function NewJobPage() {
   const cookieStore = await cookies();
@@ -32,17 +33,14 @@ export default async function NewJobPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <span className="text-[11px] font-bold uppercase tracking-wider text-[#0F6B3E]">
-          New Request
-        </span>
-        <h1 className="mt-1 text-xl font-extrabold tracking-tight text-[#0C2A1B] sm:text-2xl">
-          Post a job
-        </h1>
-        <p className="mt-1 text-xs text-[#6A7B70]">
-          Save as a draft or publish right away so matching professionals in Lahore are notified.
-        </p>
-      </div>
+      <PageHeader
+        title="Post a job"
+        description="Save as a draft or publish right away to notify matching professionals in Lahore."
+        breadcrumbs={[
+          { label: "My jobs", href: "/dashboard/jobs" },
+          { label: "Post a job" },
+        ]}
+      />
 
       <JobForm
         mode="create"

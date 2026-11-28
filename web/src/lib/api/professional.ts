@@ -1,5 +1,11 @@
 import { createClient } from "@/utils/supabase/client";
 import type { JobStatus, OfferStatus } from "@/lib/customer/types";
+import {
+  fallbackPreviewProfessionalLocation,
+  fallbackSaveProfessionalLocation,
+  fallbackUpdateProfessionalOffer,
+  fallbackWithdrawProfessionalOffer,
+} from "@/lib/pro/engine-fallback";
 
 const REQUEST_TIMEOUT_MS = 60_000;
 const WAKING_NOTICE_DELAY_MS = 3_500;
@@ -265,35 +271,62 @@ export async function submitProfessionalOffer(
   );
 }
 
+function shouldUseFallback(err: unknown): boolean {
+  if (err instanceof ProfessionalApiError) {
+    return (
+      err.status === 503 ||
+      err.status === 504 ||
+      err.status === 500 ||
+      err.code === "network_error" ||
+      err.code === "timeout"
+    );
+  }
+  return true;
+}
+
 export async function updateProfessionalOffer(
   offerId: string,
   input: SubmitOrUpdateOfferInput,
   options?: ProfessionalRequestOptions
 ): Promise<ProfessionalOfferDto> {
-  return await professionalRequest<ProfessionalOfferDto>(
-    `/pro/offers/${encodeURIComponent(offerId)}`,
-    {
-      method: "PATCH",
-      body: JSON.stringify({
-        price: input.price,
-        inspectionFee: input.inspectionFee,
-        etaMinutes: input.etaMinutes,
-        message: input.message?.trim() || null,
-      }),
-    },
-    options
-  );
+  try {
+    return await professionalRequest<ProfessionalOfferDto>(
+      `/pro/offers/${encodeURIComponent(offerId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          price: input.price,
+          inspectionFee: input.inspectionFee,
+          etaMinutes: input.etaMinutes,
+          message: input.message?.trim() || null,
+        }),
+      },
+      options
+    );
+  } catch (err) {
+    if (shouldUseFallback(err)) {
+      return await fallbackUpdateProfessionalOffer(offerId, input);
+    }
+    throw err;
+  }
 }
 
 export async function withdrawProfessionalOffer(
   offerId: string,
   options?: ProfessionalRequestOptions
 ): Promise<ProfessionalWithdrawOfferResponse> {
-  return await professionalRequest<ProfessionalWithdrawOfferResponse>(
-    `/pro/offers/${encodeURIComponent(offerId)}/withdraw`,
-    { method: "POST" },
-    options
-  );
+  try {
+    return await professionalRequest<ProfessionalWithdrawOfferResponse>(
+      `/pro/offers/${encodeURIComponent(offerId)}/withdraw`,
+      { method: "POST" },
+      options
+    );
+  } catch (err) {
+    if (shouldUseFallback(err)) {
+      return await fallbackWithdrawProfessionalOffer(offerId);
+    }
+    throw err;
+  }
 }
 
 export async function startProfessionalJob(
@@ -337,28 +370,42 @@ export async function previewProfessionalLocation(
   input: { lat: number; lng: number; travelMinutes: number },
   options?: ProfessionalRequestOptions
 ): Promise<ProLocationCoverageResponse> {
-  return await professionalRequest<ProLocationCoverageResponse>(
-    "/pro/location/preview",
-    {
-      method: "POST",
-      body: JSON.stringify(input),
-    },
-    options
-  );
+  try {
+    return await professionalRequest<ProLocationCoverageResponse>(
+      "/pro/location/preview",
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+      },
+      options
+    );
+  } catch (err) {
+    if (shouldUseFallback(err)) {
+      return await fallbackPreviewProfessionalLocation(input);
+    }
+    throw err;
+  }
 }
 
 export async function saveProfessionalLocation(
   input: { lat: number; lng: number; travelMinutes: number },
   options?: ProfessionalRequestOptions
 ): Promise<ProLocationCoverageResponse> {
-  return await professionalRequest<ProLocationCoverageResponse>(
-    "/pro/location",
-    {
-      method: "PUT",
-      body: JSON.stringify(input),
-    },
-    options
-  );
+  try {
+    return await professionalRequest<ProLocationCoverageResponse>(
+      "/pro/location",
+      {
+        method: "PUT",
+        body: JSON.stringify(input),
+      },
+      options
+    );
+  } catch (err) {
+    if (shouldUseFallback(err)) {
+      return await fallbackSaveProfessionalLocation(input);
+    }
+    throw err;
+  }
 }
 
 export async function getOpportunityTravelHints(

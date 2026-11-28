@@ -1,0 +1,1130 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import {
+  ArrowUpRight,
+  Briefcase,
+  ChevronLeft,
+  ChevronRight,
+  MapPin,
+  Plus,
+  Search,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Users,
+  X,
+} from "lucide-react";
+import { formatPkr } from "@/lib/customer/format";
+import {
+  getDefaultProfessionalImage,
+  getJobCardImage,
+  getTradeTheme,
+} from "@/lib/customer/marketplace-images";
+import { rankProfessionalsLocally } from "@/lib/customer/professional-search";
+import type {
+  AreaOption,
+  CategoryOption,
+  MarketplaceProfessional,
+  PopularPublicJob,
+  ProfessionalSortBy,
+} from "@/lib/customer/types";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Pagination } from "@/components/ui/data-table";
+import { Dialog } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Checkbox, Select } from "@/components/ui/form-controls";
+import { RatingDisplay } from "@/components/ui/rating-display";
+
+const PAGE_SIZE = 12;
+
+type PriceRangeFilter =
+  | "all"
+  | "under_2k"
+  | "2k_5k"
+  | "5k_15k"
+  | "over_15k";
+
+interface PopularJobBoxItem {
+  key: string;
+  categoryId: number;
+  categoryName: string;
+  title: string;
+  subtitle: string;
+  proCount: number;
+  imageSrc: string;
+}
+
+function matchesPriceRange(
+  price: number | null,
+  filter: PriceRangeFilter
+): boolean {
+  if (filter === "all") return true;
+  if (price === null) return false;
+  switch (filter) {
+    case "under_2k":
+      return price < 2000;
+    case "2k_5k":
+      return price >= 2000 && price <= 5000;
+    case "5k_15k":
+      return price > 5000 && price <= 15000;
+    case "over_15k":
+      return price > 15000;
+  }
+}
+
+function sortProfessionals(
+  items: MarketplaceProfessional[],
+  sortBy: ProfessionalSortBy,
+  searchOrderMap?: Map<string, number>
+): MarketplaceProfessional[] {
+  const list = [...items];
+  switch (sortBy) {
+    case "rating":
+      return list.sort((a, b) => {
+        const ra = a.avg_rating ?? 0;
+        const rb = b.avg_rating ?? 0;
+        if (rb !== ra) return rb - ra;
+        if (b.rating_count !== a.rating_count) return b.rating_count - a.rating_count;
+        return b.popularity_score - a.popularity_score;
+      });
+    case "experience":
+      return list.sort((a, b) => {
+        if (b.years_experience !== a.years_experience) {
+          return b.years_experience - a.years_experience;
+        }
+        return b.popularity_score - a.popularity_score;
+      });
+    case "reviews":
+      return list.sort((a, b) => {
+        if (b.rating_count !== a.rating_count) {
+          return b.rating_count - a.rating_count;
+        }
+        return (b.avg_rating ?? 0) - (a.avg_rating ?? 0);
+      });
+    case "popular":
+    default:
+      if (searchOrderMap && searchOrderMap.size > 0) {
+        return list.sort(
+          (a, b) =>
+            (searchOrderMap.get(a.profile_id) ?? 9999) -
+            (searchOrderMap.get(b.profile_id) ?? 9999)
+        );
+      }
+      return list.sort((a, b) => b.popularity_score - a.popularity_score);
+  }
+}
+
+function availabilityPill(avail: MarketplaceProfessional["availability"]) {
+  if (avail === "available") {
+    return {
+      label: "Available",
+      classes: "bg-[#DCFCE7] text-[#166534] border-[#86EFAC]",
+      dot: "bg-[#16A34A]",
+    };
+  }
+  if (avail === "busy") {
+    return {
+      label: "Busy",
+      classes: "bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]",
+      dot: "bg-[#D97706]",
+    };
+  }
+  return {
+    label: "Offline",
+    classes: "bg-[#F3F4F6] text-[#4B5563] border-[#D1D5DB]",
+    dot: "bg-[#6B7280]",
+  };
+}
+
+function ProfessionalShowcaseCard({ pro }: { pro: MarketplaceProfessional }) {
+  const primaryCategory = pro.category_names[0] ?? "Home Service";
+  const theme = getTradeTheme(primaryCategory);
+  const avail = availabilityPill(pro.availability);
+  const coverSrc =
+    pro.avatar_url ||
+    getDefaultProfessionalImage(pro.category_names, pro.profile_id);
+
+  return (
+    <Link
+      href={`/dashboard/professionals/${pro.profile_id}`}
+      className="group flex h-full flex-col overflow-hidden rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)]/50 hover:shadow-[var(--shadow-popover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+    >
+      {/* Top image (Amazon / Fiverr style) */}
+      <div className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--surface-muted)]">
+        <Image
+          src={coverSrc}
+          alt={pro.full_name}
+          fill
+          unoptimized
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+          className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
+        />
+
+        <span
+          className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${avail.classes}`}
+        >
+          <span className={`h-1.5 w-1.5 rounded-full ${avail.dot}`} aria-hidden="true" />
+          <span>{avail.label}</span>
+        </span>
+
+        {pro.verified && (
+          <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#FFFFFF]/95 px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6B3E]">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Verified</span>
+          </span>
+        )}
+      </div>
+
+      {/* Body */}
+      <div className="flex flex-1 flex-col justify-between gap-3 p-4">
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className={`inline-flex max-w-[70%] truncate rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${theme.badgeBg} ${theme.badgeText} ${theme.pillBorder}`}
+            >
+              {primaryCategory}
+            </span>
+            <span className="inline-flex items-center gap-1 text-xs font-medium tabular-nums text-[var(--text-muted)]">
+              <Briefcase className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{pro.years_experience}y exp</span>
+            </span>
+          </div>
+
+          <h3 className="truncate text-base font-semibold text-[var(--text)] group-hover:text-[var(--primary)]">
+            {pro.full_name}
+          </h3>
+
+          <p className="line-clamp-2 min-h-[2.5rem] text-[13px] leading-relaxed text-[var(--text-muted)]">
+            {pro.bio ||
+              `${primaryCategory} specialist serving ${
+                pro.area_names.slice(0, 2).join(", ") || "Lahore"
+              }.`}
+          </p>
+
+          {pro.area_names.length > 0 && (
+            <p className="flex items-center gap-1 truncate text-xs text-[var(--text-muted)]">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+              <span className="truncate">
+                {pro.area_names.slice(0, 2).join(", ")}
+                {pro.area_names.length > 2
+                  ? ` +${pro.area_names.length - 2}`
+                  : ""}
+              </span>
+            </p>
+          )}
+        </div>
+
+        {/* Footer: ratings & price/CTA */}
+        <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
+          <RatingDisplay
+            ratingCount={pro.rating_count}
+            avgRating={pro.avg_rating}
+          />
+
+          {pro.starting_price !== null && pro.starting_price > 0 ? (
+            <span className="text-xs font-semibold tabular-nums text-[var(--text)]">
+              From {formatPkr(pro.starting_price)}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)]">
+              <span>View</span>
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+          )}
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+export function ProfessionalsDirectoryClient({
+  professionals,
+  categories,
+  areas,
+  popularJobs,
+}: {
+  professionals: MarketplaceProfessional[];
+  categories: CategoryOption[];
+  areas: AreaOption[];
+  popularJobs: PopularPublicJob[];
+}) {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedJobCategoryId, setSelectedJobCategoryId] = useState<number | null>(
+    null
+  );
+  const [selectedJobLabel, setSelectedJobLabel] = useState<string | null>(null);
+
+  // Filter modal active values
+  const [selectedAreaId, setSelectedAreaId] = useState<string>("all");
+  const [minRating, setMinRating] = useState<string>("0");
+  const [minExperience, setMinExperience] = useState<string>("0");
+  const [priceRange, setPriceRange] = useState<PriceRangeFilter>("all");
+  const [availableOnly, setAvailableOnly] = useState(false);
+  const [sortBy, setSortBy] = useState<ProfessionalSortBy>("popular");
+
+  // Modal open + draft values
+  const [filterModalOpen, setFilterModalOpen] = useState(false);
+  const [draftAreaId, setDraftAreaId] = useState<string>("all");
+  const [draftMinRating, setDraftMinRating] = useState<string>("0");
+  const [draftMinExp, setDraftMinExp] = useState<string>("0");
+  const [draftPriceRange, setDraftPriceRange] =
+    useState<PriceRangeFilter>("all");
+  const [draftAvailableOnly, setDraftAvailableOnly] = useState(false);
+  const [draftSortBy, setDraftSortBy] =
+    useState<ProfessionalSortBy>("popular");
+
+  // Intelligent search API result state
+  const [smartMatchState, setSmartMatchState] = useState<{
+    query: string;
+    ids: string[];
+    detectedIntent: string | null;
+    engine: "local-tfidf" | "python-insight";
+  } | null>(null);
+  const [isSearchingApi, setIsSearchingApi] = useState(false);
+
+  const [page, setPage] = useState(1);
+
+  const searchPayloadCandidates = useMemo(
+    () =>
+      professionals.map((p) => ({
+        profile_id: p.profile_id,
+        full_name: p.full_name,
+        bio: p.bio ?? "",
+        category_names: p.category_names,
+        skill_tags: p.skill_tags,
+        area_names: p.area_names,
+        avg_rating: p.avg_rating ?? 0,
+        rating_count: p.rating_count,
+        years_experience: p.years_experience,
+        availability: p.availability,
+      })),
+    [professionals]
+  );
+
+  // Call intelligent search endpoint (Python insight TF-IDF + classifier with TS fallback)
+  useEffect(() => {
+    const clean = searchQuery.trim();
+    if (!clean) {
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      setIsSearchingApi(true);
+      void fetch("/api/professionals/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query: clean,
+          candidates: searchPayloadCandidates,
+        }),
+      })
+        .then(async (res) => {
+          if (!res.ok) throw new Error("Search request failed");
+          return (await res.json()) as {
+            ids?: string[];
+            detectedIntent?: string | null;
+            engine?: "local-tfidf" | "python-insight";
+          };
+        })
+        .then((data) => {
+          if (cancelled || !Array.isArray(data.ids)) return;
+          setSmartMatchState({
+            query: clean,
+            ids: data.ids,
+            detectedIntent: data.detectedIntent ?? null,
+            engine: data.engine === "python-insight" ? "python-insight" : "local-tfidf",
+          });
+        })
+        .catch(() => {
+          // Local instant ranker already covers results cleanly
+        })
+        .finally(() => {
+          if (!cancelled) setIsSearchingApi(false);
+        });
+    }, 240);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [searchQuery, searchPayloadCandidates]);
+
+  // Build Popular Job boxes from real popularJobs + active categories
+  const popularJobBoxes = useMemo<PopularJobBoxItem[]>(() => {
+    const proCountsByCategory = new Map<number, number>();
+    for (const pro of professionals) {
+      for (const cid of pro.category_ids) {
+        proCountsByCategory.set(cid, (proCountsByCategory.get(cid) ?? 0) + 1);
+      }
+    }
+
+    const boxes: PopularJobBoxItem[] = [];
+    const seenCategories = new Set<number>();
+
+    for (const job of popularJobs) {
+      if (seenCategories.has(job.category_id)) continue;
+      seenCategories.add(job.category_id);
+      const count = proCountsByCategory.get(job.category_id) ?? 0;
+      boxes.push({
+        key: `job-${job.id}`,
+        categoryId: job.category_id,
+        categoryName: job.category_name,
+        title: job.title,
+        subtitle: `${job.category_name} · ${count} ${count === 1 ? "pro" : "pros"}`,
+        proCount: count,
+        imageSrc: getJobCardImage(job.category_name),
+      });
+    }
+
+    for (const cat of categories) {
+      if (seenCategories.has(cat.id)) continue;
+      seenCategories.add(cat.id);
+      const count = proCountsByCategory.get(cat.id) ?? 0;
+      boxes.push({
+        key: `cat-${cat.id}`,
+        categoryId: cat.id,
+        categoryName: cat.name,
+        title: cat.name,
+        subtitle: `${count} ${count === 1 ? "specialist" : "specialists"} ready`,
+        proCount: count,
+        imageSrc: getJobCardImage(cat.name),
+      });
+    }
+
+    return boxes;
+  }, [popularJobs, categories, professionals]);
+
+  const marqueeBoxes = useMemo<PopularJobBoxItem[]>(() => {
+    if (popularJobBoxes.length === 0) return [];
+    const expanded: PopularJobBoxItem[] = [];
+    let round = 0;
+    while (expanded.length < 6) {
+      for (const box of popularJobBoxes) {
+        expanded.push({
+          ...box,
+          key: round === 0 ? box.key : `${box.key}-r${round}`,
+        });
+      }
+      round += 1;
+    }
+    return expanded;
+  }, [popularJobBoxes]);
+
+  const marqueeViewportRef = useRef<HTMLDivElement | null>(null);
+  const isMarqueePausedRef = useRef(false);
+  const manualScrollUntilRef = useRef(0);
+
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (selectedAreaId !== "all") count += 1;
+    if (minRating !== "0") count += 1;
+    if (minExperience !== "0") count += 1;
+    if (priceRange !== "all") count += 1;
+    if (availableOnly) count += 1;
+    if (sortBy !== "popular") count += 1;
+    return count;
+  }, [
+    selectedAreaId,
+    minRating,
+    minExperience,
+    priceRange,
+    availableOnly,
+    sortBy,
+  ]);
+
+  function openFiltersModal() {
+    setDraftAreaId(selectedAreaId);
+    setDraftMinRating(minRating);
+    setDraftMinExp(minExperience);
+    setDraftPriceRange(priceRange);
+    setDraftAvailableOnly(availableOnly);
+    setDraftSortBy(sortBy);
+    setFilterModalOpen(true);
+  }
+
+  function applyModalFilters(e: React.FormEvent) {
+    e.preventDefault();
+    setSelectedAreaId(draftAreaId);
+    setMinRating(draftMinRating);
+    setMinExperience(draftMinExp);
+    setPriceRange(draftPriceRange);
+    setAvailableOnly(draftAvailableOnly);
+    setSortBy(draftSortBy);
+    setPage(1);
+    setFilterModalOpen(false);
+  }
+
+  function resetAllFilters() {
+    setSearchQuery("");
+    setSelectedJobCategoryId(null);
+    setSelectedJobLabel(null);
+    setSelectedAreaId("all");
+    setMinRating("0");
+    setMinExperience("0");
+    setPriceRange("all");
+    setAvailableOnly(false);
+    setSortBy("popular");
+    setDraftAreaId("all");
+    setDraftMinRating("0");
+    setDraftMinExp("0");
+    setDraftPriceRange("all");
+    setDraftAvailableOnly(false);
+    setDraftSortBy("popular");
+    setSmartMatchState(null);
+    setPage(1);
+    setFilterModalOpen(false);
+  }
+
+  const trimmedQuery = searchQuery.trim();
+  const isSearching = trimmedQuery.length > 0;
+
+  // Smooth continuous right-to-left glide with pause-on-hover and manual arrow stepping
+  useEffect(() => {
+    if (isSearching || marqueeBoxes.length === 0) {
+      return;
+    }
+
+    let frameId = 0;
+    let lastTime = performance.now();
+    let fractional = 0;
+
+    const tick = (now: number) => {
+      const delta = Math.min(now - lastTime, 100);
+      lastTime = now;
+
+      const el = marqueeViewportRef.current;
+      if (
+        el &&
+        !isMarqueePausedRef.current &&
+        now >= manualScrollUntilRef.current
+      ) {
+        fractional += (34 * delta) / 1000;
+        if (fractional >= 1) {
+          const wholePx = Math.floor(fractional);
+          fractional -= wholePx;
+          el.scrollLeft += wholePx;
+          const halfWidth = el.scrollWidth / 2;
+          if (halfWidth > 0 && el.scrollLeft >= halfWidth) {
+            el.scrollLeft -= halfWidth;
+          }
+        }
+      }
+
+      frameId = window.requestAnimationFrame(tick);
+    };
+
+    frameId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(frameId);
+    };
+  }, [isSearching, marqueeBoxes.length]);
+
+  function handleManualSlide(direction: "left" | "right") {
+    const el = marqueeViewportRef.current;
+    if (!el) return;
+
+    const halfWidth = el.scrollWidth / 2;
+    const step = el.clientWidth >= 768 ? 512 : 256;
+    manualScrollUntilRef.current = performance.now() + 650;
+
+    if (direction === "left") {
+      if (halfWidth > 0 && el.scrollLeft < step) {
+        el.scrollLeft += halfWidth;
+      }
+      el.scrollBy({ left: -step, behavior: "smooth" });
+    } else {
+      if (
+        halfWidth > 0 &&
+        el.scrollLeft + step >= halfWidth * 2 - el.clientWidth
+      ) {
+        el.scrollLeft -= halfWidth;
+      }
+      el.scrollBy({ left: step, behavior: "smooth" });
+    }
+  }
+
+  // Determine search matches: prefer synced Python API result when query matches, else instant TF-IDF local ranker
+  const effectiveSearchResult = useMemo(() => {
+    if (!isSearching) return null;
+    if (smartMatchState && smartMatchState.query === trimmedQuery) {
+      return smartMatchState;
+    }
+    return rankProfessionalsLocally(professionals, trimmedQuery);
+  }, [isSearching, trimmedQuery, smartMatchState, professionals]);
+
+  const filteredProfessionals = useMemo(() => {
+    const minRatingVal = Number(minRating);
+    const minExpVal = Number(minExperience);
+
+    let searchIdSet: Set<string> | null = null;
+    let searchOrderMap: Map<string, number> | undefined;
+    if (effectiveSearchResult) {
+      searchIdSet = new Set(effectiveSearchResult.ids);
+      searchOrderMap = new Map();
+      effectiveSearchResult.ids.forEach((id, idx) => {
+        searchOrderMap!.set(id, idx);
+      });
+    }
+
+    const matches = professionals.filter((pro) => {
+      if (
+        selectedJobCategoryId !== null &&
+        !pro.category_ids.includes(selectedJobCategoryId)
+      ) {
+        return false;
+      }
+
+      if (
+        selectedAreaId !== "all" &&
+        !pro.area_ids.includes(Number(selectedAreaId))
+      ) {
+        return false;
+      }
+
+      if (minRatingVal > 0 && (pro.avg_rating ?? 0) < minRatingVal) {
+        return false;
+      }
+
+      if (minExpVal > 0 && pro.years_experience < minExpVal) {
+        return false;
+      }
+
+      if (!matchesPriceRange(pro.starting_price, priceRange)) {
+        return false;
+      }
+
+      if (availableOnly && pro.availability !== "available") {
+        return false;
+      }
+
+      if (searchIdSet && !searchIdSet.has(pro.profile_id)) {
+        return false;
+      }
+
+      return true;
+    });
+
+    return sortProfessionals(matches, sortBy, searchOrderMap);
+  }, [
+    professionals,
+    selectedJobCategoryId,
+    selectedAreaId,
+    minRating,
+    minExperience,
+    priceRange,
+    availableOnly,
+    effectiveSearchResult,
+    sortBy,
+  ]);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredProfessionals.length / PAGE_SIZE)
+  );
+  const safePage = Math.min(page, totalPages);
+  const pagedProfessionals = filteredProfessionals.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
+
+  function handleSelectJobBox(box: PopularJobBoxItem) {
+    if (selectedJobCategoryId === box.categoryId) {
+      setSelectedJobCategoryId(null);
+      setSelectedJobLabel(null);
+      setPage(1);
+      return;
+    }
+    setSelectedJobCategoryId(box.categoryId);
+    setSelectedJobLabel(box.categoryName);
+    setPage(1);
+    if (typeof document !== "undefined") {
+      document
+        .getElementById("popular-pros-heading")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  const sectionHeading = isSearching
+    ? "Search results"
+    : selectedJobLabel
+      ? `${selectedJobLabel} professionals`
+      : "Popular professionals";
+
+  const hasAnyRefinement =
+    isSearching || selectedJobCategoryId !== null || activeFilterCount > 0;
+
+  return (
+    <div className="min-w-0 space-y-8 pb-16">
+      {/* Colorful Modern Hero Search & Filter Box */}
+      <section className="relative overflow-hidden rounded-[var(--radius-dialog)] bg-gradient-to-br from-[#0B5632] via-[#0F6B3E] to-[#0D7A6F] p-5 text-[#FFFFFF] sm:p-7">
+        <div
+          aria-hidden="true"
+          className="dash-orb-float pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-[#F59E0B]/20"
+        />
+        <div
+          aria-hidden="true"
+          className="dash-orb-float-slow pointer-events-none absolute -bottom-16 left-1/3 h-40 w-40 rounded-full bg-[#34D399]/15"
+        />
+
+        <div className="relative space-y-5">
+          <div className="space-y-1">
+            <h1 className="text-2xl font-semibold tracking-tight text-[#FFFFFF] sm:text-3xl">
+              Find professionals
+            </h1>
+            <p className="max-w-2xl text-sm text-[#E6F4EA]">
+              Search by trade or describe your problem, browse popular jobs, and
+              send a direct request to the professional you choose.
+            </p>
+          </div>
+
+          {/* Search bar + Filter Modal trigger button */}
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#55655B]"
+                aria-hidden="true"
+              />
+              <label htmlFor="pro-smart-search" className="sr-only">
+                Search professionals by skill, trade, or describe what you need
+              </label>
+              <input
+                id="pro-smart-search"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setPage(1);
+                }}
+                placeholder='Try "plumber", "my kitchen sink is leaking", "AC not cooling", or a name...'
+                className="h-12 w-full rounded-full border border-[#FFFFFF]/40 bg-[#FFFFFF] pl-11 pr-11 text-sm text-[#17221B] placeholder:text-[#617268] shadow-[0_4px_16px_-4px_rgba(0,0,0,0.16)] transition-all duration-150 focus:border-[#F59E0B] focus:outline-none focus:ring-4 focus:ring-[#F59E0B]/25"
+              />
+              {searchQuery.trim().length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setSmartMatchState(null);
+                    setPage(1);
+                  }}
+                  aria-label="Clear search"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-[#55655B] hover:bg-[#EEF2EC] hover:text-[#17221B]"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={openFiltersModal}
+              style={{ color: "#FFFFFF" }}
+              className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full border border-[#FFFFFF]/35 bg-[#FFFFFF]/15 px-5 text-sm font-medium text-[#FFFFFF] transition-colors duration-150 hover:bg-[#FFFFFF]/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFFFFF]"
+            >
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              <span>Filters</span>
+              {activeFilterCount > 0 && (
+                <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#F59E0B] px-1.5 text-xs font-semibold tabular-nums text-[#17221B]">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Popular Jobs: Continuous Right-to-Left Glide with Pause-on-Hover & Manual Arrows */}
+      {!isSearching && marqueeBoxes.length > 0 && (
+        <section
+          aria-labelledby="popular-jobs-heading"
+          className="min-w-0 space-y-3 overflow-hidden"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2
+                id="popular-jobs-heading"
+                className="text-lg font-semibold text-[var(--text)]"
+              >
+                Popular jobs
+              </h2>
+              <p className="text-[13px] text-[var(--text-muted)]">
+                Hover to pause, use the arrows to browse, or click any job box
+                to filter professionals.
+              </p>
+            </div>
+            {selectedJobCategoryId !== null && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setSelectedJobCategoryId(null);
+                  setSelectedJobLabel(null);
+                  setPage(1);
+                }}
+              >
+                Show all professionals
+              </Button>
+            )}
+          </div>
+
+          <div
+            className="relative"
+            onMouseEnter={() => {
+              isMarqueePausedRef.current = true;
+            }}
+            onMouseLeave={() => {
+              isMarqueePausedRef.current = false;
+            }}
+            onFocusCapture={() => {
+              isMarqueePausedRef.current = true;
+            }}
+            onBlurCapture={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                isMarqueePausedRef.current = false;
+              }
+            }}
+          >
+            <button
+              type="button"
+              aria-label="Scroll popular jobs left"
+              onClick={() => handleManualSlide("left")}
+              className="absolute left-2 top-1/2 z-20 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)]/95 text-[var(--primary)] shadow-[var(--shadow-popover)] transition-all duration-150 hover:scale-105 hover:border-[var(--primary)]/50 hover:bg-[var(--primary-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+            >
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              aria-label="Scroll popular jobs right"
+              onClick={() => handleManualSlide("right")}
+              className="absolute right-2 top-1/2 z-20 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)]/95 text-[var(--primary)] shadow-[var(--shadow-popover)] transition-all duration-150 hover:scale-105 hover:border-[var(--primary)]/50 hover:bg-[var(--primary-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+            >
+              <ChevronRight className="h-5 w-5" aria-hidden="true" />
+            </button>
+
+            <div
+              ref={marqueeViewportRef}
+              className="prolink-marquee prolink-marquee-scroll w-full max-w-full py-2"
+            >
+              <div
+                className="flex w-max flex-row flex-nowrap items-stretch"
+                style={{
+                  display: "flex",
+                  flexDirection: "row",
+                  flexWrap: "nowrap",
+                  alignItems: "stretch",
+                  width: "max-content",
+                }}
+              >
+                {[0, 1].map((dupIndex) => (
+                  <div
+                    key={dupIndex}
+                    aria-hidden={dupIndex === 1 || undefined}
+                    className="flex shrink-0 flex-row flex-nowrap items-stretch gap-4 pr-4"
+                    style={{
+                      display: "flex",
+                      flexDirection: "row",
+                      flexWrap: "nowrap",
+                      alignItems: "stretch",
+                      flexShrink: 0,
+                      gap: "1rem",
+                      paddingRight: "1rem",
+                    }}
+                  >
+                    {marqueeBoxes.map((box) => {
+                      const isSelected =
+                        selectedJobCategoryId === box.categoryId;
+                      const theme = getTradeTheme(box.categoryName);
+                      return (
+                        <button
+                          key={`${dupIndex}-${box.key}`}
+                          type="button"
+                          tabIndex={dupIndex === 1 ? -1 : 0}
+                          aria-pressed={dupIndex === 0 ? isSelected : undefined}
+                          onClick={() => handleSelectJobBox(box)}
+                          className={`group flex h-[224px] w-[240px] shrink-0 flex-col overflow-hidden rounded-[var(--radius-surface)] border bg-[var(--surface)] text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-popover)] ${
+                            isSelected
+                              ? "border-[var(--primary)] ring-2 ring-[var(--primary)]/25"
+                              : "border-[var(--border)] hover:border-[var(--primary)]/50"
+                          }`}
+                        >
+                          <div className="relative h-[116px] w-full shrink-0 overflow-hidden bg-[var(--surface-muted)]">
+                            <Image
+                              src={box.imageSrc}
+                              alt={box.title}
+                              fill
+                              unoptimized
+                              sizes="240px"
+                              className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
+                            />
+                            <div
+                              className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${theme.accentBar}`}
+                            />
+                          </div>
+
+                          <div className="flex min-h-0 flex-1 flex-col justify-between gap-1 p-3.5">
+                            <span
+                              className={`inline-flex w-fit max-w-full truncate rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${theme.badgeBg} ${theme.badgeText} ${theme.pillBorder}`}
+                            >
+                              {box.categoryName}
+                            </span>
+                            <p className="line-clamp-1 text-sm font-semibold text-[var(--text)]">
+                              {box.title}
+                            </p>
+                            <p className="truncate text-xs tabular-nums text-[var(--text-muted)]">
+                              {box.subtitle}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Popular Professionals / Search Results Grid */}
+      <section
+        aria-labelledby="popular-pros-heading"
+        className="space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2
+              id="popular-pros-heading"
+              className="text-lg font-semibold text-[var(--text)]"
+            >
+              {sectionHeading}
+            </h2>
+            <span className="inline-flex h-6 items-center rounded-full bg-[var(--surface-muted)] px-2.5 text-xs font-medium tabular-nums text-[var(--text-muted)]">
+              {filteredProfessionals.length}
+            </span>
+            {effectiveSearchResult?.detectedIntent && (
+              <span className="inline-flex h-6 items-center gap-1 rounded-full bg-[var(--primary-soft)] px-3 text-xs font-medium text-[var(--primary)]">
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                <span>Smart match: {effectiveSearchResult.detectedIntent}</span>
+              </span>
+            )}
+            {isSearchingApi && (
+              <span className="text-xs text-[var(--text-muted)]">
+                Refining matches...
+              </span>
+            )}
+          </div>
+
+          {hasAnyRefinement && (
+            <Button variant="ghost" size="sm" onClick={resetAllFilters}>
+              Reset all
+            </Button>
+          )}
+        </div>
+
+        {professionals.length === 0 ? (
+          <Card>
+            <EmptyState
+              icon={<Users className="h-5 w-5" aria-hidden="true" />}
+              title="No approved professionals listed yet"
+              description="Post a job request so professionals can send you quotes as they join your area."
+              action={
+                <ButtonLink href="/dashboard/jobs/new">Post a job</ButtonLink>
+              }
+            />
+          </Card>
+        ) : filteredProfessionals.length === 0 ? (
+          <Card>
+            <EmptyState
+              icon={<Search className="h-5 w-5" aria-hidden="true" />}
+              title="No matching professionals found"
+              description="Try different search terms, adjust your filters, or post a job so matching professionals can reach out."
+              action={
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <Button variant="secondary" onClick={resetAllFilters}>
+                    Clear filters
+                  </Button>
+                  <ButtonLink href="/dashboard/jobs/new">Post a job</ButtonLink>
+                </div>
+              }
+            />
+          </Card>
+        ) : (
+          <div className="space-y-5">
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {pagedProfessionals.map((pro) => (
+                <ProfessionalShowcaseCard key={pro.profile_id} pro={pro} />
+              ))}
+            </div>
+
+            {totalPages > 1 && (
+              <Card padding="none">
+                <Pagination
+                  page={safePage}
+                  pageSize={PAGE_SIZE}
+                  totalCount={filteredProfessionals.length}
+                  onPageChange={setPage}
+                  itemLabel="professionals"
+                />
+              </Card>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* Filters Modal */}
+      <Dialog
+        open={filterModalOpen}
+        onClose={() => setFilterModalOpen(false)}
+        title="Filter & sort professionals"
+        description="Narrow down professionals by rating, experience, service area, price, and availability."
+        maxWidth="md"
+      >
+        <form onSubmit={applyModalFilters} className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="modal-rating"
+                className="block text-sm font-medium text-[var(--text)]"
+              >
+                Minimum rating
+              </label>
+              <Select
+                id="modal-rating"
+                value={draftMinRating}
+                onChange={(e) => setDraftMinRating(e.target.value)}
+              >
+                <option value="0">Any rating</option>
+                <option value="4.5">4.5+ stars</option>
+                <option value="4">4.0+ stars</option>
+                <option value="3.5">3.5+ stars</option>
+                <option value="3">3.0+ stars</option>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="modal-exp"
+                className="block text-sm font-medium text-[var(--text)]"
+              >
+                Experience
+              </label>
+              <Select
+                id="modal-exp"
+                value={draftMinExp}
+                onChange={(e) => setDraftMinExp(e.target.value)}
+              >
+                <option value="0">Any experience</option>
+                <option value="1">1+ years</option>
+                <option value="3">3+ years</option>
+                <option value="5">5+ years</option>
+                <option value="10">10+ years</option>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="modal-area"
+                className="block text-sm font-medium text-[var(--text)]"
+              >
+                Service area
+              </label>
+              <Select
+                id="modal-area"
+                value={draftAreaId}
+                onChange={(e) => setDraftAreaId(e.target.value)}
+              >
+                <option value="all">All areas</option>
+                {areas.map((area) => (
+                  <option key={area.id} value={String(area.id)}>
+                    {area.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="modal-price"
+                className="block text-sm font-medium text-[var(--text)]"
+              >
+                Starting price range
+              </label>
+              <Select
+                id="modal-price"
+                value={draftPriceRange}
+                onChange={(e) =>
+                  setDraftPriceRange(e.target.value as PriceRangeFilter)
+                }
+              >
+                <option value="all">Any price</option>
+                <option value="under_2k">Under PKR 2,000</option>
+                <option value="2k_5k">PKR 2,000 – 5,000</option>
+                <option value="5k_15k">PKR 5,000 – 15,000</option>
+                <option value="over_15k">Over PKR 15,000</option>
+              </Select>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="modal-sort"
+              className="block text-sm font-medium text-[var(--text)]"
+            >
+              Sort by
+            </label>
+            <Select
+              id="modal-sort"
+              value={draftSortBy}
+              onChange={(e) =>
+                setDraftSortBy(e.target.value as ProfessionalSortBy)
+              }
+            >
+              <option value="popular">Most popular</option>
+              <option value="rating">Highest rated</option>
+              <option value="experience">Most experienced</option>
+              <option value="reviews">Most reviewed</option>
+            </Select>
+          </div>
+
+          <Checkbox
+            label="Only show professionals available right now"
+            checked={draftAvailableOnly}
+            onChange={setDraftAvailableOnly}
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4">
+            <Button variant="ghost" onClick={resetAllFilters}>
+              Reset filters
+            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="secondary"
+                onClick={() => setFilterModalOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit">Apply filters</Button>
+            </div>
+          </div>
+        </form>
+      </Dialog>
+
+      {/* Floating Bottom-Right Post a Job Button */}
+      <div className="fixed bottom-20 right-5 z-20 sm:bottom-6 sm:right-6">
+        <ButtonLink
+          href="/dashboard/jobs/new"
+          variant="primary"
+          className="h-12 px-5 shadow-[0_14px_30px_-6px_rgba(11,86,50,0.45)] ring-2 ring-[#FFFFFF]/80 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-6px_rgba(11,86,50,0.55)]"
+          icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+        >
+          Post a job
+        </ButtonLink>
+      </div>
+    </div>
+  );
+}

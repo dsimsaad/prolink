@@ -402,16 +402,24 @@
 .contact-textarea-input {
   width: 100%;
   padding: 12px 16px;
-  border: 1.5px solid var(--border);
-  border-radius: 12px;
+  border: 1.5px solid #cfe0d5;
+  border-radius: 14px;
   font-size: 14px;
   color: var(--ink);
-  background: var(--surface-white);
+  background: #fafcfb;
+  box-shadow: 0 1px 2px rgba(12, 42, 27, 0.04);
   font-family: inherit;
   transition:
     border-color var(--duration-fast) ease,
     box-shadow var(--duration-fast) ease,
     background-color var(--duration-fast) ease;
+}
+
+.contact-text-input:hover,
+.contact-select-input:hover,
+.contact-textarea-input:hover {
+  border-color: #8bbfa1;
+  background: #ffffff;
 }
 
 .contact-text-input,
@@ -421,7 +429,7 @@
 
 .contact-text-input::placeholder,
 .contact-textarea-input::placeholder {
-  color: #94a3b8;
+  color: #788a80;
 }
 
 .contact-text-input:focus,
@@ -429,7 +437,7 @@
 .contact-textarea-input:focus {
   outline: none;
   border-color: var(--forest);
-  box-shadow: 0 0 0 3px rgba(15, 107, 62, 0.12);
+  box-shadow: 0 0 0 4px rgba(15, 107, 62, 0.14);
   background: #ffffff;
 }
 

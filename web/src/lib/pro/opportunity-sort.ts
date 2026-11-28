@@ -3,9 +3,15 @@ import type { OpportunityJobRow } from "@/lib/pro/types";
 // Comparator ordering urgent opportunities first, then newest created_at descending.
 // Kept in one function so it can later delegate to the engine's merge sort.
 export function compareOpportunities(
-  a: Pick<OpportunityJobRow, "urgency" | "created_at" | "id">,
-  b: Pick<OpportunityJobRow, "urgency" | "created_at" | "id">
+  a: Pick<OpportunityJobRow, "urgency" | "created_at" | "id" | "is_direct_request">,
+  b: Pick<OpportunityJobRow, "urgency" | "created_at" | "id" | "is_direct_request">
 ): number {
+  const aDirect = a.is_direct_request ? 1 : 0;
+  const bDirect = b.is_direct_request ? 1 : 0;
+  if (aDirect !== bDirect) {
+    return bDirect - aDirect;
+  }
+
   const aUrgent = a.urgency === "urgent" ? 1 : 0;
   const bUrgent = b.urgency === "urgent" ? 1 : 0;
   if (aUrgent !== bUrgent) {
@@ -22,7 +28,7 @@ export function compareOpportunities(
 }
 
 export function sortOpportunities<
-  T extends Pick<OpportunityJobRow, "urgency" | "created_at" | "id">,
+  T extends Pick<OpportunityJobRow, "urgency" | "created_at" | "id" | "is_direct_request">,
 >(items: readonly T[]): T[] {
   return [...items].sort(compareOpportunities);
 }

@@ -388,3 +388,15 @@ Verify the CTA appearance across professional lifecycle states:
 - [ ] **Admin demand map**: On `/admin/analytics`, **Demand by area** map circles match the 30-day counts in the accessible table below it.
 - [ ] **Offline / blocked tiles fallback**: Blocking tile requests or testing offline shows a short message on the map while the area select dropdown and form submissions still work.
 - [ ] **Responsive viewports**: Verify map containers, controls (at least 44px touch targets), dialogs, and forms across `375px`, `768px`, and `1280px` widths.
+
+---
+
+## 13. Unified Dashboard Shell, Consistency & Accessibility
+
+- [ ] **Shell parity across portals**: Open `/dashboard`, `/pro`, and `/admin` at `375px`, `768px`, `1024px`, `1280px`, and `1536px`; confirm the sidebar, top bar, page header, spacing, and radii render identically (only nav links and Hire | Work / availability controls vary by role).
+- [ ] **Responsive rail, drawer, and mobile bottom bar**: Verify desktop (`>= 1024px`) displays the `256px` sidebar, tablet (`640px–1023px`) displays the `72px` icon rail with tooltips, and phone (`< 640px`) hides the sidebar, renders the menu drawer trigger, and caps the bottom tab bar at 5 items (4 links + `More`).
+- [ ] **Keyboard navigation**: Tab cleanly through skip/shell controls, top bar popovers, `<dialog>` modals (focus trap + Escape close + trigger focus restoration), and sortable `DataTable` headers without mouse input.
+- [ ] **Page header & zero duplicate actions**: Confirm every page has a single-purpose `PageHeader` with at most one primary button (never duplicated in the sidebar or cards) and no decorative badges, gradient fills, or redundant "View all" / refresh buttons.
+- [ ] **List states (empty, loading, error)**: Verify loading skeletons (`dash-skeleton`), empty states, and error recovery states (`Try again`) across customer jobs (`/dashboard/jobs`), professional opportunities (`/pro/opportunities`), and admin users (`/admin/users`).
+- [ ] **Popovers, toasts, and Hire | Work switch**: Confirm the top bar bell popover lists up to 5 recent notifications with unread count badge only when `> 0`, toast notifications are keyboard-dismissible, and the `Hire | Work` segmented switch appears only for customers and approved professionals (never admins).
+- [ ] **Reduced motion**: With `prefers-reduced-motion: reduce` enabled in browser dev tools, confirm skeleton pulse animations and popover/transition motion are disabled.

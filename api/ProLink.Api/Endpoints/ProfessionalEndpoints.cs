@@ -70,6 +70,15 @@ public static class ProfessionalEndpoints
                 "You cannot submit an offer on your own job posting."));
         }
 
+        if (job.TargetProfessionalId.HasValue && job.TargetProfessionalId.Value != proId)
+        {
+            return Results.Json(
+                new ApiErrorResponse(
+                    "direct_request_not_targeted",
+                    "This job request was sent directly to another professional."),
+                statusCode: StatusCodes.Status403Forbidden);
+        }
+
         bool isBiddableStatus =
             job.Status == JobStateMachine.Open || job.Status == JobStateMachine.OffersReceived;
         bool isExpired = job.ExpiresAt.HasValue && job.ExpiresAt.Value <= clock.UtcNow;
@@ -81,7 +90,8 @@ public static class ProfessionalEndpoints
                 "This job is no longer open for new offers."));
         }
 
-        if (!await repo.ProfessionalHasCategorySkillAsync(proId, job.CategoryId, ct))
+        bool isDirectToMe = job.TargetProfessionalId.HasValue && job.TargetProfessionalId.Value == proId;
+        if (!isDirectToMe && !await repo.ProfessionalHasCategorySkillAsync(proId, job.CategoryId, ct))
         {
             return Results.Conflict(new ApiErrorResponse(
                 "category_mismatch",

@@ -1,31 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  Briefcase,
-  Calendar,
-  CheckCircle2,
-  MapPin,
-  Tag,
-  User,
-} from "lucide-react";
+import { Briefcase } from "lucide-react";
 import {
   formatBudgetRange,
   formatKarachiDate,
   formatPkr,
 } from "@/lib/customer/format";
 import type { ProfessionalAssignedJobRow } from "@/lib/pro/types";
-import { JobStatusBadge } from "@/components/customer/customer-dialog";
+import { ButtonLink } from "@/components/ui/button";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { StatusChip } from "@/components/ui/status-chip";
+import { Tabs } from "@/components/ui/tabs";
 
 type JobTabKey = "active" | "completed" | "closed";
 
-const TABS: { key: JobTabKey; label: string }[] = [
-  { key: "active", label: "Active" },
-  { key: "completed", label: "Completed" },
-  { key: "closed", label: "Closed" },
-];
+const PAGE_SIZE = 20;
 
 export function ProJobsClient({
   initialJobs,
@@ -35,20 +26,36 @@ export function ProJobsClient({
   initialTab?: JobTabKey;
 }) {
   const [activeTab, setActiveTab] = useState<JobTabKey>(initialTab);
+  const [page, setPage] = useState(1);
 
-  const activeJobs = initialJobs.filter(
-    (j) => j.status === "Assigned" || j.status === "In progress"
+  const activeJobs = useMemo(
+    () =>
+      initialJobs.filter(
+        (j) => j.status === "Assigned" || j.status === "In progress"
+      ),
+    [initialJobs]
   );
-  const completedJobs = initialJobs.filter((j) => j.status === "Completed");
-  const closedJobs = initialJobs.filter((j) =>
-    ["Cancelled", "Expired", "Disputed"].includes(j.status)
+  const completedJobs = useMemo(
+    () => initialJobs.filter((j) => j.status === "Completed"),
+    [initialJobs]
+  );
+  const closedJobs = useMemo(
+    () =>
+      initialJobs.filter((j) =>
+        ["Cancelled", "Expired", "Disputed"].includes(j.status)
+      ),
+    [initialJobs]
   );
 
-  const tabCounts: Record<JobTabKey, number> = {
-    active: activeJobs.length,
-    completed: completedJobs.length,
-    closed: closedJobs.length,
-  };
+  const tabItems = [
+    { key: "active" as JobTabKey, label: "Active", count: activeJobs.length },
+    {
+      key: "completed" as JobTabKey,
+      label: "Completed",
+      count: completedJobs.length,
+    },
+    { key: "closed" as JobTabKey, label: "Closed", count: closedJobs.length },
+  ];
 
   const visibleJobs =
     activeTab === "active"
@@ -57,170 +64,160 @@ export function ProJobsClient({
         ? completedJobs
         : closedJobs;
 
-  return (
-    <div className="space-y-5">
-      {/* Status Tabs */}
-      <div
-        role="tablist"
-        aria-label="Filter assigned jobs by status"
-        className="flex flex-wrap gap-2 rounded-2xl border border-[#DCE8E0] bg-white p-2 shadow-2xs"
-      >
-        {TABS.map((tab) => {
-          const active = activeTab === tab.key;
-          const count = tabCounts[tab.key];
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setActiveTab(tab.key)}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-                active
-                  ? "bg-[#0F6B3E] !text-white text-white shadow-2xs"
-                  : "text-[#34453B] hover:bg-[#F4FAF6] hover:text-[#0C2A1B]"
-              }`}
-            >
-              <span className={active ? "!text-white text-white" : ""}>
-                {tab.label}
-              </span>
-              <span
-                className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                  active
-                    ? "bg-white/20 !text-white text-white"
-                    : "bg-[#F4FAF6] text-[#0F6B3E]"
-                }`}
-              >
-                {count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+  const totalPages = Math.max(1, Math.ceil(visibleJobs.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageItems = visibleJobs.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
 
-      {/* Jobs List */}
-      {visibleJobs.length === 0 ? (
-        <div className="rounded-2xl border border-[#DCE8E0] bg-white p-10 text-center shadow-2xs">
-          <Briefcase
-            className="mx-auto h-8 w-8 text-[#6A7B70]"
-            aria-hidden="true"
-          />
-          <h2 className="mt-3 text-sm font-bold text-[#0C2A1B]">
-            No {activeTab} jobs
-          </h2>
-          <p className="mx-auto mt-1 max-w-md text-xs text-[#6A7B70]">
-            {activeTab === "active"
-              ? "When a customer accepts your offer, the assigned job appears here."
-              : "Jobs in this category will appear here."}
+  const columns: DataTableColumn<ProfessionalAssignedJobRow>[] = [
+    {
+      key: "title",
+      header: "Job",
+      sortable: true,
+      sortValue: (j) => j.title,
+      render: (job) => (
+        <div className="min-w-0 max-w-md space-y-0.5">
+          <Link
+            href={`/pro/jobs/${job.id}`}
+            className="font-medium text-[var(--text)] hover:text-[var(--primary)] hover:underline"
+          >
+            {job.title}
+          </Link>
+          <p className="truncate text-xs text-[var(--text-muted)]">
+            {job.category_name} · {job.area_name}
+            {job.status === "In progress" && job.professional_marked_done_at
+              ? " · Waiting for customer to confirm"
+              : ""}
           </p>
-          {activeTab === "active" && (
-            <Link
-              href="/pro/opportunities"
-              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white hover:bg-[#0A4D2B]"
-            >
-              <span className="!text-white text-white">
+        </div>
+      ),
+    },
+    {
+      key: "customer",
+      header: "Customer",
+      render: (job) => (
+        <span className="text-[var(--text)]">{job.customer_name}</span>
+      ),
+    },
+    {
+      key: "quote",
+      header: "Agreed quote",
+      align: "right",
+      render: (job) => (
+        <span className="whitespace-nowrap font-medium tabular-nums text-[var(--text)]">
+          {job.agreed_price !== null
+            ? formatPkr(job.agreed_price)
+            : formatBudgetRange(job.budget_min, job.budget_max)}
+        </span>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (job) => <StatusChip status={job.status} />,
+    },
+    {
+      key: "updated",
+      header: "Updated",
+      sortable: true,
+      sortValue: (j) => j.updated_at,
+      render: (job) => (
+        <span className="whitespace-nowrap tabular-nums text-[var(--text-muted)]">
+          {formatKarachiDate(job.updated_at)}
+        </span>
+      ),
+    },
+    {
+      key: "action",
+      header: "",
+      align: "right",
+      render: (job) => (
+        <ButtonLink href={`/pro/jobs/${job.id}`} variant="secondary" size="sm">
+          Open job
+        </ButtonLink>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <Tabs
+        items={tabItems}
+        value={activeTab}
+        ariaLabel="Filter assigned jobs by status"
+        onChange={(next) => {
+          setActiveTab(next);
+          setPage(1);
+        }}
+      />
+
+      <DataTable
+        columns={columns}
+        rows={pageItems}
+        getRowKey={(j) => j.id}
+        emptyState={{
+          icon: <Briefcase className="h-6 w-6" />,
+          title: `No ${activeTab} jobs`,
+          description:
+            activeTab === "active"
+              ? "When a customer accepts your offer, the assigned job appears here."
+              : "Jobs in this status will appear here.",
+          action:
+            activeTab === "active" ? (
+              <ButtonLink href="/pro/opportunities">
                 Browse opportunities
-              </span>
-              <ArrowRight
-                className="h-3.5 w-3.5 !text-white text-white"
-                aria-hidden="true"
-              />
-            </Link>
-          )}
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {visibleJobs.map((job) => (
-            <article
-              key={job.id}
-              className="rounded-2xl border border-[#DCE8E0] bg-white p-5 shadow-2xs space-y-3"
-            >
-              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <JobStatusBadge status={job.status} />
-                    {job.status === "In progress" &&
-                      job.professional_marked_done_at && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-[#E6F4EA] px-2.5 py-0.5 text-xs font-bold text-[#0F6B3E]">
-                          <CheckCircle2
-                            className="h-3 w-3"
-                            aria-hidden="true"
-                          />
-                          <span>Waiting for customer to confirm</span>
-                        </span>
-                      )}
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-[#6A7B70]">
-                      <Tag
-                        className="h-3.5 w-3.5 text-[#0F6B3E]"
-                        aria-hidden="true"
-                      />
-                      {job.category_name}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-[#6A7B70]">
-                      <MapPin
-                        className="h-3.5 w-3.5 text-[#0F6B3E]"
-                        aria-hidden="true"
-                      />
-                      {job.area_name}
-                    </span>
-                  </div>
-
-                  <h2 className="text-base font-extrabold text-[#0C2A1B]">
-                    <Link
-                      href={`/pro/jobs/${job.id}`}
-                      className="hover:text-[#0F6B3E]"
-                    >
-                      {job.title}
-                    </Link>
-                  </h2>
-
-                  <p className="inline-flex items-center gap-1.5 text-xs text-[#34453B]">
-                    <User
-                      className="h-3.5 w-3.5 text-[#0F6B3E]"
-                      aria-hidden="true"
-                    />
-                    <span>Customer:</span>
-                    <strong className="text-[#0C2A1B]">
-                      {job.customer_name}
-                    </strong>
-                  </p>
-                </div>
-
-                <div className="text-left sm:text-right">
-                  <p className="text-[11px] font-medium text-[#6A7B70]">
-                    {job.agreed_price !== null
-                      ? "Agreed quote (direct)"
-                      : "Customer budget"}
-                  </p>
-                  <p className="text-base font-extrabold text-[#0F6B3E]">
-                    {job.agreed_price !== null
-                      ? formatPkr(job.agreed_price)
-                      : formatBudgetRange(job.budget_min, job.budget_max)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#DCE8E0] pt-3 text-xs">
-                <span className="inline-flex items-center gap-1 text-[11px] text-[#6A7B70]">
-                  <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                  Updated {formatKarachiDate(job.updated_at)}
+              </ButtonLink>
+            ) : undefined,
+        }}
+        renderMobileCard={(job) => (
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusChip status={job.status} />
+              {job.status === "In progress" && job.professional_marked_done_at && (
+                <span className="text-xs text-[var(--text-muted)]">
+                  Waiting for customer
                 </span>
+              )}
+            </div>
 
-                <Link
-                  href={`/pro/jobs/${job.id}`}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white transition hover:bg-[#0A4D2B]"
-                >
-                  <span className="!text-white text-white">Open job</span>
-                  <ArrowRight
-                    className="h-3.5 w-3.5 !text-white text-white"
-                    aria-hidden="true"
-                  />
-                </Link>
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
+            <div>
+              <Link
+                href={`/pro/jobs/${job.id}`}
+                className="text-sm font-semibold text-[var(--text)] hover:text-[var(--primary)]"
+              >
+                {job.title}
+              </Link>
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                {job.customer_name} · {job.category_name} · {job.area_name}
+              </p>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold tabular-nums text-[var(--text)]">
+                {job.agreed_price !== null
+                  ? formatPkr(job.agreed_price)
+                  : formatBudgetRange(job.budget_min, job.budget_max)}
+              </span>
+              <ButtonLink
+                href={`/pro/jobs/${job.id}`}
+                variant="secondary"
+                size="sm"
+              >
+                Open job
+              </ButtonLink>
+            </div>
+          </div>
+        )}
+        pagination={{
+          page: safePage,
+          pageSize: PAGE_SIZE,
+          totalCount: visibleJobs.length,
+          onPageChange: setPage,
+          itemLabel: "jobs",
+        }}
+      />
     </div>
   );
 }

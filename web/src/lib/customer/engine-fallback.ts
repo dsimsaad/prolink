@@ -10,6 +10,10 @@ import type {
 } from "@/lib/api/customer";
 import type { JobStatus } from "@/lib/customer/types";
 
+function roundToGrid(value: number, step = 0.01): number {
+  return Math.round((Math.floor(value / step) + 0.5) * step * 100000) / 100000;
+}
+
 function handleSupabaseError(error: { code?: string; message: string } | null, actionDescription: string): never {
   if (error?.code === "42501") {
     throw new Error(
@@ -39,25 +43,72 @@ export async function fallbackCreateCustomerJob(
   const expiresAt = isPublish
     ? new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString()
     : null;
+  const targetProfessionalId = input.targetProfessionalId?.trim() || null;
+  const preferredDate = input.preferredDate?.trim() || null;
 
-  const { data: job, error: insertError } = await supabase
+  if (targetProfessionalId && targetProfessionalId === user.id) {
+    throw new Error("You cannot send a direct job request to yourself.");
+  }
+
+  const insertPayload: Record<string, unknown> = {
+    customer_id: user.id,
+    title: input.title.trim(),
+    description: input.description.trim(),
+    category_id: input.categoryId,
+    area_id: input.areaId,
+    budget_min: input.budgetMin,
+    budget_max: input.budgetMax,
+    urgency: input.urgency,
+    status: targetStatus,
+    expires_at: expiresAt,
+  };
+
+  if (targetProfessionalId) {
+    insertPayload.target_professional_id = targetProfessionalId;
+  }
+  if (preferredDate) {
+    insertPayload.preferred_date = preferredDate;
+  }
+  if (
+    input.location &&
+    typeof input.location.lat === "number" &&
+    typeof input.location.lng === "number"
+  ) {
+    insertPayload.approx_lat = roundToGrid(input.location.lat);
+    insertPayload.approx_lng = roundToGrid(input.location.lng);
+  }
+
+  let { data: job, error: insertError } = await supabase
     .from("jobs")
-    .insert({
-      customer_id: user.id,
-      title: input.title.trim(),
-      description: input.description.trim(),
-      category_id: input.categoryId,
-      area_id: input.areaId,
-      budget_min: input.budgetMin,
-      budget_max: input.budgetMax,
-      urgency: input.urgency,
-      status: targetStatus,
-      expires_at: expiresAt,
-    })
+    .insert(insertPayload)
     .select()
     .single();
 
+  if (
+    (insertError?.code === "42703" || insertError?.code === "PGRST204") &&
+    insertPayload.approx_lat !== undefined &&
+    !targetProfessionalId
+  ) {
+    delete insertPayload.approx_lat;
+    delete insertPayload.approx_lng;
+    const retry = await supabase
+      .from("jobs")
+      .insert(insertPayload)
+      .select()
+      .single();
+    job = retry.data;
+    insertError = retry.error;
+  }
+
   if (insertError || !job) {
+    if (
+      targetProfessionalId &&
+      (insertError?.code === "42703" || insertError?.code === "PGRST204")
+    ) {
+      throw new Error(
+        "Direct professional requests require migration 016_direct_professional_requests.sql to be applied in Supabase."
+      );
+    }
     handleSupabaseError(insertError, "create job");
   }
 
@@ -67,20 +118,35 @@ export async function fallbackCreateCustomerJob(
     from_status: null,
     to_status: targetStatus,
     actor_id: user.id,
-    note: isPublish ? "Job published by customer." : "Job saved as draft.",
+    note: targetProfessionalId
+      ? "Direct job request sent by customer."
+      : isPublish
+        ? "Job published by customer."
+        : "Job saved as draft.",
   });
 
-  // Calculate matched professionals in Lahore area & trade category
+  // Notify targeted professional for direct requests, or compute match count
   let matchedCount = 0;
   if (isPublish) {
-    try {
-      const { count } = await supabase
-        .from("professional_skills")
-        .select("profile_id", { count: "exact", head: true })
-        .eq("category_id", input.categoryId);
-      matchedCount = count ?? 0;
-    } catch {
-      matchedCount = 0;
+    if (targetProfessionalId) {
+      matchedCount = 1;
+      try {
+        await supabase.rpc("notify_direct_job_request", {
+          p_job_id: String(job.id),
+        });
+      } catch {
+        // Non-fatal if RPC is unavailable; targeted professional still sees it in Opportunities
+      }
+    } else {
+      try {
+        const { count } = await supabase
+          .from("professional_skills")
+          .select("profile_id", { count: "exact", head: true })
+          .eq("category_id", input.categoryId);
+        matchedCount = count ?? 0;
+      } catch {
+        matchedCount = 0;
+      }
     }
   }
 
@@ -96,6 +162,8 @@ export async function fallbackCreateCustomerJob(
     urgency: job.urgency,
     status: job.status as JobStatus,
     assignedProfessionalId: job.assigned_professional_id ? String(job.assigned_professional_id) : null,
+    targetProfessionalId: job.target_professional_id ? String(job.target_professional_id) : targetProfessionalId,
+    preferredDate: job.preferred_date ? String(job.preferred_date) : preferredDate,
     expiresAt: job.expires_at ? String(job.expires_at) : null,
     createdAt: String(job.created_at),
     updatedAt: String(job.updated_at),
@@ -116,23 +184,55 @@ export async function fallbackUpdateDraftJob(
     throw new Error("Please sign in to update this draft job.");
   }
 
-  const { data: job, error: updateError } = await supabase
+  const updatePayload: Record<string, unknown> = {
+    title: input.title.trim(),
+    description: input.description.trim(),
+    category_id: input.categoryId,
+    area_id: input.areaId,
+    budget_min: input.budgetMin,
+    budget_max: input.budgetMax,
+    urgency: input.urgency,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (
+    input.location &&
+    typeof input.location.lat === "number" &&
+    typeof input.location.lng === "number"
+  ) {
+    updatePayload.approx_lat = roundToGrid(input.location.lat);
+    updatePayload.approx_lng = roundToGrid(input.location.lng);
+  } else if (input.location === null) {
+    updatePayload.approx_lat = null;
+    updatePayload.approx_lng = null;
+  }
+
+  let { data: job, error: updateError } = await supabase
     .from("jobs")
-    .update({
-      title: input.title.trim(),
-      description: input.description.trim(),
-      category_id: input.categoryId,
-      area_id: input.areaId,
-      budget_min: input.budgetMin,
-      budget_max: input.budgetMax,
-      urgency: input.urgency,
-      updated_at: new Date().toISOString(),
-    })
+    .update(updatePayload)
     .eq("id", jobId)
     .eq("customer_id", user.id)
     .eq("status", "Draft")
     .select()
     .single();
+
+  if (
+    (updateError?.code === "42703" || updateError?.code === "PGRST204") &&
+    "approx_lat" in updatePayload
+  ) {
+    delete updatePayload.approx_lat;
+    delete updatePayload.approx_lng;
+    const retry = await supabase
+      .from("jobs")
+      .update(updatePayload)
+      .eq("id", jobId)
+      .eq("customer_id", user.id)
+      .eq("status", "Draft")
+      .select()
+      .single();
+    job = retry.data;
+    updateError = retry.error;
+  }
 
   if (updateError || !job) {
     handleSupabaseError(updateError, "update draft job");

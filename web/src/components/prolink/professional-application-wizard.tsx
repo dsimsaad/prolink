@@ -1177,7 +1177,7 @@ export function ProfessionalApplicationWizard({
         </div>
       )}
 
-      <form onSubmit={handleFinalSubmit} noValidate>
+      <form onSubmit={handleFinalSubmit} noValidate className="prolink-wizard-form">
         {/* ================================================================= */}
         {/* STEP 1: PERSONAL INFORMATION                                      */}
         {/* ================================================================= */}

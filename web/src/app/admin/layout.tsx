@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { createClient } from "@/utils/supabase/server";
-import { AdminShell } from "@/components/admin/admin-shell";
+import { AppShell } from "@/components/shell/app-shell";
 
 export const metadata: Metadata = {
   title: "Admin Portal | ProLink",
@@ -24,11 +24,18 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     redirect("/sign-in?next=/admin");
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id, full_name, role, is_suspended")
-    .eq("id", user.id)
-    .maybeSingle();
+  const [{ data: profile }, unreadRes] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, full_name, role, is_suspended")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .is("read_at", null),
+  ]);
 
   if (!profile || profile.is_suspended) {
     redirect("/");
@@ -39,12 +46,15 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   }
 
   return (
-    <AdminShell
-      adminId={user.id}
-      adminName={profile.full_name || user.email || "Administrator"}
-      adminEmail={user.email ?? ""}
+    <AppShell
+      portal="admin"
+      userId={user.id}
+      userName={profile.full_name || user.email || "Administrator"}
+      userEmail={user.email ?? ""}
+      role="admin"
+      initialUnreadNotifications={unreadRes.count ?? 0}
     >
       {children}
-    </AdminShell>
+    </AppShell>
   );
 }

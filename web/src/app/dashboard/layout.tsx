@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { createClient } from "@/utils/supabase/server";
 import { getProfessionalState } from "@/utils/professional";
-import { CustomerShell } from "@/components/customer/customer-shell";
+import { AppShell } from "@/components/shell/app-shell";
 
 export const metadata: Metadata = {
   title: "Customer Dashboard | ProLink",
@@ -63,16 +63,17 @@ export default async function DashboardLayout({
     "Customer";
 
   return (
-    <CustomerShell
-      customerId={user.id}
-      customerName={customerName}
-      customerEmail={user.email ?? ""}
+    <AppShell
+      portal="customer"
+      userId={user.id}
+      userName={customerName}
+      userEmail={user.email ?? ""}
       role="user"
       professionalState={proState.state}
       reviewNote={proState.reviewNote}
       initialUnreadNotifications={unreadRes.count ?? 0}
     >
       {children}
-    </CustomerShell>
+    </AppShell>
   );
 }

@@ -47,6 +47,8 @@ export interface CreateOrUpdateJobInput {
   urgency: JobUrgency;
   publish?: boolean;
   location?: JobLocationPayload | null;
+  targetProfessionalId?: string | null;
+  preferredDate?: string | null;
 }
 
 export interface CustomerJobMutationResponse {
@@ -64,6 +66,8 @@ export interface CustomerJobMutationResponse {
   urgency: JobUrgency;
   status: JobStatus;
   assignedProfessionalId: string | null;
+  targetProfessionalId?: string | null;
+  preferredDate?: string | null;
   expiresAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -260,6 +264,12 @@ export async function createCustomerJob(
   if (input.location !== undefined) {
     payload.location = input.location;
   }
+  if (input.targetProfessionalId) {
+    payload.targetProfessionalId = input.targetProfessionalId;
+  }
+  if (input.preferredDate) {
+    payload.preferredDate = input.preferredDate;
+  }
 
   try {
     return await customerRequest<CustomerJobMutationResponse>(
@@ -272,13 +282,6 @@ export async function createCustomerJob(
     );
   } catch (err) {
     if (shouldUseFallback(err)) {
-      if (input.location !== undefined && input.location !== null) {
-        throw new CustomerApiError(
-          503,
-          "location_requires_api",
-          "Could not save your map pin because the API server is unavailable. Retry in a moment or clear the pin to submit using the area list."
-        );
-      }
       return await fallbackCreateCustomerJob(input);
     }
     throw err;
@@ -302,6 +305,12 @@ export async function updateDraftJob(
   if (input.location !== undefined) {
     payload.location = input.location;
   }
+  if (input.targetProfessionalId) {
+    payload.targetProfessionalId = input.targetProfessionalId;
+  }
+  if (input.preferredDate) {
+    payload.preferredDate = input.preferredDate;
+  }
 
   try {
     return await customerRequest<CustomerJobMutationResponse>(
@@ -314,13 +323,6 @@ export async function updateDraftJob(
     );
   } catch (err) {
     if (shouldUseFallback(err)) {
-      if (input.location !== undefined) {
-        throw new CustomerApiError(
-          503,
-          "location_requires_api",
-          "Could not update your map pin because the API server is unavailable. Retry in a moment or keep the existing location."
-        );
-      }
       return await fallbackUpdateDraftJob(jobId, input);
     }
     throw err;

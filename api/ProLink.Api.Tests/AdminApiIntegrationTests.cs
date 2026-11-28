@@ -308,6 +308,8 @@ public sealed class FakeAdminRepository : IAdminRepository
         bool publish,
         DateTimeOffset? expiresAt,
         JobLocationWrite? location = null,
+        Guid? targetProfessionalId = null,
+        DateOnly? preferredDate = null,
         CancellationToken ct = default)
     {
         var now = DateTimeOffset.UtcNow;
@@ -332,7 +334,9 @@ public sealed class FakeAdminRepository : IAdminRepository
             null,
             null,
             approxLat,
-            approxLng);
+            approxLng,
+            targetProfessionalId,
+            preferredDate);
 
         CustomerJobs[job.Id] = job;
         JobStatuses[job.Id] = job.Status;
@@ -925,6 +929,24 @@ public sealed class FakeAdminRepository : IAdminRepository
             }
         }
         return Task.FromResult<IReadOnlyList<OfferBaseAreaRecord>>(items);
+    }
+
+    public Task<bool> IsApprovedProfessionalAsync(
+        Guid professionalId,
+        CancellationToken ct = default)
+    {
+        return Task.FromResult(professionalId == Pro1Id || professionalId == Pro2Id);
+    }
+
+    public Task InsertDirectJobRequestNotificationAsync(
+        Guid jobId,
+        string jobTitle,
+        string urgency,
+        Guid targetProfessionalId,
+        CancellationToken ct = default)
+    {
+        Notifications.Add((targetProfessionalId, "direct_job_request", jobTitle));
+        return Task.CompletedTask;
     }
 }
 
