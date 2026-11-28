@@ -210,16 +210,16 @@ public sealed class CustomerApiIntegrationTests
         Assert.NotEqual(JsonValueKind.Null, publishDoc.RootElement.GetProperty("expiresAt").ValueKind);
         Assert.Equal(2, repo.Notifications.Count(n => n.Type == "new_job_match"));
 
-        // 5. Editing or publishing an already Open job returns 409 Conflict
+        // 5. Editing an Open job succeeds, while republishing an Open job returns 409 Conflict
         var editOpenResp = await client.PatchAsJsonAsync($"/jobs/{draftId}", new
         {
             title = "Edit after publish",
-            description = "Should fail with 409 Conflict because job is already Open.",
+            description = "Should succeed because the job is not yet confirmed by both sides.",
             categoryId = 1,
             areaId = 1,
             urgency = "normal",
         });
-        Assert.Equal(HttpStatusCode.Conflict, editOpenResp.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, editOpenResp.StatusCode);
 
         var republishResp = await client.PostAsync($"/jobs/{draftId}/publish", null);
         Assert.Equal(HttpStatusCode.Conflict, republishResp.StatusCode);

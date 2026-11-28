@@ -560,6 +560,26 @@ public sealed class AdminRepository : IAdminRepository
         return created;
     }
 
+    public async Task<bool> DeleteCustomerJobAsync(
+        Guid jobId,
+        Guid customerId,
+        CancellationToken ct = default)
+    {
+        const string sql = @"
+            DELETE FROM public.jobs
+            WHERE id = @jobId
+              AND customer_id = @customerId
+              AND status IN ('Draft', 'Open', 'Offers received', 'Cancelled', 'Expired');";
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("jobId", jobId);
+        cmd.Parameters.AddWithValue("customerId", customerId);
+        var affected = await cmd.ExecuteNonQueryAsync(ct);
+        return affected > 0;
+    }
+
     public async Task<CustomerJobRecord> UpdateDraftJobAsync(
         Guid jobId,
         Guid customerId,
@@ -596,7 +616,7 @@ public sealed class AdminRepository : IAdminRepository
                 updated_at = now()
             WHERE id = @jobId
               AND customer_id = @customerId
-              AND status = 'Draft'
+              AND status IN ('Draft', 'Open', 'Offers received')
             RETURNING id, customer_id, title, description, category_id, area_id,
                       budget_min, budget_max, urgency, status, assigned_professional_id,
                       expires_at, created_at, updated_at, work_started_at, professional_marked_done_at,

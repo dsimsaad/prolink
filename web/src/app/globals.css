@@ -280,9 +280,10 @@
 }
 .pro-application-select {
   appearance: none; margin-bottom: 12px; cursor: pointer;
-  background-image: linear-gradient(45deg, transparent 50%, var(--forest) 50%), linear-gradient(135deg, var(--forest) 50%, transparent 50%);
-  background-position: calc(100% - 19px) 20px, calc(100% - 14px) 20px;
-  background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230F6B3E' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 14px center;
+  background-size: 20px 20px; background-repeat: no-repeat;
+  padding-right: 46px;
 }
 .pro-application-select:hover, .pro-custom-profession-field input:hover { border-color: #8bbfa1; background-color: #ffffff; }
 .pro-application-select:focus, .pro-custom-profession-field input:focus { outline: none; border-color: var(--forest); background-color: #ffffff; box-shadow: 0 0 0 4px rgba(15, 107, 62, 0.14); }
@@ -3116,10 +3117,19 @@ a[class*="bg-[var(--primary)]"]:not([class*="/"]) svg {
 .prolink-wizard-form select {
   appearance: none;
   cursor: pointer;
-  padding-right: 40px !important;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234e6357' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  padding-right: 46px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230F6B3E' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 14px center;
+  background-size: 20px 20px;
+}
+
+.prolink-wizard-form select.pro-application-select {
+  padding-right: 46px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230F6B3E' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 14px center !important;
+  background-size: 20px 20px !important;
 }
 
 .prolink-wizard-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):hover,

@@ -33,7 +33,6 @@ flowchart TD
 
     subgraph StandaloneNetwork["Local team machines (CN Modules, Python in network/)"]
         SMTPClient["SMTP Send / Server / Proxy\n(standard libraries & aiosmtpd)"]
-        HealthMon["Health Monitor (planned)\n(UDP / DNS / TLS)"]
         TCPRelay["WebSocket Status Feed\n(websockets, run locally)"]
     end
 
@@ -54,8 +53,6 @@ flowchart TD
 
     %% Beside-product CN communications
     CSharpAPI -.->|Notification Hook| SMTPClient
-    HealthMon -.->|Probe Status & Latency| CSharpAPI
-    HealthMon -.->|Probe Status & Latency| NextJS
     CSharpAPI -.->|Event Forwarding| TCPRelay
 ```
 
@@ -71,11 +68,11 @@ flowchart TD
 | **Job State Transitions & Offer Negotiation** | **C# Core Engine (`api/`)** | Complex state machines (Open $\rightarrow$ Assigned $\rightarrow$ In-Progress $\rightarrow$ Completed $\rightarrow$ Reviewed). |
 | **DSA-Based Matching & Top-K Ranking** | **C# Core Engine (`api/`)** | In-memory custom algorithms (Trie autocomplete, Inverted Index search, Min-Heap / Priority Queue top-K matching, Dijkstra distance). |
 | **Rate Limiting & Abuse Prevention** | **C# Core Engine (`api/`)** | Custom sliding-window rate limiter on transactional endpoints. |
-| **Category Suggestions & Text Classification** | **Python Insight Service (`insight/`)** | NLP/scikit-learn category classifier exposed via FastAPI. |
-| **Advanced Analytics & ML Scoring** | **Python Insight Service (`insight/`)** | Data extraction, aggregations, trend analytics, and model training. |
+| **Category Suggestions & Professional Search** | **Python Insight Service (`insight/`)** | NLP/scikit-learn category classifier (`/classify`) and TF-IDF professional ranking (`/search-professionals`) exposed via FastAPI. |
+| **Interactive Maps & Geo-Location** | **Next.js (`web/`) + C# Core Engine (`api/`)** | Leaflet `MapPicker` (`OpenStreetMap`), `service_area` bounds, `job_locations` / `professional_locations`, and Dijkstra travel-time hints (`docs/api/geo.md`). |
+| **Professionals Directory & Direct Requests** | **Next.js (`web/`) + Supabase + Insight** | Customer `/dashboard/professionals` directory, direct job targeting (`target_professional_id`), and `/api/professionals/search`. |
 | **Synthetic Dataset Generation & EDA** | **Python Insight Service (`insight/`)** | Faker generation scripts and documented Jupyter notebooks (`insight/notebooks/`). |
 | **Transactional Email Notifications** | **CN Modules (`network/`)** | Built with standard libraries and ready-made tools (`smtplib`, `EmailMessage`, `aiosmtpd`). Run locally, not on Render. |
-| **Service Latency & Uptime Health Monitoring** | **CN Modules (`network/`)** | Planned local network monitoring demos. |
 | **Realtime Status Broadcast Fan-out** | **CN Modules (`network/status_feed.py`)** | Built with standard libraries and ready-made tools; status feed uses WebSocket (`websockets`) and runs locally. |
 | **File Storage (Job photos, Avatars)** | **Supabase Storage** | S3-compatible object buckets with RLS access policies. |
 
@@ -124,8 +121,8 @@ flowchart TD
 1. **Strictly Two Backend Services**:
    - Primary Backend: C# Core Engine (or its drop-in Python replacement) for state management and DSA matching.
    - Analytics/DS Backend: Python FastAPI Insight Service for ML, analytics, and classification.
-2. **No Business Logic in Next.js API Routes**:
-   - Next.js is strictly a presentation and SSR layer. Complex workflows, offer transactions, and DSA scoring must never be implemented inside Next.js Route Handlers.
+2. **Thin Next.js API Routes**:
+   - Next.js Route Handlers (`web/src/app/api/`) are limited to thin integration proxies (`/api/contact`, `/api/geo/search`, `/api/geo/reverse`, `/api/professionals/search`). Core job workflows, offer transactions, and DSA scoring live in `api/` and `insight/`.
 3. **Zero Secrets in Frontend**:
    - The `SUPABASE_SERVICE_ROLE_KEY` and database credentials must only exist in backend server environments and are never exposed in `web/` or client bundles.
 4. **Mandatory JWT Verification**:

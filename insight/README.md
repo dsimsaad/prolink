@@ -1,22 +1,23 @@
 # ProLink Insight Service
 
-Python 3.12 / FastAPI microservice for job category classification. Existing
-`GET /health` and `POST /match` endpoints remain available.
+Python 3.12 / FastAPI microservice for job category classification and professional search ranking. Existing `GET /health` and `POST /match` endpoints remain available.
 
 ## Structure
 
 ```text
 insight/
-  main.py                    FastAPI, CORS, model startup, /classify, /match, /health
+  main.py                    FastAPI, CORS, model startup, /classify, /search-professionals, /match, /health
   requirements.txt           Runtime, test, and existing notebook dependencies
   app/
     db.py                    Root environment loader and read-only Supabase queries
     schemas.py               Validated request, response, and training models
     classifier.py            TF-IDF + logistic regression, persistence, abstention
+    ranking/
+      professional_search.py TF-IDF cosine similarity & intent ranking for professional discovery
   generator/
     synthetic_data.py        Seeded Faker dataset and optional CSV export
   models/classifier.pkl      Generated on first startup; ignored by Git
-  tests/                     Offline database, classifier, and API tests
+  tests/                     Offline database, classifier, ranking, and API tests
 ```
 
 ## Configuration

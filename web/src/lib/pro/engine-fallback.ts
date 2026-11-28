@@ -2,6 +2,7 @@ import { createClient } from "@/utils/supabase/client";
 import type {
   CoveredAreaDto,
   ProfessionalOfferDto,
+  ProfessionalSubmitOfferResponse,
   ProfessionalWithdrawOfferResponse,
   ProLocationCoverageResponse,
   SubmitOrUpdateOfferInput,
@@ -349,6 +350,105 @@ export async function fallbackSaveProfessionalLocation(input: {
   }
 
   return preview;
+}
+
+export async function fallbackSubmitProfessionalOffer(
+  jobId: string,
+  input: SubmitOrUpdateOfferInput
+): Promise<ProfessionalSubmitOfferResponse> {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    throw new Error("Please sign in to submit an offer.");
+  }
+
+  const { data: jobRow, error: jobErr } = await supabase
+    .from("jobs")
+    .select("id, customer_id, title, status")
+    .eq("id", jobId)
+    .maybeSingle();
+
+  if (jobErr || !jobRow) {
+    throw new Error(jobErr?.message || "Job not found.");
+  }
+
+  if (jobRow.customer_id === user.id) {
+    throw new Error("You cannot send an offer on a job you posted yourself.");
+  }
+
+  const previousStatus = String(jobRow.status) as JobStatus;
+  if (previousStatus !== "Open" && previousStatus !== "Offers received") {
+    throw new Error("This job is no longer open for offers.");
+  }
+
+  const { data: created, error: insertErr } = await supabase
+    .from("offers")
+    .insert({
+      job_id: jobId,
+      professional_id: user.id,
+      price: input.price,
+      inspection_fee: input.inspectionFee,
+      eta_minutes: input.etaMinutes,
+      message: input.message?.trim() || null,
+      status: "pending",
+    })
+    .select(
+      "id, job_id, professional_id, price, inspection_fee, eta_minutes, message, status, created_at"
+    )
+    .single();
+
+  if (insertErr || !created) {
+    if (insertErr?.code === "23505") {
+      throw new Error("You have already submitted an offer for this job.");
+    }
+    throw new Error(
+      insertErr?.message || "Could not submit your offer right now."
+    );
+  }
+
+  let nextJobStatus: JobStatus = previousStatus;
+  if (previousStatus === "Open") {
+    const { error: jobUpdateErr } = await supabase
+      .from("jobs")
+      .update({ status: "Offers received", updated_at: new Date().toISOString() })
+      .eq("id", jobId)
+      .eq("status", "Open");
+    if (!jobUpdateErr) {
+      nextJobStatus = "Offers received";
+    }
+  }
+
+  try {
+    await supabase.from("notifications").insert({
+      user_id: jobRow.customer_id,
+      type: "offer_received",
+      payload: {
+        job_id: jobId,
+        offer_id: created.id,
+        title: jobRow.title,
+        price: Number(created.price),
+      },
+    });
+  } catch {
+    // Non-fatal notification failure
+  }
+
+  return {
+    id: String(created.id),
+    jobId: String(created.job_id),
+    professionalId: String(created.professional_id),
+    price: Number(created.price),
+    inspectionFee: Number(created.inspection_fee ?? 0),
+    etaMinutes: Number(created.eta_minutes),
+    message: created.message ? String(created.message) : null,
+    status: String(created.status) as OfferStatus,
+    createdAt: String(created.created_at),
+    jobPreviousStatus: previousStatus,
+    jobStatus: nextJobStatus,
+  };
 }
 
 export async function fallbackUpdateProfessionalOffer(

@@ -34,25 +34,30 @@ export default async function EditDraftJobPage({
     notFound();
   }
 
-  if (job.status !== "Draft") {
+  const canEdit =
+    job.status === "Draft" ||
+    job.status === "Open" ||
+    job.status === "Offers received";
+
+  if (!canEdit) {
     redirect(`/dashboard/jobs/${encodeURIComponent(job.id)}`);
   }
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Edit draft job"
-        description="Update your draft details or publish the job to start receiving offers."
+        title={job.status === "Draft" ? "Edit draft job" : "Edit job"}
         breadcrumbs={[
           { label: "My jobs", href: "/dashboard/jobs" },
           { label: job.title, href: `/dashboard/jobs/${job.id}` },
-          { label: "Edit draft" },
+          { label: "Edit" },
         ]}
       />
 
       <JobForm
         mode="edit"
         jobId={job.id}
+        jobStatus={job.status}
         categories={categories}
         areas={areas}
         defaultAreaId={job.area_id}

@@ -13,7 +13,7 @@ public static class ProfessionalEndpoints
 {
     private const decimal MaxOfferPrice = 10_000_000m;
     private const decimal MaxInspectionFee = 100_000m;
-    private const int MinEtaMinutes = 10;
+    private const int MinEtaMinutes = 1;
     private const int MaxEtaMinutes = 10_080;
     private const int MaxMessageLength = 500;
 
@@ -613,7 +613,7 @@ public static class ProfessionalEndpoints
 
         if (etaMinutes < MinEtaMinutes || etaMinutes > MaxEtaMinutes)
         {
-            return ValidationError("Estimated arrival time must be between 10 and 10,080 minutes.");
+            return ValidationError("Estimated arrival time must be between 1 and 10,080 minutes.");
         }
 
         if (!string.IsNullOrWhiteSpace(message) && message.Trim().Length > MaxMessageLength)

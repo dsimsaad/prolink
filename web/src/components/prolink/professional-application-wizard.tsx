@@ -7,6 +7,14 @@ import { Icon } from "./brand";
 import { useNavigationAccount } from "./use-navigation-account";
 import { submitProfessionalApplicationAction } from "@/app/become-professional/actions";
 import type { ProfessionalState } from "@/utils/professional";
+import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
+import {
+  findNearestAreaPreview,
+  type LatLngPoint,
+  type MapCoverageCircle,
+} from "@/lib/geo/helpers";
+import { fallbackPreviewProfessionalLocation } from "@/lib/pro/engine-fallback";
+import type { ProLocationCoverageResponse } from "@/lib/api/professional";
 
 export interface CategoryOption {
   id: number;
@@ -16,6 +24,8 @@ export interface CategoryOption {
 export interface AreaOption {
   id: number;
   name: string;
+  lat?: number | null;
+  lng?: number | null;
 }
 
 export interface MultiStepInitialData {
@@ -172,6 +182,8 @@ interface SavedApplicationDraft {
   yearsExperience?: string;
   bio?: string;
   selectedAreas?: number[];
+  basePin?: LatLngPoint | null;
+  travelMinutes?: number;
   availability?: "available" | "busy" | "offline";
   notificationPreference?: "matching_only" | "all_jobs";
 }
@@ -271,6 +283,29 @@ export function ProfessionalApplicationWizard({
       ? savedDraft.selectedAreas
       : initialData.selectedAreaIds
   );
+  const [basePin, setBasePin] = useState<LatLngPoint | null>(() => {
+    const candidate = savedDraft?.basePin;
+    if (
+      candidate &&
+      typeof candidate.lat === "number" &&
+      typeof candidate.lng === "number" &&
+      Number.isFinite(candidate.lat) &&
+      Number.isFinite(candidate.lng)
+    ) {
+      return { lat: candidate.lat, lng: candidate.lng };
+    }
+    return null;
+  });
+  const [travelMinutes, setTravelMinutes] = useState<number>(() =>
+    typeof savedDraft?.travelMinutes === "number" &&
+    Number.isFinite(savedDraft.travelMinutes)
+      ? savedDraft.travelMinutes
+      : 30
+  );
+  const [coveragePreview, setCoveragePreview] =
+    useState<ProLocationCoverageResponse | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
   const [availability, setAvailability] = useState<
     "available" | "busy" | "offline"
   >(() =>
@@ -318,6 +353,8 @@ export function ProfessionalApplicationWizard({
           yearsExperience,
           bio,
           selectedAreas,
+          basePin,
+          travelMinutes,
           availability,
           notificationPreference,
         })
@@ -338,11 +375,107 @@ export function ProfessionalApplicationWizard({
     yearsExperience,
     bio,
     selectedAreas,
+    basePin,
+    travelMinutes,
     availability,
     notificationPreference,
     initialData.state,
     storageKey,
   ]);
+
+  useEffect(() => {
+    if (!basePin) {
+      return;
+    }
+
+    let active = true;
+    const timer = setTimeout(() => {
+      setPreviewLoading(true);
+      setLocationError(null);
+      void fallbackPreviewProfessionalLocation({
+        lat: basePin.lat,
+        lng: basePin.lng,
+        travelMinutes,
+      })
+        .then((res) => {
+          if (!active) return;
+          setCoveragePreview(res);
+          const computedIds = Array.from(
+            new Set([res.homeArea.id, ...res.covered.map((c) => c.areaId)])
+          ).slice(0, 12);
+          setSelectedAreas(computedIds);
+          setStep2Errors((prev) =>
+            prev.areas ? { ...prev, areas: "" } : prev
+          );
+        })
+        .catch((err) => {
+          if (!active) return;
+          setLocationError(
+            err instanceof Error
+              ? err.message
+              : "Could not preview coverage for this base location."
+          );
+          const fallbackNearest = findNearestAreaPreview(
+            basePin.lat,
+            basePin.lng,
+            areas
+          );
+          if (fallbackNearest) {
+            setSelectedAreas([fallbackNearest.id]);
+            setStep2Errors((prev) =>
+              prev.areas ? { ...prev, areas: "" } : prev
+            );
+          }
+        })
+        .finally(() => {
+          if (active) {
+            setPreviewLoading(false);
+          }
+        });
+    }, 400);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [basePin, travelMinutes, areas]);
+
+  const activeCoverage = basePin ? coveragePreview : null;
+
+  const coverageCircles: MapCoverageCircle[] = useMemo(() => {
+    if (!activeCoverage) return [];
+    const areaCoordMap = new Map<number, { lat: number; lng: number }>();
+    for (const a of areas) {
+      if (typeof a.lat === "number" && typeof a.lng === "number") {
+        areaCoordMap.set(a.id, { lat: a.lat, lng: a.lng });
+      }
+    }
+
+    const out: MapCoverageCircle[] = [];
+    for (const c of activeCoverage.covered) {
+      const coords = areaCoordMap.get(c.areaId);
+      if (coords) {
+        out.push({
+          areaId: c.areaId,
+          name: c.name,
+          lat: coords.lat,
+          lng: coords.lng,
+          minutes: c.minutes,
+        });
+      }
+    }
+    return out;
+  }, [activeCoverage, areas]);
+
+  function handleBasePinChange(nextPin: LatLngPoint | null) {
+    setBasePin(nextPin);
+    if (!nextPin) {
+      setCoveragePreview(null);
+      setLocationError(null);
+      setPreviewLoading(false);
+      setSelectedAreas([]);
+    }
+  }
 
   // ---------------------------------------------------------------------------
   // Status Views for Pending & Suspended Applications
@@ -734,7 +867,8 @@ export function ProfessionalApplicationWizard({
     }
 
     if (selectedAreas.length < 1 || selectedAreas.length > 12) {
-      errors.areas = "Please select at least 1 service area (up to 12).";
+      errors.areas =
+        "Please pick your base location on the map to set your service reach.";
     }
 
     setStep2Errors(errors);
@@ -830,21 +964,6 @@ export function ProfessionalApplicationWizard({
     setSkillTags((prev) => prev.filter((s) => s !== skillToRemove));
   }
 
-  function toggleArea(id: number) {
-    setSelectedAreas((prev) => {
-      if (prev.includes(id)) {
-        return prev.filter((item) => item !== id);
-      }
-      if (prev.length >= 12) {
-        return prev;
-      }
-      return [...prev, id];
-    });
-    if (step2Errors.areas) {
-      setStep2Errors((prev) => ({ ...prev, areas: "" }));
-    }
-  }
-
   async function handleFinalSubmit(e: FormEvent) {
     e.preventDefault();
     if (submitting) return;
@@ -937,21 +1056,18 @@ export function ProfessionalApplicationWizard({
     categories
   );
 
-  const stepsMeta: { num: WizardStep; title: string; subtitle: string }[] = [
+  const stepsMeta: { num: WizardStep; title: string }[] = [
     {
       num: 1,
       title: "Personal Information",
-      subtitle: "Identity & contact details",
     },
     {
       num: 2,
       title: "Professional Information",
-      subtitle: "Trades, skills & service areas",
     },
     {
       num: 3,
       title: "Notification Preferences",
-      subtitle: "Job alerts & final review",
     },
   ];
 
@@ -1000,24 +1116,17 @@ export function ProfessionalApplicationWizard({
         </div>
       ) : (
         <div style={{ marginBottom: "24px" }}>
-          <span className="pro-header-badge info">
-            Become a ProLink Professional
-          </span>
           <h1
             style={{
               fontSize: "26px",
               fontWeight: 800,
               color: "var(--ink)",
-              marginTop: "6px",
-              marginBottom: "8px",
+              marginTop: 0,
+              marginBottom: 0,
             }}
           >
             Professional Registration &amp; Application
           </h1>
-          <p style={{ color: "var(--muted)", fontSize: "14px" }}>
-            Complete the 3-step application below to offer your trade skills
-            to local households on ProLink.
-          </p>
         </div>
       )}
 
@@ -1139,18 +1248,6 @@ export function ProfessionalApplicationWizard({
                   >
                     {item.title}
                   </div>
-                  <div
-                    className="hidden sm:block"
-                    style={{
-                      fontSize: "11px",
-                      color: "var(--muted)",
-                      whiteSpace: "nowrap",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                    }}
-                  >
-                    {item.subtitle}
-                  </div>
                 </div>
               </div>
             );
@@ -1189,15 +1286,11 @@ export function ProfessionalApplicationWizard({
                   fontSize: "20px",
                   fontWeight: 700,
                   color: "var(--ink)",
-                  margin: "0 0 4px",
+                  margin: 0,
                 }}
               >
                 Step 1: Personal Information
               </h2>
-              <p style={{ fontSize: "13px", color: "var(--muted)" }}>
-                Provide your legal identity and contact details as shown on your
-                government-issued CNIC.
-              </p>
             </div>
 
             <div
@@ -1568,15 +1661,11 @@ export function ProfessionalApplicationWizard({
                   fontSize: "20px",
                   fontWeight: 700,
                   color: "var(--ink)",
-                  margin: "0 0 4px",
+                  margin: 0,
                 }}
               >
                 Step 2: Professional Information
               </h2>
-              <p style={{ fontSize: "13px", color: "var(--muted)" }}>
-                Tell us about your trade profession, skills, experience, and the
-                service areas where you work.
-              </p>
             </div>
 
             {/* 1. Primary Profession Dropdown + Additional Trade Categories */}
@@ -1715,16 +1804,6 @@ export function ProfessionalApplicationWizard({
                   {skillTags.length} added
                 </span>
               </label>
-              <p
-                style={{
-                  fontSize: "12px",
-                  color: "var(--muted)",
-                  marginBottom: "8px",
-                }}
-              >
-                Add specific services you provide (e.g., Pipe Leak Repair, UPS
-                Wiring, Split AC Installation).
-              </p>
 
               <div
                 style={{
@@ -2018,16 +2097,6 @@ export function ProfessionalApplicationWizard({
                   {bio.trim().length}/1,000 chars (min 30)
                 </span>
               </label>
-              <p
-                style={{
-                  fontSize: "12px",
-                  color: "var(--muted)",
-                  marginBottom: "8px",
-                }}
-              >
-                Summarize your practical experience, tools, specialties, and
-                typical project turnaround.
-              </p>
               <textarea
                 id="pro-bio-textarea"
                 rows={4}
@@ -2069,12 +2138,13 @@ export function ProfessionalApplicationWizard({
               )}
             </div>
 
-            {/* 5. Service Coverage Areas */}
+            {/* 5. Base Location & Service Reach */}
             <div style={{ marginBottom: "28px" }}>
               <label
                 style={{
                   display: "flex",
                   justifyContent: "space-between",
+                  alignItems: "center",
                   fontWeight: 700,
                   fontSize: "13px",
                   color: "var(--ink)",
@@ -2082,56 +2152,162 @@ export function ProfessionalApplicationWizard({
                 }}
               >
                 <span>
-                  Service Coverage Areas{" "}
+                  Base Location &amp; Service Reach{" "}
                   <span style={{ color: "#dc2626" }}>*</span>
                 </span>
-                <span
-                  style={{
-                    fontSize: "12px",
-                    fontWeight: 600,
-                    color:
-                      selectedAreas.length < 1 || selectedAreas.length > 12
-                        ? "#b91c1c"
-                        : "var(--forest)",
-                  }}
-                >
-                  {selectedAreas.length}/12 selected (1–12 required)
-                </span>
+                {selectedAreas.length > 0 && (
+                  <span
+                    style={{
+                      fontSize: "12px",
+                      fontWeight: 600,
+                      color: "var(--forest)",
+                    }}
+                  >
+                    {selectedAreas.length} area{selectedAreas.length === 1 ? "" : "s"} covered
+                  </span>
+                )}
               </label>
-              <p
+
+              <DynamicMapPicker
+                mode="pick"
+                areas={areas}
+                value={basePin}
+                onChange={handleBasePinChange}
+                coverageCircles={coverageCircles}
+                instructionsText="Type your location above or click on the map to set your base."
+              />
+
+              <div
                 style={{
-                  fontSize: "12px",
-                  color: "var(--muted)",
-                  marginBottom: "10px",
+                  marginTop: "14px",
+                  padding: "14px 16px",
+                  borderRadius: "12px",
+                  border: "1px solid var(--border)",
+                  background: "var(--tint)",
                 }}
               >
-                Select the locations and sectors where you are willing to travel
-                for customer jobs.
-              </p>
-              <div className="pill-grid">
-                {areas.map((area) => {
-                  const active = selectedAreas.includes(area.id);
-                  return (
-                    <button
-                      type="button"
-                      key={area.id}
-                      className={`pill-button ${active ? "active" : ""}`}
-                      onClick={() => toggleArea(area.id)}
-                      aria-pressed={active}
-                    >
-                      {active ? "✓ " : "+ "}
-                      {area.name}
-                    </button>
-                  );
-                })}
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    fontSize: "13px",
+                    marginBottom: "8px",
+                  }}
+                >
+                  <label
+                    htmlFor="pro-travel-minutes"
+                    style={{ fontWeight: 700, color: "var(--ink)" }}
+                  >
+                    Travel time from base
+                  </label>
+                  <span
+                    style={{
+                      fontWeight: 700,
+                      color: "var(--forest)",
+                      fontVariantNumeric: "tabular-nums",
+                    }}
+                  >
+                    {travelMinutes} min
+                  </span>
+                </div>
+                <input
+                  id="pro-travel-minutes"
+                  type="range"
+                  min={5}
+                  max={90}
+                  step={5}
+                  value={travelMinutes}
+                  onChange={(e) => setTravelMinutes(Number(e.target.value))}
+                  style={{ width: "100%", accentColor: "var(--forest)" }}
+                />
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    fontSize: "11px",
+                    color: "var(--muted)",
+                    marginTop: "6px",
+                    fontVariantNumeric: "tabular-nums",
+                  }}
+                >
+                  <span>5 min</span>
+                  <span>30 min</span>
+                  <span>60 min</span>
+                  <span>90 min</span>
+                </div>
               </div>
+
+              {previewLoading && (
+                <p
+                  style={{
+                    fontSize: "12px",
+                    color: "var(--muted)",
+                    marginTop: "10px",
+                  }}
+                >
+                  Updating covered areas...
+                </p>
+              )}
+
+              {activeCoverage && activeCoverage.covered.length > 0 && (
+                <div style={{ marginTop: "12px" }}>
+                  <p
+                    style={{
+                      fontSize: "12px",
+                      fontWeight: 700,
+                      color: "var(--ink)",
+                      marginBottom: "8px",
+                    }}
+                  >
+                    Covered areas ({activeCoverage.covered.length})
+                  </p>
+                  <div className="pill-grid">
+                    {activeCoverage.covered.map((item) => (
+                      <span
+                        key={item.areaId}
+                        className="pill-button active"
+                        style={{ cursor: "default" }}
+                      >
+                        {item.name}, {item.minutes} min
+                      </span>
+                    ))}
+                  </div>
+                  {activeCoverage.truncated && (
+                    <p
+                      style={{
+                        fontSize: "11px",
+                        color: "var(--muted)",
+                        marginTop: "6px",
+                      }}
+                    >
+                      Limited to the 12 nearest areas.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {locationError && (
+                <p
+                  role="alert"
+                  style={{
+                    color: "#dc2626",
+                    fontSize: "12px",
+                    marginTop: "8px",
+                    fontWeight: 500,
+                  }}
+                >
+                  {locationError}
+                </p>
+              )}
+
               {step2Errors.areas && (
                 <p
                   role="alert"
                   style={{
                     color: "#dc2626",
                     fontSize: "12px",
-                    marginTop: "6px",
+                    marginTop: "8px",
                     fontWeight: 500,
                   }}
                 >
@@ -2179,15 +2355,11 @@ export function ProfessionalApplicationWizard({
                   fontSize: "20px",
                   fontWeight: 700,
                   color: "var(--ink)",
-                  margin: "0 0 4px",
+                  margin: 0,
                 }}
               >
                 Step 3: Notification Preferences
               </h2>
-              <p style={{ fontSize: "13px", color: "var(--muted)" }}>
-                Choose how you want to be notified when customers post new jobs
-                on ProLink.
-              </p>
             </div>
 
             {/* Selectable Radio Cards */}

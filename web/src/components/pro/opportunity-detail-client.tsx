@@ -67,7 +67,7 @@ export function OpportunityDetailClient({
 
   const parsedEta = Number(etaMinutesInput);
   const friendlyEta =
-    Number.isFinite(parsedEta) && parsedEta >= 10 && parsedEta <= 10080
+    Number.isFinite(parsedEta) && parsedEta >= 1 && parsedEta <= 10080
       ? formatEtaMinutes(Math.round(parsedEta))
       : null;
 
@@ -101,11 +101,11 @@ export function OpportunityDetailClient({
     const etaMinutes = Math.round(Number(etaMinutesInput));
     if (
       !Number.isFinite(etaMinutes) ||
-      etaMinutes < 10 ||
+      etaMinutes < 1 ||
       etaMinutes > 10_080
     ) {
       setErrorMessage(
-        "Estimated arrival time must be between 10 and 10,080 minutes (7 days)."
+        "Estimated arrival time must be at least 1 minute (up to 10,080 minutes)."
       );
       return null;
     }
@@ -415,7 +415,7 @@ export function OpportunityDetailClient({
                   <FormField
                     label="Estimated arrival (minutes)"
                     required
-                    helperText="Between 10 minutes and 10,080 minutes (7 days)."
+                    helperText="Any positive number of minutes (up to 10,080)."
                     rightSlot={
                       friendlyEta ? (
                         <span className="text-xs font-medium text-[var(--primary)]">
@@ -430,9 +430,9 @@ export function OpportunityDetailClient({
                         aria-describedby={describedBy}
                         type="number"
                         required
-                        min={10}
+                        min={1}
                         max={10080}
-                        step="5"
+                        step={1}
                         value={etaMinutesInput}
                         onChange={(e) => setEtaMinutesInput(e.target.value)}
                         placeholder="60"

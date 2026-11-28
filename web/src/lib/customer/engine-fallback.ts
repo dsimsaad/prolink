@@ -212,7 +212,7 @@ export async function fallbackUpdateDraftJob(
     .update(updatePayload)
     .eq("id", jobId)
     .eq("customer_id", user.id)
-    .eq("status", "Draft")
+    .in("status", ["Draft", "Open", "Offers received"])
     .select()
     .single();
 
@@ -227,7 +227,7 @@ export async function fallbackUpdateDraftJob(
       .update(updatePayload)
       .eq("id", jobId)
       .eq("customer_id", user.id)
-      .eq("status", "Draft")
+      .in("status", ["Draft", "Open", "Offers received"])
       .select()
       .single();
     job = retry.data;
@@ -368,6 +368,32 @@ export async function fallbackCancelCustomerJob(
     status: "Cancelled",
     updatedAt,
   };
+}
+
+export async function fallbackDeleteCustomerJob(
+  jobId: string
+): Promise<{ id: string; deleted: boolean }> {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    throw new Error("Please sign in to delete this job.");
+  }
+
+  const { error } = await supabase
+    .from("jobs")
+    .delete()
+    .eq("id", jobId)
+    .eq("customer_id", user.id)
+    .in("status", ["Draft", "Open", "Offers received", "Cancelled", "Expired"]);
+
+  if (error) {
+    handleSupabaseError(error, "delete job");
+  }
+
+  return { id: jobId, deleted: true };
 }
 
 export async function fallbackAcceptJobOffer(

@@ -1,62 +1,47 @@
 # ProLink Frontend (`web/`)
 
-## Purpose
-Next.js web application for ProLink, providing the responsive user interface for customers, professionals, and administrators. It handles user authentication and session management via Supabase, realtime chat, job posting flows, offer negotiation, reviews, and admin management dashboards.
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS, and Supabase SSR web application for ProLink.
 
-## Planned Owner
-- **Lead**: P2 (Frontend Lead)
+## Implemented Portals & Routes
 
-## Planned Structure
-> **Note**: This directory intentionally contains only this `README.md`. When initializing the project, run `create-next-app` directly into this directory so scaffolding does not conflict with existing files.
+- **Public & Auth**: `/`, `/how-it-works`, `/contact` (`/contact-us`), `/sign-in`, `/sign-up`, `/onboarding`, `/become-professional`, `/become-professional/sign-in`, `/become-professional/submitted`
+- **Customer Portal (`/dashboard`)**: `/dashboard`, `/dashboard/professionals`, `/dashboard/professionals/[id]`, `/dashboard/jobs`, `/dashboard/jobs/new`, `/dashboard/jobs/[id]`, `/dashboard/jobs/[id]/edit`, `/dashboard/messages`, `/dashboard/notifications`, `/dashboard/profile`
+- **Professional Portal (`/pro`)**: `/pro`, `/pro/opportunities`, `/pro/opportunities/[id]`, `/pro/offers`, `/pro/jobs`, `/pro/jobs/[id]`, `/pro/performance`, `/pro/reviews`, `/pro/messages`, `/pro/notifications`, `/pro/profile`
+- **Admin Portal (`/admin`)**: `/admin`, `/admin/applications`, `/admin/users`, `/admin/jobs`, `/admin/disputes`, `/admin/reports`, `/admin/categories`, `/admin/analytics`, `/admin/audit`, `/admin/network`, `/admin/profile`
+- **Next.js API Routes (`src/app/api/`)**:
+  - `POST /api/contact`: Contact form SMTP dispatch
+  - `GET /api/geo/search` & `GET /api/geo/reverse`: Lahore place search and reverse lookup
+  - `POST /api/professionals/search`: Professional directory search/ranking proxy (uses Insight `/search-professionals` with local fallback)
 
-Planned layout after initialization:
+## Structure
+
 ```text
 web/
-├── public/                     Static assets (images, icons, fonts)
+├── public/                         Static assets (hero & trade images)
 ├── src/
-│   ├── app/                    Next.js App Router routes
-│   │   ├── (auth)/
-│   │   │   ├── login/          Customer and Professional login page
-│   │   │   └── register/       User registration & onboarding
-│   │   ├── jobs/               Job posting, browsing, and detail views
-│   │   ├── offers/             Offer creation, negotiation, and acceptance
-│   │   ├── chat/               Realtime direct messaging via Supabase
-│   │   ├── profile/            User profiles and portfolio management
-│   │   └── admin/              Admin dashboard (users, categories, reports)
-│   ├── components/             Reusable UI and layout components
-│   │   ├── ui/                 Buttons, modals, inputs, cards
-│   │   └── layout/             Navbar, footer, sidebar
-│   ├── lib/
-│   │   ├── supabase/           Supabase client (browser and server client helpers)
-│   │   └── api/                Single centralized API client for Core Engine and Insight Service
-│   ├── hooks/                  Custom React hooks
-│   └── types/                  TypeScript shared types and interfaces
-├── next.config.ts
-├── package.json
-└── tsconfig.json
+│   ├── app/                        App Router pages, layouts, and Route Handlers
+│   ├── components/
+│   │   ├── admin/                  Admin portal UI
+│   │   ├── customer/               Customer portal UI & job forms
+│   │   ├── map/                    Leaflet MapPicker & DynamicMapPicker
+│   │   ├── pro/                    Professional portal UI
+│   │   ├── prolink/                Public pages, auth forms, and Pro application wizard
+│   │   ├── shell/                  Unified AppShell, Sidebar, TopBar, PageHeader
+│   │   └── ui/                     Design system primitives (see DESIGN.md)
+│   ├── lib/                        API clients, portal queries, fallbacks, geo helpers
+│   └── utils/                      Supabase browser/server clients & role helpers
+├── DESIGN.md                       Portal design system specification
+├── PUBLIC_PAGES.md                 Public marketing & auth routes overview
+└── TESTING.md                      Manual & automated testing notes
 ```
 
-## What Will Go Inside
-- **App Router (`src/app`)**: Route definitions for login, register, jobs, offers, chat, profile, admin.
-- **Component Library (`src/components`)**: Modular UI components.
-- **Supabase Integration (`src/lib/supabase`)**: Client and server-side Supabase SDK initialization with Row Level Security (RLS) enforcement.
-- **API Client (`src/lib/api`)**: Unified fetch/HTTP client pointing to `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_INSIGHT_URL`.
-- **Hooks & Types (`src/hooks`, `src/types`)**: Reusable state hooks and TypeScript contracts.
-
-## How to Run: TODO
-Run these commands when ready to initialize the frontend:
+## Running & Checking
 
 ```bash
-# 1. Scaffolding (run from project root or inside web/ as appropriate)
-npx create-next-app@latest web --typescript --app --tailwind --eslint --use-npm
-
-# 2. Navigate to web directory
 cd web
-
-# 3. Install Supabase client dependencies
-npm install @supabase/supabase-js @supabase/ssr
-
-# 4. Start local development server
-npm run dev
+npm install
+npm run dev          # http://localhost:3000
+npm run lint         # ESLint
+npx tsc --noEmit -p .
+npm run build
 ```
-Open [http://localhost:3000](http://localhost:3000) in your browser.

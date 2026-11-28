@@ -163,7 +163,7 @@ public sealed class ProfessionalApiIntegrationTests
         {
             price = 2000,
             inspectionFee = 0,
-            etaMinutes = 5,
+            etaMinutes = 0,
         });
         Assert.Equal(HttpStatusCode.BadRequest, badEta.StatusCode);
 

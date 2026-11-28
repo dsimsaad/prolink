@@ -115,11 +115,11 @@ export function OffersClient({
     }
     if (
       !Number.isFinite(etaMinutes) ||
-      etaMinutes < 10 ||
+      etaMinutes < 1 ||
       etaMinutes > 10_080
     ) {
       setErrorMessage(
-        "Arrival time must be between 10 and 10,080 minutes (7 days)."
+        "Arrival time must be at least 1 minute (up to 10,080 minutes)."
       );
       return;
     }
@@ -481,8 +481,9 @@ export function OffersClient({
                   aria-describedby={describedBy}
                   type="number"
                   required
-                  min={10}
+                  min={1}
                   max={10080}
+                  step={1}
                   value={etaMinutesInput}
                   onChange={(e) => setEtaMinutesInput(e.target.value)}
                 />

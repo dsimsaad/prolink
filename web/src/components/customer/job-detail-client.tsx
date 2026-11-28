@@ -11,6 +11,7 @@ import {
   Phone,
   Send,
   Star,
+  Trash2,
   XCircle,
 } from "lucide-react";
 import {
@@ -18,6 +19,7 @@ import {
   cancelCustomerJob,
   completeCustomerJob,
   createJobReview,
+  deleteCustomerJob,
   disputeCustomerJob,
   getCustomerJobOfferTravelHints,
   publishCustomerJob,
@@ -114,6 +116,7 @@ export function JobDetailClient({
     useState<OfferWithProfessional | null>(null);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [completeDialogOpen, setCompleteDialogOpen] = useState(false);
   const [disputeDialogOpen, setDisputeDialogOpen] = useState(false);
   const [disputeReason, setDisputeReason] = useState("");
@@ -312,7 +315,45 @@ export function JobDetailClient({
         }
       : undefined;
 
+  const canEditJob =
+    job.status === "Draft" ||
+    job.status === "Open" ||
+    job.status === "Offers received";
+  const canDeleteJob =
+    job.status === "Draft" ||
+    job.status === "Open" ||
+    job.status === "Offers received" ||
+    job.status === "Cancelled" ||
+    job.status === "Expired";
+
+  async function handleConfirmDeleteJob() {
+    setErrorMessage(null);
+    setBusyAction("delete");
+    try {
+      await deleteCustomerJob(job.id, { onWakingUp: setWakingUp });
+      setDeleteDialogOpen(false);
+      toast({ title: "Job deleted", tone: "success" });
+      router.push("/dashboard/jobs");
+      router.refresh();
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Could not delete this job."
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   const moreActions: MenuItem[] = [];
+  if (canEditJob) {
+    moreActions.push({
+      key: "edit",
+      label: "Edit job",
+      icon: <Edit3 className="h-4 w-4" />,
+      href: `/dashboard/jobs/${job.id}/edit`,
+      disabled: busyAction !== null,
+    });
+  }
   if (canOpenDispute) {
     moreActions.push({
       key: "dispute",
@@ -330,6 +371,17 @@ export function JobDetailClient({
       tone: "destructive",
       disabled: busyAction !== null,
       onClick: () => setCancelDialogOpen(true),
+    });
+  }
+  if (canDeleteJob) {
+    moreActions.push({
+      key: "delete",
+      label: "Delete job",
+      icon: <Trash2 className="h-4 w-4" />,
+      tone: "destructive",
+      dividerBefore: moreActions.length > 0,
+      disabled: busyAction !== null,
+      onClick: () => setDeleteDialogOpen(true),
     });
   }
 
@@ -914,6 +966,36 @@ export function JobDetailClient({
             />
           )}
         </FormField>
+      </Dialog>
+
+      {/* Delete Job Dialog */}
+      <Dialog
+        open={deleteDialogOpen}
+        title="Delete this job"
+        description="This permanently removes the job and any pending offers."
+        onClose={() => setDeleteDialogOpen(false)}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setDeleteDialogOpen(false)}
+            >
+              Keep job
+            </Button>
+            <Button
+              variant="destructive"
+              loading={busyAction === "delete"}
+              disabled={busyAction !== null && busyAction !== "delete"}
+              onClick={() => void handleConfirmDeleteJob()}
+            >
+              {busyAction === "delete" ? "Deleting..." : "Delete job"}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-[var(--text-muted)]">
+          Are you sure you want to delete <strong>{job.title}</strong>?
+        </p>
       </Dialog>
 
       {/* Mark Completed Dialog */}

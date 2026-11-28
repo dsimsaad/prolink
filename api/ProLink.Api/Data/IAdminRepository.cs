@@ -48,6 +48,11 @@ public interface IAdminRepository
         DateOnly? preferredDate = null,
         CancellationToken ct = default);
 
+    Task<bool> DeleteCustomerJobAsync(
+        Guid jobId,
+        Guid customerId,
+        CancellationToken ct = default);
+
     Task<CustomerJobRecord> UpdateDraftJobAsync(
         Guid jobId,
         Guid customerId,

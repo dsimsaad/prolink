@@ -108,7 +108,6 @@ flowchart TD
 
     subgraph StandaloneNetwork["Local team machines (CN Modules, Python in network/)"]
         SMTPClient["SMTP Send / Server / Proxy\n(standard libraries & aiosmtpd)"]
-        HealthMon["Health Monitor (planned)\n(UDP / DNS / TLS)"]
         TCPRelay["WebSocket Status Feed\n(websockets, run locally)"]
     end
 
@@ -129,8 +128,6 @@ flowchart TD
 
     %% Beside-product CN communications
     CSharpAPI -.->|Notification Hook| SMTPClient
-    HealthMon -.->|Probe Status & Latency| CSharpAPI
-    HealthMon -.->|Probe Status & Latency| NextJS
     CSharpAPI -.->|Event Forwarding| TCPRelay
 ```
 
@@ -165,7 +162,7 @@ prolink/
 ├── web/                           # Next.js frontend application (App Router)
 ├── api/                           # C# Core Engine (ASP.NET Core Web API & custom DSA library)
 │   ├── Dockerfile                 # Container packaging for Render deployment
-│   ├── ProLink.Engine/            # Standalone DSA library (Trie, Min-Heap, Merge Sort, Dijkstra)
+│   ├── ProLink.Engine/            # Standalone DSA library (Trie, Min-Heap, Merge Sort, Dijkstra, GeoMath)
 │   ├── ProLink.Engine.Tests/      # xUnit test suite for DSA correctness
 │   ├── ProLink.Bench/             # BenchmarkDotNet benchmarking harness
 │   └── ProLink.Api/               # REST API host, controllers, and Supabase JWT verification
@@ -221,50 +218,22 @@ All 4 team members must use matching major runtime versions across Mac and Windo
 - **Docker Desktop**: *(Optional)* Only required for members verifying the `api/Dockerfile` locally.
 - **Wireshark**: *(Optional)* Required only to capture and analyse the `network/` module traffic.
 
-> [!NOTE]
-> Version pin configurations (`.nvmrc` for Node and `global.json` for .NET) are currently `TODO` and will be committed once exact minor runtime versions are locked across the team.
-
 ---
 
 ## 6. Getting Started (Per Component)
 
-These commands are to be executed when initialization of each component begins.
-
 ### A. Frontend (`web/`)
 ```bash
-# 1. Initialize Next.js inside web/ (run from repo root)
-npx create-next-app@latest web --typescript --app --tailwind --eslint --use-npm
-
-# 2. Navigate and install Supabase dependencies
 cd web
-npm install @supabase/supabase-js @supabase/ssr
-
-# 3. Start local development server
+npm install
 npm run dev
 ```
 
 ### B. Core Engine API (`api/`)
 ```bash
-# 1. Initialize solution and projects (run from repo root)
-dotnet new sln -n ProLink -o api
-dotnet new classlib -n ProLink.Engine -o api/ProLink.Engine
-dotnet new xunit -n ProLink.Engine.Tests -o api/ProLink.Engine.Tests
-dotnet new console -n ProLink.Bench -o api/ProLink.Bench
-dotnet new webapi -n ProLink.Api -o api/ProLink.Api
-
-# 2. Add projects to solution & configure references
-dotnet sln api/ProLink.sln add api/ProLink.Engine/ProLink.Engine.csproj
-dotnet sln api/ProLink.sln add api/ProLink.Engine.Tests/ProLink.Engine.Tests.csproj
-dotnet sln api/ProLink.sln add api/ProLink.Bench/ProLink.Bench.csproj
-dotnet sln api/ProLink.sln add api/ProLink.Api/ProLink.Api.csproj
-
-dotnet add api/ProLink.Engine.Tests reference api/ProLink.Engine
-dotnet add api/ProLink.Bench reference api/ProLink.Engine
-dotnet add api/ProLink.Api reference api/ProLink.Engine
-
-# 3. Run test suites and start API
-dotnet test api/ProLink.sln
-dotnet run --project api/ProLink.Api
+dotnet build api/ProLink.slnx
+dotnet test api/ProLink.slnx
+PORT=5080 dotnet run --project api/ProLink.Api --no-launch-profile
 ```
 
 ### C. Insight Service (`insight/`)

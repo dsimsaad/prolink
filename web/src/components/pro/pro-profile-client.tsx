@@ -937,7 +937,6 @@ export function ProProfileClient({
               <Card className="space-y-4">
                 <CardHeader
                   title="Base location and service reach"
-                  description="Customers see the areas you serve, never your exact pin."
                   action={
                     <Button
                       variant="secondary"
@@ -1076,10 +1075,7 @@ export function ProProfileClient({
             {/* Right column (7/12): Full professional details edit form */}
             <div className="space-y-6 xl:col-span-7">
               <Card className="space-y-4">
-                <CardHeader
-                  title="Edit professional details"
-                  description="Keep your skills, availability, service areas, and contact details current."
-                />
+                <CardHeader title="Edit professional details" />
 
                 {errorMessage && (
                   <InlineAlert tone="danger">{errorMessage}</InlineAlert>
@@ -1094,10 +1090,6 @@ export function ProProfileClient({
                       <div>
                         <p className="text-sm font-medium text-[var(--text)]">
                           Marketplace profile photo
-                        </p>
-                        <p className="text-xs text-[var(--text-muted)]">
-                          Displayed on your card in Find professionals. If left
-                          empty, a default trade photo is shown.
                         </p>
                       </div>
                       {avatarUrl.trim() && (

@@ -250,9 +250,6 @@ export function ContactForm() {
         <div className="contact-form-header">
           <div className="contact-header-copy">
             <h2>Send us a message</h2>
-            <p className="panel-intro">
-              Have a question or need assistance? Fill out the form and our team in Lahore will respond via email.
-            </p>
           </div>
 
           {/* Daily Quota Counter Badge */}

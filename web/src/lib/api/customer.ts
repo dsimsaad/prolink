@@ -6,6 +6,7 @@ import {
   fallbackCompleteCustomerJob,
   fallbackCreateCustomerJob,
   fallbackCreateJobReview,
+  fallbackDeleteCustomerJob,
   fallbackDisputeCustomerJob,
   fallbackPublishCustomerJob,
   fallbackSuggestJobCategory,
@@ -364,6 +365,24 @@ export async function cancelCustomerJob(
   } catch (err) {
     if (shouldUseFallback(err)) {
       return await fallbackCancelCustomerJob(jobId, reason);
+    }
+    throw err;
+  }
+}
+
+export async function deleteCustomerJob(
+  jobId: string,
+  options?: CustomerRequestOptions
+): Promise<{ id: string; deleted: boolean }> {
+  try {
+    return await customerRequest<{ id: string; deleted: boolean }>(
+      `/jobs/${encodeURIComponent(jobId)}`,
+      { method: "DELETE" },
+      options
+    );
+  } catch (err) {
+    if (shouldUseFallback(err)) {
+      return await fallbackDeleteCustomerJob(jobId);
     }
     throw err;
   }

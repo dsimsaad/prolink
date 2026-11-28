@@ -65,7 +65,7 @@ export default async function BecomeProfessionalPage() {
       .select("id, name")
       .eq("is_active", true)
       .order("name"),
-    supabase.from("areas").select("id, name").order("name"),
+    supabase.from("areas").select("id, name, lat, lng").order("name"),
     supabase
       .from("contact_details")
       .select("phone")
@@ -80,7 +80,18 @@ export default async function BecomeProfessionalPage() {
 
   const areas: AreaOption[] =
     dbAreasRes.data && dbAreasRes.data.length > 0
-      ? dbAreasRes.data.map((a) => ({ id: Number(a.id), name: a.name }))
+      ? dbAreasRes.data.map((a) => {
+          const lat =
+            a.lat !== null && a.lat !== undefined ? Number(a.lat) : null;
+          const lng =
+            a.lng !== null && a.lng !== undefined ? Number(a.lng) : null;
+          return {
+            id: Number(a.id),
+            name: a.name,
+            lat: lat !== null && Number.isFinite(lat) ? lat : null,
+            lng: lng !== null && Number.isFinite(lng) ? lng : null,
+          };
+        })
       : FALLBACK_AREAS;
 
   // 4. Fetch existing skills (including skill_tags) and areas if an application exists

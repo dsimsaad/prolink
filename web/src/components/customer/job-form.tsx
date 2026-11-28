@@ -10,7 +10,12 @@ import {
   updateDraftJob,
 } from "@/lib/api/customer";
 import { formatBudgetRange } from "@/lib/customer/format";
-import type { AreaOption, CategoryOption, JobUrgency } from "@/lib/customer/types";
+import type {
+  AreaOption,
+  CategoryOption,
+  JobStatus,
+  JobUrgency,
+} from "@/lib/customer/types";
 import {
   findNearestAreaPreview,
   stripControlChars,
@@ -36,6 +41,7 @@ import { useToast } from "@/components/ui/toast";
 interface JobFormProps {
   mode: "create" | "edit";
   jobId?: string;
+  jobStatus?: JobStatus;
   categories: CategoryOption[];
   areas: AreaOption[];
   defaultAreaId: number | null;
@@ -58,6 +64,7 @@ interface JobFormProps {
 export function JobForm({
   mode,
   jobId,
+  jobStatus = "Draft",
   categories,
   areas,
   defaultAreaId,
@@ -322,12 +329,17 @@ export function JobForm({
           );
         }
 
-        if (publish) {
+        if (publish && jobStatus === "Draft") {
           await publishCustomerJob(jobId, { onWakingUp: setWakingUp });
         }
 
         toast({
-          title: publish ? "Job published" : "Draft changes saved",
+          title:
+            publish && jobStatus === "Draft"
+              ? "Job published"
+              : jobStatus === "Draft"
+                ? "Draft changes saved"
+                : "Job updated",
           tone: "success",
         });
         router.push(`/dashboard/jobs/${jobId}`);
@@ -361,10 +373,7 @@ export function JobForm({
         <div className="space-y-6 lg:col-span-8">
           {/* Section 1: Job details */}
           <Card className="space-y-4">
-            <CardHeader
-              title="Job details"
-              description="Choose a trade category and describe what needs to be done."
-            />
+            <CardHeader title="Job details" />
 
             <FormField label="Filter categories">
               {({ id, describedBy }) => (
@@ -488,10 +497,7 @@ export function JobForm({
 
           {/* Section 2: Map Location and urgency */}
           <Card className="space-y-4">
-            <CardHeader
-              title="Location on map and urgency"
-              description="Type your location to confirm it is in our service area, or pick directly on the map."
-            />
+            <CardHeader title="Location on map and urgency" />
 
             <DynamicMapPicker
               mode="pick"
@@ -566,10 +572,7 @@ export function JobForm({
 
           {/* Section 3: Budget */}
           <Card className="space-y-4">
-            <CardHeader
-              title="Estimated budget in PKR (optional)"
-              description="Leave blank if you prefer open quotes from professionals."
-            />
+            <CardHeader title="Estimated budget in PKR (optional)" />
 
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField label="Minimum budget (PKR)">
@@ -624,30 +627,43 @@ export function JobForm({
               </ButtonLink>
 
               <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="secondary"
-                  loading={submittingAction === "draft"}
-                  disabled={submittingAction !== null && submittingAction !== "draft"}
-                  onClick={() => void handleSubmit(false)}
-                >
-                  {submittingAction === "draft"
-                    ? "Saving..."
-                    : mode === "edit"
-                      ? "Save draft"
-                      : "Save as draft"}
-                </Button>
+                {mode === "edit" && jobStatus !== "Draft" ? (
+                  <Button
+                    type="button"
+                    loading={submittingAction === "draft"}
+                    disabled={submittingAction !== null && submittingAction !== "draft"}
+                    onClick={() => void handleSubmit(false)}
+                  >
+                    {submittingAction === "draft" ? "Saving..." : "Save changes"}
+                  </Button>
+                ) : (
+                  <>
+                    <Button
+                      variant="secondary"
+                      loading={submittingAction === "draft"}
+                      disabled={submittingAction !== null && submittingAction !== "draft"}
+                      onClick={() => void handleSubmit(false)}
+                    >
+                      {submittingAction === "draft"
+                        ? "Saving..."
+                        : mode === "edit"
+                          ? "Save draft"
+                          : "Save as draft"}
+                    </Button>
 
-                <Button
-                  type="submit"
-                  loading={submittingAction === "publish"}
-                  disabled={submittingAction !== null && submittingAction !== "publish"}
-                >
-                  {submittingAction === "publish"
-                    ? "Publishing..."
-                    : mode === "edit"
-                      ? "Publish job"
-                      : "Post job"}
-                </Button>
+                    <Button
+                      type="submit"
+                      loading={submittingAction === "publish"}
+                      disabled={submittingAction !== null && submittingAction !== "publish"}
+                    >
+                      {submittingAction === "publish"
+                        ? "Publishing..."
+                        : mode === "edit"
+                          ? "Publish job"
+                          : "Post job"}
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
           </StickyFormBar>

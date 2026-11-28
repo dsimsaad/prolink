@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import { Check, ExternalLink } from "lucide-react";
 import { formatKarachiDateTime, formatPkr } from "@/lib/customer/format";

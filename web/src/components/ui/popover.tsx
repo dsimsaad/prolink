@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -117,13 +119,34 @@ export function ActionMenu({
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
+  useLayoutEffect(() => {
+    if (!open) return;
+    const container = containerRef.current;
+    const menu = menuRef.current;
+    if (!container || !menu) return;
+
+    const rect = container.getBoundingClientRect();
+    const menuHeight = menu.offsetHeight || 160;
+    const openUp =
+      rect.bottom + 8 + menuHeight > window.innerHeight &&
+      rect.top > menuHeight;
+
+    menu.style.top = openUp ? "" : `${rect.bottom + 8}px`;
+    menu.style.bottom = openUp ? `${window.innerHeight - rect.top + 8}px` : "";
+    menu.style.left = align === "left" ? `${Math.max(8, rect.left)}px` : "";
+    menu.style.right =
+      align === "right" ? `${Math.max(8, window.innerWidth - rect.right)}px` : "";
+  }, [open, align]);
+
   useEffect(() => {
     if (!open) return;
 
     function handleMouseDown(e: MouseEvent) {
+      const target = e.target as Node;
       if (
         containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
+        !containerRef.current.contains(target) &&
+        (!menuRef.current || !menuRef.current.contains(target))
       ) {
         setOpen(false);
       }
@@ -133,12 +156,19 @@ export function ActionMenu({
         setOpen(false);
       }
     }
+    function handleScrollOrResize() {
+      setOpen(false);
+    }
 
     document.addEventListener("mousedown", handleMouseDown);
     document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("scroll", handleScrollOrResize, true);
+    window.addEventListener("resize", handleScrollOrResize);
     return () => {
       document.removeEventListener("mousedown", handleMouseDown);
       document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("scroll", handleScrollOrResize, true);
+      window.removeEventListener("resize", handleScrollOrResize);
     };
   }, [open]);
 
@@ -164,6 +194,91 @@ export function ActionMenu({
     }
   }
 
+  const menuNode = open ? (
+    <div
+      ref={menuRef}
+      role="menu"
+      aria-label={ariaLabel}
+      onKeyDown={handleMenuKeyDown}
+      className={cn(
+        "dash-popover-in fixed z-50 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-[var(--shadow-popover)]",
+        widthClass
+      )}
+    >
+      {header && (
+        <div className="mb-1 border-b border-[var(--border)] px-2.5 py-2">
+          {header}
+        </div>
+      )}
+
+      <div className="space-y-0.5">
+        {items.map((item) => {
+          const itemClass = cn(
+            "flex w-full min-h-[40px] sm:min-h-[36px] items-center gap-2.5 rounded-full px-3 py-1.5 text-left text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+            item.disabled && "cursor-not-allowed opacity-50",
+            item.tone === "destructive"
+              ? "text-[var(--danger)] hover:bg-[var(--danger-soft)]"
+              : "text-[var(--text)] hover:bg-[var(--surface-muted)]"
+          );
+
+          return (
+            <div key={item.key}>
+              {item.dividerBefore && (
+                <hr className="my-1 border-0 border-t border-[var(--border)]" />
+              )}
+              {item.href && !item.disabled ? (
+                <Link
+                  href={item.href}
+                  role="menuitem"
+                  onClick={() => {
+                    setOpen(false);
+                    item.onClick?.();
+                  }}
+                  className={itemClass}
+                >
+                  {item.icon && (
+                    <span className="shrink-0 text-[var(--text-muted)]" aria-hidden="true">
+                      {item.icon}
+                    </span>
+                  )}
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={item.disabled}
+                  aria-disabled={item.disabled || undefined}
+                  onClick={() => {
+                    if (item.disabled) return;
+                    setOpen(false);
+                    item.onClick?.();
+                  }}
+                  className={itemClass}
+                >
+                  {item.icon && (
+                    <span
+                      className={cn(
+                        "shrink-0",
+                        item.tone === "destructive"
+                          ? "text-[var(--danger)]"
+                          : "text-[var(--text-muted)]"
+                      )}
+                      aria-hidden="true"
+                    >
+                      {item.icon}
+                    </span>
+                  )}
+                  <span className="truncate">{item.label}</span>
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  ) : null;
+
   return (
     <div ref={containerRef} className="relative inline-flex">
       {trigger({
@@ -172,91 +287,10 @@ export function ActionMenu({
         "aria-haspopup": "menu",
       })}
 
-      {open && (
-        <div
-          ref={menuRef}
-          role="menu"
-          aria-label={ariaLabel}
-          onKeyDown={handleMenuKeyDown}
-          className={cn(
-            "dash-popover-in absolute top-full z-50 mt-2 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-[var(--shadow-popover)]",
-            align === "right" ? "right-0" : "left-0",
-            widthClass
-          )}
-        >
-          {header && (
-            <div className="mb-1 border-b border-[var(--border)] px-2.5 py-2">
-              {header}
-            </div>
-          )}
-
-          <div className="space-y-0.5">
-            {items.map((item) => {
-              const itemClass = cn(
-                "flex w-full min-h-[40px] sm:min-h-[36px] items-center gap-2.5 rounded-full px-3 py-1.5 text-left text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
-                item.disabled && "cursor-not-allowed opacity-50",
-                item.tone === "destructive"
-                  ? "text-[var(--danger)] hover:bg-[var(--danger-soft)]"
-                  : "text-[var(--text)] hover:bg-[var(--surface-muted)]"
-              );
-
-              return (
-                <div key={item.key}>
-                  {item.dividerBefore && (
-                    <hr className="my-1 border-0 border-t border-[var(--border)]" />
-                  )}
-                  {item.href && !item.disabled ? (
-                    <Link
-                      href={item.href}
-                      role="menuitem"
-                      onClick={() => {
-                        setOpen(false);
-                        item.onClick?.();
-                      }}
-                      className={itemClass}
-                    >
-                      {item.icon && (
-                        <span className="shrink-0 text-[var(--text-muted)]" aria-hidden="true">
-                          {item.icon}
-                        </span>
-                      )}
-                      <span className="truncate">{item.label}</span>
-                    </Link>
-                  ) : (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={item.disabled}
-                      aria-disabled={item.disabled || undefined}
-                      onClick={() => {
-                        if (item.disabled) return;
-                        setOpen(false);
-                        item.onClick?.();
-                      }}
-                      className={itemClass}
-                    >
-                      {item.icon && (
-                        <span
-                          className={cn(
-                            "shrink-0",
-                            item.tone === "destructive"
-                              ? "text-[var(--danger)]"
-                              : "text-[var(--text-muted)]"
-                          )}
-                          aria-hidden="true"
-                        >
-                          {item.icon}
-                        </span>
-                      )}
-                      <span className="truncate">{item.label}</span>
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+      {menuNode &&
+        (typeof document !== "undefined"
+          ? createPortal(menuNode, document.body)
+          : menuNode)}
     </div>
   );
 }

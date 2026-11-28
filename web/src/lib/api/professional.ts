@@ -3,6 +3,7 @@ import type { JobStatus, OfferStatus } from "@/lib/customer/types";
 import {
   fallbackPreviewProfessionalLocation,
   fallbackSaveProfessionalLocation,
+  fallbackSubmitProfessionalOffer,
   fallbackUpdateProfessionalOffer,
   fallbackWithdrawProfessionalOffer,
 } from "@/lib/pro/engine-fallback";
@@ -256,19 +257,26 @@ export async function submitProfessionalOffer(
   input: SubmitOrUpdateOfferInput,
   options?: ProfessionalRequestOptions
 ): Promise<ProfessionalSubmitOfferResponse> {
-  return await professionalRequest<ProfessionalSubmitOfferResponse>(
-    `/pro/jobs/${encodeURIComponent(jobId)}/offers`,
-    {
-      method: "POST",
-      body: JSON.stringify({
-        price: input.price,
-        inspectionFee: input.inspectionFee,
-        etaMinutes: input.etaMinutes,
-        message: input.message?.trim() || null,
-      }),
-    },
-    options
-  );
+  try {
+    return await professionalRequest<ProfessionalSubmitOfferResponse>(
+      `/pro/jobs/${encodeURIComponent(jobId)}/offers`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          price: input.price,
+          inspectionFee: input.inspectionFee,
+          etaMinutes: input.etaMinutes,
+          message: input.message?.trim() || null,
+        }),
+      },
+      options
+    );
+  } catch (err) {
+    if (shouldUseFallback(err)) {
+      return await fallbackSubmitProfessionalOffer(jobId, input);
+    }
+    throw err;
+  }
 }
 
 function shouldUseFallback(err: unknown): boolean {
@@ -277,6 +285,7 @@ function shouldUseFallback(err: unknown): boolean {
       err.status === 503 ||
       err.status === 504 ||
       err.status === 500 ||
+      (err.status === 404 && err.code === "http_404") ||
       err.code === "network_error" ||
       err.code === "timeout"
     );

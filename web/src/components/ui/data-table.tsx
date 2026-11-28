@@ -104,6 +104,7 @@ export function DataTable<T>({
   onClearFilters,
   toolbar,
   rowActions,
+  onRowClick,
   renderMobileCard,
   pagination,
   className,
@@ -126,6 +127,7 @@ export function DataTable<T>({
   onClearFilters?: () => void;
   toolbar?: ReactNode;
   rowActions?: (row: T) => MenuItem[];
+  onRowClick?: (row: T) => void;
   renderMobileCard?: (row: T) => ReactNode;
   pagination?: {
     page: number;
@@ -219,7 +221,28 @@ export function DataTable<T>({
           {renderMobileCard && (
             <div className="divide-y divide-[var(--border)] sm:hidden">
               {sortedRows.map((row) => (
-                <div key={getRowKey(row)} className="p-4">
+                <div
+                  key={getRowKey(row)}
+                  onClick={
+                    onRowClick
+                      ? (e) => {
+                          const target = e.target as HTMLElement | null;
+                          if (
+                            target?.closest(
+                              "a, button, input, select, textarea, [role='menu'], [role='menuitem']"
+                            )
+                          ) {
+                            return;
+                          }
+                          onRowClick(row);
+                        }
+                      : undefined
+                  }
+                  className={cn(
+                    "p-4",
+                    onRowClick && "cursor-pointer hover:bg-[#F4FAF6]"
+                  )}
+                >
                   {renderMobileCard(row)}
                 </div>
               ))}
@@ -306,9 +329,25 @@ export function DataTable<T>({
                   return (
                     <tr
                       key={getRowKey(row)}
+                      onClick={
+                        onRowClick
+                          ? (e) => {
+                              const target = e.target as HTMLElement | null;
+                              if (
+                                target?.closest(
+                                  "a, button, input, select, textarea, [role='menu'], [role='menuitem']"
+                                )
+                              ) {
+                                return;
+                              }
+                              onRowClick(row);
+                            }
+                          : undefined
+                      }
                       className={cn(
                         rowHeightClass,
-                        "transition-colors duration-150 hover:bg-[#F4FAF6]"
+                        "transition-colors duration-150 hover:bg-[#F4FAF6]",
+                        onRowClick && "cursor-pointer"
                       )}
                     >
                       {columns.map((col) => (

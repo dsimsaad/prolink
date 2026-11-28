@@ -415,14 +415,10 @@ export function ProfileClient({
 
           {/* Bottom Edit Profile Action Bar */}
           <Card className="flex flex-wrap items-center justify-between gap-4">
-            <div className="min-w-0 space-y-0.5">
+            <div className="min-w-0">
               <h3 className="text-base font-semibold text-[var(--text)]">
                 Manage your profile settings
               </h3>
-              <p className="text-sm text-[var(--text-muted)]">
-                Pin your location on the map, update your contact phone number,
-                or change your password.
-              </p>
             </div>
             <Button
               variant="primary"
@@ -436,10 +432,7 @@ export function ProfileClient({
       ) : (
         <div className="dash-page-enter grid gap-6 lg:grid-cols-12 lg:items-start">
           <Card className="space-y-5 lg:col-span-7">
-            <CardHeader
-              title="Edit location and contact"
-              description="Type your location to verify service availability or pick directly on the map."
-            />
+            <CardHeader title="Edit location and contact" />
 
             {profileError && (
               <InlineAlert tone="danger">{profileError}</InlineAlert>
@@ -504,18 +497,12 @@ export function ProfileClient({
           </Card>
 
           <Card className="space-y-4 lg:col-span-5">
-            <CardHeader
-              title="Password and account security"
-              description="Update your password or return to your read-only profile."
-            />
+            <CardHeader title="Password and account security" />
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-[var(--text)]">
                   Password
-                </p>
-                <p className="text-[13px] text-[var(--text-muted)]">
-                  Change the password you use to sign in to ProLink.
                 </p>
               </div>
               <Button

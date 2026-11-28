@@ -21,6 +21,7 @@ public static class CustomerJobsEndpoints
         group.MapPost("", CreateJobAsync);
         group.MapGet("/{id}", GetJobDetailAsync);
         group.MapPatch("/{id}", UpdateDraftJobAsync);
+        group.MapDelete("/{id}", DeleteJobAsync);
         group.MapPost("/{id}/publish", PublishJobAsync);
         group.MapPost("/{id}/cancel", CancelJobAsync);
         group.MapPost("/{id}/offers/{offerId}/accept", AcceptOfferAsync);
@@ -186,9 +187,9 @@ public static class CustomerJobsEndpoints
             return NotFoundJob();
         }
 
-        if (job.Status != JobStateMachine.Draft)
+        if (job.Status is not (JobStateMachine.Draft or JobStateMachine.Open or JobStateMachine.OffersReceived))
         {
-            return ConflictTransition($"Only jobs in '{JobStateMachine.Draft}' status can be edited.");
+            return ConflictTransition("Only unconfirmed jobs (Draft, Open, or Offers received) can be edited.");
         }
 
         var (okPatchLoc, locationWrite, clearLocation, parsedInputErr) = ParsePatchLocation(request?.Location ?? default);
@@ -241,6 +242,39 @@ public static class CustomerJobsEndpoints
         areaName ??= await geo.GetAreaNameAsync(updated.AreaId, ct);
         engine.InvalidateAfterJobMutation(jobId);
         return Results.Ok(FormatJobResponse(updated, areaName: areaName));
+    }
+
+    private static async Task<IResult> DeleteJobAsync(
+        string id,
+        HttpContext ctx,
+        IAdminRepository repo,
+        AdminEngineService engine,
+        CancellationToken ct)
+    {
+        if (!TryParseJobAndCustomer(id, ctx, out Guid jobId, out Guid customerId, out IResult? idError))
+        {
+            return idError!;
+        }
+
+        var job = await repo.GetCustomerJobAsync(jobId, customerId, ct);
+        if (job is null)
+        {
+            return NotFoundJob();
+        }
+
+        if (job.Status is not (JobStateMachine.Draft or JobStateMachine.Open or JobStateMachine.OffersReceived or JobStateMachine.Cancelled or JobStateMachine.Expired))
+        {
+            return ConflictTransition("Confirmed or completed jobs cannot be deleted.");
+        }
+
+        var deleted = await repo.DeleteCustomerJobAsync(jobId, customerId, ct);
+        if (!deleted)
+        {
+            return ConflictTransition("This job could not be deleted in its current state.");
+        }
+
+        engine.InvalidateAfterJobMutation(jobId);
+        return Results.Ok(new { id = jobId, deleted = true });
     }
 
     private static async Task<IResult> PublishJobAsync(

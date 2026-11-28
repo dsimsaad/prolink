@@ -347,6 +347,12 @@ public sealed class FakeAdminRepository : IAdminRepository
         return Task.FromResult(job);
     }
 
+    public Task<bool> DeleteCustomerJobAsync(
+        Guid jobId,
+        Guid customerId,
+        CancellationToken ct = default)
+        => Task.FromResult(true);
+
     public Task<CustomerJobRecord> UpdateDraftJobAsync(
         Guid jobId,
         Guid customerId,

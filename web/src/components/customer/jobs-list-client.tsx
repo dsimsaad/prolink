@@ -2,18 +2,22 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { FolderOpen, Plus, Search } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Edit3, FolderOpen, Plus, Search, Trash2, XCircle } from "lucide-react";
+import { cancelCustomerJob, deleteCustomerJob } from "@/lib/api/customer";
 import {
   formatBudgetRange,
   formatKarachiDate,
 } from "@/lib/customer/format";
 import type { CustomerJobRow } from "@/lib/customer/types";
-import { ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
-import { Input } from "@/components/ui/form-controls";
+import { Dialog } from "@/components/ui/dialog";
+import { FormField, Input, Textarea } from "@/components/ui/form-controls";
 import type { MenuItem } from "@/components/ui/popover";
 import { StatusChip, UrgentMarker } from "@/components/ui/status-chip";
 import { Tabs } from "@/components/ui/tabs";
+import { useToast } from "@/components/ui/toast";
 
 export type CustomerJobTabFilter =
   | "all"
@@ -65,9 +69,15 @@ export function JobsListClient({
   jobs: CustomerJobRow[];
   initialTab?: CustomerJobTabFilter;
 }) {
+  const router = useRouter();
+  const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<CustomerJobTabFilter>(initialTab);
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
+  const [cancelTarget, setCancelTarget] = useState<CustomerJobRow | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<CustomerJobRow | null>(null);
+  const [busyAction, setBusyAction] = useState<"cancel" | "delete" | null>(null);
 
   const tabItems = useMemo(
     () =>
@@ -191,27 +201,102 @@ export function JobsListClient({
   ];
 
   function rowActions(job: CustomerJobRow): MenuItem[] {
-    if (job.status === "Draft") {
-      return [
-        {
-          key: "edit",
-          label: "Edit draft",
-          href: `/dashboard/jobs/${job.id}/edit`,
-        },
-        {
-          key: "details",
-          label: "View details",
-          href: `/dashboard/jobs/${job.id}`,
-        },
-      ];
+    const canEdit =
+      job.status === "Draft" ||
+      job.status === "Open" ||
+      job.status === "Offers received";
+    const canCancel =
+      job.status === "Draft" ||
+      job.status === "Open" ||
+      job.status === "Offers received" ||
+      job.status === "Assigned";
+    const canDelete =
+      job.status === "Draft" ||
+      job.status === "Open" ||
+      job.status === "Offers received" ||
+      job.status === "Cancelled" ||
+      job.status === "Expired";
+
+    const items: MenuItem[] = [];
+    if (canEdit) {
+      items.push({
+        key: "edit",
+        label: "Edit",
+        icon: <Edit3 className="h-4 w-4" />,
+        href: `/dashboard/jobs/${job.id}/edit`,
+      });
     }
-    return [
-      {
+    if (canCancel) {
+      items.push({
+        key: "cancel",
+        label: "Cancel",
+        icon: <XCircle className="h-4 w-4" />,
+        tone: "destructive",
+        onClick: () => {
+          setCancelReason("");
+          setCancelTarget(job);
+        },
+      });
+    }
+    if (canDelete) {
+      items.push({
+        key: "delete",
+        label: "Delete",
+        icon: <Trash2 className="h-4 w-4" />,
+        tone: "destructive",
+        dividerBefore: items.length > 0,
+        onClick: () => setDeleteTarget(job),
+      });
+    }
+    if (items.length === 0) {
+      items.push({
         key: "view",
-        label: "Open job",
+        label: "View details",
         href: `/dashboard/jobs/${job.id}`,
-      },
-    ];
+      });
+    }
+    return items;
+  }
+
+  async function handleConfirmCancel() {
+    if (!cancelTarget) return;
+    setBusyAction("cancel");
+    try {
+      await cancelCustomerJob(cancelTarget.id, cancelReason.trim() || undefined);
+      setCancelTarget(null);
+      setCancelReason("");
+      toast({ title: "Job cancelled", tone: "success" });
+      router.refresh();
+    } catch (err) {
+      toast({
+        title: "Could not cancel job",
+        description:
+          err instanceof Error ? err.message : "Please try again.",
+        tone: "error",
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget) return;
+    setBusyAction("delete");
+    try {
+      await deleteCustomerJob(deleteTarget.id);
+      setDeleteTarget(null);
+      toast({ title: "Job deleted", tone: "success" });
+      router.refresh();
+    } catch (err) {
+      toast({
+        title: "Could not delete job",
+        description:
+          err instanceof Error ? err.message : "Please try again.",
+        tone: "error",
+      });
+    } finally {
+      setBusyAction(null);
+    }
   }
 
   return (
@@ -231,6 +316,7 @@ export function JobsListClient({
         rows={pageItems}
         getRowKey={(job) => job.id}
         rowActions={rowActions}
+        onRowClick={(job) => router.push(`/dashboard/jobs/${job.id}`)}
         hasActiveFilters={hasActiveFilters}
         onClearFilters={clearFilters}
         emptyState={{
@@ -329,6 +415,75 @@ export function JobsListClient({
           itemLabel: "jobs",
         }}
       />
+
+      <Dialog
+        open={cancelTarget !== null}
+        title="Cancel this job"
+        description="Pending offers will be declined and any assigned professional will be notified."
+        onClose={() => setCancelTarget(null)}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setCancelTarget(null)}
+            >
+              Keep job
+            </Button>
+            <Button
+              variant="destructive"
+              loading={busyAction === "cancel"}
+              disabled={busyAction !== null}
+              onClick={() => void handleConfirmCancel()}
+            >
+              {busyAction === "cancel" ? "Cancelling..." : "Cancel job"}
+            </Button>
+          </>
+        }
+      >
+        <FormField label="Reason for cancellation (optional)">
+          {({ id, describedBy }) => (
+            <Textarea
+              id={id}
+              aria-describedby={describedBy}
+              rows={3}
+              maxLength={500}
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              placeholder="e.g. Issue resolved or scheduling changed"
+            />
+          )}
+        </FormField>
+      </Dialog>
+
+      <Dialog
+        open={deleteTarget !== null}
+        title="Delete this job"
+        description="This permanently removes the job and any pending offers."
+        onClose={() => setDeleteTarget(null)}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setDeleteTarget(null)}
+            >
+              Keep job
+            </Button>
+            <Button
+              variant="destructive"
+              loading={busyAction === "delete"}
+              disabled={busyAction !== null}
+              onClick={() => void handleConfirmDelete()}
+            >
+              {busyAction === "delete" ? "Deleting..." : "Delete job"}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-[var(--text-muted)]">
+          Are you sure you want to delete{" "}
+          <strong>{deleteTarget?.title}</strong>?
+        </p>
+      </Dialog>
     </div>
   );
 }
