@@ -63,6 +63,8 @@ export interface CustomerJobRow {
   has_review: boolean;
 }
 
+export type CounterOfferStatus = "pending" | "accepted" | "declined";
+
 export interface OfferWithProfessional {
   id: string;
   job_id: string;
@@ -73,6 +75,11 @@ export interface OfferWithProfessional {
   message: string | null;
   status: OfferStatus;
   created_at: string;
+  counter_price?: number | null;
+  counter_inspection_fee?: number | null;
+  counter_message?: string | null;
+  counter_at?: string | null;
+  counter_status?: CounterOfferStatus | null;
   professional_name: string;
   years_experience: number;
   rating_count: number;

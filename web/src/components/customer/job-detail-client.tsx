@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Edit3,
   MapPin,
+  MessageSquare,
   Phone,
   Send,
   Star,
@@ -23,6 +24,7 @@ import {
   disputeCustomerJob,
   getCustomerJobOfferTravelHints,
   publishCustomerJob,
+  sendCustomerCounterOffer,
 } from "@/lib/api/customer";
 import {
   formatBudgetRange,
@@ -45,18 +47,19 @@ import type {
 } from "@/lib/customer/types";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
 import { PageHeader } from "@/components/shell/page-header";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardDivider, CardHeader } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   FormField,
+  Input,
   Select,
   Textarea,
 } from "@/components/ui/form-controls";
 import { InlineAlert, WakingServerAlert } from "@/components/ui/inline-alert";
 import { KeyValueList } from "@/components/ui/key-value-list";
-import type { MenuItem } from "@/components/ui/popover";
+import type { HeaderAction } from "@/components/shell/page-header";
 import { RatingDisplay } from "@/components/ui/rating-display";
 import { StatusChip, UrgentMarker } from "@/components/ui/status-chip";
 import { Timeline } from "@/components/ui/timeline";
@@ -70,6 +73,7 @@ interface JobDetailClientProps {
   review: JobReviewItem | null;
   jobLocation?: JobLocationInfo | null;
   areas?: AreaOption[];
+  conversationId?: string | null;
 }
 
 const STAR_OPTIONS = [
@@ -88,6 +92,7 @@ export function JobDetailClient({
   review,
   jobLocation = null,
   areas = [],
+  conversationId = null,
 }: JobDetailClientProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -114,8 +119,15 @@ export function JobDetailClient({
 
   const [offerToAccept, setOfferToAccept] =
     useState<OfferWithProfessional | null>(null);
+  const [counterTargetOffer, setCounterTargetOffer] =
+    useState<OfferWithProfessional | null>(null);
+  const [counterPriceInput, setCounterPriceInput] = useState("");
+  const [counterFeeInput, setCounterFeeInput] = useState("");
+  const [counterNoteInput, setCounterNoteInput] = useState("");
+  const [counterError, setCounterError] = useState<string | null>(null);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [completeDialogOpen, setCompleteDialogOpen] = useState(false);
   const [disputeDialogOpen, setDisputeDialogOpen] = useState(false);
@@ -204,10 +216,18 @@ export function JobDetailClient({
   }
 
   async function handleConfirmCancelJob() {
+    const cleanReason = cancelReason.trim();
+    if (cleanReason.length < 5) {
+      setCancelError(
+        "Please enter a reason for cancelling (at least 5 characters)."
+      );
+      return;
+    }
+    setCancelError(null);
     setErrorMessage(null);
     setBusyAction("cancel");
     try {
-      await cancelCustomerJob(job.id, cancelReason, { onWakingUp: setWakingUp });
+      await cancelCustomerJob(job.id, cleanReason, { onWakingUp: setWakingUp });
       setCancelDialogOpen(false);
       setCancelReason("");
       toast({ title: "Job cancelled", tone: "success" });
@@ -215,6 +235,62 @@ export function JobDetailClient({
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : "Could not cancel this job."
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  function openCounterDialog(offer: OfferWithProfessional) {
+    setCounterTargetOffer(offer);
+    setCounterPriceInput(String(offer.counter_price ?? offer.price));
+    setCounterFeeInput(
+      String(offer.counter_inspection_fee ?? offer.inspection_fee)
+    );
+    setCounterNoteInput(offer.counter_message ?? "");
+    setCounterError(null);
+  }
+
+  async function handleConfirmCounterOffer(e: React.FormEvent) {
+    e.preventDefault();
+    if (!counterTargetOffer) return;
+
+    const price = Number(counterPriceInput);
+    const fee = counterFeeInput.trim() === "" ? 0 : Number(counterFeeInput);
+    const note = counterNoteInput.trim();
+
+    if (!Number.isFinite(price) || price <= 0 || price > 10_000_000) {
+      setCounterError("Counter price must be between PKR 1 and 10,000,000.");
+      return;
+    }
+    if (!Number.isFinite(fee) || fee < 0 || fee > 100_000) {
+      setCounterError("Inspection fee must be between PKR 0 and 100,000.");
+      return;
+    }
+    if (note.length > 500) {
+      setCounterError("Note cannot exceed 500 characters.");
+      return;
+    }
+
+    setCounterError(null);
+    setBusyAction(`counter-${counterTargetOffer.id}`);
+    try {
+      await sendCustomerCounterOffer({
+        offerId: counterTargetOffer.id,
+        counterPrice: price,
+        counterInspectionFee: fee,
+        counterMessage: note || null,
+      });
+      setCounterTargetOffer(null);
+      toast({
+        title: "Counter offer sent",
+        description: "The professional can now accept or decline your counter offer.",
+        tone: "success",
+      });
+      router.refresh();
+    } catch (err) {
+      setCounterError(
+        err instanceof Error ? err.message : "Could not send counter offer."
       );
     } finally {
       setBusyAction(null);
@@ -344,42 +420,42 @@ export function JobDetailClient({
     }
   }
 
-  const moreActions: MenuItem[] = [];
+  const inlineActions: HeaderAction[] = [];
   if (canEditJob) {
-    moreActions.push({
-      key: "edit",
+    inlineActions.push({
       label: "Edit job",
-      icon: <Edit3 className="h-4 w-4" />,
+      icon: <Edit3 className="h-4 w-4" aria-hidden="true" />,
       href: `/dashboard/jobs/${job.id}/edit`,
       disabled: busyAction !== null,
+      variant: "secondary",
     });
   }
   if (canOpenDispute) {
-    moreActions.push({
-      key: "dispute",
+    inlineActions.push({
       label: "Report a problem",
-      icon: <AlertTriangle className="h-4 w-4" />,
+      icon: <AlertTriangle className="h-4 w-4" aria-hidden="true" />,
       disabled: busyAction !== null,
       onClick: () => setDisputeDialogOpen(true),
+      variant: "secondary",
     });
   }
   if (canCustomerCancel) {
-    moreActions.push({
-      key: "cancel",
+    inlineActions.push({
       label: "Cancel job",
-      icon: <XCircle className="h-4 w-4" />,
-      tone: "destructive",
+      icon: <XCircle className="h-4 w-4" aria-hidden="true" />,
+      variant: "destructive",
       disabled: busyAction !== null,
-      onClick: () => setCancelDialogOpen(true),
+      onClick: () => {
+        setCancelError(null);
+        setCancelDialogOpen(true);
+      },
     });
   }
   if (canDeleteJob) {
-    moreActions.push({
-      key: "delete",
+    inlineActions.push({
       label: "Delete job",
-      icon: <Trash2 className="h-4 w-4" />,
-      tone: "destructive",
-      dividerBefore: moreActions.length > 0,
+      icon: <Trash2 className="h-4 w-4" aria-hidden="true" />,
+      variant: "destructive",
       disabled: busyAction !== null,
       onClick: () => setDeleteDialogOpen(true),
     });
@@ -404,7 +480,7 @@ export function JobDetailClient({
         }
         primaryAction={primaryAction}
         secondaryAction={secondaryAction}
-        moreActions={moreActions}
+        inlineActions={inlineActions}
       />
 
       <WakingServerAlert visible={wakingUp} />
@@ -546,10 +622,16 @@ export function JobDetailClient({
                     Phone number not listed.
                   </p>
                 )}
-                <p className="text-xs text-[var(--text-muted)]">
-                  In-app chat is not available yet. Call the professional
-                  directly to coordinate arrival.
-                </p>
+                {conversationId && (
+                  <ButtonLink
+                    href={`/dashboard/messages/${encodeURIComponent(conversationId)}`}
+                    variant="secondary"
+                    className="w-full"
+                    icon={<MessageSquare className="h-4 w-4" aria-hidden="true" />}
+                  >
+                    Message
+                  </ButtonLink>
+                )}
               </div>
             </Card>
           )}
@@ -813,16 +895,69 @@ export function JobDetailClient({
                             {formatPkr(offer.price)}
                           </p>
                           {canAcceptOffers && isPending && (
-                            <Button
-                              size="sm"
-                              disabled={busyAction !== null}
-                              onClick={() => setOfferToAccept(offer)}
-                            >
-                              Accept offer
-                            </Button>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                disabled={busyAction !== null}
+                                onClick={() => openCounterDialog(offer)}
+                              >
+                                {offer.counter_status === "pending"
+                                  ? "Edit counter"
+                                  : "Counter offer"}
+                              </Button>
+                              <Button
+                                size="sm"
+                                disabled={busyAction !== null}
+                                onClick={() => setOfferToAccept(offer)}
+                              >
+                                Accept offer
+                              </Button>
+                            </div>
                           )}
                         </div>
                       </div>
+
+                      {offer.counter_status &&
+                        offer.counter_price !== null &&
+                        offer.counter_price !== undefined && (
+                          <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs space-y-1">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-semibold text-[var(--text)]">
+                                Your counter offer:{" "}
+                                <span className="tabular-nums text-[var(--primary)]">
+                                  {formatPkr(offer.counter_price)}
+                                </span>
+                                {offer.counter_inspection_fee !== null &&
+                                  offer.counter_inspection_fee !== undefined && (
+                                    <span className="font-normal text-[var(--text-muted)]">
+                                      {" "}
+                                      (inspection:{" "}
+                                      {offer.counter_inspection_fee > 0
+                                        ? formatPkr(offer.counter_inspection_fee)
+                                        : "None"}
+                                      )
+                                    </span>
+                                  )}
+                              </span>
+                              <StatusChip
+                                status={offer.counter_status}
+                                label={
+                                  offer.counter_status === "pending"
+                                    ? "Waiting for pro"
+                                    : offer.counter_status === "accepted"
+                                      ? "Counter accepted"
+                                      : "Counter declined"
+                                }
+                              />
+                            </div>
+                            {offer.counter_message && (
+                              <p className="text-[var(--text-muted)]">
+                                {offer.counter_message}
+                              </p>
+                            )}
+                          </div>
+                        )}
 
                       {offer.message && (
                         <p className="border-l-2 border-[var(--border)] pl-3 text-[13px] text-[var(--text)]">
@@ -928,6 +1063,103 @@ export function JobDetailClient({
         )}
       </Dialog>
 
+      {/* Counter Offer Dialog */}
+      <Dialog
+        open={counterTargetOffer !== null}
+        title="Send a counter offer"
+        description={
+          counterTargetOffer
+            ? `Propose a new price to ${counterTargetOffer.professional_name}. They can accept or decline your counter offer.`
+            : undefined
+        }
+        onClose={() => setCounterTargetOffer(null)}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setCounterTargetOffer(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="counter-offer-form"
+              loading={Boolean(
+                counterTargetOffer &&
+                  busyAction === `counter-${counterTargetOffer.id}`
+              )}
+              disabled={busyAction !== null}
+            >
+              Send counter offer
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="counter-offer-form"
+          onSubmit={(e) => void handleConfirmCounterOffer(e)}
+          className="space-y-4"
+        >
+          {counterError && <InlineAlert tone="danger">{counterError}</InlineAlert>}
+
+          <FormField
+            label="Counter price (PKR)"
+            required
+            helperText={
+              counterTargetOffer
+                ? `Professional quoted ${formatPkr(counterTargetOffer.price)}.`
+                : undefined
+            }
+          >
+            {({ id, describedBy }) => (
+              <Input
+                id={id}
+                aria-describedby={describedBy}
+                type="number"
+                required
+                min={1}
+                max={10000000}
+                step="1"
+                value={counterPriceInput}
+                onChange={(e) => setCounterPriceInput(e.target.value)}
+              />
+            )}
+          </FormField>
+
+          <FormField
+            label="Inspection fee (PKR)"
+            helperText="Enter 0 for free inspection."
+          >
+            {({ id, describedBy }) => (
+              <Input
+                id={id}
+                aria-describedby={describedBy}
+                type="number"
+                min={0}
+                max={100000}
+                step="1"
+                value={counterFeeInput}
+                onChange={(e) => setCounterFeeInput(e.target.value)}
+              />
+            )}
+          </FormField>
+
+          <FormField label="Note to professional (optional)">
+            {({ id, describedBy }) => (
+              <Textarea
+                id={id}
+                aria-describedby={describedBy}
+                rows={3}
+                maxLength={500}
+                value={counterNoteInput}
+                onChange={(e) => setCounterNoteInput(e.target.value)}
+                placeholder="Explain your proposed price or any adjustment..."
+              />
+            )}
+          </FormField>
+        </form>
+      </Dialog>
+
       {/* Cancel Job Dialog */}
       <Dialog
         open={cancelDialogOpen}
@@ -953,19 +1185,30 @@ export function JobDetailClient({
           </>
         }
       >
-        <FormField label="Reason for cancellation (optional)">
-          {({ id, describedBy }) => (
-            <Textarea
-              id={id}
-              aria-describedby={describedBy}
-              rows={3}
-              maxLength={500}
-              value={cancelReason}
-              onChange={(e) => setCancelReason(e.target.value)}
-              placeholder="e.g. Issue resolved or scheduling changed"
-            />
-          )}
-        </FormField>
+        <div className="space-y-3">
+          {cancelError && <InlineAlert tone="danger">{cancelError}</InlineAlert>}
+          <FormField
+            label="Reason for cancellation"
+            required
+            helperText="Please share why you are cancelling this job (at least 5 characters)."
+          >
+            {({ id, describedBy }) => (
+              <Textarea
+                id={id}
+                aria-describedby={describedBy}
+                required
+                rows={3}
+                maxLength={500}
+                value={cancelReason}
+                onChange={(e) => {
+                  setCancelReason(e.target.value);
+                  if (cancelError) setCancelError(null);
+                }}
+                placeholder="e.g. Issue resolved or scheduling changed"
+              />
+            )}
+          </FormField>
+        </div>
       </Dialog>
 
       {/* Delete Job Dialog */}

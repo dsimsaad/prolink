@@ -3,8 +3,9 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Edit3, ExternalLink, FileText, Trash2 } from "lucide-react";
+import { CheckCircle2, Edit3, ExternalLink, FileText, Trash2, XCircle } from "lucide-react";
 import {
+  respondToCounterOffer,
   updateProfessionalOffer,
   withdrawProfessionalOffer,
 } from "@/lib/api/professional";
@@ -206,9 +207,18 @@ export function OffersClient({
       sortable: true,
       sortValue: (o) => o.price,
       render: (offer) => (
-        <span className="whitespace-nowrap font-medium tabular-nums text-[var(--text)]">
-          {formatPkr(offer.price)}
-        </span>
+        <div className="space-y-0.5 text-right">
+          <span className="whitespace-nowrap font-medium tabular-nums text-[var(--text)]">
+            {formatPkr(offer.price)}
+          </span>
+          {offer.counter_status === "pending" &&
+            offer.counter_price !== null &&
+            offer.counter_price !== undefined && (
+              <p className="whitespace-nowrap text-[11px] font-medium tabular-nums text-[var(--primary)]">
+                Counter: {formatPkr(offer.counter_price)}
+              </p>
+            )}
+        </div>
       ),
     },
     {
@@ -277,6 +287,69 @@ export function OffersClient({
     ];
 
     if (canModify) {
+      if (
+        offer.counter_status === "pending" &&
+        offer.counter_price !== null &&
+        offer.counter_price !== undefined
+      ) {
+        items.push(
+          {
+            key: "accept-counter",
+            label: `Accept counter (${formatPkr(offer.counter_price)})`,
+            icon: <CheckCircle2 className="h-4 w-4" />,
+            disabled: busyAction !== null,
+            onClick: async () => {
+              setBusyAction(`counter-accept-${offer.id}`);
+              setErrorMessage(null);
+              try {
+                const res = await respondToCounterOffer(offer.id, true);
+                toast({
+                  title: "Counter offer accepted",
+                  description: "The job is now assigned to you.",
+                  tone: "success",
+                });
+                if (res.job_id) {
+                  router.push(`/pro/jobs/${res.job_id}`);
+                } else {
+                  router.refresh();
+                }
+              } catch (err) {
+                setErrorMessage(
+                  err instanceof Error
+                    ? err.message
+                    : "Could not accept counter offer."
+                );
+              } finally {
+                setBusyAction(null);
+              }
+            },
+          },
+          {
+            key: "decline-counter",
+            label: "Decline counter",
+            icon: <XCircle className="h-4 w-4" />,
+            disabled: busyAction !== null,
+            onClick: async () => {
+              setBusyAction(`counter-decline-${offer.id}`);
+              setErrorMessage(null);
+              try {
+                await respondToCounterOffer(offer.id, false);
+                toast({ title: "Counter offer declined", tone: "info" });
+                router.refresh();
+              } catch (err) {
+                setErrorMessage(
+                  err instanceof Error
+                    ? err.message
+                    : "Could not decline counter offer."
+                );
+              } finally {
+                setBusyAction(null);
+              }
+            },
+          }
+        );
+      }
+
       items.push(
         {
           key: "edit",

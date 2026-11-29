@@ -6,10 +6,13 @@ import {
   AlertTriangle,
   CheckCircle2,
   MapPin,
+  MessageSquare,
   Phone,
   Play,
+  XCircle,
 } from "lucide-react";
 import {
+  cancelProfessionalJob,
   disputeProfessionalJob,
   markProfessionalJobDone,
   startProfessionalJob,
@@ -30,14 +33,13 @@ import type {
   ProfessionalAssignedJobRow,
 } from "@/lib/pro/types";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
-import { PageHeader } from "@/components/shell/page-header";
-import { Button } from "@/components/ui/button";
+import { PageHeader, type HeaderAction } from "@/components/shell/page-header";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardDivider, CardHeader } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { FormField, Textarea } from "@/components/ui/form-controls";
 import { InlineAlert, WakingServerAlert } from "@/components/ui/inline-alert";
 import { KeyValueList } from "@/components/ui/key-value-list";
-import type { MenuItem } from "@/components/ui/popover";
 import { RatingDisplay } from "@/components/ui/rating-display";
 import { StatusChip, UrgentMarker } from "@/components/ui/status-chip";
 import { Timeline } from "@/components/ui/timeline";
@@ -50,6 +52,7 @@ interface ProJobDetailClientProps {
   review: JobReviewItem | null;
   jobLocation?: JobLocationInfo | null;
   areas?: AreaOption[];
+  conversationId?: string | null;
 }
 
 export function ProJobDetailClient({
@@ -59,6 +62,7 @@ export function ProJobDetailClient({
   review,
   jobLocation = null,
   areas = [],
+  conversationId = null,
 }: ProJobDetailClientProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -70,6 +74,9 @@ export function ProJobDetailClient({
 
   const [disputeDialogOpen, setDisputeDialogOpen] = useState(false);
   const [disputeReason, setDisputeReason] = useState("");
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
   const canStartWork = job.status === "Assigned";
   const canMarkDone =
@@ -78,6 +85,38 @@ export function ProJobDetailClient({
     job.status === "In progress" && Boolean(job.professional_marked_done_at);
   const canReportProblem =
     job.status === "Assigned" || job.status === "In progress";
+  const canCancelJob =
+    job.status === "Assigned" || job.status === "In progress";
+
+  async function handleConfirmCancelJob() {
+    const cleanReason = cancelReason.trim();
+    if (cleanReason.length < 5) {
+      setCancelError(
+        "Please enter a reason for cancelling (at least 5 characters)."
+      );
+      return;
+    }
+    setCancelError(null);
+    setErrorMessage(null);
+    setBusyAction("cancel");
+    try {
+      await cancelProfessionalJob(job.id, cleanReason);
+      setCancelDialogOpen(false);
+      setCancelReason("");
+      toast({
+        title: "Job cancelled",
+        description: "The customer has been notified.",
+        tone: "info",
+      });
+      router.refresh();
+    } catch (err) {
+      setCancelError(
+        err instanceof Error ? err.message : "Could not cancel this job."
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  }
 
   async function handleStartWork() {
     setErrorMessage(null);
@@ -170,17 +209,28 @@ export function ProJobDetailClient({
         }
       : undefined;
 
-  const moreActions: MenuItem[] = canReportProblem
-    ? [
-        {
-          key: "dispute",
-          label: "Report a problem",
-          icon: <AlertTriangle className="h-4 w-4" />,
-          disabled: busyAction !== null,
-          onClick: () => setDisputeDialogOpen(true),
-        },
-      ]
-    : [];
+  const inlineActions: HeaderAction[] = [];
+  if (canReportProblem) {
+    inlineActions.push({
+      label: "Report a problem",
+      icon: <AlertTriangle className="h-4 w-4" aria-hidden="true" />,
+      disabled: busyAction !== null,
+      onClick: () => setDisputeDialogOpen(true),
+      variant: "secondary",
+    });
+  }
+  if (canCancelJob) {
+    inlineActions.push({
+      label: "Cancel job",
+      icon: <XCircle className="h-4 w-4" aria-hidden="true" />,
+      disabled: busyAction !== null,
+      onClick: () => {
+        setCancelError(null);
+        setCancelDialogOpen(true);
+      },
+      variant: "destructive",
+    });
+  }
 
   return (
     <div className="space-y-6">
@@ -197,7 +247,7 @@ export function ProJobDetailClient({
           </div>
         }
         primaryAction={primaryAction}
-        moreActions={moreActions}
+        inlineActions={inlineActions}
       />
 
       <WakingServerAlert visible={wakingUp} />
@@ -313,9 +363,16 @@ export function ProJobDetailClient({
                   Phone number not listed.
                 </p>
               )}
-              <p className="text-xs text-[var(--text-muted)]">
-                In-app chat is not available yet. Call the customer directly.
-              </p>
+              {conversationId && (
+                <ButtonLink
+                  href={`/pro/messages/${encodeURIComponent(conversationId)}`}
+                  variant="secondary"
+                  className="w-full"
+                  icon={<MessageSquare className="h-4 w-4" aria-hidden="true" />}
+                >
+                  Message
+                </ButtonLink>
+              )}
             </div>
           </Card>
 
@@ -492,6 +549,56 @@ export function ProJobDetailClient({
             />
           )}
         </FormField>
+      </Dialog>
+
+      <Dialog
+        open={cancelDialogOpen}
+        title="Cancel this job"
+        description="The customer will be notified that you cancelled this job."
+        onClose={() => setCancelDialogOpen(false)}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setCancelDialogOpen(false)}
+            >
+              Keep job
+            </Button>
+            <Button
+              variant="destructive"
+              loading={busyAction === "cancel"}
+              disabled={busyAction !== null && busyAction !== "cancel"}
+              onClick={() => void handleConfirmCancelJob()}
+            >
+              {busyAction === "cancel" ? "Cancelling..." : "Cancel job"}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          {cancelError && <InlineAlert tone="danger">{cancelError}</InlineAlert>}
+          <FormField
+            label="Reason for cancellation"
+            required
+            helperText="Please share why you are cancelling this job (at least 5 characters)."
+          >
+            {({ id, describedBy }) => (
+              <Textarea
+                id={id}
+                aria-describedby={describedBy}
+                required
+                rows={3}
+                maxLength={500}
+                value={cancelReason}
+                onChange={(e) => {
+                  setCancelReason(e.target.value);
+                  if (cancelError) setCancelError(null);
+                }}
+                placeholder="e.g. Scheduling conflict or unable to attend"
+              />
+            )}
+          </FormField>
+        </div>
       </Dialog>
     </div>
   );

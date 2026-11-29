@@ -19,6 +19,7 @@ export interface HeaderAction {
   icon?: ReactNode;
   loading?: boolean;
   disabled?: boolean;
+  variant?: "primary" | "secondary" | "destructive";
 }
 
 export function PageHeader({
@@ -28,6 +29,7 @@ export function PageHeader({
   status,
   primaryAction,
   secondaryAction,
+  inlineActions,
   moreActions,
   className,
 }: {
@@ -37,17 +39,22 @@ export function PageHeader({
   status?: ReactNode;
   primaryAction?: HeaderAction;
   secondaryAction?: HeaderAction;
+  inlineActions?: HeaderAction[];
   moreActions?: MenuItem[];
   className?: string;
 }) {
   const hasActions = Boolean(
-    primaryAction || secondaryAction || (moreActions && moreActions.length > 0)
+    primaryAction ||
+      secondaryAction ||
+      (inlineActions && inlineActions.length > 0) ||
+      (moreActions && moreActions.length > 0)
   );
 
   function renderActionButton(
     action: HeaderAction,
-    variant: "primary" | "secondary"
+    fallbackVariant: "primary" | "secondary" | "destructive"
   ) {
+    const variant = action.variant ?? fallbackVariant;
     if (action.href) {
       return (
         <ButtonLink href={action.href} variant={variant} icon={action.icon}>
@@ -74,6 +81,9 @@ export function PageHeader({
         <div className="flex flex-wrap items-center justify-end gap-2">
           {secondaryAction && renderActionButton(secondaryAction, "secondary")}
           {primaryAction && renderActionButton(primaryAction, "primary")}
+          {inlineActions?.map((action) => (
+            <span key={action.label}>{renderActionButton(action, "secondary")}</span>
+          ))}
           {moreActions && moreActions.length > 0 && (
             <ActionMenu
               ariaLabel="More page actions"

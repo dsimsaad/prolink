@@ -444,3 +444,36 @@ export async function getOpportunityTravelHints(
     return {};
   }
 }
+
+export async function respondToCounterOffer(
+  offerId: string,
+  accept: boolean
+): Promise<{ accepted: boolean; job_id: string }> {
+  const supabase = createClient();
+  const { data, error } = await supabase.rpc("pro_respond_counter_offer", {
+    p_offer_id: offerId,
+    p_accept: accept,
+  });
+  if (error) {
+    throw new Error(error.message || "Could not respond to counter offer.");
+  }
+  const parsed = (data ?? {}) as { accepted?: boolean; job_id?: string };
+  return {
+    accepted: Boolean(parsed.accepted),
+    job_id: String(parsed.job_id ?? ""),
+  };
+}
+
+export async function cancelProfessionalJob(
+  jobId: string,
+  reason: string
+): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase.rpc("pro_cancel_job", {
+    p_job_id: jobId,
+    p_reason: reason.trim(),
+  });
+  if (error) {
+    throw new Error(error.message || "Could not cancel this job.");
+  }
+}

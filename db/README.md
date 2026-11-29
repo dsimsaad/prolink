@@ -27,11 +27,19 @@ All SQL scripts must be executed in the **Supabase Dashboard $\rightarrow$ SQL E
 | **14** | [`db/migrations/014_profession_other_and_phone_format.sql`](file:///Users/mrcom/Documents/prolink/db/migrations/014_profession_other_and_phone_format.sql) | Profession & Phone Format | Adds the `Others` category and replaces the carrier-prefix phone constraint with `0` followed by exactly 10 digits. |
 | **15** | [`db/migrations/015_maps_and_locations.sql`](file:///Users/mrcom/Documents/prolink/db/migrations/015_maps_and_locations.sql) | Maps & Locations | Adds `service_area`, coordinate helpers (`haversine_km`, `is_in_service_area`, `snap_to_area`, `round_to_grid`), `jobs.approx_lat`/`approx_lng`, private `job_locations` & `professional_locations` tables with bounds triggers and SELECT-only RLS (`can_see_job_location`), and `admin_jobs_by_area`. |
 | **16** | [`db/migrations/016_direct_professional_requests.sql`](file:///Users/mrcom/Documents/prolink/db/migrations/016_direct_professional_requests.sql) | Direct Professional Requests | Adds `jobs.target_professional_id` and `preferred_date`, `professional_profiles.starting_price`, directory stats & popular public jobs RPCs, and direct job request notifications. |
-| **17** | [`db/seed/001_categories_areas.sql`](file:///Users/mrcom/Documents/prolink/db/seed/001_categories_areas.sql) | Seed Data | Seeds 8 standard trade categories, 12 placeholder areas, and graph travel edges. |
-| **18** | [`db/seed/002_admin_demo_data.sql`](file:///Users/mrcom/Documents/prolink/db/seed/002_admin_demo_data.sql) | Demo Seed Data | *(Development Only)* Populates 24 demo users (`@example.invalid`), 12 approved pros, 3 pending & 1 rejected application, 40 jobs across all statuses over 30 days, offers, chats, reviews, 3 disputed jobs, 6 reports, and audit entries. |
-| **19** | [`db/seed/003_customer_demo_data.sql`](file:///Users/mrcom/Documents/prolink/db/seed/003_customer_demo_data.sql) | Customer Demo Data | *(Development Only)* Populates 8 jobs across statuses, 9 offers, `job_events`, `conversations`, a review, and notifications for a single test customer email. Requires `002_admin_demo_data.sql`. |
-| **20** | [`db/seed/004_professional_demo_data.sql`](file:///Users/mrcom/Documents/prolink/db/seed/004_professional_demo_data.sql) | Professional Demo Data | *(Development Only)* Populates 12 jobs owned by Demo customers, 12 offers across statuses (`pending`, `rejected`, `withdrawn`, `accepted`), `Assigned` / `In progress` (including marked done) / `Completed` jobs, reviews, `job_events`, and notifications for a single approved test professional email. Requires `002_admin_demo_data.sql`. |
-| **21** | [`db/tests/rls_tests.sql`](file:///Users/mrcom/Documents/prolink/db/tests/rls_tests.sql) | Verification | Transactional test suite (auto-rolled back) verifying RLS policies, trigger guards, dual-role workflows, admin portal functions, customer dashboard isolation, professional dashboard RPCs, and geo/location rules (Tests 1–51). |
+| **17** | [`db/migrations/017_customer_job_delete_policy.sql`](file:///Users/mrcom/Documents/prolink/db/migrations/017_customer_job_delete_policy.sql) | Customer Job Delete Policy | Allows customers to delete their unconfirmed/cancelled/expired jobs via RLS. |
+| **18** | [`db/migrations/018_professional_offer_insert_policy.sql`](file:///Users/mrcom/Documents/prolink/db/migrations/018_professional_offer_insert_policy.sql) | Professional Offer Insert Policy | Allows approved, non-suspended professionals to insert pending offers directly under RLS. |
+| **19** | [`db/migrations/019_admin_notifications_and_mark_read.sql`](file:///Users/mrcom/Documents/prolink/db/migrations/019_admin_notifications_and_mark_read.sql) | Admin Notifications & Mark Read | Adds notification triggers and mark-read helpers for admin/portal actions. |
+| **20** | [`db/migrations/020_job_opportunity_and_admin_announcements.sql`](file:///Users/mrcom/Documents/prolink/db/migrations/020_job_opportunity_and_admin_announcements.sql) | Job Opportunity & Announcements | Adds opportunity notification RPC and `admin_announcements` table/policies. |
+| **21** | [`db/migrations/021_offer_received_notification_rpc.sql`](file:///Users/mrcom/Documents/prolink/db/migrations/021_offer_received_notification_rpc.sql) | Offer Received Notification RPC | Adds `notify_offer_received` RPC for Supabase fallback offer submissions. |
+| **22** | [`db/migrations/022_in_app_chat.sql`](file:///Users/mrcom/Documents/prolink/db/migrations/022_in_app_chat.sql) | In-App Chat Module | Extends `messages` and `conversations`, adds `message_reactions`, 7 chat RPCs, Realtime private-channel broadcast triggers + `realtime.messages` RLS policies, and the private `chat-attachments` storage bucket & policies. |
+| **23** | [`db/seed/001_categories_areas.sql`](file:///Users/mrcom/Documents/prolink/db/seed/001_categories_areas.sql) | Seed Data | Seeds 8 standard trade categories, 12 placeholder areas, and graph travel edges. |
+| **24** | [`db/seed/002_admin_demo_data.sql`](file:///Users/mrcom/Documents/prolink/db/seed/002_admin_demo_data.sql) | Demo Seed Data | *(Development Only)* Populates 24 demo users (`@example.invalid`), 12 approved pros, 3 pending & 1 rejected application, 40 jobs across all statuses over 30 days, offers, chats, reviews, 3 disputed jobs, 6 reports, and audit entries. |
+| **25** | [`db/seed/003_customer_demo_data.sql`](file:///Users/mrcom/Documents/prolink/db/seed/003_customer_demo_data.sql) | Customer Demo Data | *(Development Only)* Populates 8 jobs across statuses, 9 offers, `job_events`, `conversations`, a review, and notifications for a single test customer email. Requires `002_admin_demo_data.sql`. |
+| **26** | [`db/seed/004_professional_demo_data.sql`](file:///Users/mrcom/Documents/prolink/db/seed/004_professional_demo_data.sql) | Professional Demo Data | *(Development Only)* Populates 12 jobs owned by Demo customers, 12 offers across statuses (`pending`, `rejected`, `withdrawn`, `accepted`), `Assigned` / `In progress` (including marked done) / `Completed` jobs, reviews, `job_events`, and notifications for a single approved test professional email. Requires `002_admin_demo_data.sql`. |
+| **27** | [`db/seed/005_chat_demo_data.sql`](file:///Users/mrcom/Documents/prolink/db/seed/005_chat_demo_data.sql) | In-App Chat Demo Data | *(Development Only)* Populates 41 realistic messages across 3 Assigned / In progress conversations (replies, reactions, edit, soft delete, image-only metadata, unread counts) for test customer and professional emails. |
+| **28** | [`db/tests/rls_tests.sql`](file:///Users/mrcom/Documents/prolink/db/tests/rls_tests.sql) | Verification | Transactional test suite (auto-rolled back) verifying RLS policies, trigger guards, dual-role workflows, admin portal functions, customer dashboard isolation, professional dashboard RPCs, geo/location rules, and chat RPC/RLS rules (Tests 1–61). |
+| **Cleanup (Chat)** | [`db/seed/996_remove_chat_demo_data.sql`](file:///Users/mrcom/Documents/prolink/db/seed/996_remove_chat_demo_data.sql) | Chat Demo Cleanup | Removes only the demo messages/reactions inserted by `005_chat_demo_data.sql` and refreshes conversation previews. |
 | **Cleanup (Pro)** | [`db/seed/997_remove_professional_demo_data.sql`](file:///Users/mrcom/Documents/prolink/db/seed/997_remove_professional_demo_data.sql) | Professional Demo Cleanup | Removes only the records inserted by `004_professional_demo_data.sql`. |
 | **Cleanup (Customer)** | [`db/seed/998_remove_customer_demo_data.sql`](file:///Users/mrcom/Documents/prolink/db/seed/998_remove_customer_demo_data.sql) | Customer Demo Cleanup | Removes only the records inserted by `003_customer_demo_data.sql`. |
 | **Cleanup (Admin)** | [`db/seed/999_remove_demo_data.sql`](file:///Users/mrcom/Documents/prolink/db/seed/999_remove_demo_data.sql) | Demo Cleanup | Removes all records inserted by `002_admin_demo_data.sql`. |
@@ -167,14 +175,33 @@ erDiagram
         uuid job_id UK, FK
         uuid customer_id FK
         uuid professional_id FK
+        bigint customer_last_read_seq
+        bigint professional_last_read_seq
+        bigint last_message_seq
+        timestamptz last_message_at
+        uuid last_message_sender_id FK
+        text last_message_preview
         timestamptz created_at
     }
 
     MESSAGES {
         uuid id PK
+        bigint seq "identity"
         uuid conversation_id FK
         uuid sender_id FK
+        uuid client_id "unique per conversation"
+        uuid reply_to_id FK
         text body
+        jsonb attachments
+        timestamptz edited_at
+        timestamptz deleted_at
+        timestamptz created_at
+    }
+
+    MESSAGE_REACTIONS {
+        uuid message_id PK, FK
+        uuid user_id PK, FK
+        text emoji PK
         timestamptz created_at
     }
 
@@ -381,6 +408,16 @@ my_professional_stats() RETURNS jsonb
 - `public.can_see_job_location(p_job_id)`: `SECURITY DEFINER`, returns true for the job customer, admin, or assigned professional after offer acceptance (`Assigned`, `In progress`, `Completed`, `Disputed`).
 - `public.admin_jobs_by_area(p_days DEFAULT 30)`: `SECURITY DEFINER`, admin-only RPC returning area coordinates and job counts over the last `p_days` days including zero-count areas.
 
+### 14. In-App Chat RPCs (`022_in_app_chat.sql`)
+- `public.send_message(p_conversation_id, p_client_id, p_body, p_reply_to, p_attachments)`: `SECURITY DEFINER`, idempotent (`client_id`), validates participant/job status/attachments (`chat-attachments` storage check), enforces `20/min` & `300/hr` rate limits, updates `conversations` summary, emits throttled `new_message` notifications.
+- `public.edit_message(p_message_id, p_body)`: `SECURITY DEFINER`, allows editing own non-deleted message within 15 minutes when job is not `Disputed`.
+- `public.delete_message(p_message_id)`: `SECURITY DEFINER`, soft-deletes own message (`deleted_at`, clears text/attachments/reactions) when job is not `Disputed`.
+- `public.mark_conversation_read(p_conversation_id, p_up_to_seq)`: `SECURITY DEFINER`, monotonically advances caller's read marker up to `last_message_seq`.
+- `public.toggle_reaction(p_message_id, p_emoji)`: `SECURITY DEFINER`, toggles one of the six allowed reactions (`👍`, `❤️`, `😂`, `😮`, `🙏`, `✅`).
+- `public.my_conversations(p_limit, p_before_seq)`: `SECURITY INVOKER`, lists caller conversations ordered by `last_message_seq DESC` with unread counts.
+- `public.unread_message_count()`: `SECURITY INVOKER`, returns total unread messages across caller conversations.
+- Realtime private-channel RLS on `realtime.messages` authorizes `chat:<conversation_uuid>` (participants only) and `inbox:<user_uuid>` (owner `SELECT` only), fed by `realtime.broadcast_changes` and `realtime.send` triggers.
+
 ---
 
 ## 5. Row Level Security (RLS) Summary for Admin Portal & Locations
@@ -415,7 +452,7 @@ my_professional_stats() RETURNS jsonb
      update public.profiles set role = 'admin' where id = (select id from auth.users where email = '<ADMIN_EMAIL>');
      ```
 4. **Run Automated RLS Tests**:
-   - Paste [`db/tests/rls_tests.sql`](file:///Users/mrcom/Documents/prolink/db/tests/rls_tests.sql) into the SQL Editor and run it. Check the **Messages** tab to verify that `TEST 1` through `TEST 51` report `PASS` before the transaction rolls back.
+   - Paste [`db/tests/rls_tests.sql`](file:///Users/mrcom/Documents/prolink/db/tests/rls_tests.sql) into the SQL Editor and run it. Check the **Messages** tab to verify that `TEST 1` through `TEST 61` report `PASS` before the transaction rolls back.
 
 ### Manual Admin Verification Checklist
 - [ ] A non-admin cannot open `/admin` (redirected to `"/"`) or call `/admin` C# API endpoints (`403 Forbidden`).

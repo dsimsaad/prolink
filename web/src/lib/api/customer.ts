@@ -516,3 +516,21 @@ export async function getCustomerJobOfferTravelHints(
     return {};
   }
 }
+
+export async function sendCustomerCounterOffer(input: {
+  offerId: string;
+  counterPrice: number;
+  counterInspectionFee?: number | null;
+  counterMessage?: string | null;
+}): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase.rpc("customer_counter_offer", {
+    p_offer_id: input.offerId,
+    p_counter_price: input.counterPrice,
+    p_counter_inspection_fee: input.counterInspectionFee ?? null,
+    p_counter_message: input.counterMessage?.trim() || null,
+  });
+  if (error) {
+    throw new Error(error.message || "Could not send counter offer.");
+  }
+}

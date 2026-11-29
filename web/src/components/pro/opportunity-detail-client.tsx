@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Edit3, MapPin, Send, Trash2 } from "lucide-react";
 import {
+  respondToCounterOffer,
   submitProfessionalOffer,
   updateProfessionalOffer,
   withdrawProfessionalOffer,
@@ -308,6 +309,108 @@ export function OpportunityDetailClient({
                     resubmitted for the same job.
                   </InlineAlert>
                 )}
+
+                {existingOffer.status === "pending" &&
+                  existingOffer.counter_status === "pending" &&
+                  existingOffer.counter_price !== null &&
+                  existingOffer.counter_price !== undefined && (
+                    <div className="rounded-[12px] border border-[var(--primary)]/30 bg-[var(--primary-soft)] p-3 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold uppercase tracking-wide text-[var(--primary)]">
+                          Customer counter offer
+                        </span>
+                        <span className="text-sm font-bold tabular-nums text-[var(--text)]">
+                          {formatPkr(existingOffer.counter_price)}
+                        </span>
+                      </div>
+                      {existingOffer.counter_inspection_fee !== null &&
+                        existingOffer.counter_inspection_fee !== undefined && (
+                          <p className="text-xs text-[var(--text-muted)]">
+                            Inspection fee:{" "}
+                            <strong className="text-[var(--text)]">
+                              {existingOffer.counter_inspection_fee > 0
+                                ? formatPkr(existingOffer.counter_inspection_fee)
+                                : "None"}
+                            </strong>
+                          </p>
+                        )}
+                      {existingOffer.counter_message && (
+                        <p className="text-xs text-[var(--text)]">
+                          {existingOffer.counter_message}
+                        </p>
+                      )}
+                      {isJobOpen && (
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <Button
+                            size="sm"
+                            loading={busyAction === "counter-accept"}
+                            disabled={busyAction !== null}
+                            onClick={async () => {
+                              setBusyAction("counter-accept");
+                              setErrorMessage(null);
+                              try {
+                                const res = await respondToCounterOffer(
+                                  existingOffer.id,
+                                  true
+                                );
+                                toast({
+                                  title: "Counter offer accepted",
+                                  description: "The job is now assigned to you.",
+                                  tone: "success",
+                                });
+                                if (res.job_id) {
+                                  router.push(`/pro/jobs/${res.job_id}`);
+                                } else {
+                                  router.refresh();
+                                }
+                              } catch (err) {
+                                setErrorMessage(
+                                  err instanceof Error
+                                    ? err.message
+                                    : "Could not accept counter offer."
+                                );
+                              } finally {
+                                setBusyAction(null);
+                              }
+                            }}
+                          >
+                            Accept counter offer
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            loading={busyAction === "counter-decline"}
+                            disabled={busyAction !== null}
+                            onClick={async () => {
+                              setBusyAction("counter-decline");
+                              setErrorMessage(null);
+                              try {
+                                await respondToCounterOffer(
+                                  existingOffer.id,
+                                  false
+                                );
+                                toast({
+                                  title: "Counter offer declined",
+                                  tone: "info",
+                                });
+                                router.refresh();
+                              } catch (err) {
+                                setErrorMessage(
+                                  err instanceof Error
+                                    ? err.message
+                                    : "Could not decline counter offer."
+                                );
+                              } finally {
+                                setBusyAction(null);
+                              }
+                            }}
+                          >
+                            Decline
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                 {existingOffer.status === "pending" && isJobOpen && (
                   <div className="flex flex-wrap items-center gap-2 pt-1">

@@ -23,12 +23,14 @@ import {
   Users,
 } from "lucide-react";
 import { cn } from "@/components/ui/cn";
+import { CountBadge } from "@/components/ui/badge";
 import { Tooltip } from "@/components/ui/tooltip";
 import {
   isNavItemActive,
   type NavIconKey,
   type PortalConfig,
 } from "@/components/shell/portal-config";
+import { usePortalViewer } from "@/components/shell/shell-context";
 
 export function NavIcon({
   iconKey,
@@ -93,6 +95,7 @@ export function SidebarNavList({
   onSelect?: () => void;
 }) {
   const pathname = usePathname();
+  const { unreadMessages } = usePortalViewer();
   const totalItems = config.navGroups.reduce(
     (sum, group) => sum + group.items.length,
     0
@@ -111,13 +114,17 @@ export function SidebarNavList({
           <ul className="space-y-1">
             {group.items.map((item) => {
               const active = isNavItemActive(item, pathname);
+              const badgeCount =
+                item.icon === "messages" && unreadMessages > 0
+                  ? unreadMessages
+                  : 0;
               const link = (
                 <Link
                   href={item.href}
                   onClick={onSelect}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "group flex h-10 items-center rounded-full text-sm transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+                    "group relative flex h-10 items-center rounded-full text-sm transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
                     collapsed ? "mx-auto w-10 justify-center px-0" : "gap-3 px-3.5",
                     active
                       ? "bg-gradient-to-r from-[#E6F4EA] to-[#E2F7F5] font-semibold text-[#0F6B3E] ring-1 ring-[#0F6B3E]/15 shadow-xs"
@@ -134,6 +141,20 @@ export function SidebarNavList({
                     )}
                   />
                   {!collapsed && <span className="truncate">{item.label}</span>}
+                  {!collapsed && badgeCount > 0 && (
+                    <CountBadge
+                      count={badgeCount}
+                      label={`${badgeCount} unread messages`}
+                      className="ml-auto"
+                    />
+                  )}
+                  {collapsed && badgeCount > 0 && (
+                    <CountBadge
+                      count={badgeCount}
+                      label={`${badgeCount} unread messages`}
+                      className="absolute -right-0.5 -top-0.5 scale-90"
+                    />
+                  )}
                   {collapsed && <span className="sr-only">{item.label}</span>}
                 </Link>
               );

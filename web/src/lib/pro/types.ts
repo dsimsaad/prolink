@@ -57,6 +57,8 @@ export interface OpportunityJobRow {
   my_offer: ProfessionalOfferRow | null;
 }
 
+export type CounterOfferStatus = "pending" | "accepted" | "declined";
+
 export interface ProfessionalOfferRow {
   id: string;
   job_id: string;
@@ -67,6 +69,11 @@ export interface ProfessionalOfferRow {
   message: string | null;
   status: OfferStatus;
   created_at: string;
+  counter_price?: number | null;
+  counter_inspection_fee?: number | null;
+  counter_message?: string | null;
+  counter_at?: string | null;
+  counter_status?: CounterOfferStatus | null;
   job_title: string;
   job_status: JobStatus;
   job_urgency: JobUrgency;

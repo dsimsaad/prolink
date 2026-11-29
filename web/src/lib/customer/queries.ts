@@ -214,6 +214,7 @@ export async function fetchCustomerJobDetail(
   review: JobReviewItem | null;
   jobLocation: JobLocationInfo | null;
   areas: AreaOption[];
+  conversationId: string | null;
 }> {
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
@@ -236,10 +237,11 @@ export async function fetchCustomerJobDetail(
       review: null,
       jobLocation: null,
       areas: [],
+      conversationId: null,
     };
   }
 
-  const [catRes, areaRes, rawOffersRes, rawEventsRes, reviewRes, jobLocRes, allAreasRes, directMetaRes] =
+  const [catRes, areaRes, rawOffersRes, rawEventsRes, reviewRes, jobLocRes, allAreasRes, directMetaRes, convRes, counterMetaRes] =
     await Promise.all([
       supabase
         .from("categories")
@@ -282,6 +284,17 @@ export async function fetchCustomerJobDetail(
         .select("target_professional_id, preferred_date")
         .eq("id", jobId)
         .maybeSingle(),
+      supabase
+        .from("conversations")
+        .select("id")
+        .eq("job_id", jobId)
+        .maybeSingle(),
+      supabase
+        .from("offers")
+        .select(
+          "id, counter_price, counter_inspection_fee, counter_message, counter_at, counter_status"
+        )
+        .eq("job_id", jobId),
     ]);
 
   const targetProfessionalId =
@@ -356,11 +369,43 @@ export async function fetchCustomerJobDetail(
     });
   }
 
+  const counterMap = new Map<
+    string,
+    {
+      counter_price: number | null;
+      counter_inspection_fee: number | null;
+      counter_message: string | null;
+      counter_at: string | null;
+      counter_status: "pending" | "accepted" | "declined" | null;
+    }
+  >();
+  if (!counterMetaRes.error) {
+    for (const cm of counterMetaRes.data ?? []) {
+      counterMap.set(String(cm.id), {
+        counter_price:
+          cm.counter_price !== null && cm.counter_price !== undefined
+            ? Number(cm.counter_price)
+            : null,
+        counter_inspection_fee:
+          cm.counter_inspection_fee !== null &&
+          cm.counter_inspection_fee !== undefined
+            ? Number(cm.counter_inspection_fee)
+            : null,
+        counter_message: cm.counter_message ? String(cm.counter_message) : null,
+        counter_at: cm.counter_at ? String(cm.counter_at) : null,
+        counter_status: cm.counter_status
+          ? (String(cm.counter_status) as "pending" | "accepted" | "declined")
+          : null,
+      });
+    }
+  }
+
   const offers: OfferWithProfessional[] = rawOffers
     .filter((o) => o.status === "pending" || o.status === "accepted")
     .map((o) => {
       const proId = String(o.professional_id);
       const proMeta = proProfileMap.get(proId);
+      const counter = counterMap.get(String(o.id));
       return {
         id: String(o.id),
         job_id: String(o.job_id),
@@ -371,6 +416,11 @@ export async function fetchCustomerJobDetail(
         message: o.message ? String(o.message) : null,
         status: String(o.status) as OfferStatus,
         created_at: String(o.created_at),
+        counter_price: counter?.counter_price ?? null,
+        counter_inspection_fee: counter?.counter_inspection_fee ?? null,
+        counter_message: counter?.counter_message ?? null,
+        counter_at: counter?.counter_at ?? null,
+        counter_status: counter?.counter_status ?? null,
         professional_name: nameMap.get(proId) ?? "Professional",
         years_experience: proMeta?.years_experience ?? 0,
         rating_count: proMeta?.rating_count ?? 0,
@@ -508,6 +558,7 @@ export async function fetchCustomerJobDetail(
     review,
     jobLocation,
     areas,
+    conversationId: convRes.data?.id ? String(convRes.data.id) : null,
   };
 }
 

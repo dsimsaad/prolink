@@ -375,7 +375,7 @@ export async function fetchOpportunityDetail(
     return null;
   }
 
-  const [catRes, areaRes, customerProfileRes, myOfferRes, countsRes, approxRes, directMetaRes] =
+  const [catRes, areaRes, customerProfileRes, myOfferRes, countsRes, approxRes, directMetaRes, myCounterRes] =
     await Promise.all([
       supabase
         .from("categories")
@@ -410,6 +410,14 @@ export async function fetchOpportunityDetail(
         .from("jobs")
         .select("target_professional_id, preferred_date")
         .eq("id", jobId)
+        .maybeSingle(),
+      supabase
+        .from("offers")
+        .select(
+          "id, counter_price, counter_inspection_fee, counter_message, counter_at, counter_status"
+        )
+        .eq("job_id", jobId)
+        .eq("professional_id", professionalId)
         .maybeSingle(),
     ]);
 
@@ -449,6 +457,33 @@ export async function fetchOpportunityDetail(
           : null,
         status: String(myOfferRes.data.status) as OfferStatus,
         created_at: String(myOfferRes.data.created_at),
+        counter_price:
+          !myCounterRes.error &&
+          myCounterRes.data?.counter_price !== null &&
+          myCounterRes.data?.counter_price !== undefined
+            ? Number(myCounterRes.data.counter_price)
+            : null,
+        counter_inspection_fee:
+          !myCounterRes.error &&
+          myCounterRes.data?.counter_inspection_fee !== null &&
+          myCounterRes.data?.counter_inspection_fee !== undefined
+            ? Number(myCounterRes.data.counter_inspection_fee)
+            : null,
+        counter_message:
+          !myCounterRes.error && myCounterRes.data?.counter_message
+            ? String(myCounterRes.data.counter_message)
+            : null,
+        counter_at:
+          !myCounterRes.error && myCounterRes.data?.counter_at
+            ? String(myCounterRes.data.counter_at)
+            : null,
+        counter_status:
+          !myCounterRes.error && myCounterRes.data?.counter_status
+            ? (String(myCounterRes.data.counter_status) as
+                | "pending"
+                | "accepted"
+                | "declined")
+            : null,
         job_title: String(rawJob.title),
         job_status: String(rawJob.status) as JobStatus,
         job_urgency: (
@@ -512,7 +547,7 @@ export async function fetchProfessionalOffers(
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
 
-  const [offersRes, catsRes, areasRes] = await Promise.all([
+  const [offersRes, catsRes, areasRes, counterRes] = await Promise.all([
     supabase
       .from("offers")
       .select(
@@ -522,6 +557,12 @@ export async function fetchProfessionalOffers(
       .order("created_at", { ascending: false }),
     supabase.from("categories").select("id, name"),
     supabase.from("areas").select("id, name"),
+    supabase
+      .from("offers")
+      .select(
+        "id, counter_price, counter_inspection_fee, counter_message, counter_at, counter_status"
+      )
+      .eq("professional_id", professionalId),
   ]);
 
   const rawOffers = offersRes.data ?? [];
@@ -566,9 +607,41 @@ export async function fetchProfessionalOffers(
     });
   }
 
+  const counterMap = new Map<
+    string,
+    {
+      counter_price: number | null;
+      counter_inspection_fee: number | null;
+      counter_message: string | null;
+      counter_at: string | null;
+      counter_status: "pending" | "accepted" | "declined" | null;
+    }
+  >();
+  if (!counterRes.error) {
+    for (const cm of counterRes.data ?? []) {
+      counterMap.set(String(cm.id), {
+        counter_price:
+          cm.counter_price !== null && cm.counter_price !== undefined
+            ? Number(cm.counter_price)
+            : null,
+        counter_inspection_fee:
+          cm.counter_inspection_fee !== null &&
+          cm.counter_inspection_fee !== undefined
+            ? Number(cm.counter_inspection_fee)
+            : null,
+        counter_message: cm.counter_message ? String(cm.counter_message) : null,
+        counter_at: cm.counter_at ? String(cm.counter_at) : null,
+        counter_status: cm.counter_status
+          ? (String(cm.counter_status) as "pending" | "accepted" | "declined")
+          : null,
+      });
+    }
+  }
+
   return rawOffers.map((o) => {
     const jId = String(o.job_id);
     const jMeta = jobMap.get(jId);
+    const counter = counterMap.get(String(o.id));
     return {
       id: String(o.id),
       job_id: jId,
@@ -579,6 +652,11 @@ export async function fetchProfessionalOffers(
       message: o.message ? String(o.message) : null,
       status: String(o.status) as OfferStatus,
       created_at: String(o.created_at),
+      counter_price: counter?.counter_price ?? null,
+      counter_inspection_fee: counter?.counter_inspection_fee ?? null,
+      counter_message: counter?.counter_message ?? null,
+      counter_at: counter?.counter_at ?? null,
+      counter_status: counter?.counter_status ?? null,
       job_title: jMeta?.title ?? "Customer job",
       job_status: jMeta?.status ?? "Closed" as JobStatus,
       job_urgency: jMeta?.urgency ?? "normal",
@@ -712,6 +790,7 @@ export async function fetchProfessionalJobDetail(
   review: JobReviewItem | null;
   jobLocation: JobLocationInfo | null;
   areas: AreaOption[];
+  conversationId: string | null;
 }> {
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
@@ -733,6 +812,7 @@ export async function fetchProfessionalJobDetail(
       review: null,
       jobLocation: null,
       areas: [],
+      conversationId: null,
     };
   }
 
@@ -748,6 +828,7 @@ export async function fetchProfessionalJobDetail(
     reviewRes,
     jobLocRes,
     allAreasRes,
+    convRes,
   ] = await Promise.all([
     supabase
       .from("categories")
@@ -798,9 +879,9 @@ export async function fetchProfessionalJobDetail(
       .select("id, name, lat, lng")
       .order("name", { ascending: true }),
     supabase
-      .from("professional_profiles")
-      .select("avatar_url")
-      .eq("profile_id", professionalId)
+      .from("conversations")
+      .select("id")
+      .eq("job_id", jobId)
       .maybeSingle(),
   ]);
 
@@ -916,6 +997,7 @@ export async function fetchProfessionalJobDetail(
     review,
     jobLocation,
     areas,
+    conversationId: convRes.data?.id ? String(convRes.data.id) : null,
   };
 }
 

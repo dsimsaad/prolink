@@ -21,8 +21,16 @@ export default async function CustomerJobDetailPage({
     redirect(`/sign-in?next=/dashboard/jobs/${encodeURIComponent(id)}`);
   }
 
-  const { job, offers, events, assignedProfessional, review, jobLocation, areas } =
-    await fetchCustomerJobDetail(id, user.id);
+  const {
+    job,
+    offers,
+    events,
+    assignedProfessional,
+    review,
+    jobLocation,
+    areas,
+    conversationId,
+  } = await fetchCustomerJobDetail(id, user.id);
 
   if (!job) {
     notFound();
@@ -37,6 +45,7 @@ export default async function CustomerJobDetailPage({
       review={review}
       jobLocation={jobLocation}
       areas={areas}
+      conversationId={conversationId}
     />
   );
 }

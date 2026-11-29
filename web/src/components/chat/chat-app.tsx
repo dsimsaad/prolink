@@ -1,0 +1,484 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { MessageSquare, WifiOff } from "lucide-react";
+import { cn } from "@/components/ui/cn";
+import { Drawer } from "@/components/ui/drawer";
+import { EmptyState, ErrorState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
+import { usePortalViewer } from "@/components/shell/shell-context";
+import { CHAT_EDIT_WINDOW_MS } from "@/lib/chat/config";
+import { useInbox } from "@/lib/chat/use-inbox";
+import { useThread } from "@/lib/chat/use-thread";
+import type { ChatAttachment, ChatMessage } from "@/lib/chat/types";
+import { ConversationList } from "@/components/chat/conversation-list";
+import { DetailsPanel } from "@/components/chat/details-panel";
+import { ImageLightbox } from "@/components/chat/image-lightbox";
+import { MessageComposer } from "@/components/chat/message-composer";
+import { MessageList } from "@/components/chat/message-list";
+import { ReportDialog } from "@/components/chat/report-dialog";
+import { ThreadHeader } from "@/components/chat/thread-header";
+import { ThreadSearch } from "@/components/chat/thread-search";
+
+const DIAGNOSTICS_ENABLED = process.env.NEXT_PUBLIC_CHAT_DIAGNOSTICS === "1";
+
+const LazyDiagnosticsPanel = DIAGNOSTICS_ENABLED
+  ? dynamic(() =>
+      import("@/components/chat/diagnostics-panel").then(
+        (m) => m.DiagnosticsPanel
+      )
+    )
+  : null;
+
+interface ChatAppProps {
+  basePath: "/dashboard/messages" | "/pro/messages";
+  portal: "customer" | "professional";
+  userId: string;
+  userName: string;
+  initialConversationId?: string | null;
+}
+
+function ChatThreadPane({
+  conversationId,
+  portal,
+  userId,
+  userName,
+  onBack,
+  onConversationRead,
+  onMessageSummary,
+}: {
+  conversationId: string;
+  portal: "customer" | "professional";
+  userId: string;
+  userName: string;
+  onBack: () => void;
+  onConversationRead: (conversationId: string, seq: number) => void;
+  onMessageSummary: (
+    conversationId: string,
+    patch: {
+      last_message_seq: number;
+      last_message_preview: string;
+      last_message_at: string;
+      last_message_sender_id: string;
+    }
+  ) => void;
+}) {
+  const { toast } = useToast();
+  const thread = useThread(conversationId, userId, {
+    diagnosticsEnabled: DIAGNOSTICS_ENABLED,
+    onConversationRead,
+    onMessageSummary,
+  });
+
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [editingMessage, setEditingMessage] = useState<ChatMessage | null>(null);
+  const [jumpTargetId, setJumpTargetId] = useState<string | null>(null);
+
+  const [reportState, setReportState] = useState<{
+    open: boolean;
+    messageId: string | null;
+  }>({ open: false, messageId: null });
+
+  const [lightboxState, setLightboxState] = useState<{
+    open: boolean;
+    items: { attachment: ChatAttachment; url: string }[];
+    index: number;
+  }>({ open: false, items: [], index: 0 });
+
+  const handleJumpToMessage = useCallback(
+    async (messageId: string, seq?: number) => {
+      const exists = thread.messages.some((m) => m.id === messageId);
+      if (!exists && seq) {
+        await thread.loadAroundSeq(seq);
+      } else if (!exists) {
+        // Fallback: load older pages once if reply target wasn't in window
+        await thread.loadOlder();
+      }
+      setJumpTargetId(messageId);
+    },
+    [thread]
+  );
+
+  const handleRequestEditLast = useCallback(() => {
+    if (thread.isDisputed) return;
+    const now = Date.now();
+    for (let i = thread.messages.length - 1; i >= 0; i -= 1) {
+      const m = thread.messages[i];
+      if (
+        m.sender_id === userId &&
+        m.delivery_status === "sent" &&
+        !m.deleted_at &&
+        now - new Date(m.created_at).getTime() <= CHAT_EDIT_WINDOW_MS
+      ) {
+        setReplyTo(null);
+        setEditingMessage(m);
+        return;
+      }
+    }
+  }, [thread.isDisputed, thread.messages, userId]);
+
+  const handleReact = useCallback(
+    (messageId: string, emoji: string) => {
+      void thread.toggleReaction(messageId, emoji).catch((err) => {
+        toast({
+          title: "Reaction failed",
+          description: err instanceof Error ? err.message : "Try again.",
+          tone: "error",
+        });
+      });
+    },
+    [thread, toast]
+  );
+
+  if (thread.loading && !thread.detail) {
+    return (
+      <div className="flex h-full flex-col bg-[var(--md-surface)] p-4 space-y-4">
+        <div className="flex items-center gap-3 border-b border-[var(--md-outline-variant)] pb-3">
+          <Skeleton className="h-9 w-9 rounded-full" />
+          <div className="space-y-2 flex-1">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-3 w-56" />
+          </div>
+        </div>
+        <div className="flex-1 space-y-4 py-2">
+          <Skeleton className="h-14 w-3/4 rounded-[12px]" />
+          <Skeleton className="h-14 w-2/3 rounded-[12px]" />
+          <Skeleton className="h-14 w-1/2 rounded-[12px]" />
+        </div>
+      </div>
+    );
+  }
+
+  if (thread.error || !thread.detail) {
+    return (
+      <div className="flex h-full items-center justify-center bg-[var(--md-surface)] p-6">
+        <ErrorState
+          title="Could not open conversation"
+          message={thread.error || "Conversation is unavailable."}
+          onRetry={() => void thread.reload()}
+        />
+      </div>
+    );
+  }
+
+  const detail = thread.detail;
+
+  return (
+    <div className="flex h-full min-h-0 min-w-0 flex-1 overflow-hidden">
+      {/* Main thread column */}
+      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-[var(--md-surface)]">
+        <ThreadHeader
+          detail={detail}
+          portal={portal}
+          otherOnline={thread.otherOnline}
+          searchOpen={searchOpen}
+          detailsOpen={detailsOpen}
+          diagnosticsEnabled={DIAGNOSTICS_ENABLED}
+          onBack={onBack}
+          onToggleSearch={() => setSearchOpen((v) => !v)}
+          onToggleDetails={() => setDetailsOpen((v) => !v)}
+          onOpenReport={() => setReportState({ open: true, messageId: null })}
+          onOpenDiagnostics={
+            DIAGNOSTICS_ENABLED
+              ? () => setDiagnosticsOpen((v) => !v)
+              : undefined
+          }
+        />
+
+        {/* Connection status banner (hidden when connected) */}
+        {thread.connectionState === "offline" && (
+          <div
+            role="status"
+            className="flex shrink-0 items-center justify-center gap-2 border-b border-[var(--md-outline-variant)] bg-[var(--danger-soft)] px-3 py-1.5 text-xs font-medium text-[var(--md-error)]"
+          >
+            <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>You are offline. Messages will send when you reconnect.</span>
+          </div>
+        )}
+
+        {thread.connectionState === "reconnecting" && (
+          <div
+            role="status"
+            className="flex shrink-0 items-center justify-center gap-2 border-b border-[var(--md-outline-variant)] bg-[var(--warning-soft)] px-3 py-1.5 text-xs font-medium text-[var(--warning)]"
+          >
+            <span
+              className="chat-reconnect-dot h-2 w-2 rounded-full bg-[var(--warning)]"
+              aria-hidden="true"
+            />
+            <span>Reconnecting...</span>
+          </div>
+        )}
+
+        {DIAGNOSTICS_ENABLED &&
+          diagnosticsOpen &&
+          LazyDiagnosticsPanel && (
+            <LazyDiagnosticsPanel
+              diagnostics={thread.diagnostics}
+              onTogglePolling={thread.setPollingMode}
+              onClose={() => setDiagnosticsOpen(false)}
+            />
+          )}
+
+        {searchOpen && (
+          <ThreadSearch
+            conversationId={conversationId}
+            userId={userId}
+            otherUserName={detail.other_user_name}
+            onSelectResult={(msgId, seq) => {
+              void handleJumpToMessage(msgId, seq);
+            }}
+            onClose={() => setSearchOpen(false)}
+          />
+        )}
+
+        <MessageList
+          messages={thread.messages}
+          replyTargets={thread.replyTargets}
+          jobEvents={thread.jobEvents}
+          signedUrls={thread.signedUrls}
+          userId={userId}
+          userName={userName}
+          otherUserName={detail.other_user_name}
+          otherOnline={thread.otherOnline}
+          otherLastReadSeq={thread.otherLastReadSeq}
+          otherTyping={thread.otherTyping}
+          isClosed={thread.isClosed}
+          closedStatusLabel={detail.job_status}
+          isDisputed={thread.isDisputed}
+          loading={thread.loading}
+          loadingOlder={thread.loadingOlder}
+          hasOlder={thread.hasOlder}
+          jumpTargetId={jumpTargetId}
+          onJumpDone={() => setJumpTargetId(null)}
+          onLoadOlder={thread.loadOlder}
+          onJumpToMessage={handleJumpToMessage}
+          onReact={handleReact}
+          onReply={(m) => {
+            setEditingMessage(null);
+            setReplyTo(m);
+          }}
+          onEdit={(m) => {
+            setReplyTo(null);
+            setEditingMessage(m);
+          }}
+          onDelete={thread.deleteMessage}
+          onRetryFailed={(cId) => void thread.retryFailedMessage(cId)}
+          onDiscardFailed={thread.discardFailedMessage}
+          onReportMessage={(m) =>
+            setReportState({ open: true, messageId: m.id })
+          }
+          onOpenLightbox={(items, index) =>
+            setLightboxState({ open: true, items, index })
+          }
+          onVisibleLatestSeq={thread.markReadUpTo}
+        />
+
+        <MessageComposer
+          userId={userId}
+          disabled={thread.isClosed}
+          disabledReason={`This conversation is closed (${detail.job_status}).`}
+          otherUserName={detail.other_user_name}
+          replyTo={replyTo}
+          editingMessage={editingMessage}
+          autoFocusTrigger={conversationId}
+          onCancelReply={() => setReplyTo(null)}
+          onCancelEdit={() => setEditingMessage(null)}
+          onRequestEditLast={handleRequestEditLast}
+          onTyping={thread.notifyTyping}
+          onSend={thread.sendMessage}
+          onSaveEdit={thread.editMessage}
+        />
+      </div>
+
+      {/* Desktop details right pane (320px) */}
+      {detailsOpen && (
+        <aside
+          aria-label="Conversation details"
+          className="hidden lg:flex lg:w-[320px] lg:shrink-0 lg:flex-col lg:border-l lg:border-[var(--md-outline-variant)]"
+        >
+          <DetailsPanel
+            detail={detail}
+            portal={portal}
+            onClose={() => setDetailsOpen(false)}
+            onOpenReport={() => setReportState({ open: true, messageId: null })}
+          />
+        </aside>
+      )}
+
+      {/* Tablet & Phone details drawer */}
+      <Drawer
+        open={detailsOpen}
+        onClose={() => setDetailsOpen(false)}
+        visibleBelow="lg"
+        title="Job & chat details"
+      >
+        <DetailsPanel
+          detail={detail}
+          portal={portal}
+          onOpenReport={() => {
+            setDetailsOpen(false);
+            setReportState({ open: true, messageId: null });
+          }}
+        />
+      </Drawer>
+
+      <ImageLightbox
+        open={lightboxState.open}
+        items={lightboxState.items}
+        activeIndex={lightboxState.index}
+        onChangeIndex={(next) =>
+          setLightboxState((prev) => ({ ...prev, index: next }))
+        }
+        onClose={() =>
+          setLightboxState({ open: false, items: [], index: 0 })
+        }
+      />
+
+      <ReportDialog
+        open={reportState.open}
+        reporterId={userId}
+        targetUserId={detail.other_user_id}
+        targetUserName={detail.other_user_name}
+        targetJobId={detail.job_id}
+        messageId={reportState.messageId}
+        onClose={() => setReportState({ open: false, messageId: null })}
+      />
+    </div>
+  );
+}
+
+export function ChatApp({
+  basePath,
+  portal,
+  userId,
+  userName,
+  initialConversationId = null,
+}: ChatAppProps) {
+  const router = useRouter();
+  const { setUnreadMessages } = usePortalViewer();
+  const [selectedId, setSelectedId] = useState<string | null>(
+    initialConversationId
+  );
+  const [prevInitialId, setPrevInitialId] = useState<string | null>(
+    initialConversationId
+  );
+  if (prevInitialId !== initialConversationId) {
+    setPrevInitialId(initialConversationId);
+    setSelectedId(initialConversationId);
+  }
+  const [viewportHeightPx, setViewportHeightPx] = useState<number | null>(null);
+
+  // Keep composer above mobile on-screen keyboard via visualViewport height tracking
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    const update = () => {
+      if (window.innerWidth < 640) {
+        setViewportHeightPx(Math.round(vv.height));
+      } else {
+        setViewportHeightPx(null);
+      }
+    };
+    update();
+    vv.addEventListener("resize", update);
+    window.addEventListener("resize", update);
+    return () => {
+      vv.removeEventListener("resize", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+
+  const inbox = useInbox(userId, selectedId);
+
+  // Keep shell badge and browser tab prefix synced with inbox unread total
+  useEffect(() => {
+    if (!inbox.loading) {
+      setUnreadMessages(inbox.totalUnread);
+    }
+  }, [inbox.loading, inbox.totalUnread, setUnreadMessages]);
+
+  function handleSelectConversation(convId: string) {
+    setSelectedId(convId);
+    router.push(`${basePath}/${encodeURIComponent(convId)}`);
+  }
+
+  function handleBackToList() {
+    setSelectedId(null);
+    router.push(basePath);
+  }
+
+  const showThreadOnSmall = Boolean(selectedId);
+
+  const mobileStyle =
+    viewportHeightPx !== null
+      ? { height: `${Math.max(320, viewportHeightPx - 128)}px` }
+      : undefined;
+
+  return (
+    <div
+      style={mobileStyle}
+      className="chat-root flex h-full w-full min-h-0 overflow-hidden bg-[var(--md-surface)]"
+    >
+      {/* Left pane: Conversation List (360px on desktop, full width on <1024px when no thread selected) */}
+      <section
+        aria-label="Conversations"
+        className={cn(
+          "h-full min-h-0 shrink-0 border-r border-[var(--md-outline-variant)]",
+          showThreadOnSmall
+            ? "hidden lg:block lg:w-[360px]"
+            : "w-full lg:w-[360px]"
+        )}
+      >
+        <ConversationList
+          conversations={inbox.conversations}
+          selectedConversationId={selectedId}
+          userId={userId}
+          portal={portal}
+          loading={inbox.loading}
+          loadingMore={inbox.loadingMore}
+          hasMore={inbox.hasMore}
+          error={inbox.error}
+          onSelect={handleSelectConversation}
+          onRetry={() => void inbox.refresh()}
+          onLoadMore={() => void inbox.loadMore()}
+        />
+      </section>
+
+      {/* Center + Optional Right Pane */}
+      <section
+        aria-label="Active conversation"
+        className={cn(
+          "h-full min-h-0 min-w-0 flex-1",
+          showThreadOnSmall ? "flex" : "hidden lg:flex"
+        )}
+      >
+        {selectedId ? (
+          <ChatThreadPane
+            key={selectedId}
+            conversationId={selectedId}
+            portal={portal}
+            userId={userId}
+            userName={userName}
+            onBack={handleBackToList}
+            onConversationRead={inbox.markLocalRead}
+            onMessageSummary={inbox.updateLocalSummary}
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-[var(--md-surface-container)] p-6">
+            <EmptyState
+              icon={<MessageSquare className="h-6 w-6" />}
+              title="Select a conversation"
+              description="Choose an active job conversation from the list to message and coordinate details."
+            />
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

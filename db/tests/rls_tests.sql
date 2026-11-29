@@ -1809,6 +1809,386 @@ BEGIN
         END IF;
     END;
 
+    -- ==========================================================================
+    -- MIGRATION 022: IN-APP CHAT MODULE TESTS (Tests 52..64)
+    -- ==========================================================================
+    DECLARE
+        v_chat_job_id uuid := gen_random_uuid();
+        v_chat_conv_id uuid := gen_random_uuid();
+        v_cancelled_job_id uuid := gen_random_uuid();
+        v_cancelled_conv_id uuid := gen_random_uuid();
+        v_expired_job_id uuid := gen_random_uuid();
+        v_expired_conv_id uuid := gen_random_uuid();
+        v_client_key uuid := gen_random_uuid();
+        v_msg1 jsonb;
+        v_msg2 jsonb;
+        v_msg_dup jsonb;
+        v_msg1_id uuid;
+        v_msg1_seq bigint;
+        v_msg2_id uuid;
+        v_msg2_seq bigint;
+        v_read_res bigint;
+        v_unread_total bigint;
+        v_my_conv_cnt int;
+        v_my_conv_unread bigint;
+        v_other_conv_cnt int;
+        v_non_part_read_cnt int;
+        v_admin_non_disp_cnt int;
+        v_admin_disp_cnt int;
+        v_err_msg text;
+        v_non_part_send_err boolean := false;
+        v_rate_limit_err boolean := false;
+        v_cancelled_err boolean := false;
+        v_expired_err boolean := false;
+        v_edit_window_err boolean := false;
+        v_delete_dispute_err boolean := false;
+        v_bad_emoji_err boolean := false;
+        v_direct_insert_err boolean := false;
+        v_react_res jsonb;
+        v_react_cnt int;
+        v_del_res jsonb;
+        v_i int;
+    BEGIN
+        -- Create clean fixtures for chat tests (Customer 1 <-> Pro 1)
+        INSERT INTO public.jobs (id, customer_id, title, description, category_id, area_id, status, assigned_professional_id)
+        VALUES
+            (v_chat_job_id, v_c1_id, 'Chat Test Assigned Job', 'Chat test description', v_cat_id, v_area1_id, 'Assigned', v_p1_id),
+            (v_cancelled_job_id, v_c1_id, 'Chat Test Cancelled Job', 'Cancelled job', v_cat_id, v_area1_id, 'Cancelled', v_p1_id),
+            (v_expired_job_id, v_c1_id, 'Chat Test Expired Job', 'Expired job', v_cat_id, v_area1_id, 'Expired', v_p1_id);
+
+        INSERT INTO public.conversations (id, job_id, customer_id, professional_id)
+        VALUES
+            (v_chat_conv_id, v_chat_job_id, v_c1_id, v_p1_id),
+            (v_cancelled_conv_id, v_cancelled_job_id, v_c1_id, v_p1_id),
+            (v_expired_conv_id, v_expired_job_id, v_c1_id, v_p1_id);
+
+        -- TEST 52: Non-participants cannot read messages or send via send_message
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_c2_id), true);
+        BEGIN
+            PERFORM public.send_message(v_chat_conv_id, gen_random_uuid(), 'Intrusive message', NULL, '[]'::jsonb);
+        EXCEPTION
+            WHEN OTHERS THEN
+                v_err_msg := SQLERRM;
+                IF v_err_msg LIKE 'not_participant:%' THEN
+                    v_non_part_send_err := true;
+                END IF;
+        END;
+
+        BEGIN
+            SET LOCAL ROLE authenticated;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+        SELECT count(*) INTO v_non_part_read_cnt
+        FROM public.messages
+        WHERE conversation_id = v_conversation_id;
+        BEGIN
+            RESET ROLE;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+
+        IF v_non_part_send_err AND v_non_part_read_cnt = 0 THEN
+            RAISE NOTICE 'TEST 52 [Non-participants cannot read or send messages]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 52 [Non-participants]: FAIL (SendErr: %, ReadCnt: %)',
+                v_non_part_send_err, v_non_part_read_cnt;
+        END IF;
+
+        -- TEST 53: send_message works for both participants and duplicate client_id is idempotent
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_c1_id), true);
+        v_msg1 := public.send_message(v_chat_conv_id, v_client_key, '  Hello   Pro!  ', NULL, '[]'::jsonb);
+        v_msg_dup := public.send_message(v_chat_conv_id, v_client_key, '  Hello   Pro!  ', NULL, '[]'::jsonb);
+        v_msg1_id := (v_msg1->>'id')::uuid;
+        v_msg1_seq := (v_msg1->>'seq')::bigint;
+
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_p1_id), true);
+        v_msg2 := public.send_message(v_chat_conv_id, gen_random_uuid(), 'On my way now', v_msg1_id, '[]'::jsonb);
+        v_msg2_id := (v_msg2->>'id')::uuid;
+        v_msg2_seq := (v_msg2->>'seq')::bigint;
+
+        IF (v_msg1->>'id') = (v_msg_dup->>'id')
+           AND (v_msg1->>'seq') = (v_msg_dup->>'seq')
+           AND (v_msg1->>'body') = 'Hello   Pro!'
+           AND v_msg2_seq > v_msg1_seq
+           AND (v_msg2->>'reply_to_id')::uuid = v_msg1_id THEN
+            RAISE NOTICE 'TEST 53 [send_message works for both participants and duplicate client_id is idempotent]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 53 [send_message & idempotency]: FAIL';
+        END IF;
+
+        -- TEST 54: Cancelled and Expired jobs reject send_message
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_c1_id), true);
+        BEGIN
+            PERFORM public.send_message(v_cancelled_conv_id, gen_random_uuid(), 'Should fail cancelled', NULL, '[]'::jsonb);
+        EXCEPTION
+            WHEN OTHERS THEN
+                IF SQLERRM LIKE 'conversation_closed:%' THEN
+                    v_cancelled_err := true;
+                END IF;
+        END;
+        BEGIN
+            PERFORM public.send_message(v_expired_conv_id, gen_random_uuid(), 'Should fail expired', NULL, '[]'::jsonb);
+        EXCEPTION
+            WHEN OTHERS THEN
+                IF SQLERRM LIKE 'conversation_closed:%' THEN
+                    v_expired_err := true;
+                END IF;
+        END;
+
+        IF v_cancelled_err AND v_expired_err THEN
+            RAISE NOTICE 'TEST 54 [Cancelled and Expired jobs reject send_message]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 54 [Closed jobs reject send]: FAIL (Cancelled: %, Expired: %)',
+                v_cancelled_err, v_expired_err;
+        END IF;
+
+        -- TEST 55: edit_message works inside 15 minutes and fails outside 15 minutes
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_c1_id), true);
+        v_msg1 := public.edit_message(v_msg1_id, 'Hello Pro (edited)');
+
+        UPDATE public.messages
+        SET created_at = now() - interval '16 minutes'
+        WHERE id = v_msg1_id;
+
+        BEGIN
+            PERFORM public.edit_message(v_msg1_id, 'Too late edit');
+        EXCEPTION
+            WHEN OTHERS THEN
+                IF SQLERRM LIKE 'edit_window_over:%' THEN
+                    v_edit_window_err := true;
+                END IF;
+        END;
+
+        IF (v_msg1->>'body') = 'Hello Pro (edited)'
+           AND (v_msg1->>'edited_at') IS NOT NULL
+           AND v_edit_window_err THEN
+            RAISE NOTICE 'TEST 55 [edit_message works inside 15-min window and fails outside it]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 55 [edit_message window]: FAIL';
+        END IF;
+
+        -- TEST 56: reactions toggle cleanly and reject unknown emoji
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_p1_id), true);
+        v_react_res := public.toggle_reaction(v_msg1_id, '👍');
+        SELECT count(*) INTO v_react_cnt
+        FROM public.message_reactions
+        WHERE message_id = v_msg1_id AND user_id = v_p1_id AND emoji = '👍';
+
+        IF (v_react_res->>'reacted')::boolean = true AND v_react_cnt = 1 THEN
+            v_react_res := public.toggle_reaction(v_msg1_id, '👍');
+            SELECT count(*) INTO v_react_cnt
+            FROM public.message_reactions
+            WHERE message_id = v_msg1_id AND user_id = v_p1_id AND emoji = '👍';
+        END IF;
+
+        BEGIN
+            PERFORM public.toggle_reaction(v_msg1_id, '🚀');
+        EXCEPTION
+            WHEN OTHERS THEN
+                IF SQLERRM LIKE 'invalid_input:%' THEN
+                    v_bad_emoji_err := true;
+                END IF;
+        END;
+
+        IF (v_react_res->>'reacted')::boolean = false AND v_react_cnt = 0 AND v_bad_emoji_err THEN
+            RAISE NOTICE 'TEST 56 [toggle_reaction adds/removes allowed emoji and rejects unknown emoji]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 56 [toggle_reaction]: FAIL';
+        END IF;
+
+        -- TEST 57: mark_conversation_read never moves backwards or beyond last_message_seq
+        --          and unread counts / my_conversations match
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_c1_id), true);
+        BEGIN
+            SET LOCAL ROLE authenticated;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+        SELECT unread_count INTO v_my_conv_unread
+        FROM public.my_conversations(30, NULL)
+        WHERE id = v_chat_conv_id;
+        SELECT count(*) INTO v_my_conv_cnt
+        FROM public.my_conversations(30, NULL);
+        SELECT public.unread_message_count() INTO v_unread_total;
+        BEGIN
+            RESET ROLE;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+
+        v_read_res := public.mark_conversation_read(v_chat_conv_id, v_msg2_seq + 999);
+        -- Try moving backwards
+        IF public.mark_conversation_read(v_chat_conv_id, 1) = v_msg2_seq
+           AND v_read_res = v_msg2_seq
+           AND v_my_conv_unread = 1
+           AND v_my_conv_cnt >= 3
+           AND v_unread_total >= 1 THEN
+            -- Verify Customer 2 sees 0 of Customer 1's conversations
+            PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_c2_id), true);
+            BEGIN
+                SET LOCAL ROLE authenticated;
+            EXCEPTION
+                WHEN OTHERS THEN NULL;
+            END;
+            SELECT count(*) INTO v_other_conv_cnt
+            FROM public.my_conversations(30, NULL)
+            WHERE id = v_chat_conv_id;
+            BEGIN
+                RESET ROLE;
+            EXCEPTION
+                WHEN OTHERS THEN NULL;
+            END;
+
+            IF v_other_conv_cnt = 0 THEN
+                RAISE NOTICE 'TEST 57 [mark_conversation_read clamps/monotonic and my_conversations/unread_message_count accurate]: PASS';
+            ELSE
+                RAISE WARNING 'TEST 57 [my_conversations isolation]: FAIL (OtherCount: %)', v_other_conv_cnt;
+            END IF;
+        ELSE
+            RAISE WARNING 'TEST 57 [read markers & unread]: FAIL (ReadRes: %, Unread: %)',
+                v_read_res, v_my_conv_unread;
+        END IF;
+
+        -- TEST 58: Admins cannot read chat of non-disputed jobs, and CAN read Disputed jobs;
+        --          delete_message is blocked while Disputed
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_a1_id), true);
+        BEGIN
+            SET LOCAL ROLE authenticated;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+        SELECT count(*) INTO v_admin_non_disp_cnt
+        FROM public.messages
+        WHERE conversation_id = v_chat_conv_id;
+        BEGIN
+            RESET ROLE;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+
+        UPDATE public.jobs SET status = 'Disputed' WHERE id = v_chat_job_id;
+
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_a1_id), true);
+        BEGIN
+            SET LOCAL ROLE authenticated;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+        SELECT count(*) INTO v_admin_disp_cnt
+        FROM public.messages
+        WHERE conversation_id = v_chat_conv_id;
+        BEGIN
+            RESET ROLE;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_p1_id), true);
+        BEGIN
+            PERFORM public.delete_message(v_msg2_id);
+        EXCEPTION
+            WHEN OTHERS THEN
+                IF SQLERRM LIKE 'not_allowed:%' THEN
+                    v_delete_dispute_err := true;
+                END IF;
+        END;
+
+        IF v_admin_non_disp_cnt = 0 AND v_admin_disp_cnt = 2 AND v_delete_dispute_err THEN
+            RAISE NOTICE 'TEST 58 [Admin chat access strictly Disputed-only and delete blocked while Disputed]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 58 [Disputed rules]: FAIL (NonDisp: %, Disp: %, DelBlocked: %)',
+                v_admin_non_disp_cnt, v_admin_disp_cnt, v_delete_dispute_err;
+        END IF;
+
+        -- TEST 59: delete_message soft-deletes when job is not Disputed
+        UPDATE public.jobs SET status = 'In progress' WHERE id = v_chat_job_id;
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_p1_id), true);
+        PERFORM public.toggle_reaction(v_msg2_id, '❤️');
+        v_del_res := public.delete_message(v_msg2_id);
+
+        SELECT count(*) INTO v_react_cnt FROM public.message_reactions WHERE message_id = v_msg2_id;
+        IF (v_del_res->>'deleted_at') IS NOT NULL
+           AND (v_del_res->>'body') = ''
+           AND v_react_cnt = 0 THEN
+            RAISE NOTICE 'TEST 59 [delete_message soft-deletes, clears body/attachments, and removes reactions]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 59 [delete_message]: FAIL';
+        END IF;
+
+        -- TEST 60: Direct INSERT into public.messages by a participant is rejected by RLS
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_c1_id), true);
+        BEGIN
+            SET LOCAL ROLE authenticated;
+            INSERT INTO public.messages (conversation_id, sender_id, body)
+            VALUES (v_chat_conv_id, v_c1_id, 'Bypassing RPC');
+        EXCEPTION
+            WHEN SQLSTATE '42501' THEN
+                v_direct_insert_err := true;
+        END;
+        BEGIN
+            RESET ROLE;
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+
+        IF v_direct_insert_err THEN
+            RAISE NOTICE 'TEST 60 [Direct INSERT into public.messages by participant is blocked by RLS]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 60 [Direct INSERT into messages]: FAIL';
+        END IF;
+
+        -- TEST 61: Rate limit triggers after 20 messages in 1 minute
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_p1_id), true);
+        BEGIN
+            FOR v_i IN 1..25 LOOP
+                PERFORM public.send_message(v_chat_conv_id, gen_random_uuid(), 'Rate test ' || v_i::text, NULL, '[]'::jsonb);
+            END LOOP;
+        EXCEPTION
+            WHEN OTHERS THEN
+                IF SQLERRM LIKE 'rate_limited:%' THEN
+                    v_rate_limit_err := true;
+                END IF;
+        END;
+
+        IF v_rate_limit_err THEN
+            RAISE NOTICE 'TEST 61 [send_message enforces 20 messages/minute rate limit]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 61 [Rate limit]: FAIL';
+        END IF;
+    END;
+
+    -- ==========================================================================
+    -- MANUAL VERIFICATION STEPS FOR REALTIME & STORAGE POLICIES
+    -- (Cannot be reliably simulated in a rolled-back SQL Editor transaction
+    --  because Supabase Realtime Gateway and Storage API enforce these at the
+    --  WebSocket/HTTP edge using live JWT sessions.)
+    --
+    -- 1. realtime.messages private channel authorization:
+    --    a. Sign in as Customer 1 (participant of conversation C) and join
+    --       supabase.channel('chat:' + C, { config: { private: true } })
+    --       after calling supabase.realtime.setAuth().
+    --       Expected: subscribe callback receives 'SUBSCRIBED'.
+    --    b. Sign in as User 3 (non-participant) and attempt to subscribe to
+    --       'chat:' + C with private: true.
+    --       Expected: subscribe fails with 'CHANNEL_ERROR' (denied by chat_realtime_select).
+    --    c. Sign in as Customer 1 and attempt to subscribe to 'inbox:' + Pro1_ID
+    --       or broadcast directly onto 'inbox:' + Pro1_ID.
+    --       Expected: subscribe fails with 'CHANNEL_ERROR' (chat_realtime_select /
+    --       chat_realtime_insert deny cross-user and client inbox writes).
+    --
+    -- 2. storage.objects ('chat-attachments' bucket) authorization:
+    --    a. As Customer 1, upload a valid <=5MB JPEG to
+    --       '<conv_id>/<client_id>/0-photo.jpg' and createSignedUrl(..., 3600).
+    --       Expected: upload succeeds (200) and signed URL serves the image.
+    --    b. As User 3 (non-participant), call createSignedUrl or upload into
+    --       '<conv_id>/...'.
+    --       Expected: rejected with 403 / unauthorized.
+    --    c. As Admin while job status is 'Assigned', attempt createSignedUrl for
+    --       '<conv_id>/<client_id>/0-photo.jpg'. Expected: rejected.
+    --       Change job status to 'Disputed' and retry as Admin. Expected: succeeds.
+    -- ==========================================================================
+
     RAISE NOTICE '================================================================';
     RAISE NOTICE 'ALL DUAL-ROLE RLS & APPLICATION TESTS COMPLETED (ROLLING BACK)';
     RAISE NOTICE '================================================================';

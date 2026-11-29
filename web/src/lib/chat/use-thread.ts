@@ -1,0 +1,1555 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { createClient } from "@/utils/supabase/client";
+import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
+import {
+  CHAT_CLOSED_STATUSES,
+  CHAT_DIAGNOSTICS_POLL_INTERVAL_MS,
+  CHAT_DIAGNOSTICS_SAMPLE_SIZE,
+  CHAT_JUMP_WINDOW,
+  CHAT_PAGE_SIZE,
+  CHAT_READ_RECEIPT_DEBOUNCE_MS,
+  CHAT_RETRY_BASE_MS,
+  CHAT_RETRY_JITTER_RATIO,
+  CHAT_RETRY_MAX_ATTEMPTS,
+  CHAT_TYPING_DISPLAY_EXPIRY_MS,
+  CHAT_TYPING_SEND_THROTTLE_MS,
+} from "@/lib/chat/config";
+import {
+  removeChatAttachmentsBestEffort,
+  resolveSignedAttachmentUrls,
+  uploadChatAttachments,
+} from "@/lib/chat/attachments";
+import {
+  createPrivateConversationChannel,
+  ensureRealtimeAuth,
+  subscribeRealtimeAuthRefresh,
+} from "@/lib/chat/realtime";
+import {
+  isTransientChatError,
+  mapChatError,
+  type ChatAttachment,
+  type ChatChannelStatus,
+  type ChatConnectionState,
+  type ChatConversationDetail,
+  type ChatDiagnosticsSample,
+  type ChatDiagnosticsState,
+  type ChatJobEvent,
+  type ChatMessage,
+  type ChatPendingAttachment,
+  type ChatReaction,
+} from "@/lib/chat/types";
+import type { JobStatus } from "@/lib/customer/types";
+
+interface RawMessageRow {
+  id: string;
+  seq: number | string;
+  conversation_id: string;
+  sender_id: string;
+  client_id: string;
+  body: string;
+  reply_to_id: string | null;
+  attachments: unknown;
+  edited_at: string | null;
+  deleted_at: string | null;
+  created_at: string;
+}
+
+interface RawReactionRow {
+  message_id: string;
+  user_id: string;
+  emoji: string;
+  created_at: string;
+}
+
+function parseAttachments(raw: unknown): ChatAttachment[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ChatAttachment[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const obj = item as Record<string, unknown>;
+    const path = typeof obj.path === "string" ? obj.path : "";
+    const name = typeof obj.name === "string" ? obj.name : "image.jpg";
+    const mime =
+      obj.mime === "image/png" || obj.mime === "image/webp"
+        ? obj.mime
+        : "image/jpeg";
+    const size = Number(obj.size ?? 0);
+    const width = Number(obj.width ?? 800);
+    const height = Number(obj.height ?? 600);
+    if (path) {
+      out.push({ path, name, mime, size, width, height });
+    }
+  }
+  return out;
+}
+
+function normalizeServerMessage(
+  row: RawMessageRow,
+  reactions: ChatReaction[] = []
+): ChatMessage {
+  return {
+    id: String(row.id),
+    seq: Number(row.seq),
+    conversation_id: String(row.conversation_id),
+    sender_id: String(row.sender_id),
+    client_id: String(row.client_id),
+    body: String(row.body ?? ""),
+    reply_to_id: row.reply_to_id ? String(row.reply_to_id) : null,
+    attachments: parseAttachments(row.attachments),
+    edited_at: row.edited_at ? String(row.edited_at) : null,
+    deleted_at: row.deleted_at ? String(row.deleted_at) : null,
+    created_at: String(row.created_at),
+    reactions,
+    delivery_status: "sent",
+    error_message: null,
+  };
+}
+
+function sortMessagesBySeq(items: ChatMessage[]): ChatMessage[] {
+  return [...items].sort((a, b) => a.seq - b.seq);
+}
+
+function mergeMessages(
+  existing: ChatMessage[],
+  incoming: ChatMessage[]
+): ChatMessage[] {
+  if (incoming.length === 0) return existing;
+  const result = [...existing];
+
+  for (const inc of incoming) {
+    const idx = result.findIndex(
+      (m) => m.id === inc.id || (inc.client_id && m.client_id === inc.client_id)
+    );
+    if (idx >= 0) {
+      const prev = result[idx];
+      result[idx] = {
+        ...inc,
+        reactions:
+          inc.reactions.length > 0
+            ? inc.reactions
+            : prev.reactions,
+      };
+    } else {
+      result.push(inc);
+    }
+  }
+
+  return sortMessagesBySeq(result);
+}
+
+function computeBackoffMs(attempt: number): number {
+  const base = CHAT_RETRY_BASE_MS * Math.pow(2, attempt);
+  const jitter = (Math.random() * 2 - 1) * CHAT_RETRY_JITTER_RATIO * base;
+  return Math.max(250, Math.round(base + jitter));
+}
+
+function waitMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export interface UseThreadOptions {
+  diagnosticsEnabled?: boolean;
+  onConversationRead?: (conversationId: string, seq: number) => void;
+  onMessageSummary?: (
+    conversationId: string,
+    patch: {
+      last_message_seq: number;
+      last_message_preview: string;
+      last_message_at: string;
+      last_message_sender_id: string;
+    }
+  ) => void;
+}
+
+function makePreviewText(body: string, attachments: ChatAttachment[]): string {
+  const clean = body.trim().replace(/\s+/g, " ");
+  if (clean.length > 0) {
+    return clean.length > 80 ? `${clean.slice(0, 77)}...` : clean;
+  }
+  if (attachments.length === 1) return "Photo";
+  if (attachments.length > 1) return `${attachments.length} photos`;
+  return "";
+}
+
+export function useThread(
+  conversationId: string,
+  userId: string,
+  options?: UseThreadOptions
+) {
+  const [detail, setDetail] = useState<ChatConversationDetail | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [replyTargets, setReplyTargets] = useState<Record<string, ChatMessage>>(
+    {}
+  );
+  const [jobEvents, setJobEvents] = useState<ChatJobEvent[]>([]);
+  const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
+
+  const [loading, setLoading] = useState(true);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [online, setOnline] = useState<boolean>(() =>
+    typeof navigator !== "undefined" ? navigator.onLine : true
+  );
+  const [channelStatus, setChannelStatus] =
+    useState<ChatChannelStatus>("joining");
+  const [otherOnline, setOtherOnline] = useState(false);
+  const [otherTyping, setOtherTyping] = useState(false);
+
+  const [pollingMode, setPollingMode] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<ChatDiagnosticsState>({
+    connectionState: "reconnecting",
+    channelStatus: "joining",
+    reconnectCount: 0,
+    pollingMode: false,
+    pollRequestCount: 0,
+    pollBytesTotal: 0,
+    pollMessagesReceived: 0,
+    samples: [],
+  });
+
+  const channelRef = useRef<RealtimeChannel | null>(null);
+  const messagesRef = useRef<ChatMessage[]>([]);
+  const detailRef = useRef<ChatConversationDetail | null>(null);
+  const lastTypingSentRef = useRef<number>(0);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const readDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hasSubscribedOnceRef = useRef(false);
+  const sentTimingsRef = useRef<Map<string, { startedAt: number; sendRttMs: number | null; bytes: number }>>(
+    new Map()
+  );
+  const offlineQueueRef = useRef<
+    Array<{
+      clientId: string;
+      body: string;
+      replyToId: string | null;
+      pendingAttachments: ChatPendingAttachment[];
+      uploadedAttachments?: ChatAttachment[];
+    }>
+  >([]);
+  const flushingQueueRef = useRef(false);
+  const tempSeqCounterRef = useRef(1_000_000_000_000);
+
+  const onReadRef = useRef(options?.onConversationRead);
+  const onSummaryRef = useRef(options?.onMessageSummary);
+  useEffect(() => {
+    onReadRef.current = options?.onConversationRead;
+    onSummaryRef.current = options?.onMessageSummary;
+  }, [options?.onConversationRead, options?.onMessageSummary]);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  useEffect(() => {
+    detailRef.current = detail;
+  }, [detail]);
+
+  const diagnosticsEnabled = Boolean(options?.diagnosticsEnabled);
+
+  const hydrateAttachments = useCallback(async (msgs: ChatMessage[]) => {
+    const paths: string[] = [];
+    for (const m of msgs) {
+      for (const att of m.attachments) {
+        if (att.path) paths.push(att.path);
+      }
+    }
+    if (paths.length === 0) return;
+
+    const supabase = createClient();
+    const urls = await resolveSignedAttachmentUrls(supabase, paths);
+    if (Object.keys(urls).length > 0) {
+      setSignedUrls((prev) => ({ ...prev, ...urls }));
+    }
+  }, []);
+
+  const hydrateMissingReplies = useCallback(
+    async (msgs: ChatMessage[]) => {
+      const presentIds = new Set(msgs.map((m) => m.id));
+      const missingIds = Array.from(
+        new Set(
+          msgs
+            .map((m) => m.reply_to_id)
+            .filter(
+              (id): id is string =>
+                Boolean(id) && !presentIds.has(id!) && !replyTargets[id!]
+            )
+        )
+      );
+      if (missingIds.length === 0) return;
+
+      const supabase = createClient();
+      const { data } = await supabase
+        .from("messages")
+        .select(
+          "id, seq, conversation_id, sender_id, client_id, body, reply_to_id, attachments, edited_at, deleted_at, created_at"
+        )
+        .eq("conversation_id", conversationId)
+        .in("id", missingIds);
+
+      if (Array.isArray(data) && data.length > 0) {
+        setReplyTargets((prev) => {
+          const next = { ...prev };
+          for (const row of data as RawMessageRow[]) {
+            const norm = normalizeServerMessage(row);
+            next[norm.id] = norm;
+          }
+          return next;
+        });
+      }
+    },
+    [conversationId, replyTargets]
+  );
+
+  const loadReactionsForIds = useCallback(
+    async (messageIds: string[]): Promise<Map<string, ChatReaction[]>> => {
+      const map = new Map<string, ChatReaction[]>();
+      if (messageIds.length === 0) return map;
+
+      const supabase = createClient();
+      const { data } = await supabase
+        .from("message_reactions")
+        .select("message_id, user_id, emoji, created_at")
+        .in("message_id", messageIds);
+
+      for (const r of (data ?? []) as RawReactionRow[]) {
+        const mId = String(r.message_id);
+        const list = map.get(mId) ?? [];
+        list.push({
+          message_id: mId,
+          user_id: String(r.user_id),
+          emoji: String(r.emoji),
+          created_at: String(r.created_at),
+        });
+        map.set(mId, list);
+      }
+      return map;
+    },
+    []
+  );
+
+  const loadInitialThread = useCallback(async () => {
+    if (!conversationId || !userId) return;
+    setLoading(true);
+    setError(null);
+
+    try {
+      const supabase = createClient();
+      const { data: convRow, error: convErr } = await supabase
+        .from("conversations")
+        .select(
+          "id, job_id, customer_id, professional_id, customer_last_read_seq, professional_last_read_seq, last_message_seq"
+        )
+        .eq("id", conversationId)
+        .maybeSingle();
+
+      if (convErr) throw convErr;
+      if (!convRow) {
+        throw new Error("not_participant: Conversation not found.");
+      }
+
+      const otherUserId =
+        String(convRow.customer_id) === userId
+          ? String(convRow.professional_id)
+          : String(convRow.customer_id);
+      const jobId = String(convRow.job_id);
+
+      const [
+        jobRes,
+        profileRes,
+        contactRes,
+        offerRes,
+        eventsRes,
+        locationRes,
+        msgsRes,
+      ] = await Promise.all([
+        supabase
+          .from("jobs")
+          .select("id, title, status, area_id")
+          .eq("id", jobId)
+          .maybeSingle(),
+        supabase
+          .from("profiles")
+          .select("id, full_name")
+          .eq("id", otherUserId)
+          .maybeSingle(),
+        supabase
+          .from("contact_details")
+          .select("phone")
+          .eq("profile_id", otherUserId)
+          .maybeSingle(),
+        supabase
+          .from("offers")
+          .select("price, eta_minutes")
+          .eq("job_id", jobId)
+          .eq("status", "accepted")
+          .maybeSingle(),
+        supabase
+          .from("job_events")
+          .select("id, from_status, to_status, actor_id, note, at")
+          .eq("job_id", jobId)
+          .order("at", { ascending: true }),
+        supabase
+          .from("job_locations")
+          .select("lat, lng, address_note")
+          .eq("job_id", jobId)
+          .maybeSingle(),
+        supabase
+          .from("messages")
+          .select(
+            "id, seq, conversation_id, sender_id, client_id, body, reply_to_id, attachments, edited_at, deleted_at, created_at"
+          )
+          .eq("conversation_id", conversationId)
+          .order("seq", { ascending: false })
+          .limit(CHAT_PAGE_SIZE),
+      ]);
+
+      let areaName = "Lahore";
+      if (jobRes.data?.area_id) {
+        const { data: areaRow } = await supabase
+          .from("areas")
+          .select("name")
+          .eq("id", jobRes.data.area_id)
+          .maybeSingle();
+        if (areaRow?.name) {
+          areaName = formatAreaDisplayName(String(areaRow.name));
+        }
+      }
+
+      const nextDetail: ChatConversationDetail = {
+        id: String(convRow.id),
+        job_id: jobId,
+        job_title: jobRes.data?.title
+          ? String(jobRes.data.title)
+          : "Service job",
+        job_status: (jobRes.data?.status
+          ? String(jobRes.data.status)
+          : "Assigned") as JobStatus,
+        job_area_name: areaName,
+        customer_id: String(convRow.customer_id),
+        professional_id: String(convRow.professional_id),
+        other_user_id: otherUserId,
+        other_user_name: profileRes.data?.full_name
+          ? String(profileRes.data.full_name)
+          : "User",
+        other_user_phone:
+          !contactRes.error && contactRes.data?.phone
+            ? String(contactRes.data.phone)
+            : null,
+        agreed_price: offerRes.data ? Number(offerRes.data.price) : null,
+        agreed_eta_minutes: offerRes.data
+          ? Number(offerRes.data.eta_minutes)
+          : null,
+        customer_last_read_seq: Number(convRow.customer_last_read_seq ?? 0),
+        professional_last_read_seq: Number(
+          convRow.professional_last_read_seq ?? 0
+        ),
+        last_message_seq:
+          convRow.last_message_seq !== null &&
+          convRow.last_message_seq !== undefined
+            ? Number(convRow.last_message_seq)
+            : null,
+        has_readable_location: Boolean(!locationRes.error && locationRes.data),
+        job_location:
+          !locationRes.error && locationRes.data
+            ? {
+                lat: Number(locationRes.data.lat),
+                lng: Number(locationRes.data.lng),
+                address_note: locationRes.data.address_note
+                  ? String(locationRes.data.address_note)
+                  : null,
+              }
+            : null,
+      };
+
+      const rawMsgs = ((msgsRes.data ?? []) as RawMessageRow[]).reverse();
+      const reactionMap = await loadReactionsForIds(
+        rawMsgs.map((m) => String(m.id))
+      );
+      const normalized = rawMsgs.map((m) =>
+        normalizeServerMessage(m, reactionMap.get(String(m.id)) ?? [])
+      );
+
+      setDetail(nextDetail);
+      setMessages(normalized);
+      setHasOlder((msgsRes.data ?? []).length >= CHAT_PAGE_SIZE);
+      setJobEvents(
+        (eventsRes.data ?? []).map((ev) => ({
+          id: String(ev.id),
+          from_status: ev.from_status ? String(ev.from_status) : null,
+          to_status: String(ev.to_status),
+          actor_id: ev.actor_id ? String(ev.actor_id) : null,
+          note: ev.note ? String(ev.note) : null,
+          at: String(ev.at),
+        }))
+      );
+
+      void hydrateAttachments(normalized);
+      void hydrateMissingReplies(normalized);
+    } catch (err) {
+      setError(mapChatError(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [
+    conversationId,
+    userId,
+    loadReactionsForIds,
+    hydrateAttachments,
+    hydrateMissingReplies,
+  ]);
+
+  const catchUpThread = useCallback(
+    async (recordPollStats = false) => {
+      if (!conversationId || !userId) return;
+      const supabase = createClient();
+
+      const serverMessages = messagesRef.current.filter(
+        (m) => m.delivery_status === "sent"
+      );
+      const highestSeq =
+        serverMessages.length > 0
+          ? serverMessages[serverMessages.length - 1].seq
+          : 0;
+
+      const [newMsgsRes, convMetaRes] = await Promise.all([
+        supabase
+          .from("messages")
+          .select(
+            "id, seq, conversation_id, sender_id, client_id, body, reply_to_id, attachments, edited_at, deleted_at, created_at"
+          )
+          .eq("conversation_id", conversationId)
+          .gt("seq", highestSeq)
+          .order("seq", { ascending: true }),
+        supabase
+          .from("conversations")
+          .select(
+            "customer_last_read_seq, professional_last_read_seq, last_message_seq"
+          )
+          .eq("id", conversationId)
+          .maybeSingle(),
+      ]);
+
+      const newRows = (newMsgsRes.data ?? []) as RawMessageRow[];
+      const allLoadedIds = Array.from(
+        new Set([
+          ...serverMessages.map((m) => m.id),
+          ...newRows.map((r) => String(r.id)),
+        ])
+      );
+      const reactionMap = await loadReactionsForIds(allLoadedIds);
+
+      if (newRows.length > 0) {
+        const incoming = newRows.map((r) =>
+          normalizeServerMessage(r, reactionMap.get(String(r.id)) ?? [])
+        );
+        setMessages((prev) => mergeMessages(prev, incoming));
+        void hydrateAttachments(incoming);
+        void hydrateMissingReplies(incoming);
+      } else if (allLoadedIds.length > 0) {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.delivery_status === "sent"
+              ? { ...m, reactions: reactionMap.get(m.id) ?? [] }
+              : m
+          )
+        );
+      }
+
+      if (convMetaRes.data) {
+        const meta = convMetaRes.data;
+        setDetail((prev) =>
+          prev
+            ? {
+                ...prev,
+                customer_last_read_seq: Number(
+                  meta.customer_last_read_seq ?? prev.customer_last_read_seq
+                ),
+                professional_last_read_seq: Number(
+                  meta.professional_last_read_seq ??
+                    prev.professional_last_read_seq
+                ),
+                last_message_seq:
+                  meta.last_message_seq !== null &&
+                  meta.last_message_seq !== undefined
+                    ? Number(meta.last_message_seq)
+                    : prev.last_message_seq,
+              }
+            : prev
+        );
+      }
+
+      if (recordPollStats && diagnosticsEnabled) {
+        const byteCount = new TextEncoder().encode(
+          JSON.stringify({
+            messages: newRows,
+            conversation: convMetaRes.data ?? null,
+          })
+        ).length;
+        setDiagnostics((prev) => {
+          const newSamples: ChatDiagnosticsSample[] = newRows.map((r) => {
+            const latencyMs = Math.max(
+              0,
+              Date.now() - new Date(String(r.created_at)).getTime()
+            );
+            return {
+              id: String(r.id),
+              client_id: String(r.client_id),
+              timestamp: new Date().toISOString(),
+              sendRttMs: null,
+              echoLatencyMs: latencyMs,
+              mode: "polling",
+              bytes: byteCount,
+            };
+          });
+          return {
+            ...prev,
+            pollRequestCount: prev.pollRequestCount + 1,
+            pollBytesTotal: prev.pollBytesTotal + byteCount,
+            pollMessagesReceived: prev.pollMessagesReceived + newRows.length,
+            samples: [...prev.samples, ...newSamples].slice(
+              -CHAT_DIAGNOSTICS_SAMPLE_SIZE
+            ),
+          };
+        });
+      }
+    },
+    [
+      conversationId,
+      userId,
+      diagnosticsEnabled,
+      loadReactionsForIds,
+      hydrateAttachments,
+      hydrateMissingReplies,
+    ]
+  );
+
+  const loadOlder = useCallback(async () => {
+    if (loadingOlder || !hasOlder) return false;
+    const serverMsgs = messagesRef.current.filter(
+      (m) => m.delivery_status === "sent"
+    );
+    if (serverMsgs.length === 0) return false;
+    const minSeq = serverMsgs[0].seq;
+
+    setLoadingOlder(true);
+    try {
+      const supabase = createClient();
+      const { data, error: qErr } = await supabase
+        .from("messages")
+        .select(
+          "id, seq, conversation_id, sender_id, client_id, body, reply_to_id, attachments, edited_at, deleted_at, created_at"
+        )
+        .eq("conversation_id", conversationId)
+        .lt("seq", minSeq)
+        .order("seq", { ascending: false })
+        .limit(CHAT_PAGE_SIZE);
+
+      if (qErr) throw qErr;
+      const rows = ((data ?? []) as RawMessageRow[]).reverse();
+      const reactionMap = await loadReactionsForIds(
+        rows.map((r) => String(r.id))
+      );
+      const older = rows.map((r) =>
+        normalizeServerMessage(r, reactionMap.get(String(r.id)) ?? [])
+      );
+
+      setMessages((prev) => mergeMessages(prev, older));
+      setHasOlder((data ?? []).length >= CHAT_PAGE_SIZE);
+      void hydrateAttachments(older);
+      void hydrateMissingReplies(older);
+      return older.length > 0;
+    } catch {
+      return false;
+    } finally {
+      setLoadingOlder(false);
+    }
+  }, [
+    conversationId,
+    loadingOlder,
+    hasOlder,
+    loadReactionsForIds,
+    hydrateAttachments,
+    hydrateMissingReplies,
+  ]);
+
+  const loadAroundSeq = useCallback(
+    async (targetSeq: number) => {
+      const supabase = createClient();
+      const [beforeRes, afterRes] = await Promise.all([
+        supabase
+          .from("messages")
+          .select(
+            "id, seq, conversation_id, sender_id, client_id, body, reply_to_id, attachments, edited_at, deleted_at, created_at"
+          )
+          .eq("conversation_id", conversationId)
+          .lte("seq", targetSeq)
+          .order("seq", { ascending: false })
+          .limit(CHAT_JUMP_WINDOW + 1),
+        supabase
+          .from("messages")
+          .select(
+            "id, seq, conversation_id, sender_id, client_id, body, reply_to_id, attachments, edited_at, deleted_at, created_at"
+          )
+          .eq("conversation_id", conversationId)
+          .gt("seq", targetSeq)
+          .order("seq", { ascending: true })
+          .limit(CHAT_JUMP_WINDOW),
+      ]);
+
+      const combinedRaw = [
+        ...((beforeRes.data ?? []) as RawMessageRow[]).reverse(),
+        ...((afterRes.data ?? []) as RawMessageRow[]),
+      ];
+      if (combinedRaw.length === 0) return;
+
+      const reactionMap = await loadReactionsForIds(
+        combinedRaw.map((r) => String(r.id))
+      );
+      const normalized = combinedRaw.map((r) =>
+        normalizeServerMessage(r, reactionMap.get(String(r.id)) ?? [])
+      );
+
+      setMessages((prev) => mergeMessages(prev, normalized));
+      void hydrateAttachments(normalized);
+      void hydrateMissingReplies(normalized);
+    },
+    [
+      conversationId,
+      loadReactionsForIds,
+      hydrateAttachments,
+      hydrateMissingReplies,
+    ]
+  );
+
+  // Execute the actual send RPC with exponential backoff + jitter
+  const executeSendWithRetry = useCallback(
+    async (params: {
+      clientId: string;
+      body: string;
+      replyToId: string | null;
+      pendingAttachments: ChatPendingAttachment[];
+      uploadedAttachments?: ChatAttachment[];
+    }) => {
+      const supabase = createClient();
+      const startedAt =
+        typeof performance !== "undefined" ? performance.now() : Date.now();
+      let uploaded = params.uploadedAttachments ?? [];
+
+      try {
+        if (uploaded.length === 0 && params.pendingAttachments.length > 0) {
+          uploaded = await uploadChatAttachments(
+            supabase,
+            conversationId,
+            params.clientId,
+            params.pendingAttachments
+          );
+        }
+
+        let lastErr: unknown = null;
+        for (let attempt = 0; attempt <= CHAT_RETRY_MAX_ATTEMPTS; attempt += 1) {
+          try {
+            const callStarted =
+              typeof performance !== "undefined" ? performance.now() : Date.now();
+            const { data, error: rpcErr } = await supabase.rpc("send_message", {
+              p_conversation_id: conversationId,
+              p_client_id: params.clientId,
+              p_body: params.body,
+              p_reply_to: params.replyToId,
+              p_attachments: uploaded,
+            });
+            const callEnded =
+              typeof performance !== "undefined" ? performance.now() : Date.now();
+
+            if (rpcErr) {
+              throw rpcErr;
+            }
+
+            const serverRow = data as RawMessageRow;
+            const normalized = normalizeServerMessage(serverRow);
+            const sendRttMs = Math.round(callEnded - callStarted);
+            const bytes = new TextEncoder().encode(
+              JSON.stringify(serverRow)
+            ).length;
+
+            if (diagnosticsEnabled) {
+              sentTimingsRef.current.set(params.clientId, {
+                startedAt,
+                sendRttMs,
+                bytes,
+              });
+              // Fallback sample in case broadcast arrives after or polling is active
+              setDiagnostics((prev) => {
+                const exists = prev.samples.some(
+                  (s) => s.client_id === params.clientId
+                );
+                if (exists) return prev;
+                return {
+                  ...prev,
+                  samples: [
+                    ...prev.samples,
+                    {
+                      id: normalized.id,
+                      client_id: params.clientId,
+                      timestamp: new Date().toISOString(),
+                      sendRttMs,
+                      echoLatencyMs: null,
+                      mode: pollingMode ? ("polling" as const) : ("realtime" as const),
+                      bytes,
+                    },
+                  ].slice(-CHAT_DIAGNOSTICS_SAMPLE_SIZE),
+                };
+              });
+            }
+
+            // Revoke local object preview URLs once server confirms
+            for (const att of params.pendingAttachments) {
+              URL.revokeObjectURL(att.previewUrl);
+            }
+
+            setMessages((prev) => mergeMessages(prev, [normalized]));
+            void hydrateAttachments([normalized]);
+            onSummaryRef.current?.(conversationId, {
+              last_message_seq: normalized.seq,
+              last_message_preview: makePreviewText(
+                normalized.body,
+                normalized.attachments
+              ),
+              last_message_at: normalized.created_at,
+              last_message_sender_id: normalized.sender_id,
+            });
+            return;
+          } catch (err) {
+            lastErr = err;
+            if (
+              attempt < CHAT_RETRY_MAX_ATTEMPTS &&
+              isTransientChatError(err) &&
+              (typeof navigator === "undefined" || navigator.onLine)
+            ) {
+              await waitMs(computeBackoffMs(attempt));
+              continue;
+            }
+            break;
+          }
+        }
+
+        // If all retries failed, clean up newly uploaded attachments if send failed
+        if (uploaded.length > 0 && isTransientChatError(lastErr) === false) {
+          await removeChatAttachmentsBestEffort(
+            supabase,
+            uploaded.map((u) => u.path)
+          );
+          uploaded = [];
+        }
+
+        const friendly = mapChatError(lastErr);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.client_id === params.clientId
+              ? {
+                  ...m,
+                  delivery_status: "failed",
+                  error_message: friendly,
+                  attachments: uploaded.length > 0 ? uploaded : m.attachments,
+                }
+              : m
+          )
+        );
+      } catch (uploadErr) {
+        const friendly = mapChatError(uploadErr);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.client_id === params.clientId
+              ? {
+                  ...m,
+                  delivery_status: "failed",
+                  error_message: friendly,
+                }
+              : m
+          )
+        );
+      }
+    },
+    [conversationId, diagnosticsEnabled, pollingMode, hydrateAttachments]
+  );
+
+  const flushOfflineQueue = useCallback(async () => {
+    if (flushingQueueRef.current || offlineQueueRef.current.length === 0) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
+
+    flushingQueueRef.current = true;
+    try {
+      while (offlineQueueRef.current.length > 0) {
+        if (typeof navigator !== "undefined" && !navigator.onLine) break;
+        const next = offlineQueueRef.current.shift();
+        if (next) {
+          await executeSendWithRetry(next);
+        }
+      }
+    } finally {
+      flushingQueueRef.current = false;
+    }
+  }, [executeSendWithRetry]);
+
+  const sendMessage = useCallback(
+    async (
+      body: string,
+      replyToId: string | null = null,
+      pendingAttachments: ChatPendingAttachment[] = []
+    ) => {
+      const trimmed = body.trim();
+      if (!trimmed && pendingAttachments.length === 0) return;
+
+      const clientId = crypto.randomUUID();
+      const tempSeq = tempSeqCounterRef.current++;
+
+      const optimistic: ChatMessage = {
+        id: `optimistic-${clientId}`,
+        seq: tempSeq,
+        conversation_id: conversationId,
+        sender_id: userId,
+        client_id: clientId,
+        body: trimmed,
+        reply_to_id: replyToId,
+        attachments: pendingAttachments.map((att) => ({
+          path: "",
+          name: att.name,
+          mime: att.mime,
+          size: att.compressedSize,
+          width: att.width,
+          height: att.height,
+        })),
+        edited_at: null,
+        deleted_at: null,
+        created_at: new Date().toISOString(),
+        reactions: [],
+        delivery_status: "sending",
+        local_pending_attachments: pendingAttachments,
+      };
+
+      setMessages((prev) => [...prev, optimistic]);
+
+      // Send typing stop signal
+      if (channelRef.current && lastTypingSentRef.current > 0) {
+        lastTypingSentRef.current = 0;
+        void channelRef.current.send({
+          type: "broadcast",
+          event: "typing",
+          payload: { user_id: userId, is_typing: false },
+        });
+      }
+
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        offlineQueueRef.current.push({
+          clientId,
+          body: trimmed,
+          replyToId,
+          pendingAttachments,
+        });
+        return;
+      }
+
+      await executeSendWithRetry({
+        clientId,
+        body: trimmed,
+        replyToId,
+        pendingAttachments,
+      });
+    },
+    [conversationId, userId, executeSendWithRetry]
+  );
+
+  const retryFailedMessage = useCallback(
+    async (clientId: string) => {
+      const target = messagesRef.current.find((m) => m.client_id === clientId);
+      if (!target || target.delivery_status !== "failed") return;
+
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.client_id === clientId
+            ? { ...m, delivery_status: "sending", error_message: null }
+            : m
+        )
+      );
+
+      const hasUploadedPaths =
+        target.attachments.length > 0 &&
+        target.attachments.every((a) => Boolean(a.path));
+
+      await executeSendWithRetry({
+        clientId: target.client_id,
+        body: target.body,
+        replyToId: target.reply_to_id,
+        pendingAttachments: target.local_pending_attachments ?? [],
+        uploadedAttachments: hasUploadedPaths ? target.attachments : undefined,
+      });
+    },
+    [executeSendWithRetry]
+  );
+
+  const discardFailedMessage = useCallback((clientId: string) => {
+    const target = messagesRef.current.find((m) => m.client_id === clientId);
+    if (target?.local_pending_attachments) {
+      for (const att of target.local_pending_attachments) {
+        URL.revokeObjectURL(att.previewUrl);
+      }
+    }
+    offlineQueueRef.current = offlineQueueRef.current.filter(
+      (q) => q.clientId !== clientId
+    );
+    setMessages((prev) => prev.filter((m) => m.client_id !== clientId));
+  }, []);
+
+  const editMessage = useCallback(
+    async (messageId: string, nextBody: string) => {
+      const supabase = createClient();
+      const { data, error: rpcErr } = await supabase.rpc("edit_message", {
+        p_message_id: messageId,
+        p_body: nextBody,
+      });
+      if (rpcErr) {
+        throw new Error(mapChatError(rpcErr));
+      }
+      const updated = normalizeServerMessage(data as RawMessageRow);
+      setMessages((prev) => mergeMessages(prev, [updated]));
+      if (detailRef.current?.last_message_seq === updated.seq) {
+        onSummaryRef.current?.(conversationId, {
+          last_message_seq: updated.seq,
+          last_message_preview: makePreviewText(
+            updated.body,
+            updated.attachments
+          ),
+          last_message_at: updated.created_at,
+          last_message_sender_id: updated.sender_id,
+        });
+      }
+    },
+    [conversationId]
+  );
+
+  const deleteMessage = useCallback(
+    async (messageId: string) => {
+      const existing = messagesRef.current.find((m) => m.id === messageId);
+      const attachmentPaths = (existing?.attachments ?? [])
+        .map((a) => a.path)
+        .filter(Boolean);
+
+      const supabase = createClient();
+      const { data, error: rpcErr } = await supabase.rpc("delete_message", {
+        p_message_id: messageId,
+      });
+      if (rpcErr) {
+        throw new Error(mapChatError(rpcErr));
+      }
+
+      if (attachmentPaths.length > 0) {
+        await removeChatAttachmentsBestEffort(supabase, attachmentPaths);
+      }
+
+      const updated = normalizeServerMessage(data as RawMessageRow, []);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === updated.id
+            ? { ...updated, reactions: [] }
+            : m
+        )
+      );
+      if (detailRef.current?.last_message_seq === updated.seq) {
+        onSummaryRef.current?.(conversationId, {
+          last_message_seq: updated.seq,
+          last_message_preview: "",
+          last_message_at: updated.created_at,
+          last_message_sender_id: updated.sender_id,
+        });
+      }
+    },
+    [conversationId]
+  );
+
+  const toggleReaction = useCallback(
+    async (messageId: string, emoji: string) => {
+      const supabase = createClient();
+      const { data, error: rpcErr } = await supabase.rpc("toggle_reaction", {
+        p_message_id: messageId,
+        p_emoji: emoji,
+      });
+      if (rpcErr) {
+        throw new Error(mapChatError(rpcErr));
+      }
+
+      const res = (data ?? {}) as { reacted?: boolean };
+      const reacted = Boolean(res.reacted);
+
+      setMessages((prev) =>
+        prev.map((m) => {
+          if (m.id !== messageId) return m;
+          const withoutMine = m.reactions.filter(
+            (r) => !(r.user_id === userId && r.emoji === emoji)
+          );
+          if (!reacted) {
+            return { ...m, reactions: withoutMine };
+          }
+          return {
+            ...m,
+            reactions: [
+              ...withoutMine,
+              {
+                message_id: messageId,
+                user_id: userId,
+                emoji,
+                created_at: new Date().toISOString(),
+              },
+            ],
+          };
+        })
+      );
+    },
+    [userId]
+  );
+
+  const markReadUpTo = useCallback(
+    (seq: number) => {
+      if (!conversationId || !userId || seq <= 0) return;
+      const curDetail = detailRef.current;
+      if (!curDetail) return;
+
+      const myReadSeq =
+        curDetail.customer_id === userId
+          ? curDetail.customer_last_read_seq
+          : curDetail.professional_last_read_seq;
+
+      if (seq <= myReadSeq) return;
+
+      if (readDebounceRef.current) {
+        clearTimeout(readDebounceRef.current);
+      }
+      readDebounceRef.current = setTimeout(() => {
+        void (async () => {
+          const supabase = createClient();
+          const { data, error: rpcErr } = await supabase.rpc(
+            "mark_conversation_read",
+            {
+              p_conversation_id: conversationId,
+              p_up_to_seq: seq,
+            }
+          );
+          if (!rpcErr && data !== null && data !== undefined) {
+            const nextSeq = Number(data);
+            setDetail((prev) => {
+              if (!prev) return prev;
+              return prev.customer_id === userId
+                ? { ...prev, customer_last_read_seq: nextSeq }
+                : { ...prev, professional_last_read_seq: nextSeq };
+            });
+            onReadRef.current?.(conversationId, nextSeq);
+          }
+        })();
+      }, CHAT_READ_RECEIPT_DEBOUNCE_MS);
+    },
+    [conversationId, userId]
+  );
+
+  const notifyTyping = useCallback(
+    (isTyping: boolean) => {
+      const ch = channelRef.current;
+      if (!ch || pollingMode) return;
+      const now = Date.now();
+      if (isTyping && now - lastTypingSentRef.current < CHAT_TYPING_SEND_THROTTLE_MS) {
+        return;
+      }
+      lastTypingSentRef.current = isTyping ? now : 0;
+      void ch.send({
+        type: "broadcast",
+        event: "typing",
+        payload: { user_id: userId, is_typing: isTyping },
+      });
+    },
+    [userId, pollingMode]
+  );
+
+  // Initial load + online/offline + beforeunload listeners
+  useEffect(() => {
+    const initialTimer = setTimeout(() => {
+      void loadInitialThread();
+    }, 0);
+
+    const handleOnline = () => {
+      setOnline(true);
+      void flushOfflineQueue();
+      void catchUpThread(false);
+    };
+    const handleOffline = () => {
+      setOnline(false);
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
+    return () => {
+      clearTimeout(initialTimer);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      if (readDebounceRef.current) clearTimeout(readDebounceRef.current);
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    };
+  }, [loadInitialThread, flushOfflineQueue, catchUpThread]);
+
+  // Warn on page unload only while unsent or failed messages remain in memory
+  useEffect(() => {
+    const hasUnsent = messages.some(
+      (m) => m.delivery_status === "sending" || m.delivery_status === "failed"
+    );
+    if (!hasUnsent) return;
+
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [messages]);
+
+  // Realtime private channel subscription (or polling comparison mode when diagnostics active)
+  useEffect(() => {
+    if (!conversationId || !userId) return;
+    const supabase = createClient();
+    let active = true;
+
+    if (pollingMode) {
+      const pollTimer = setInterval(() => {
+        if (active) {
+          void catchUpThread(true);
+        }
+      }, CHAT_DIAGNOSTICS_POLL_INTERVAL_MS);
+
+      return () => {
+        active = false;
+        clearInterval(pollTimer);
+      };
+    }
+
+    hasSubscribedOnceRef.current = false;
+
+    const stopAuthRefresh = subscribeRealtimeAuthRefresh(supabase, () => {
+      if (channelRef.current) {
+        void supabase.removeChannel(channelRef.current);
+        channelRef.current = null;
+      }
+    });
+
+    const syncPresenceState = (ch: RealtimeChannel) => {
+      const curDetail = detailRef.current;
+      if (!curDetail) return;
+      const state = ch.presenceState();
+      const present = Boolean(
+        state[curDetail.other_user_id] &&
+          state[curDetail.other_user_id].length > 0
+      );
+      setOtherOnline(present);
+    };
+
+    const trackVisibilityPresence = (ch: RealtimeChannel) => {
+      if (document.visibilityState === "visible") {
+        void ch.track({ user_id: userId, active_at: new Date().toISOString() });
+      } else {
+        void ch.untrack();
+      }
+    };
+
+    const connect = async () => {
+      await ensureRealtimeAuth(supabase);
+      if (!active) return;
+
+      const ch = createPrivateConversationChannel(
+        supabase,
+        conversationId,
+        userId
+      );
+      channelRef.current = ch;
+
+      const handleBroadcastRow = (msg: { payload?: unknown }) => {
+        if (!active) return;
+        const outer = (msg?.payload ?? msg) as Record<string, unknown>;
+        const rawRec = (outer.record ?? outer) as RawMessageRow;
+        if (!rawRec || !rawRec.id) return;
+
+        const existing = messagesRef.current.find((m) => m.id === String(rawRec.id));
+        const normalized = normalizeServerMessage(
+          rawRec,
+          existing?.reactions ?? []
+        );
+        setMessages((prev) => mergeMessages(prev, [normalized]));
+        void hydrateAttachments([normalized]);
+        void hydrateMissingReplies([normalized]);
+
+        if (normalized.sender_id !== userId) {
+          setOtherTyping(false);
+        }
+
+        if (diagnosticsEnabled && normalized.client_id) {
+          const timing = sentTimingsRef.current.get(normalized.client_id);
+          if (timing) {
+            const echoLatencyMs = Math.round(
+              (typeof performance !== "undefined"
+                ? performance.now()
+                : Date.now()) - timing.startedAt
+            );
+            sentTimingsRef.current.delete(normalized.client_id);
+            setDiagnostics((prev) => ({
+              ...prev,
+              samples: [
+                ...prev.samples.filter(
+                  (s) => s.client_id !== normalized.client_id
+                ),
+                {
+                  id: normalized.id,
+                  client_id: normalized.client_id,
+                  timestamp: new Date().toISOString(),
+                  sendRttMs: timing.sendRttMs,
+                  echoLatencyMs,
+                  mode: "realtime" as const,
+                  bytes: timing.bytes,
+                },
+              ].slice(-CHAT_DIAGNOSTICS_SAMPLE_SIZE),
+            }));
+          }
+        }
+      };
+
+      ch.on("broadcast", { event: "INSERT" }, handleBroadcastRow)
+        .on("broadcast", { event: "UPDATE" }, handleBroadcastRow)
+        .on("broadcast", { event: "reaction_changed" }, (msg) => {
+          if (!active) return;
+          const p = (msg?.payload ?? msg) as {
+            op?: string;
+            message_id?: string;
+            user_id?: string;
+            emoji?: string;
+          };
+          const mId = p.message_id ? String(p.message_id) : "";
+          const uId = p.user_id ? String(p.user_id) : "";
+          const emoji = p.emoji ? String(p.emoji) : "";
+          if (!mId || !uId || !emoji) return;
+
+          setMessages((prev) =>
+            prev.map((m) => {
+              if (m.id !== mId) return m;
+              const filtered = m.reactions.filter(
+                (r) => !(r.user_id === uId && r.emoji === emoji)
+              );
+              if (p.op === "DELETE") {
+                return { ...m, reactions: filtered };
+              }
+              return {
+                ...m,
+                reactions: [
+                  ...filtered,
+                  {
+                    message_id: mId,
+                    user_id: uId,
+                    emoji,
+                    created_at: new Date().toISOString(),
+                  },
+                ],
+              };
+            })
+          );
+        })
+        .on("broadcast", { event: "read_receipt" }, (msg) => {
+          if (!active) return;
+          const p = (msg?.payload ?? msg) as {
+            user_id?: string;
+            last_read_seq?: number;
+          };
+          const uId = p.user_id ? String(p.user_id) : "";
+          const readSeq = Number(p.last_read_seq ?? 0);
+          if (!uId) return;
+
+          setDetail((prev) => {
+            if (!prev) return prev;
+            if (uId === prev.customer_id) {
+              return {
+                ...prev,
+                customer_last_read_seq: Math.max(
+                  prev.customer_last_read_seq,
+                  readSeq
+                ),
+              };
+            }
+            if (uId === prev.professional_id) {
+              return {
+                ...prev,
+                professional_last_read_seq: Math.max(
+                  prev.professional_last_read_seq,
+                  readSeq
+                ),
+              };
+            }
+            return prev;
+          });
+        })
+        .on("broadcast", { event: "typing" }, (msg) => {
+          if (!active) return;
+          const p = (msg?.payload ?? msg) as {
+            user_id?: string;
+            is_typing?: boolean;
+          };
+          if (!p.user_id || String(p.user_id) === userId) return;
+
+          if (typingTimeoutRef.current) {
+            clearTimeout(typingTimeoutRef.current);
+          }
+          if (p.is_typing) {
+            setOtherTyping(true);
+            typingTimeoutRef.current = setTimeout(() => {
+              setOtherTyping(false);
+            }, CHAT_TYPING_DISPLAY_EXPIRY_MS);
+          } else {
+            setOtherTyping(false);
+          }
+        })
+        .on("presence", { event: "sync" }, () => syncPresenceState(ch))
+        .on("presence", { event: "join" }, () => syncPresenceState(ch))
+        .on("presence", { event: "leave" }, () => syncPresenceState(ch))
+        .subscribe((status) => {
+          if (!active) return;
+          if (status === "SUBSCRIBED") {
+            setChannelStatus("subscribed");
+            if (hasSubscribedOnceRef.current) {
+              setDiagnostics((prev) => ({
+                ...prev,
+                reconnectCount: prev.reconnectCount + 1,
+              }));
+            }
+            hasSubscribedOnceRef.current = true;
+            trackVisibilityPresence(ch);
+            void catchUpThread(false);
+            void flushOfflineQueue();
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+            setChannelStatus("errored");
+          } else if (status === "CLOSED") {
+            setChannelStatus("closed");
+          }
+        });
+    };
+
+    void connect();
+
+    const handleVisibility = () => {
+      if (channelRef.current) {
+        trackVisibilityPresence(channelRef.current);
+      }
+      if (document.visibilityState === "visible") {
+        void catchUpThread(false);
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      active = false;
+      stopAuthRefresh();
+      document.removeEventListener("visibilitychange", handleVisibility);
+      if (channelRef.current) {
+        void channelRef.current.untrack();
+        void supabase.removeChannel(channelRef.current);
+        channelRef.current = null;
+      }
+    };
+  }, [
+    conversationId,
+    userId,
+    pollingMode,
+    diagnosticsEnabled,
+    catchUpThread,
+    flushOfflineQueue,
+    hydrateAttachments,
+    hydrateMissingReplies,
+  ]);
+
+  const effectiveChannelStatus: ChatChannelStatus = pollingMode
+    ? "closed"
+    : channelStatus;
+  const effectiveOtherOnline = pollingMode ? false : otherOnline;
+  const effectiveOtherTyping = pollingMode ? false : otherTyping;
+
+  const connectionState: ChatConnectionState = useMemo(() => {
+    if (!online) return "offline";
+    if (pollingMode) return "connected";
+    if (effectiveChannelStatus === "subscribed") return "connected";
+    return "reconnecting";
+  }, [online, pollingMode, effectiveChannelStatus]);
+
+  const combinedDiagnostics: ChatDiagnosticsState = useMemo(
+    () => ({
+      ...diagnostics,
+      connectionState,
+      channelStatus: effectiveChannelStatus,
+      pollingMode,
+    }),
+    [diagnostics, connectionState, effectiveChannelStatus, pollingMode]
+  );
+
+  const isClosed = useMemo(() => {
+    if (!detail) return false;
+    return (CHAT_CLOSED_STATUSES as readonly string[]).includes(
+      detail.job_status
+    );
+  }, [detail]);
+
+  const isDisputed = detail?.job_status === "Disputed";
+
+  const otherLastReadSeq = useMemo(() => {
+    if (!detail) return 0;
+    return detail.customer_id === userId
+      ? detail.professional_last_read_seq
+      : detail.customer_last_read_seq;
+  }, [detail, userId]);
+
+  const myLastReadSeq = useMemo(() => {
+    if (!detail) return 0;
+    return detail.customer_id === userId
+      ? detail.customer_last_read_seq
+      : detail.professional_last_read_seq;
+  }, [detail, userId]);
+
+  return {
+    detail,
+    messages,
+    replyTargets,
+    jobEvents,
+    signedUrls,
+    loading,
+    loadingOlder,
+    hasOlder,
+    error,
+    connectionState,
+    channelStatus: effectiveChannelStatus,
+    otherOnline: effectiveOtherOnline,
+    otherTyping: effectiveOtherTyping,
+    isClosed,
+    isDisputed,
+    myLastReadSeq,
+    otherLastReadSeq,
+    pollingMode,
+    setPollingMode,
+    diagnostics: combinedDiagnostics,
+    reload: loadInitialThread,
+    loadOlder,
+    loadAroundSeq,
+    sendMessage,
+    retryFailedMessage,
+    discardFailedMessage,
+    editMessage,
+    deleteMessage,
+    toggleReaction,
+    markReadUpTo,
+    notifyTyping,
+  };
+}

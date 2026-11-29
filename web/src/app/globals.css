@@ -3187,3 +3187,91 @@ input[type="range"]::-moz-range-thumb {
   border: 2.5px solid #ffffff;
   box-shadow: 0 2px 8px rgba(15, 107, 62, 0.35);
 }
+
+/* ============================================================================
+ * In-App Chat Module (Material Design 3 Anatomy mapped onto ProLink tokens)
+ * ============================================================================ */
+.chat-root {
+  --md-primary: var(--primary);
+  --md-on-primary: var(--on-primary);
+  --md-primary-container: var(--primary-soft);
+  --md-on-primary-container: var(--forest-deep);
+  --md-secondary-container: var(--primary-soft);
+  --md-on-secondary-container: var(--text);
+  --md-surface: var(--surface);
+  --md-surface-container: var(--bg);
+  --md-surface-container-high: var(--surface-muted);
+  --md-outline: var(--border-strong);
+  --md-outline-variant: var(--border);
+  --md-error: var(--danger);
+  --md-error-container: var(--danger-soft);
+  --md-on-surface: var(--text);
+  --md-on-surface-variant: var(--text-muted);
+  --md-motion-standard: 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.chat-state-layer {
+  position: relative;
+  overflow: hidden;
+  transition:
+    background-color var(--md-motion-standard),
+    color var(--md-motion-standard),
+    border-color var(--md-motion-standard);
+}
+
+.chat-state-layer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-color: currentColor;
+  opacity: 0;
+  transition: opacity var(--md-motion-standard);
+}
+
+.chat-state-layer:hover::after {
+  opacity: 0.08;
+}
+
+.chat-state-layer:focus-visible::after {
+  opacity: 0.12;
+}
+
+.chat-state-layer:active::after {
+  opacity: 0.12;
+}
+
+.chat-root :focus-visible:not(input):not(textarea):not(select) {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
+.chat-root textarea:focus,
+.chat-root textarea:focus-visible {
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+}
+
+@keyframes chat-reconnect-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.chat-reconnect-dot {
+  animation: chat-reconnect-pulse 1.4s cubic-bezier(0.2, 0, 0, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-state-layer,
+  .chat-state-layer::after,
+  .chat-reconnect-dot {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -90,3 +90,18 @@ Top bar controls: left side holds the mobile menu trigger, the sliding `Hire | W
 
 - **Forbidden UI patterns**: No gradients, glassmorphism (`backdrop-blur`), neon/heavy shadows, rounded-2xl/3xl card bloat, rainbow stat icon tiles, sparkle/wand/AI motifs, decorative `Star` badges, emoji, exclamation-mark filler copy, uppercase tracked eyebrow labels, cards inside cards, fake search inputs, or duplicate actions (same link/CTA in header and card/sidebar).
 - **Changing the palette**: Update only the token values inside `:root` and `.portal-root` in `web/src/app/globals.css`. Keep `--success` visually distinct from `--primary`, re-verify minimum `4.5:1` body text and `3:1` UI border contrast ratios (WCAG AA), and leave component classes untouched.
+
+---
+
+## 6. Chat (Material Design 3 Role Aliases & Shape Rules)
+
+The shared in-app chat module (`/dashboard/messages` and `/pro/messages`) scopes Material Design 3 (M3) color role aliases inside `.chat-root` (`web/src/app/globals.css`) directly onto ProLink's existing palette—no new palette or component library is introduced:
+
+- **Color Role Aliases**: `--md-primary` (`--primary`), `--md-on-primary` (`--on-primary`), `--md-primary-container` (`--primary-soft`), `--md-on-primary-container` (`--forest-deep`), `--md-secondary-container` (`--primary-soft`), `--md-on-secondary-container` (`--text`), `--md-surface` (`--surface`), `--md-surface-container` (`--bg`), `--md-surface-container-high` (`--surface-muted`), `--md-outline` (`--border-strong`), `--md-outline-variant` (`--border`), `--md-error` (`--danger`), `--md-error-container` (`--danger-soft`), `--md-on-surface` (`--text`), `--md-on-surface-variant` (`--text-muted`).
+- **Verified WCAG AA Contrast Ratios**:
+  - Message text (`#17221B` on `#FFFFFF` / `#EEF2EC`): `16.39:1` / `14.48:1`
+  - Timestamps (`#55655B` on `#FFFFFF` / `#EEF2EC`): `6.18:1` / `5.46:1`
+  - Unread count badge (`#FFFFFF` on `#0F6B3E`): `6.58:1`; unread row text (`#17221B` on `#E6F0E9`): `14.05:1`
+  - Reaction chips: active (`#0A4F30` on `#E6F0E9`) `8.28:1`; inactive (`#17221B` on `#EEF2EC`) `14.48:1`
+- **Shape Scale & Anatomy**: Strictly `4px` (inline code), `8px` (reply quotes, location links), `12px` (message rows, image attachments, banners), `16px` (selected conversation row, emoji/report dialogs), `28px` (message composer), and `rounded-full` (pill) strictly for search field, filter/reaction chips, count badges, and 32px/36px avatars.
+- **State Layers & Motion**: Interactive items use `.chat-state-layer` (8% hover, 12% focus/pressed overlay), `2px solid var(--md-primary)` focus rings, `200ms cubic-bezier(0.2, 0, 0, 1)` transitions, and automatic disablement under `@media (prefers-reduced-motion: reduce)`. Both participants render left-aligned in a Google Chat-style layout grouped within 5 minutes.

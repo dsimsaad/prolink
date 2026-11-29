@@ -79,12 +79,55 @@ export function formatNotificationContent(
     payload.professional_name.trim().length > 0
       ? payload.professional_name.trim()
       : null;
+  const senderName =
+    typeof payload.sender_name === "string" &&
+    payload.sender_name.trim().length > 0
+      ? payload.sender_name.trim()
+      : null;
+  const conversationId =
+    typeof payload.conversation_id === "string" &&
+    payload.conversation_id.trim().length > 0
+      ? payload.conversation_id.trim()
+      : null;
 
   const customerJobHref = rawJobId ? `/dashboard/jobs/${rawJobId}` : null;
   const proJobHref = rawJobId ? `/pro/jobs/${rawJobId}` : null;
   const proOpportunityHref = rawJobId ? `/pro/opportunities/${rawJobId}` : null;
+  const chatHref = conversationId
+    ? `${mode === "professional" ? "/pro/messages" : "/dashboard/messages"}/${encodeURIComponent(conversationId)}`
+    : mode === "professional"
+      ? "/pro/messages"
+      : "/dashboard/messages";
 
   switch (item.type) {
+    case "new_message":
+      return {
+        title: `New message from ${senderName ?? "participant"}`,
+        body: "Open the conversation to read and reply.",
+        href: chatHref,
+        ctaLabel: "Open chat",
+      };
+    case "counter_offer":
+      return {
+        title: `Counter offer on ${jobTitle}`,
+        body: "The customer proposed a new price on your offer.",
+        href: proOpportunityHref ?? "/pro/offers",
+        ctaLabel: "Review counter",
+      };
+    case "counter_offer_accepted":
+      return {
+        title: `Counter offer accepted on ${jobTitle}`,
+        body: "The professional accepted your counter offer. The job is now assigned.",
+        href: customerJobHref ?? "/dashboard/jobs",
+        ctaLabel: "Open job",
+      };
+    case "counter_offer_declined":
+      return {
+        title: `Counter offer declined on ${jobTitle}`,
+        body: "The professional declined your counter offer. Their original offer remains open.",
+        href: customerJobHref ?? "/dashboard/jobs",
+        ctaLabel: "View offers",
+      };
     case "direct_job_request":
       return {
         title: "Direct job request received",

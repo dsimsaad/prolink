@@ -17,6 +17,11 @@ import {
   markAllNotificationsReadAction,
   markNotificationReadAction,
 } from "@/lib/notifications/actions";
+import {
+  createPrivateInboxChannel,
+  ensureRealtimeAuth,
+  subscribeRealtimeAuthRefresh,
+} from "@/lib/chat/realtime";
 import type { PortalId } from "@/components/shell/portal-config";
 import { useToast } from "@/components/ui/toast";
 
@@ -33,6 +38,9 @@ export interface PortalViewerContextValue {
   setAvailabilityState: (next: ProfessionalAvailability) => void;
   updateAvailability: (next: ProfessionalAvailability) => Promise<void>;
   unreadNotifications: number;
+  unreadMessages: number;
+  setUnreadMessages: (next: number) => void;
+  refreshUnreadMessages: () => void;
   recentNotifications: CustomerNotificationItem[];
   markingAllNotificationsRead: boolean;
   notificationsVersion: number;
@@ -58,6 +66,9 @@ const PortalViewerContext = createContext<PortalViewerContextValue>({
   setAvailabilityState: () => {},
   updateAvailability: async () => {},
   unreadNotifications: 0,
+  unreadMessages: 0,
+  setUnreadMessages: () => {},
+  refreshUnreadMessages: () => {},
   recentNotifications: [],
   markingAllNotificationsRead: false,
   notificationsVersion: 0,
@@ -142,6 +153,7 @@ export function PortalViewerProvider({
     useState<ProfessionalAvailability>(initialAvailability);
   const [savingAvailability, setSavingAvailability] = useState(false);
   const [unreadCount, setUnreadCount] = useState(initialUnreadNotifications);
+  const [unreadMessages, setUnreadMessages] = useState(0);
   const [recentNotifications, setRecentNotifications] = useState<
     CustomerNotificationItem[]
   >([]);
@@ -159,6 +171,84 @@ export function PortalViewerProvider({
   const refreshViewer = useCallback(() => {
     setRefreshTick((v) => v + 1);
   }, []);
+
+  const refreshUnreadMessages = useCallback(() => {
+    if (!userId || portal === "admin") return;
+    void (async () => {
+      const supabase = createClient();
+      const { data, error } = await supabase.rpc("unread_message_count");
+      if (!error && data !== null && data !== undefined) {
+        setUnreadMessages(Number(data) || 0);
+      }
+    })();
+  }, [userId, portal]);
+
+  useEffect(() => {
+    if (portal === "admin" || typeof document === "undefined") return;
+    const cleanTitle = document.title.replace(/^\(\d+\)\s+/, "");
+    const nextTitle =
+      unreadMessages > 0 ? `(${unreadMessages}) ${cleanTitle}` : cleanTitle;
+    if (document.title !== nextTitle) {
+      document.title = nextTitle;
+    }
+  }, [portal, unreadMessages]);
+
+  useEffect(() => {
+    if (!userId || portal === "admin") return;
+    let active = true;
+    const supabase = createClient();
+    let inboxChannel: ReturnType<typeof createPrivateInboxChannel> | null = null;
+
+    const loadUnread = async () => {
+      const { data, error } = await supabase.rpc("unread_message_count");
+      if (active && !error && data !== null && data !== undefined) {
+        setUnreadMessages(Number(data) || 0);
+      }
+    };
+
+    const stopAuth = subscribeRealtimeAuthRefresh(supabase, () => {
+      if (inboxChannel) {
+        void supabase.removeChannel(inboxChannel);
+        inboxChannel = null;
+      }
+    });
+
+    const connectInbox = async () => {
+      await ensureRealtimeAuth(supabase);
+      if (!active) return;
+      inboxChannel = createPrivateInboxChannel(supabase, userId);
+      inboxChannel
+        .on("broadcast", { event: "inbox_message" }, () => {
+          if (active) {
+            void loadUnread();
+          }
+        })
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED" && active) {
+            void loadUnread();
+          }
+        });
+    };
+
+    void loadUnread();
+    void connectInbox();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void loadUnread();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      active = false;
+      stopAuth();
+      document.removeEventListener("visibilitychange", handleVisibility);
+      if (inboxChannel) {
+        void supabase.removeChannel(inboxChannel);
+      }
+    };
+  }, [portal, userId]);
 
   useEffect(() => {
     if (!userId) return;
@@ -369,6 +459,9 @@ export function PortalViewerProvider({
         setAvailabilityState: setAvailability,
         updateAvailability,
         unreadNotifications: unreadCount,
+        unreadMessages,
+        setUnreadMessages,
+        refreshUnreadMessages,
         recentNotifications,
         markingAllNotificationsRead,
         notificationsVersion,

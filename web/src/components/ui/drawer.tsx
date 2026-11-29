@@ -9,11 +9,13 @@ export function Drawer({
   onClose,
   title,
   children,
+  visibleBelow = "sm",
 }: {
   open: boolean;
   onClose: () => void;
   title: ReactNode;
   children: ReactNode;
+  visibleBelow?: "sm" | "lg";
 }) {
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
@@ -51,7 +53,7 @@ export function Drawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex sm:hidden"
+      className={`fixed inset-0 z-50 flex ${visibleBelow === "lg" ? "lg:hidden" : "sm:hidden"}`}
       role="dialog"
       aria-modal="true"
       aria-label="Navigation menu"

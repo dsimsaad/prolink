@@ -250,3 +250,69 @@ With a server running on `127.0.0.1:2525`, you can exercise SMTP without any Pyt
    - **Clean teardown (`FIN`)**: `FIN, ACK` in both directions when a client quits (`tcp.flags.fin == 1`).
 
 > **Capture safety**: Capture only traffic on your own machine (`127.0.0.1`) using throwaway test credentials. Inspect every `.pcapng` with *Follow -> TCP Stream* before saving it, and **never commit captures containing real credentials, keys, or personal email addresses**.
+
+---
+
+## Capturing the chat WebSocket
+
+Because the live ProLink chat runs over TLS (`wss://` to Supabase Realtime), Wireshark shows encrypted `TLS Application Data` unless you give it the browser's per-session TLS keys via `SSLKEYLOGFILE`. Use throwaway test accounts only and never commit `.log` key files or `.pcapng` captures.
+
+### 1. Launch a browser with `SSLKEYLOGFILE`
+
+Quit all open windows of Chrome or Firefox first, then start a clean browser process with `SSLKEYLOGFILE` exported:
+
+**macOS (Terminal):**
+
+```bash
+export SSLKEYLOGFILE="$HOME/Desktop/tls-keylog.log"
+open -a "Google Chrome" --args --user-data-dir="$HOME/Desktop/chrome-keylog-profile"
+# Or Firefox:
+# open -a "Firefox"
+```
+
+**Windows (PowerShell):**
+
+```powershell
+$env:SSLKEYLOGFILE = "$env:USERPROFILE\Desktop\tls-keylog.log"
+& "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir="$env:USERPROFILE\Desktop\chrome-keylog-profile"
+# Or Firefox:
+# & "C:\Program Files\Mozilla Firefox\firefox.exe"
+```
+
+### 2. Configure Wireshark to decrypt TLS
+
+1. Open Wireshark -> **Settings / Preferences** -> **Protocols** -> **TLS** (older versions: `SSL`).
+2. Set **(Pre)-Master-Secret log filename** to your `tls-keylog.log` path and click **OK**.
+3. Start capturing on your active internet interface (`en0` on macOS Wi-Fi, or `Wi-Fi` / `Ethernet` on Windows).
+
+### 3. Useful display filters
+
+- `tls.handshake` — verify the TLS 1.3 / 1.2 handshake with the Supabase host.
+- `http.request` — inspect the HTTP/1.1 `GET /realtime/v1/websocket` upgrade request.
+- `websocket` — inspect decrypted WebSocket frames (joins, broadcasts, presence, heartbeats).
+
+### 4. What to look for in Realtime (WebSocket push) mode
+
+1. **TCP three-way handshake**: `SYN` -> `SYN, ACK` -> `ACK` on port `443`.
+2. **TLS handshake**: `Client Hello`, `Server Hello`, certificate verification, and `Finished`.
+3. **HTTP Upgrade handshake**: `GET /realtime/v1/websocket?...` containing `Connection: Upgrade`, `Upgrade: websocket`, and `Sec-WebSocket-Key`, followed by `HTTP/1.1 101 Switching Protocols` and `Sec-WebSocket-Accept`.
+4. **WebSocket text frames (`opcode == 0x1`)**:
+   - Client `phx_join` for `realtime:chat:<conversation_uuid>` and `realtime:inbox:<user_uuid>` with the JWT access token.
+   - Server-to-client broadcast frames (`Mask: False` per RFC 6455) carrying `INSERT`, `UPDATE`, `reaction_changed`, and `read_receipt` payloads.
+   - Client-to-server frames (`Mask: True` with 4-byte XOR masking key) carrying `typing` broadcasts and `presence` tracking.
+5. **Heartbeats**: Every ~25 seconds, `supabase-js` sends a Phoenix heartbeat JSON frame (`event: "heartbeat"`) and receives a reply (`phx_reply`), keeping the socket alive and detecting silent drops.
+
+### 5. Repeating the capture in Polling mode
+
+1. Set `NEXT_PUBLIC_CHAT_DIAGNOSTICS=1` in `web/.env.local` and restart the Next.js dev server.
+2. Open a chat thread, click the **More (`⋮`)** menu in the thread header -> **Network** to open the diagnostics panel.
+3. Toggle **Polling comparison (3s)** on (this unsubscribes the chat WebSocket channel and polls `messages` with `seq > last` every 3 seconds).
+4. Send a fixed number of messages (for example, 10 messages over 60 seconds) in both **Realtime** and **Polling** modes, export the CSV from the diagnostics panel (timings and byte sizes only, no message text), and record your Wireshark totals below.
+
+### Results comparison template
+
+| Mode | Messages | Requests | Total bytes | Median latency (ms) | Notes |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| Realtime WebSocket (`wss://`) | 10 | | | | Single `101` upgrade + push frames + ~25s heartbeats |
+| HTTP Polling (`3s` interval) | 10 | | | | Repeated TLS/HTTP `GET` requests even when idle |
+
