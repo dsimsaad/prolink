@@ -13,6 +13,7 @@ import {
   FileText,
   FolderTree,
   LayoutDashboard,
+  Mail,
   MessageSquare,
   MessageSquareText,
   Radio,
@@ -77,6 +78,8 @@ export function NavIcon({
       return <ScrollText {...props} />;
     case "network":
       return <Radio {...props} />;
+    case "contact":
+      return <Mail {...props} />;
   }
 }
 

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   Briefcase,
   CheckCircle2,
+  Megaphone,
   RefreshCw,
   ShieldAlert,
   Users,
@@ -24,6 +25,7 @@ import type {
   EngineReloadResponse,
   ReviewQueueItemDto,
 } from "@/lib/admin/types";
+import { SendAnnouncementDialog } from "@/components/admin/announcement-dialog";
 import { PageHeader } from "@/components/shell/page-header";
 import { BarChart } from "@/components/ui/bar-chart";
 import { Button } from "@/components/ui/button";
@@ -50,6 +52,7 @@ export default function AdminOverviewPage() {
   const [engineInfo, setEngineInfo] = useState<EngineReloadResponse | null>(
     null
   );
+  const [announcementOpen, setAnnouncementOpen] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -178,6 +181,11 @@ export default function AdminOverviewPage() {
       <PageHeader
         title="Overview"
         description="Marketplace metrics, daily job volume, and moderation queue."
+        primaryAction={{
+          label: "Send announcement",
+          icon: <Megaphone className="h-4 w-4" aria-hidden="true" />,
+          onClick: () => setAnnouncementOpen(true),
+        }}
       />
 
       <WakingServerAlert visible={wakingUp} />
@@ -334,6 +342,11 @@ export default function AdminOverviewPage() {
           {reloadingEngine ? "Reloading..." : "Reload engine data"}
         </Button>
       </Card>
+
+      <SendAnnouncementDialog
+        open={announcementOpen}
+        onClose={() => setAnnouncementOpen(false)}
+      />
     </div>
   );
 }

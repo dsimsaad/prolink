@@ -410,30 +410,29 @@ export async function fallbackSubmitProfessionalOffer(
   }
 
   let nextJobStatus: JobStatus = previousStatus;
-  if (previousStatus === "Open") {
-    const { error: jobUpdateErr } = await supabase
-      .from("jobs")
-      .update({ status: "Offers received", updated_at: new Date().toISOString() })
-      .eq("id", jobId)
-      .eq("status", "Open");
-    if (!jobUpdateErr) {
-      nextJobStatus = "Offers received";
-    }
-  }
-
   try {
-    await supabase.from("notifications").insert({
-      user_id: jobRow.customer_id,
-      type: "offer_received",
-      payload: {
-        job_id: jobId,
-        offer_id: created.id,
-        title: jobRow.title,
-        price: Number(created.price),
-      },
-    });
+    const { data: rpcData, error: rpcError } = await supabase.rpc(
+      "notify_offer_received",
+      { p_offer_id: String(created.id) }
+    );
+    if (!rpcError && rpcData && typeof rpcData === "object") {
+      const statusCandidate = (rpcData as { jobStatus?: unknown }).jobStatus;
+      if (
+        statusCandidate === "Open" ||
+        statusCandidate === "Offers received" ||
+        statusCandidate === "Assigned" ||
+        statusCandidate === "In progress" ||
+        statusCandidate === "Completed" ||
+        statusCandidate === "Cancelled" ||
+        statusCandidate === "Expired" ||
+        statusCandidate === "Disputed" ||
+        statusCandidate === "Draft"
+      ) {
+        nextJobStatus = statusCandidate;
+      }
+    }
   } catch {
-    // Non-fatal notification failure
+    // Non-fatal if migration 021 is not yet applied; offer record was already inserted
   }
 
   return {

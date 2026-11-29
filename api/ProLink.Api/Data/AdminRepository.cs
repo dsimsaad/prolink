@@ -329,6 +329,12 @@ public sealed class AdminRepository : IAdminRepository
         string auditDetailsJson,
         CancellationToken ct = default)
     {
+        const string selectJobParticipantsSql = @"
+            SELECT title, customer_id, assigned_professional_id
+            FROM public.jobs
+            WHERE id = @jobId
+            LIMIT 1;";
+
         const string updateJobSql = @"
             UPDATE public.jobs
             SET status = @toStatus,
@@ -343,9 +349,29 @@ public sealed class AdminRepository : IAdminRepository
             INSERT INTO public.admin_actions (admin_id, action, target_type, target_id, details, created_at)
             VALUES (@adminId, @auditAction, 'job', @targetId, @details::jsonb, now());";
 
+        const string insertNotificationSql = @"
+            INSERT INTO public.notifications (user_id, type, payload, created_at)
+            VALUES (@userId, @type, @payload::jsonb, now());";
+
         await using var conn = CreateConnection();
         await conn.OpenAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
+
+        string jobTitle = "Job";
+        Guid? customerId = null;
+        Guid? assignedProfessionalId = null;
+
+        await using (var selectCmd = new NpgsqlCommand(selectJobParticipantsSql, conn, tx))
+        {
+            selectCmd.Parameters.AddWithValue("jobId", jobId);
+            await using var reader = await selectCmd.ExecuteReaderAsync(ct);
+            if (await reader.ReadAsync(ct))
+            {
+                jobTitle = reader.IsDBNull(0) ? "Job" : reader.GetString(0);
+                customerId = reader.IsDBNull(1) ? null : reader.GetGuid(1);
+                assignedProfessionalId = reader.IsDBNull(2) ? null : reader.GetGuid(2);
+            }
+        }
 
         await using (var updateCmd = new NpgsqlCommand(updateJobSql, conn, tx))
         {
@@ -371,6 +397,66 @@ public sealed class AdminRepository : IAdminRepository
             auditCmd.Parameters.AddWithValue("targetId", jobId.ToString());
             auditCmd.Parameters.Add(new NpgsqlParameter("details", NpgsqlDbType.Jsonb) { Value = auditDetailsJson });
             await auditCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        string notifType;
+        string notifPayloadJson;
+        if (string.Equals(auditAction, "job_force_cancelled", StringComparison.Ordinal))
+        {
+            notifType = "job_force_cancelled";
+            notifPayloadJson = JsonSerializer.Serialize(new
+            {
+                job_id = jobId,
+                title = jobTitle,
+                from_status = fromStatus,
+                status = toStatus,
+                reason = note,
+                note,
+            });
+        }
+        else if (auditAction.StartsWith("dispute_resolved_", StringComparison.Ordinal))
+        {
+            notifType = "dispute_resolved";
+            string outcome = auditAction["dispute_resolved_".Length..];
+            notifPayloadJson = JsonSerializer.Serialize(new
+            {
+                job_id = jobId,
+                title = jobTitle,
+                from_status = fromStatus,
+                status = toStatus,
+                outcome,
+                note,
+            });
+        }
+        else
+        {
+            notifType = "job_status_changed";
+            notifPayloadJson = JsonSerializer.Serialize(new
+            {
+                job_id = jobId,
+                title = jobTitle,
+                from_status = fromStatus,
+                status = toStatus,
+                note,
+            });
+        }
+
+        if (customerId.HasValue)
+        {
+            await using var custNotifCmd = new NpgsqlCommand(insertNotificationSql, conn, tx);
+            custNotifCmd.Parameters.AddWithValue("userId", customerId.Value);
+            custNotifCmd.Parameters.AddWithValue("type", notifType);
+            custNotifCmd.Parameters.Add(new NpgsqlParameter("payload", NpgsqlDbType.Jsonb) { Value = notifPayloadJson });
+            await custNotifCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        if (assignedProfessionalId.HasValue && assignedProfessionalId.Value != customerId)
+        {
+            await using var proNotifCmd = new NpgsqlCommand(insertNotificationSql, conn, tx);
+            proNotifCmd.Parameters.AddWithValue("userId", assignedProfessionalId.Value);
+            proNotifCmd.Parameters.AddWithValue("type", notifType);
+            proNotifCmd.Parameters.Add(new NpgsqlParameter("payload", NpgsqlDbType.Jsonb) { Value = notifPayloadJson });
+            await proNotifCmd.ExecuteNonQueryAsync(ct);
         }
 
         await tx.CommitAsync(ct);
@@ -1190,18 +1276,37 @@ public sealed class AdminRepository : IAdminRepository
         int limit,
         CancellationToken ct = default)
     {
-        int safeLimit = limit < 1 ? 5 : (limit > 20 ? 20 : limit);
+        int safeLimit = limit < 1 ? 5 : (limit > 100 ? 100 : limit);
         const string sql = @"
             SELECT pp.profile_id
             FROM public.professional_profiles pp
             JOIN public.profiles p ON p.id = pp.profile_id
-            JOIN public.professional_skills ps ON ps.professional_id = pp.profile_id AND ps.category_id = @categoryId
-            JOIN public.professional_areas pa ON pa.professional_id = pp.profile_id AND pa.area_id = @areaId
             WHERE pp.status = 'approved'
-              AND pp.availability = 'available'
+              AND COALESCE(pp.availability, 'available') <> 'offline'
               AND COALESCE(p.is_suspended, false) = false
               AND pp.profile_id <> @excludeCustomerId
-            ORDER BY COALESCE(pp.avg_rating_bayes, 0) DESC, pp.applied_at ASC
+              AND (
+                  EXISTS (
+                      SELECT 1
+                      FROM public.professional_skills ps
+                      WHERE ps.professional_id = pp.profile_id
+                        AND ps.category_id = @categoryId
+                  )
+                  OR COALESCE(pp.notification_preference, 'matching_only') = 'all_jobs'
+              )
+            ORDER BY
+                CASE
+                    WHEN EXISTS (
+                        SELECT 1
+                        FROM public.professional_areas pa
+                        WHERE pa.professional_id = pp.profile_id
+                          AND pa.area_id = @areaId
+                    ) THEN 0
+                    ELSE 1
+                END,
+                CASE WHEN COALESCE(pp.availability, 'available') = 'available' THEN 0 ELSE 1 END,
+                COALESCE(pp.avg_rating_bayes, 0) DESC,
+                pp.applied_at ASC
             LIMIT @limit;";
 
         var ids = new List<Guid>();
@@ -1234,19 +1339,51 @@ public sealed class AdminRepository : IAdminRepository
             return;
         }
 
+        const string jobMetaSql = @"
+            SELECT c.name, a.name
+            FROM public.jobs j
+            LEFT JOIN public.categories c ON c.id = j.category_id
+            LEFT JOIN public.areas a ON a.id = j.area_id
+            WHERE j.id = @jobId
+            LIMIT 1;";
+
         const string insertSql = @"
             INSERT INTO public.notifications (user_id, type, payload, created_at)
-            VALUES (@userId, 'new_job_match', @payload::jsonb, now());";
+            SELECT @userId, 'new_job_match', @payload::jsonb, now()
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM public.notifications n
+                WHERE n.user_id = @userId
+                  AND n.type = 'new_job_match'
+                  AND n.payload->>'job_id' = @jobIdText
+            );";
 
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+
+        string? categoryName = null;
+        string? areaName = null;
+        await using (var metaCmd = new NpgsqlCommand(jobMetaSql, conn))
+        {
+            metaCmd.Parameters.AddWithValue("jobId", jobId);
+            await using var reader = await metaCmd.ExecuteReaderAsync(ct);
+            if (await reader.ReadAsync(ct))
+            {
+                categoryName = reader.IsDBNull(0) ? null : reader.GetString(0);
+                areaName = reader.IsDBNull(1) ? null : reader.GetString(1);
+            }
+        }
+
+        string jobIdText = jobId.ToString();
         string payloadJson = JsonSerializer.Serialize(new
         {
             job_id = jobId,
             title = jobTitle,
             urgency,
+            category_name = categoryName,
+            area_name = areaName,
         });
 
-        await using var conn = CreateConnection();
-        await conn.OpenAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
 
         for (int i = 0; i < professionalIds.Count; i++)
@@ -1254,6 +1391,7 @@ public sealed class AdminRepository : IAdminRepository
             await using var cmd = new NpgsqlCommand(insertSql, conn, tx);
             cmd.Parameters.AddWithValue("userId", professionalIds[i]);
             cmd.Parameters.Add(new NpgsqlParameter("payload", NpgsqlDbType.Jsonb) { Value = payloadJson });
+            cmd.Parameters.AddWithValue("jobIdText", jobIdText);
             await cmd.ExecuteNonQueryAsync(ct);
         }
 
@@ -2168,6 +2306,224 @@ public sealed class AdminRepository : IAdminRepository
         cmd.Parameters.AddWithValue("jobIdText", jobId.ToString());
         cmd.Parameters.Add(new NpgsqlParameter("payload", NpgsqlDbType.Jsonb) { Value = payloadJson });
         await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<NotificationRecord>> GetUserNotificationsAsync(
+        Guid userId,
+        int limit = 50,
+        CancellationToken ct = default)
+    {
+        int safeLimit = Math.Clamp(limit, 1, 100);
+        const string sql = @"
+            SELECT id, user_id, type, payload::text, read_at, created_at
+            FROM public.notifications
+            WHERE user_id = @userId
+            ORDER BY created_at DESC
+            LIMIT @limit;";
+
+        var results = new List<NotificationRecord>();
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("userId", userId);
+        cmd.Parameters.AddWithValue("limit", safeLimit);
+
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            results.Add(new NotificationRecord(
+                reader.GetGuid(0),
+                reader.GetGuid(1),
+                reader.GetString(2),
+                reader.IsDBNull(3) ? "{}" : reader.GetString(3),
+                reader.IsDBNull(4) ? null : reader.GetFieldValue<DateTimeOffset>(4),
+                reader.GetFieldValue<DateTimeOffset>(5)));
+        }
+
+        return results;
+    }
+
+    public async Task<int> GetUnreadNotificationCountAsync(
+        Guid userId,
+        CancellationToken ct = default)
+    {
+        const string sql = @"
+            SELECT COUNT(*)::int
+            FROM public.notifications
+            WHERE user_id = @userId
+              AND read_at IS NULL;";
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("userId", userId);
+
+        object? result = await cmd.ExecuteScalarAsync(ct);
+        return result is int count ? count : Convert.ToInt32(result ?? 0);
+    }
+
+    public async Task<bool> MarkNotificationReadAsync(
+        Guid userId,
+        Guid notificationId,
+        CancellationToken ct = default)
+    {
+        const string sql = @"
+            UPDATE public.notifications
+            SET read_at = now()
+            WHERE id = @notificationId
+              AND user_id = @userId
+              AND read_at IS NULL;";
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("notificationId", notificationId);
+        cmd.Parameters.AddWithValue("userId", userId);
+
+        int affected = await cmd.ExecuteNonQueryAsync(ct);
+        return affected > 0;
+    }
+
+    public async Task<int> MarkAllNotificationsReadAsync(
+        Guid userId,
+        CancellationToken ct = default)
+    {
+        const string sql = @"
+            UPDATE public.notifications
+            SET read_at = now()
+            WHERE user_id = @userId
+              AND read_at IS NULL;";
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("userId", userId);
+
+        return await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    public async Task<AdminAnnouncementRecord> CreateAdminAnnouncementAsync(
+        Guid adminId,
+        string audience,
+        string title,
+        string message,
+        CancellationToken ct = default)
+    {
+        const string insertAnnouncementSql = @"
+            INSERT INTO public.admin_announcements (admin_id, audience, title, message, recipient_count)
+            VALUES (@adminId, @audience, @title, @message, 0)
+            RETURNING id, created_at;";
+
+        const string insertNotificationsSql = @"
+            INSERT INTO public.notifications (user_id, type, payload, created_at)
+            SELECT
+                p.id,
+                'admin_announcement',
+                @payload::jsonb,
+                @createdAt
+            FROM public.profiles p
+            WHERE p.role <> 'admin'
+              AND COALESCE(p.is_suspended, false) = false
+              AND (
+                  @audience = 'both'
+                  OR (
+                      @audience = 'professionals'
+                      AND EXISTS (
+                          SELECT 1
+                          FROM public.professional_profiles pp
+                          WHERE pp.profile_id = p.id
+                            AND pp.status = 'approved'
+                      )
+                  )
+                  OR (
+                      @audience = 'customers'
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM public.professional_profiles pp
+                          WHERE pp.profile_id = p.id
+                            AND pp.status = 'approved'
+                      )
+                  )
+              );";
+
+        const string updateAnnouncementCountSql = @"
+            UPDATE public.admin_announcements
+            SET recipient_count = @recipientCount
+            WHERE id = @announcementId;";
+
+        const string insertAuditSql = @"
+            INSERT INTO public.admin_actions (admin_id, action, target_type, target_id, details, created_at)
+            VALUES (@adminId, 'admin_announcement_sent', 'announcement', @targetId, @details::jsonb, now());";
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        Guid announcementId;
+        DateTimeOffset createdAt;
+        await using (var createCmd = new NpgsqlCommand(insertAnnouncementSql, conn, tx))
+        {
+            createCmd.Parameters.AddWithValue("adminId", adminId);
+            createCmd.Parameters.AddWithValue("audience", audience);
+            createCmd.Parameters.AddWithValue("title", title);
+            createCmd.Parameters.AddWithValue("message", message);
+
+            await using var reader = await createCmd.ExecuteReaderAsync(ct);
+            await reader.ReadAsync(ct);
+            announcementId = reader.GetGuid(0);
+            createdAt = reader.GetFieldValue<DateTimeOffset>(1);
+        }
+
+        string payloadJson = JsonSerializer.Serialize(new
+        {
+            announcement_id = announcementId,
+            title,
+            message,
+            audience,
+            created_at = createdAt,
+        });
+
+        int recipientCount;
+        await using (var notifCmd = new NpgsqlCommand(insertNotificationsSql, conn, tx))
+        {
+            notifCmd.Parameters.Add(new NpgsqlParameter("payload", NpgsqlDbType.Jsonb) { Value = payloadJson });
+            notifCmd.Parameters.AddWithValue("createdAt", createdAt);
+            notifCmd.Parameters.AddWithValue("audience", audience);
+            recipientCount = await notifCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        await using (var updateCmd = new NpgsqlCommand(updateAnnouncementCountSql, conn, tx))
+        {
+            updateCmd.Parameters.AddWithValue("recipientCount", recipientCount);
+            updateCmd.Parameters.AddWithValue("announcementId", announcementId);
+            await updateCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        string detailsJson = JsonSerializer.Serialize(new
+        {
+            audience,
+            title,
+            recipientCount,
+        });
+
+        await using (var auditCmd = new NpgsqlCommand(insertAuditSql, conn, tx))
+        {
+            auditCmd.Parameters.AddWithValue("adminId", adminId);
+            auditCmd.Parameters.AddWithValue("targetId", announcementId.ToString());
+            auditCmd.Parameters.Add(new NpgsqlParameter("details", NpgsqlDbType.Jsonb) { Value = detailsJson });
+            await auditCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        await tx.CommitAsync(ct);
+
+        return new AdminAnnouncementRecord(
+            announcementId,
+            adminId,
+            audience,
+            title,
+            message,
+            recipientCount,
+            createdAt);
     }
 
     private static CustomerJobRecord ReadCustomerJobRecord(NpgsqlDataReader reader)

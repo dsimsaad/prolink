@@ -17,7 +17,8 @@ export type NavIconKey =
   | "categories"
   | "analytics"
   | "audit"
-  | "network";
+  | "network"
+  | "contact";
 
 export interface PortalNavItem {
   label: string;
@@ -37,6 +38,7 @@ export interface PortalConfig {
   homeHref: string;
   profileHref: string;
   notificationsHref: string | null;
+  contactHref: string | null;
   maxWidthClass: string;
   navGroups: PortalNavGroup[];
   bottomTabs: PortalNavItem[];
@@ -49,6 +51,7 @@ export const PORTAL_CONFIGS: Record<PortalId, PortalConfig> = {
     homeHref: "/dashboard",
     profileHref: "/dashboard/profile",
     notificationsHref: "/dashboard/notifications",
+    contactHref: "/dashboard/contact",
     maxWidthClass: "max-w-[1200px]",
     navGroups: [
       {
@@ -57,6 +60,7 @@ export const PORTAL_CONFIGS: Record<PortalId, PortalConfig> = {
           { label: "Find professionals", href: "/dashboard/professionals", icon: "professionals" },
           { label: "My jobs", href: "/dashboard/jobs", icon: "jobs" },
           { label: "Messages", href: "/dashboard/messages", icon: "messages" },
+          { label: "Contact Us", href: "/dashboard/contact", icon: "contact" },
         ],
       },
     ],
@@ -74,13 +78,13 @@ export const PORTAL_CONFIGS: Record<PortalId, PortalConfig> = {
     homeHref: "/pro",
     profileHref: "/pro/profile",
     notificationsHref: "/pro/notifications",
+    contactHref: "/pro/contact",
     maxWidthClass: "max-w-[1200px]",
     navGroups: [
       {
         label: "Work",
         items: [
           { label: "Overview", href: "/pro", icon: "overview", exact: true },
-          { label: "Opportunities", href: "/pro/opportunities", icon: "opportunities" },
           { label: "My offers", href: "/pro/offers", icon: "offers" },
           { label: "My jobs", href: "/pro/jobs", icon: "jobs" },
         ],
@@ -91,6 +95,7 @@ export const PORTAL_CONFIGS: Record<PortalId, PortalConfig> = {
           { label: "Reviews", href: "/pro/reviews", icon: "reviews" },
           { label: "Performance", href: "/pro/performance", icon: "performance" },
           { label: "Messages", href: "/pro/messages", icon: "messages" },
+          { label: "Contact Us", href: "/pro/contact", icon: "contact" },
         ],
       },
     ],
@@ -108,6 +113,7 @@ export const PORTAL_CONFIGS: Record<PortalId, PortalConfig> = {
     homeHref: "/admin",
     profileHref: "/admin/profile",
     notificationsHref: null,
+    contactHref: null,
     maxWidthClass: "max-w-[1440px]",
     navGroups: [
       {

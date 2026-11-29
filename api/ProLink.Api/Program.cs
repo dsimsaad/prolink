@@ -157,8 +157,10 @@ app.MapAdminQueueAndAuditEndpoints();
 app.MapAdminSearchEndpoints();
 app.MapAdminAnalyticsEndpoints();
 app.MapAdminJobsAndDisputesEndpoints();
+app.MapAdminAnnouncementEndpoints();
 app.MapCustomerJobsEndpoints();
 app.MapProfessionalEndpoints();
+app.MapNotificationEndpoints();
 
 app.Run();
 

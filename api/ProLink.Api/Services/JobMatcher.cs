@@ -17,7 +17,7 @@ public interface IJobMatcher
 // Geo:SameAreaMinutesPerKm (default 3) * GeoMath.HaversineKm when both exact pins exist.
 public sealed class FallbackMatcher : IJobMatcher
 {
-    private const int MaxMatchedProfessionals = 5;
+    private const int MaxMatchedProfessionals = 100;
     private readonly IAdminRepository _repository;
 
     public FallbackMatcher(IAdminRepository repository)

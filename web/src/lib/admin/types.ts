@@ -224,3 +224,14 @@ export interface AdminReportRow {
   resolved_at: string | null;
   created_at: string;
 }
+
+export type AdminAnnouncementAudience = "customers" | "professionals" | "both";
+
+export interface AdminAnnouncementResultDto {
+  id: string;
+  audience: AdminAnnouncementAudience;
+  title: string;
+  message: string;
+  recipientCount: number;
+  createdAt: string;
+}

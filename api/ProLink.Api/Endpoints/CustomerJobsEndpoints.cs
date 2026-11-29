@@ -304,7 +304,21 @@ public static class CustomerJobsEndpoints
 
         DateTimeOffset expiresAt = clock.UtcNow.AddDays(7);
         var updated = await repo.PublishCustomerJobAsync(jobId, customerId, expiresAt, ct);
-        int matchedProfessionals = await SafeMatchAsync(matcher, updated, ct);
+        int matchedProfessionals = 0;
+        if (updated.TargetProfessionalId.HasValue)
+        {
+            await repo.InsertDirectJobRequestNotificationAsync(
+                updated.Id,
+                updated.Title,
+                updated.Urgency,
+                updated.TargetProfessionalId.Value,
+                ct);
+            matchedProfessionals = 1;
+        }
+        else
+        {
+            matchedProfessionals = await SafeMatchAsync(matcher, updated, ct);
+        }
 
         engine.InvalidateAfterJobMutation(jobId);
         return Results.Ok(new

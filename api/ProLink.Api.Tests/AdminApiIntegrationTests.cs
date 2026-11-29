@@ -227,6 +227,14 @@ public sealed class FakeAdminRepository : IAdminRepository
         return Task.FromResult<JobStatusRecord?>(null);
     }
 
+    public readonly Dictionary<Guid, (Guid CustomerId, Guid? AssignedProfessionalId, string Title)> AdminJobParticipants = new()
+    {
+        [OpenJobId] = (NormalUserId, null, "Inverter AC repair"),
+        [DisputedJobId] = (NormalUserId, Pro1Id, "Kitchen plumbing leak"),
+    };
+
+    public readonly List<NotificationRecord> StoredNotifications = new();
+
     public Task TransitionJobWithAuditAsync(
         Guid jobId,
         string fromStatus,
@@ -241,6 +249,34 @@ public sealed class FakeAdminRepository : IAdminRepository
         LastTransitionToStatus = toStatus;
         LastAuditAction = auditAction;
         JobStatuses[jobId] = toStatus;
+
+        if (AdminJobParticipants.TryGetValue(jobId, out var participants))
+        {
+            string notifType = auditAction == "job_force_cancelled"
+                ? "job_force_cancelled"
+                : auditAction.StartsWith("dispute_resolved_", StringComparison.Ordinal)
+                    ? "dispute_resolved"
+                    : "job_status_changed";
+            string payloadJson = JsonSerializer.Serialize(new
+            {
+                job_id = jobId,
+                title = participants.Title,
+                from_status = fromStatus,
+                status = toStatus,
+                note,
+            });
+            var now = DateTimeOffset.UtcNow;
+
+            Notifications.Add((participants.CustomerId, notifType, participants.Title));
+            StoredNotifications.Add(new NotificationRecord(Guid.NewGuid(), participants.CustomerId, notifType, payloadJson, null, now));
+
+            if (participants.AssignedProfessionalId.HasValue && participants.AssignedProfessionalId.Value != participants.CustomerId)
+            {
+                Notifications.Add((participants.AssignedProfessionalId.Value, notifType, participants.Title));
+                StoredNotifications.Add(new NotificationRecord(Guid.NewGuid(), participants.AssignedProfessionalId.Value, notifType, payloadJson, null, now));
+            }
+        }
+
         return Task.CompletedTask;
     }
 
@@ -616,9 +652,35 @@ public sealed class FakeAdminRepository : IAdminRepository
         IReadOnlyList<Guid> professionalIds,
         CancellationToken ct = default)
     {
+        var now = DateTimeOffset.UtcNow;
+        string payloadJson = JsonSerializer.Serialize(new
+        {
+            job_id = jobId,
+            title = jobTitle,
+            urgency,
+        });
+        string jobIdStr = jobId.ToString();
+
         foreach (var proId in professionalIds)
         {
+            bool alreadyExists = StoredNotifications.Any(n =>
+                n.UserId == proId &&
+                n.Type == "new_job_match" &&
+                n.PayloadJson.Contains(jobIdStr, StringComparison.OrdinalIgnoreCase));
+
+            if (alreadyExists)
+            {
+                continue;
+            }
+
             Notifications.Add((proId, "new_job_match", jobTitle));
+            StoredNotifications.Add(new NotificationRecord(
+                Guid.NewGuid(),
+                proId,
+                "new_job_match",
+                payloadJson,
+                null,
+                now));
         }
         return Task.CompletedTask;
     }
@@ -722,6 +784,20 @@ public sealed class FakeAdminRepository : IAdminRepository
         }
 
         Notifications.Add((customerId, "offer_received", jobTitle));
+        StoredNotifications.Add(new NotificationRecord(
+            Guid.NewGuid(),
+            customerId,
+            "offer_received",
+            JsonSerializer.Serialize(new
+            {
+                job_id = jobId,
+                offer_id = offer.Id,
+                professional_name = professionalName,
+                title = jobTitle,
+                price,
+            }),
+            null,
+            now));
         return Task.FromResult(offer);
     }
 
@@ -954,6 +1030,112 @@ public sealed class FakeAdminRepository : IAdminRepository
         Notifications.Add((targetProfessionalId, "direct_job_request", jobTitle));
         return Task.CompletedTask;
     }
+
+    public Task<IReadOnlyList<NotificationRecord>> GetUserNotificationsAsync(
+        Guid userId,
+        int limit = 50,
+        CancellationToken ct = default)
+    {
+        IReadOnlyList<NotificationRecord> list = StoredNotifications
+            .Where(n => n.UserId == userId)
+            .OrderByDescending(n => n.CreatedAt)
+            .Take(Math.Clamp(limit, 1, 100))
+            .ToArray();
+        return Task.FromResult(list);
+    }
+
+    public Task<int> GetUnreadNotificationCountAsync(
+        Guid userId,
+        CancellationToken ct = default)
+    {
+        int count = StoredNotifications.Count(n => n.UserId == userId && n.ReadAt is null);
+        return Task.FromResult(count);
+    }
+
+    public Task<bool> MarkNotificationReadAsync(
+        Guid userId,
+        Guid notificationId,
+        CancellationToken ct = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        for (int i = 0; i < StoredNotifications.Count; i++)
+        {
+            if (StoredNotifications[i].Id == notificationId
+                && StoredNotifications[i].UserId == userId
+                && StoredNotifications[i].ReadAt is null)
+            {
+                StoredNotifications[i] = StoredNotifications[i] with { ReadAt = now };
+                return Task.FromResult(true);
+            }
+        }
+        return Task.FromResult(false);
+    }
+
+    public Task<int> MarkAllNotificationsReadAsync(
+        Guid userId,
+        CancellationToken ct = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        int updated = 0;
+        for (int i = 0; i < StoredNotifications.Count; i++)
+        {
+            if (StoredNotifications[i].UserId == userId && StoredNotifications[i].ReadAt is null)
+            {
+                StoredNotifications[i] = StoredNotifications[i] with { ReadAt = now };
+                updated++;
+            }
+        }
+        return Task.FromResult(updated);
+    }
+
+    public Task<AdminAnnouncementRecord> CreateAdminAnnouncementAsync(
+        Guid adminId,
+        string audience,
+        string title,
+        string message,
+        CancellationToken ct = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var announcementId = Guid.NewGuid();
+
+        Guid[] recipients = audience switch
+        {
+            "customers" => new[] { NormalUserId, OtherCustomerId },
+            "professionals" => new[] { Pro1Id, Pro2Id },
+            "both" => new[] { NormalUserId, OtherCustomerId, Pro1Id, Pro2Id },
+            _ => Array.Empty<Guid>(),
+        };
+
+        string payloadJson = JsonSerializer.Serialize(new
+        {
+            announcement_id = announcementId,
+            title,
+            message,
+            audience,
+            created_at = now,
+        });
+
+        foreach (var recipientId in recipients)
+        {
+            Notifications.Add((recipientId, "admin_announcement", title));
+            StoredNotifications.Add(new NotificationRecord(
+                Guid.NewGuid(),
+                recipientId,
+                "admin_announcement",
+                payloadJson,
+                null,
+                now));
+        }
+
+        return Task.FromResult(new AdminAnnouncementRecord(
+            announcementId,
+            adminId,
+            audience,
+            title,
+            message,
+            recipients.Length,
+            now));
+    }
 }
 
 public sealed class AdminApiIntegrationTests
@@ -1053,6 +1235,7 @@ public sealed class AdminApiIntegrationTests
         Assert.Equal(1, repo.TransitionCallCount);
         Assert.Equal(JobStateMachine.Cancelled, repo.LastTransitionToStatus);
         Assert.Equal("job_force_cancelled", repo.LastAuditAction);
+        Assert.Contains(repo.Notifications, n => n.UserId == FakeAdminRepository.NormalUserId && n.Type == "job_force_cancelled");
 
         // Resolve dispute on non-disputed job -> 409 Conflict
         var invalidDisputeResp = await client.PostAsJsonAsync($"/admin/disputes/{FakeAdminRepository.CompletedJobId}/resolve", new { outcome = "completed", note = "Valid resolution note text." });
@@ -1065,6 +1248,62 @@ public sealed class AdminApiIntegrationTests
         Assert.Equal(2, repo.TransitionCallCount);
         Assert.Equal(JobStateMachine.Completed, repo.LastTransitionToStatus);
         Assert.Equal("dispute_resolved_completed", repo.LastAuditAction);
+        Assert.Contains(repo.Notifications, n => n.UserId == FakeAdminRepository.NormalUserId && n.Type == "dispute_resolved");
+        Assert.Contains(repo.Notifications, n => n.UserId == FakeAdminRepository.Pro1Id && n.Type == "dispute_resolved");
+    }
+
+    [Fact]
+    public async Task Notifications_GetMarkOneAndMarkAllRead_OnlyAffectCallerUnreadRows()
+    {
+        var repo = new FakeAdminRepository();
+        var n1 = Guid.NewGuid();
+        var n2 = Guid.NewGuid();
+        var otherUserNotif = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+
+        repo.StoredNotifications.AddRange(new[]
+        {
+            new NotificationRecord(n1, FakeAdminRepository.NormalUserId, "account_suspension_updated", "{\"suspended\":false}", null, now.AddMinutes(-2)),
+            new NotificationRecord(n2, FakeAdminRepository.NormalUserId, "report_updated", "{\"status\":\"resolved\"}", null, now.AddMinutes(-1)),
+            new NotificationRecord(otherUserNotif, FakeAdminRepository.Pro1Id, "dispute_resolved", "{\"outcome\":\"completed\"}", null, now),
+        });
+
+        await using var factory = CreateFactory(repo);
+        using var client = factory.CreateClient();
+
+        // 1. Unauthenticated -> 401
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/notifications")).StatusCode);
+
+        // 2. Fetch caller notifications & unread count
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.NormalUserId.ToString());
+        var listResp = await client.GetAsync("/notifications");
+        Assert.Equal(HttpStatusCode.OK, listResp.StatusCode);
+        using var listDoc = JsonDocument.Parse(await listResp.Content.ReadAsStringAsync());
+        Assert.Equal(2, listDoc.RootElement.GetProperty("unreadCount").GetInt32());
+        Assert.Equal(2, listDoc.RootElement.GetProperty("items").GetArrayLength());
+
+        // 3. Attempting to mark another user's notification returns markedRead = false
+        var crossUserResp = await client.PostAsync($"/notifications/{otherUserNotif}/read", null);
+        Assert.Equal(HttpStatusCode.OK, crossUserResp.StatusCode);
+        using var crossDoc = JsonDocument.Parse(await crossUserResp.Content.ReadAsStringAsync());
+        Assert.False(crossDoc.RootElement.GetProperty("markedRead").GetBoolean());
+        Assert.Null(repo.StoredNotifications.Single(x => x.Id == otherUserNotif).ReadAt);
+
+        // 4. Mark one own notification read
+        var oneResp = await client.PostAsync($"/notifications/{n1}/read", null);
+        Assert.Equal(HttpStatusCode.OK, oneResp.StatusCode);
+        using var oneDoc = JsonDocument.Parse(await oneResp.Content.ReadAsStringAsync());
+        Assert.True(oneDoc.RootElement.GetProperty("markedRead").GetBoolean());
+        Assert.NotNull(repo.StoredNotifications.Single(x => x.Id == n1).ReadAt);
+        Assert.Null(repo.StoredNotifications.Single(x => x.Id == n2).ReadAt);
+
+        // 5. Mark all remaining unread notifications for caller read without touching other user
+        var markAllResp = await client.PostAsync("/notifications/mark-all-read", null);
+        Assert.Equal(HttpStatusCode.OK, markAllResp.StatusCode);
+        using var markAllDoc = JsonDocument.Parse(await markAllResp.Content.ReadAsStringAsync());
+        Assert.Equal(1, markAllDoc.RootElement.GetProperty("updatedCount").GetInt32());
+        Assert.NotNull(repo.StoredNotifications.Single(x => x.Id == n2).ReadAt);
+        Assert.Null(repo.StoredNotifications.Single(x => x.Id == otherUserNotif).ReadAt);
     }
 
     [Fact]
@@ -1124,5 +1363,225 @@ public sealed class AdminApiIntegrationTests
         Assert.Contains("Port=6543", connString);
         Assert.Contains("Username=dbuser.ref", connString);
         Assert.Contains("Ssl Mode=Require", connString, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task AdminAnnouncements_EnforceAuthValidationTargetingUnreadAndMarkAllRead()
+    {
+        var repo = new FakeAdminRepository();
+        await using var factory = CreateFactory(repo);
+        using var client = factory.CreateClient();
+
+        // 1. Unauthenticated -> 401
+        var unauthResp = await client.PostAsJsonAsync("/admin/announcements", new
+        {
+            audience = "both",
+            title = "Scheduled Maintenance",
+            message = "ProLink will undergo brief maintenance tonight.",
+        });
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthResp.StatusCode);
+
+        // 2. Non-admin -> 403
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.NormalUserId.ToString());
+        var forbiddenResp = await client.PostAsJsonAsync("/admin/announcements", new
+        {
+            audience = "both",
+            title = "Scheduled Maintenance",
+            message = "ProLink will undergo brief maintenance tonight.",
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenResp.StatusCode);
+
+        // 3. Invalid inputs -> 400
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.AdminId.ToString());
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/admin/announcements", new { audience = "admins", title = "Hi there", message = "Valid message body" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/admin/announcements", new { audience = "both", title = "Hi", message = "Valid message body" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/admin/announcements", new { audience = "both", title = "Valid Title", message = "Hi" })).StatusCode);
+
+        // 4. Send to customers -> 201, recipientCount == 2; customer sees 1 unread, pro sees 0
+        var custAnnResp = await client.PostAsJsonAsync("/admin/announcements", new
+        {
+            audience = "customers",
+            title = "Customer Promo",
+            message = "Verified Lahore technicians are ready this week.",
+        });
+        Assert.Equal(HttpStatusCode.Created, custAnnResp.StatusCode);
+        using (var doc = JsonDocument.Parse(await custAnnResp.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(2, doc.RootElement.GetProperty("recipientCount").GetInt32());
+        }
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.NormalUserId.ToString());
+        using (var doc = JsonDocument.Parse(await (await client.GetAsync("/notifications")).Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(1, doc.RootElement.GetProperty("unreadCount").GetInt32());
+            Assert.Equal("admin_announcement", doc.RootElement.GetProperty("items")[0].GetProperty("type").GetString());
+        }
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.Pro1Id.ToString());
+        using (var doc = JsonDocument.Parse(await (await client.GetAsync("/notifications")).Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(0, doc.RootElement.GetProperty("unreadCount").GetInt32());
+        }
+
+        // 5. Send to professionals -> 201, recipientCount == 2; pro sees 1 unread, customer stays 1
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.AdminId.ToString());
+        var proAnnResp = await client.PostAsJsonAsync("/admin/announcements", new
+        {
+            audience = "professionals",
+            title = "Pro Update",
+            message = "Keep your service areas up to date for more matches.",
+        });
+        Assert.Equal(HttpStatusCode.Created, proAnnResp.StatusCode);
+        using (var doc = JsonDocument.Parse(await proAnnResp.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(2, doc.RootElement.GetProperty("recipientCount").GetInt32());
+        }
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.Pro1Id.ToString());
+        using (var doc = JsonDocument.Parse(await (await client.GetAsync("/notifications")).Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(1, doc.RootElement.GetProperty("unreadCount").GetInt32());
+        }
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.NormalUserId.ToString());
+        using (var doc = JsonDocument.Parse(await (await client.GetAsync("/notifications")).Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(1, doc.RootElement.GetProperty("unreadCount").GetInt32());
+        }
+
+        // 6. Send to both -> 201, recipientCount == 4; customer=2 unread, pro=2 unread; mark-all-read isolates per user
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.AdminId.ToString());
+        var bothAnnResp = await client.PostAsJsonAsync("/admin/announcements", new
+        {
+            audience = "both",
+            title = "Holiday Hours",
+            message = "Support hours are extended throughout the weekend.",
+        });
+        Assert.Equal(HttpStatusCode.Created, bothAnnResp.StatusCode);
+        using (var doc = JsonDocument.Parse(await bothAnnResp.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(4, doc.RootElement.GetProperty("recipientCount").GetInt32());
+        }
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.NormalUserId.ToString());
+        using (var doc = JsonDocument.Parse(await (await client.GetAsync("/notifications")).Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(2, doc.RootElement.GetProperty("unreadCount").GetInt32());
+        }
+
+        var markCustResp = await client.PostAsync("/notifications/mark-all-read", null);
+        Assert.Equal(HttpStatusCode.OK, markCustResp.StatusCode);
+        using (var doc = JsonDocument.Parse(await (await client.GetAsync("/notifications")).Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(0, doc.RootElement.GetProperty("unreadCount").GetInt32());
+        }
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.Pro1Id.ToString());
+        using (var doc = JsonDocument.Parse(await (await client.GetAsync("/notifications")).Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(2, doc.RootElement.GetProperty("unreadCount").GetInt32());
+        }
+    }
+
+    [Fact]
+    public async Task CustomerCreateOpenJob_CreatesNewJobMatchNotificationsReadableAndMarkable()
+    {
+        var repo = new FakeAdminRepository();
+        await using var factory = CreateFactory(repo);
+        using var client = factory.CreateClient();
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.NormalUserId.ToString());
+        var createResp = await client.PostAsJsonAsync("/jobs", new
+        {
+            title = "Repair kitchen sink leak",
+            description = "Water is dripping continuously under the kitchen basin P-trap.",
+            categoryId = 1,
+            areaId = 1,
+            urgency = "urgent",
+            publish = true,
+        });
+        Assert.Equal(HttpStatusCode.Created, createResp.StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.Pro1Id.ToString());
+        using (var listDoc = JsonDocument.Parse(await (await client.GetAsync("/notifications")).Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(1, listDoc.RootElement.GetProperty("unreadCount").GetInt32());
+            var firstItem = listDoc.RootElement.GetProperty("items")[0];
+            Assert.Equal("new_job_match", firstItem.GetProperty("type").GetString());
+            Assert.Equal("Repair kitchen sink leak", firstItem.GetProperty("payload").GetProperty("title").GetString());
+        }
+
+        var markAllResp = await client.PostAsync("/notifications/mark-all-read", null);
+        Assert.Equal(HttpStatusCode.OK, markAllResp.StatusCode);
+
+        using (var afterDoc = JsonDocument.Parse(await (await client.GetAsync("/notifications")).Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(0, afterDoc.RootElement.GetProperty("unreadCount").GetInt32());
+        }
+    }
+
+    [Fact]
+    public async Task JobPostedAndQuoteSent_DeliversTwoWayNotificationsWithUnreadAndMarkAllRead()
+    {
+        var repo = new FakeAdminRepository();
+        await using var factory = CreateFactory(repo);
+        using var client = factory.CreateClient();
+
+        // 1. Customer posts an Open job -> Professional gets unread new_job_match notification
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.NormalUserId.ToString());
+        var createResp = await client.PostAsJsonAsync("/jobs", new
+        {
+            title = "Install kitchen ceiling light",
+            description = "Install new LED fixture and check existing wall dimmer wiring.",
+            categoryId = 1,
+            areaId = 1,
+            urgency = "normal",
+            publish = true,
+        });
+        Assert.Equal(HttpStatusCode.Created, createResp.StatusCode);
+        using var createDoc = JsonDocument.Parse(await createResp.Content.ReadAsStringAsync());
+        Guid jobId = createDoc.RootElement.GetProperty("id").GetGuid();
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.Pro1Id.ToString());
+        using (var proNotifs = JsonDocument.Parse(await (await client.GetAsync("/notifications")).Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(1, proNotifs.RootElement.GetProperty("unreadCount").GetInt32());
+            Assert.Equal("new_job_match", proNotifs.RootElement.GetProperty("items")[0].GetProperty("type").GetString());
+        }
+
+        // 2. Professional sends a quote -> Customer gets unread offer_received notification
+        var offerResp = await client.PostAsJsonAsync($"/pro/jobs/{jobId}/offers", new
+        {
+            price = 2500m,
+            inspectionFee = 0m,
+            etaMinutes = 45,
+            message = "Available this afternoon.",
+        });
+        Assert.Equal(HttpStatusCode.Created, offerResp.StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.NormalUserId.ToString());
+        using (var custNotifs = JsonDocument.Parse(await (await client.GetAsync("/notifications")).Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(1, custNotifs.RootElement.GetProperty("unreadCount").GetInt32());
+            var item = custNotifs.RootElement.GetProperty("items")[0];
+            Assert.Equal("offer_received", item.GetProperty("type").GetString());
+            Assert.Equal("Install kitchen ceiling light", item.GetProperty("payload").GetProperty("title").GetString());
+            Assert.Equal(2500m, item.GetProperty("payload").GetProperty("price").GetDecimal());
+        }
+
+        // 3. Customer marks all as read -> Customer unreadCount becomes 0; Pro unreadCount stays 1
+        var markAllResp = await client.PostAsync("/notifications/mark-all-read", null);
+        Assert.Equal(HttpStatusCode.OK, markAllResp.StatusCode);
+
+        using (var custAfter = JsonDocument.Parse(await (await client.GetAsync("/notifications")).Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(0, custAfter.RootElement.GetProperty("unreadCount").GetInt32());
+        }
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.Pro1Id.ToString());
+        using (var proAfter = JsonDocument.Parse(await (await client.GetAsync("/notifications")).Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(1, proAfter.RootElement.GetProperty("unreadCount").GetInt32());
+        }
     }
 }

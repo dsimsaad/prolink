@@ -1,10 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { Bell, CheckCheck } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import type { CustomerNotificationItem } from "@/lib/customer/types";
-import { useCustomerViewer } from "@/components/shell/shell-context";
+import {
+  markAllNotificationsReadAction,
+  markNotificationReadAction,
+} from "@/lib/notifications/actions";
+import { usePortalViewer } from "@/components/shell/shell-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Pagination } from "@/components/ui/data-table";
@@ -25,13 +30,81 @@ export function NotificationsClient({
   viewerId?: string;
   onUnreadChange?: () => void;
 }) {
-  const customerViewer = useCustomerViewer();
+  const router = useRouter();
+  const portalViewer = usePortalViewer();
   const { toast } = useToast();
-  const activeUserId = viewerId || customerViewer.customerId;
-  const notifyHeader = onUnreadChange || customerViewer.refreshHeaderCounts;
-  const [items, setItems] = useState<CustomerNotificationItem[]>(initialItems);
+  const activeUserId = viewerId || portalViewer.userId;
+  const notifyHeader = onUnreadChange || portalViewer.refreshViewer;
+  const [rawItems, setRawItems] =
+    useState<CustomerNotificationItem[]>(initialItems);
+  const [localReadMap, setLocalReadMap] = useState<Record<string, string>>({});
   const [page, setPage] = useState(1);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!activeUserId || portalViewer.notificationsVersion === 0) return;
+    let active = true;
+    const supabase = createClient();
+
+    const refreshNotifications = async () => {
+      const { data, error } = await supabase
+        .from("notifications")
+        .select("id, user_id, type, payload, read_at, created_at")
+        .eq("user_id", activeUserId)
+        .order("created_at", { ascending: false });
+
+      if (!active || error || !Array.isArray(data)) return;
+      setRawItems(
+        data.map((n) => ({
+          id: String(n.id),
+          user_id: String(n.user_id),
+          type: String(n.type),
+          payload:
+            n.payload && typeof n.payload === "object"
+              ? (n.payload as Record<string, unknown>)
+              : {},
+          read_at: n.read_at ? String(n.read_at) : null,
+          created_at: String(n.created_at),
+        }))
+      );
+    };
+
+    const timer = setTimeout(() => {
+      void refreshNotifications();
+    }, 0);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [activeUserId, portalViewer.notificationsVersion]);
+
+  const items = useMemo(() => {
+    const markedAllMs = portalViewer.markedAllReadAt
+      ? Date.parse(portalViewer.markedAllReadAt)
+      : Number.NaN;
+
+    return rawItems.map((n) => {
+      if (n.read_at) return n;
+      const localAt = localReadMap[n.id];
+      if (localAt) return { ...n, read_at: localAt };
+      const ctxAt = portalViewer.markedReadMap[n.id];
+      if (ctxAt) return { ...n, read_at: ctxAt };
+      if (
+        portalViewer.markedAllReadAt &&
+        Number.isFinite(markedAllMs) &&
+        Date.parse(n.created_at) <= markedAllMs
+      ) {
+        return { ...n, read_at: portalViewer.markedAllReadAt };
+      }
+      return n;
+    });
+  }, [
+    rawItems,
+    localReadMap,
+    portalViewer.markedReadMap,
+    portalViewer.markedAllReadAt,
+  ]);
 
   const unreadCount = items.filter((i) => !i.read_at).length;
   const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
@@ -42,58 +115,60 @@ export function NotificationsClient({
   );
 
   async function markOneAsRead(notificationId: string) {
+    if (!activeUserId) return;
     setBusyId(notificationId);
-    const nowIso = new Date().toISOString();
-    const supabase = createClient();
+    const result = await markNotificationReadAction(activeUserId, notificationId);
 
-    const { error } = await supabase
-      .from("notifications")
-      .update({ read_at: nowIso })
-      .eq("id", notificationId)
-      .eq("user_id", activeUserId);
-
-    if (error) {
+    if (!result.ok) {
       toast({
         title: "Could not mark notification as read",
-        description: error.message,
+        description: result.error,
         tone: "error",
       });
     } else {
-      setItems((prev) =>
-        prev.map((n) => (n.id === notificationId ? { ...n, read_at: nowIso } : n))
+      setRawItems((prev) =>
+        prev.map((n) =>
+          n.id === notificationId ? { ...n, read_at: result.readAt } : n
+        )
       );
+      setLocalReadMap((prev) => ({ ...prev, [notificationId]: result.readAt }));
       notifyHeader();
+      router.refresh();
     }
     setBusyId(null);
   }
 
   async function markAllAsRead() {
-    if (unreadCount === 0) return;
+    if (unreadCount === 0 || !activeUserId) return;
     setBusyId("all");
-    const nowIso = new Date().toISOString();
-    const supabase = createClient();
 
-    const { error } = await supabase
-      .from("notifications")
-      .update({ read_at: nowIso })
-      .eq("user_id", activeUserId)
-      .is("read_at", null);
+    if (!onUnreadChange && activeUserId === portalViewer.userId) {
+      await portalViewer.markAllNotificationsRead({ force: true });
+      setBusyId(null);
+      return;
+    }
 
-    if (error) {
+    const result = await markAllNotificationsReadAction(activeUserId);
+
+    if (!result.ok) {
       toast({
         title: "Could not mark all notifications as read",
-        description: error.message,
+        description: result.error,
         tone: "error",
       });
     } else {
-      setItems((prev) =>
-        prev.map((n) => (n.read_at ? n : { ...n, read_at: nowIso }))
+      setRawItems((prev) =>
+        prev.map((n) => (n.read_at ? n : { ...n, read_at: result.readAt }))
       );
       notifyHeader();
       toast({ title: "All notifications marked as read", tone: "success" });
+      router.refresh();
     }
     setBusyId(null);
   }
+
+  const isMarkingAll =
+    busyId === "all" || portalViewer.markingAllNotificationsRead;
 
   return (
     <div className="space-y-4">
@@ -109,7 +184,7 @@ export function NotificationsClient({
         <Button
           variant="secondary"
           size="sm"
-          loading={busyId === "all"}
+          loading={isMarkingAll}
           disabled={unreadCount === 0 || (busyId !== null && busyId !== "all")}
           onClick={() => void markAllAsRead()}
           icon={<CheckCheck className="h-4 w-4" aria-hidden="true" />}

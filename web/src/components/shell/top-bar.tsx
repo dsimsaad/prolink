@@ -62,6 +62,7 @@ export function TopBar({ config }: { config: PortalConfig }) {
     updateAvailability,
     unreadNotifications,
     recentNotifications,
+    markingAllNotificationsRead,
     markNotificationRead,
     markAllNotificationsRead,
     setMobileDrawerOpen,
@@ -185,7 +186,7 @@ export function TopBar({ config }: { config: PortalConfig }) {
           </div>
         )}
 
-        {!isHome && sectionLabel && (
+        {portal === "admin" && !isHome && sectionLabel && (
           <span className="hidden truncate text-sm font-medium text-[var(--text-muted)] sm:inline">
             {sectionLabel}
           </span>
@@ -249,14 +250,18 @@ export function TopBar({ config }: { config: PortalConfig }) {
             <span className="text-sm font-semibold text-[var(--text)]">
               Notifications
             </span>
-            {unreadNotifications > 0 && (
+            {(unreadNotifications > 0 ||
+              recentNotifications.some((item) => !item.read_at)) && (
               <button
                 type="button"
+                disabled={markingAllNotificationsRead}
                 onClick={() => void markAllNotificationsRead()}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[var(--primary)] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[var(--primary)] hover:underline disabled:opacity-50"
               >
                 <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Mark all read</span>
+                <span>
+                  {markingAllNotificationsRead ? "Marking..." : "Mark all as read"}
+                </span>
               </button>
             )}
           </div>

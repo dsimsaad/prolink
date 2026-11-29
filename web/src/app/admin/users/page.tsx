@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Search, Users, X } from "lucide-react";
+import { Megaphone, Search, Users, X } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { fetchAdminUsers, setUserSuspendedRpc } from "@/lib/admin/queries";
 import { searchAdminUsers, suggestAdminUsers } from "@/lib/api/admin";
 import type { AdminUserRow, UserSuggestionDto } from "@/lib/admin/types";
+import { SendAnnouncementDialog } from "@/components/admin/announcement-dialog";
 import { useAdminViewer } from "@/components/shell/shell-context";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,7 @@ export default function AdminUsersPage() {
   const [reason, setReason] = useState("");
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [announcementOpen, setAnnouncementOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -250,6 +252,11 @@ export default function AdminUsersPage() {
       <PageHeader
         title="Users"
         description="Search user accounts and manage account suspensions."
+        primaryAction={{
+          label: "Send announcement",
+          icon: <Megaphone className="h-4 w-4" aria-hidden="true" />,
+          onClick: () => setAnnouncementOpen(true),
+        }}
       />
 
       <DataTable
@@ -435,6 +442,11 @@ export default function AdminUsersPage() {
           {dialogError && <InlineAlert tone="danger">{dialogError}</InlineAlert>}
         </div>
       </Dialog>
+
+      <SendAnnouncementDialog
+        open={announcementOpen}
+        onClose={() => setAnnouncementOpen(false)}
+      />
     </div>
   );
 }

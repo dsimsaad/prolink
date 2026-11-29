@@ -12,9 +12,12 @@ import {
   fallbackResolveDisputedJob,
   fallbackSearchJobs,
   fallbackSearchUsers,
+  fallbackSendAdminAnnouncement,
   fallbackSuggestUsers,
 } from "@/lib/admin/engine-fallback";
 import type {
+  AdminAnnouncementAudience,
+  AdminAnnouncementResultDto,
   AllowedJobActionsDto,
   AuditPageResponse,
   AuditSummaryResponse,
@@ -453,6 +456,35 @@ export async function reloadAdminEngine(
   } catch (err) {
     if (shouldUseFallback(err)) {
       return fallbackReloadEngine();
+    }
+    throw err;
+  }
+}
+
+export async function sendAdminAnnouncement(
+  input: {
+    audience: AdminAnnouncementAudience;
+    title: string;
+    message: string;
+  },
+  options?: AdminRequestOptions
+): Promise<AdminAnnouncementResultDto> {
+  try {
+    return await requestAdminApi<AdminAnnouncementResultDto>(
+      "/admin/announcements",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          audience: input.audience,
+          title: input.title.trim(),
+          message: input.message.trim(),
+        }),
+      },
+      options
+    );
+  } catch (err) {
+    if (shouldUseFallback(err)) {
+      return fallbackSendAdminAnnouncement(input);
     }
     throw err;
   }

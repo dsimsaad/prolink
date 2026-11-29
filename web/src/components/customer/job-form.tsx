@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { useRouter } from "next/navigation";
 import { MapPin, Tag, X } from "lucide-react";
 import {
@@ -59,6 +65,38 @@ interface JobFormProps {
       addressNote: string;
     } | null;
   };
+}
+
+function getCategoryMatchRank(nameLower: string, queryLower: string): number {
+  if (nameLower === queryLower) return 0;
+  if (nameLower.startsWith(queryLower)) return 1;
+  if (nameLower.split(/[\s/&,-]+/).some((part) => part.startsWith(queryLower))) {
+    return 2;
+  }
+  return 3;
+}
+
+function filterCategories(
+  categories: CategoryOption[],
+  query: string
+): CategoryOption[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return categories;
+
+  return categories
+    .map((cat, index) => ({
+      cat,
+      index,
+      nameLower: cat.name.toLowerCase(),
+    }))
+    .filter(({ nameLower }) => nameLower.includes(q))
+    .sort((a, b) => {
+      const rankDiff =
+        getCategoryMatchRank(a.nameLower, q) -
+        getCategoryMatchRank(b.nameLower, q);
+      return rankDiff !== 0 ? rankDiff : a.index - b.index;
+    })
+    .map(({ cat }) => cat);
 }
 
 export function JobForm({
@@ -130,12 +168,54 @@ export function JobForm({
   );
   const [wakingUp, setWakingUp] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const categorySelectRef = useRef<HTMLSelectElement | null>(null);
 
-  const filteredCategories = useMemo(() => {
-    const q = categorySearch.trim().toLowerCase();
-    if (!q) return categories;
-    return categories.filter((c) => c.name.toLowerCase().includes(q));
-  }, [categories, categorySearch]);
+  const filteredCategories = useMemo(
+    () => filterCategories(categories, categorySearch),
+    [categories, categorySearch]
+  );
+
+  function handleCategorySearchChange(nextQuery: string) {
+    setCategorySearch(nextQuery);
+    const nextFiltered = filterCategories(categories, nextQuery);
+    if (
+      nextQuery.trim().length > 0 &&
+      nextFiltered.length > 0 &&
+      !nextFiltered.some((cat) => cat.id === categoryId)
+    ) {
+      setCategoryId(nextFiltered[0].id);
+    }
+  }
+
+  function handleCategorySearchKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.nativeEvent.isComposing) return;
+
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (filteredCategories.length > 0) {
+        const matched = filteredCategories[0];
+        setCategoryId(matched.id);
+        if (suggestedCat?.id === matched.id) {
+          setSuggestedCat(null);
+        }
+        categorySelectRef.current?.focus();
+      }
+      return;
+    }
+
+    if (e.key === "ArrowDown") {
+      if (filteredCategories.length > 0) {
+        e.preventDefault();
+        categorySelectRef.current?.focus();
+      }
+      return;
+    }
+
+    if (e.key === "Escape" && categorySearch.length > 0) {
+      e.preventDefault();
+      setCategorySearch("");
+    }
+  }
 
   const selectedCategoryName = useMemo(
     () => categories.find((c) => c.id === categoryId)?.name ?? "Not selected",
@@ -382,7 +462,8 @@ export function JobForm({
                   aria-describedby={describedBy}
                   type="search"
                   value={categorySearch}
-                  onChange={(e) => setCategorySearch(e.target.value)}
+                  onChange={(e) => handleCategorySearchChange(e.target.value)}
+                  onKeyDown={handleCategorySearchKeyDown}
                   placeholder="Search e.g. Plumbing, Electrical, AC"
                 />
               )}
@@ -391,6 +472,7 @@ export function JobForm({
             <FormField label="Service category" required>
               {({ id, describedBy }) => (
                 <Select
+                  ref={categorySelectRef}
                   id={id}
                   aria-describedby={describedBy}
                   value={categoryId}
@@ -423,6 +505,7 @@ export function JobForm({
                     size="sm"
                     onClick={() => {
                       setCategoryId(activeSuggestion.id);
+                      setCategorySearch("");
                       setSuggestedCat(null);
                     }}
                   >

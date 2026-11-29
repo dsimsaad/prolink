@@ -45,3 +45,25 @@ public sealed record JobStatusRecord(
 public sealed record ForceCancelRequest(string? Reason);
 
 public sealed record ResolveDisputeRequest(string? Outcome, string? Note);
+
+public sealed record NotificationRecord(
+    Guid Id,
+    Guid UserId,
+    string Type,
+    string PayloadJson,
+    DateTimeOffset? ReadAt,
+    DateTimeOffset CreatedAt);
+
+public sealed record CreateAdminAnnouncementRequest(
+    string? Audience,
+    string? Title,
+    string? Message);
+
+public sealed record AdminAnnouncementRecord(
+    Guid Id,
+    Guid AdminId,
+    string Audience,
+    string Title,
+    string Message,
+    int RecipientCount,
+    DateTimeOffset CreatedAt);

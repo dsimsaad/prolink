@@ -1,6 +1,8 @@
 import { createClient } from "@/utils/supabase/client";
 import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
 import type {
+  AdminAnnouncementAudience,
+  AdminAnnouncementResultDto,
   AllowedJobActionsDto,
   AuditLogItemDto,
   AuditPageResponse,
@@ -483,11 +485,48 @@ export async function fallbackGetJobAllowedActions(
   };
 }
 
+function isMissingRpcError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  if (error.code === "PGRST202") return true;
+  const msg = error.message ?? "";
+  return (
+    msg.includes("Could not find the function") ||
+    msg.includes("does not exist")
+  );
+}
+
 export async function fallbackForceCancelJob(
   jobId: string,
   reason: string
 ): Promise<{ jobId: string; previousStatus: string; newStatus: string }> {
   const supabase = createClient();
+  const { data: rpcData, error: rpcError } = await supabase.rpc(
+    "admin_transition_job_with_notifications",
+    {
+      p_job_id: jobId,
+      p_to_status: "Cancelled",
+      p_note: reason.trim(),
+      p_audit_action: "job_force_cancelled",
+    }
+  );
+
+  if (!rpcError && rpcData && typeof rpcData === "object") {
+    const res = rpcData as {
+      jobId?: string;
+      previousStatus?: string;
+      newStatus?: string;
+    };
+    return {
+      jobId: String(res.jobId ?? jobId),
+      previousStatus: String(res.previousStatus ?? ""),
+      newStatus: String(res.newStatus ?? "Cancelled"),
+    };
+  }
+
+  if (rpcError && !isMissingRpcError(rpcError)) {
+    throw new Error(rpcError.message);
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -527,6 +566,36 @@ export async function fallbackResolveDisputedJob(
   note: string
 ): Promise<{ jobId: string; previousStatus: string; newStatus: string; outcome: string }> {
   const supabase = createClient();
+  const newStatus: JobStatus = outcome === "completed" ? "Completed" : "Cancelled";
+
+  const { data: rpcData, error: rpcError } = await supabase.rpc(
+    "admin_transition_job_with_notifications",
+    {
+      p_job_id: jobId,
+      p_to_status: newStatus,
+      p_note: note.trim(),
+      p_audit_action: `dispute_resolved_${outcome}`,
+    }
+  );
+
+  if (!rpcError && rpcData && typeof rpcData === "object") {
+    const res = rpcData as {
+      jobId?: string;
+      previousStatus?: string;
+      newStatus?: string;
+    };
+    return {
+      jobId: String(res.jobId ?? jobId),
+      previousStatus: String(res.previousStatus ?? "Disputed"),
+      newStatus: String(res.newStatus ?? newStatus),
+      outcome,
+    };
+  }
+
+  if (rpcError && !isMissingRpcError(rpcError)) {
+    throw new Error(rpcError.message);
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -535,8 +604,6 @@ export async function fallbackResolveDisputedJob(
   if (!allowed.canResolveDispute) {
     throw new Error("Only jobs currently in 'Disputed' status can be resolved.");
   }
-
-  const newStatus: JobStatus = outcome === "completed" ? "Completed" : "Cancelled";
 
   const { error: updateErr } = await supabase
     .from("jobs")
@@ -568,5 +635,56 @@ export async function fallbackReloadEngine(): Promise<EngineReloadResponse> {
   return {
     version: fallbackEngineVersion,
     reloadedAt: new Date().toISOString(),
+  };
+}
+
+export async function fallbackSendAdminAnnouncement(input: {
+  audience: AdminAnnouncementAudience;
+  title: string;
+  message: string;
+}): Promise<AdminAnnouncementResultDto> {
+  const supabase = createClient();
+  const { data: rpcData, error: rpcError } = await supabase.rpc(
+    "admin_send_announcement",
+    {
+      p_audience: input.audience,
+      p_title: input.title.trim(),
+      p_message: input.message.trim(),
+    }
+  );
+
+  if (rpcError) {
+    if (isMissingRpcError(rpcError)) {
+      throw new Error(
+        "Admin announcements require migration 020_job_opportunity_and_admin_announcements.sql to be executed in the Supabase SQL Editor (or the C# Core Engine API to be running)."
+      );
+    }
+    throw new Error(rpcError.message);
+  }
+
+  const res =
+    rpcData && typeof rpcData === "object"
+      ? (rpcData as {
+          id?: string;
+          audience?: AdminAnnouncementAudience;
+          title?: string;
+          message?: string;
+          recipientCount?: number;
+          createdAt?: string;
+        })
+      : {};
+
+  return {
+    id: String(res.id ?? ""),
+    audience:
+      res.audience === "customers" ||
+      res.audience === "professionals" ||
+      res.audience === "both"
+        ? res.audience
+        : input.audience,
+    title: String(res.title ?? input.title.trim()),
+    message: String(res.message ?? input.message.trim()),
+    recipientCount: Number(res.recipientCount ?? 0),
+    createdAt: String(res.createdAt ?? new Date().toISOString()),
   };
 }

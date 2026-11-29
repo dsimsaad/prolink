@@ -239,6 +239,11 @@ public sealed class AdminEngineService
         }
     }
 
+    public void InvalidateAuditCache()
+    {
+        _auditLoadedAt = DateTimeOffset.MinValue;
+    }
+
     public void InvalidateAfterJobMutation(Guid jobId)
     {
         _reviewQueue.Remove($"dispute:{jobId}");

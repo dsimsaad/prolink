@@ -13,6 +13,10 @@ import { createClient } from "@/utils/supabase/client";
 import type { ProfessionalState } from "@/utils/professional";
 import type { ProfessionalAvailability } from "@/lib/pro/types";
 import type { CustomerNotificationItem } from "@/lib/customer/types";
+import {
+  markAllNotificationsReadAction,
+  markNotificationReadAction,
+} from "@/lib/notifications/actions";
 import type { PortalId } from "@/components/shell/portal-config";
 import { useToast } from "@/components/ui/toast";
 
@@ -30,8 +34,12 @@ export interface PortalViewerContextValue {
   updateAvailability: (next: ProfessionalAvailability) => Promise<void>;
   unreadNotifications: number;
   recentNotifications: CustomerNotificationItem[];
+  markingAllNotificationsRead: boolean;
+  notificationsVersion: number;
+  markedAllReadAt: string | null;
+  markedReadMap: Record<string, string>;
   markNotificationRead: (id: string) => Promise<void>;
-  markAllNotificationsRead: () => Promise<void>;
+  markAllNotificationsRead: (options?: { force?: boolean }) => Promise<void>;
   refreshViewer: () => void;
   mobileDrawerOpen: boolean;
   setMobileDrawerOpen: (next: boolean) => void;
@@ -51,6 +59,10 @@ const PortalViewerContext = createContext<PortalViewerContextValue>({
   updateAvailability: async () => {},
   unreadNotifications: 0,
   recentNotifications: [],
+  markingAllNotificationsRead: false,
+  notificationsVersion: 0,
+  markedAllReadAt: null,
+  markedReadMap: {},
   markNotificationRead: async () => {},
   markAllNotificationsRead: async () => {},
   refreshViewer: () => {},
@@ -133,6 +145,13 @@ export function PortalViewerProvider({
   const [recentNotifications, setRecentNotifications] = useState<
     CustomerNotificationItem[]
   >([]);
+  const [markingAllNotificationsRead, setMarkingAllNotificationsRead] =
+    useState(false);
+  const [notificationsVersion, setNotificationsVersion] = useState(0);
+  const [markedAllReadAt, setMarkedAllReadAt] = useState<string | null>(null);
+  const [markedReadMap, setMarkedReadMap] = useState<Record<string, string>>(
+    {}
+  );
   const [refreshTick, setRefreshTick] = useState(0);
 
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -218,6 +237,7 @@ export function PortalViewerProvider({
           filter: `user_id=eq.${userId}`,
         },
         () => {
+          setNotificationsVersion((v) => v + 1);
           void loadHeaderData();
         }
       )
@@ -264,41 +284,75 @@ export function PortalViewerProvider({
 
   const markNotificationRead = useCallback(
     async (id: string) => {
-      const nowIso = new Date().toISOString();
-      const supabase = createClient();
-      const { error } = await supabase
-        .from("notifications")
-        .update({ read_at: nowIso })
-        .eq("id", id)
-        .eq("user_id", userId);
+      if (!userId || !id) return;
+      const result = await markNotificationReadAction(userId, id);
+      if (!result.ok) {
+        toast({
+          title: "Could not mark notification as read",
+          description: result.error,
+          tone: "error",
+        });
+        return;
+      }
 
-      if (!error) {
-        setRecentNotifications((prev) =>
-          prev.map((n) => (n.id === id ? { ...n, read_at: nowIso } : n))
-        );
+      const wasUnreadInRecent = recentNotifications.some(
+        (n) => n.id === id && !n.read_at
+      );
+      setRecentNotifications((prev) =>
+        prev.map((n) =>
+          n.id === id && !n.read_at ? { ...n, read_at: result.readAt } : n
+        )
+      );
+      setMarkedReadMap((prev) => ({ ...prev, [id]: result.readAt }));
+      if (wasUnreadInRecent) {
         setUnreadCount((c) => Math.max(0, c - 1));
       }
+      refreshViewer();
+      setNotificationsVersion((v) => v + 1);
+      router.refresh();
     },
-    [userId]
+    [userId, recentNotifications, toast, refreshViewer, router]
   );
 
-  const markAllNotificationsRead = useCallback(async () => {
-    if (unreadCount === 0) return;
-    const nowIso = new Date().toISOString();
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("notifications")
-      .update({ read_at: nowIso })
-      .eq("user_id", userId)
-      .is("read_at", null);
+  const markAllNotificationsRead = useCallback(
+    async (options?: { force?: boolean }) => {
+      const hasUnread =
+        Boolean(options?.force) ||
+        unreadCount > 0 ||
+        recentNotifications.some((n) => !n.read_at);
+      if (!userId || !hasUnread || markingAllNotificationsRead) return;
 
-    if (!error) {
-      setRecentNotifications((prev) =>
-        prev.map((n) => (n.read_at ? n : { ...n, read_at: nowIso }))
-      );
-      setUnreadCount(0);
+    setMarkingAllNotificationsRead(true);
+    const result = await markAllNotificationsReadAction(userId);
+    setMarkingAllNotificationsRead(false);
+
+    if (!result.ok) {
+      toast({
+        title: "Could not mark all notifications as read",
+        description: result.error,
+        tone: "error",
+      });
+      return;
     }
-  }, [unreadCount, userId]);
+
+    setRecentNotifications((prev) =>
+      prev.map((n) => (n.read_at ? n : { ...n, read_at: result.readAt }))
+    );
+    setUnreadCount(0);
+    setMarkedAllReadAt(result.readAt);
+    setNotificationsVersion((v) => v + 1);
+    toast({ title: "All notifications marked as read", tone: "success" });
+    router.refresh();
+    },
+    [
+      unreadCount,
+      recentNotifications,
+      userId,
+      markingAllNotificationsRead,
+      toast,
+      router,
+    ]
+  );
 
   return (
     <PortalViewerContext.Provider
@@ -316,6 +370,10 @@ export function PortalViewerProvider({
         updateAvailability,
         unreadNotifications: unreadCount,
         recentNotifications,
+        markingAllNotificationsRead,
+        notificationsVersion,
+        markedAllReadAt,
+        markedReadMap,
         markNotificationRead,
         markAllNotificationsRead,
         refreshViewer,

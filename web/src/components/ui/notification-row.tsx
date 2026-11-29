@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Check, ExternalLink } from "lucide-react";
 import { formatKarachiDateTime, formatPkr } from "@/lib/customer/format";
+import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
 import type { CustomerNotificationItem } from "@/lib/customer/types";
 import { cn } from "@/components/ui/cn";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -31,6 +32,22 @@ export function formatNotificationContent(
     typeof payload.status === "string" && payload.status.trim().length > 0
       ? payload.status.trim()
       : null;
+  const noteText =
+    typeof payload.note === "string" && payload.note.trim().length > 0
+      ? payload.note.trim()
+      : null;
+  const reasonText =
+    typeof payload.reason === "string" && payload.reason.trim().length > 0
+      ? payload.reason.trim()
+      : null;
+  const decisionText =
+    typeof payload.decision === "string" && payload.decision.trim().length > 0
+      ? payload.decision.trim().toLowerCase()
+      : null;
+  const outcomeText =
+    typeof payload.outcome === "string" && payload.outcome.trim().length > 0
+      ? payload.outcome.trim().toLowerCase()
+      : null;
   const priceVal =
     typeof payload.price === "number"
       ? payload.price
@@ -43,6 +60,25 @@ export function formatNotificationContent(
       : typeof payload.rating === "string" && !Number.isNaN(Number(payload.rating))
         ? Number(payload.rating)
         : null;
+  const categoryName =
+    typeof payload.category_name === "string" &&
+    payload.category_name.trim().length > 0
+      ? payload.category_name.trim()
+      : null;
+  const rawAreaName =
+    typeof payload.area_name === "string" && payload.area_name.trim().length > 0
+      ? payload.area_name.trim()
+      : null;
+  const areaName = rawAreaName ? formatAreaDisplayName(rawAreaName) : null;
+  const messageText =
+    typeof payload.message === "string" && payload.message.trim().length > 0
+      ? payload.message.trim()
+      : null;
+  const professionalName =
+    typeof payload.professional_name === "string" &&
+    payload.professional_name.trim().length > 0
+      ? payload.professional_name.trim()
+      : null;
 
   const customerJobHref = rawJobId ? `/dashboard/jobs/${rawJobId}` : null;
   const proJobHref = rawJobId ? `/pro/jobs/${rawJobId}` : null;
@@ -56,20 +92,33 @@ export function formatNotificationContent(
         href: mode === "professional" ? proOpportunityHref : customerJobHref,
         ctaLabel: mode === "professional" ? "Review request" : "Open job",
       };
-    case "new_job_match":
+    case "new_job_match": {
+      const isUrgent = payload.urgency === "urgent";
+      const matchTitle = isUrgent ? "Urgent new opportunity" : "New opportunity";
+      let matchBody: string;
+      if (categoryName || areaName) {
+        const scope = categoryName
+          ? `${categoryName} opportunity`
+          : "opportunity";
+        const place = areaName ? ` in ${areaName}` : "";
+        matchBody = `New ${scope}${place}: "${jobTitle}".`;
+      } else {
+        matchBody = `A new job opportunity matching your skills was posted: "${jobTitle}".`;
+      }
       return {
-        title: "New matching job posted",
-        body: `A new job matching your trade and area was posted: "${jobTitle}".`,
+        title: matchTitle,
+        body: matchBody,
         href: mode === "professional" ? proOpportunityHref : customerJobHref,
         ctaLabel: mode === "professional" ? "View opportunity" : "Open job",
       };
+    }
     case "offer_received":
       return {
         title: "New offer received",
         body:
           priceVal !== null
-            ? `A professional sent a quote of ${formatPkr(priceVal)} for "${jobTitle}".`
-            : `You received a new offer from a professional for "${jobTitle}".`,
+            ? `${professionalName ?? "A professional"} sent a quote of ${formatPkr(priceVal)} for "${jobTitle}".`
+            : `You received a new quote from ${professionalName ?? "a professional"} for "${jobTitle}".`,
         href: customerJobHref,
         ctaLabel: "Open job",
       };
@@ -127,16 +176,144 @@ export function formatNotificationContent(
         ctaLabel: mode === "professional" ? "View reviews" : "Open job",
       };
     case "professional_application_reviewed":
-    case "application_reviewed":
+    case "application_reviewed": {
+      const appTitle =
+        decisionText === "approved"
+          ? "Professional application approved"
+          : decisionText === "rejected"
+            ? "Professional application rejected"
+            : decisionText === "suspended"
+              ? "Professional access suspended"
+              : "Professional application update";
+
+      const appBody =
+        decisionText === "approved"
+          ? noteText
+            ? `Your professional application was approved: ${noteText}`
+            : "Your professional application was approved. You can now switch to the Work workspace and send offers."
+          : decisionText === "rejected"
+            ? noteText
+              ? `Your professional application needs updates: ${noteText}`
+              : "Your professional application was not approved. Review your application details and resubmit."
+            : decisionText === "suspended"
+              ? noteText
+                ? `Your professional access was suspended: ${noteText}`
+                : "Your professional access was suspended by an administrator."
+              : noteText
+                ? `Your professional application status changed (${decisionText ?? "updated"}): ${noteText}`
+                : "Your professional application status was updated.";
+
+      const appHref =
+        decisionText === "approved"
+          ? mode === "professional"
+            ? "/pro/profile"
+            : "/pro"
+          : "/become-professional";
+
       return {
-        title: "Professional application update",
-        body:
-          typeof payload.note === "string" && payload.note.trim().length > 0
-            ? `Your professional application status changed (${String(payload.decision ?? "updated")}): ${payload.note}`
-            : "Your professional application status was updated.",
-        href: mode === "professional" ? "/pro/profile" : null,
+        title: appTitle,
+        body: appBody,
+        href: appHref,
+        ctaLabel:
+          decisionText === "approved"
+            ? mode === "professional"
+              ? "View profile"
+              : "Open Work workspace"
+            : "View application",
+      };
+    }
+    case "job_force_cancelled": {
+      const detail = reasonText ?? noteText;
+      return {
+        title: "Job cancelled by admin",
+        body: detail
+          ? `"${jobTitle}" was cancelled by an administrator: ${detail}`
+          : `"${jobTitle}" was cancelled by an administrator.`,
+        href: mode === "professional" ? proJobHref : customerJobHref,
+        ctaLabel: "Open job",
+      };
+    }
+    case "dispute_resolved": {
+      const title =
+        outcomeText === "completed"
+          ? "Dispute resolved — Job completed"
+          : outcomeText === "cancelled"
+            ? "Dispute resolved — Job cancelled"
+            : "Dispute resolved";
+      return {
+        title,
+        body: noteText
+          ? `An administrator resolved the dispute for "${jobTitle}"${
+              outcomeText ? ` (${outcomeText})` : ""
+            }: ${noteText}`
+          : `An administrator resolved the dispute for "${jobTitle}"${
+              outcomeText ? ` as ${outcomeText}` : ""
+            }.`,
+        href: mode === "professional" ? proJobHref : customerJobHref,
+        ctaLabel: "Open job",
+      };
+    }
+    case "account_suspension_updated": {
+      const isSuspended = payload.suspended === true;
+      const detail = reasonText ?? noteText;
+      return {
+        title: isSuspended ? "Account suspended" : "Account access restored",
+        body: isSuspended
+          ? detail
+            ? `Your account was suspended by an administrator: ${detail}`
+            : "Your account was suspended by an administrator."
+          : detail
+            ? `Your account suspension was lifted: ${detail}`
+            : "Your account suspension was lifted and normal platform access has been restored.",
+        href: mode === "professional" ? "/pro/profile" : "/dashboard/profile",
         ctaLabel: "View profile",
       };
+    }
+    case "report_updated": {
+      const reportStatus = statusText?.toLowerCase() ?? "updated";
+      const title =
+        reportStatus === "reviewing"
+          ? "Report under review"
+          : reportStatus === "resolved"
+            ? "Report resolved"
+            : reportStatus === "dismissed"
+              ? "Report dismissed"
+              : "Report status updated";
+      const subject = reasonText
+        ? `Your report ("${reasonText}")`
+        : "Your report";
+      return {
+        title,
+        body: noteText
+          ? `${subject} was marked ${reportStatus}: ${noteText}`
+          : `${subject} status changed to ${reportStatus}.`,
+        href: rawJobId
+          ? mode === "professional"
+            ? proJobHref
+            : customerJobHref
+          : null,
+        ctaLabel: "Open job",
+      };
+    }
+    case "admin_announcement": {
+      const rawTitle =
+        typeof payload.title === "string" && payload.title.trim().length > 0
+          ? payload.title.trim()
+          : "";
+      const announcementTitle = rawTitle
+        ? /^announcement\b/i.test(rawTitle)
+          ? rawTitle
+          : `Announcement: ${rawTitle}`
+        : "Platform announcement";
+      return {
+        title: announcementTitle,
+        body:
+          messageText ??
+          "You received a new announcement from ProLink Admin.",
+        href: null,
+        ctaLabel: "",
+      };
+    }
     default:
       return {
         title: "Account notification",
@@ -201,9 +378,21 @@ export function NotificationRow({
           <p className="mt-0.5 line-clamp-2 text-xs text-[var(--text-muted)]">
             {formatted.body}
           </p>
-          <p className="mt-1 text-[11px] tabular-nums text-[var(--text-muted)]">
-            {formatKarachiDateTime(item.created_at)}
-          </p>
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <p className="text-[11px] tabular-nums text-[var(--text-muted)]">
+              {formatKarachiDateTime(item.created_at)}
+            </p>
+            {isUnread && onMarkRead && !formatted.href && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onMarkRead(item.id)}
+                className="text-[11px] font-medium text-[var(--primary)] hover:underline disabled:opacity-50"
+              >
+                Mark read
+              </button>
+            )}
+          </div>
         </div>
       </div>
     );

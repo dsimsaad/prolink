@@ -230,4 +230,29 @@ public interface IAdminRepository
         string urgency,
         Guid targetProfessionalId,
         CancellationToken ct = default);
+
+    Task<IReadOnlyList<NotificationRecord>> GetUserNotificationsAsync(
+        Guid userId,
+        int limit = 50,
+        CancellationToken ct = default);
+
+    Task<int> GetUnreadNotificationCountAsync(
+        Guid userId,
+        CancellationToken ct = default);
+
+    Task<bool> MarkNotificationReadAsync(
+        Guid userId,
+        Guid notificationId,
+        CancellationToken ct = default);
+
+    Task<int> MarkAllNotificationsReadAsync(
+        Guid userId,
+        CancellationToken ct = default);
+
+    Task<AdminAnnouncementRecord> CreateAdminAnnouncementAsync(
+        Guid adminId,
+        string audience,
+        string title,
+        string message,
+        CancellationToken ct = default);
 }

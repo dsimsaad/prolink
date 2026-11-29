@@ -125,7 +125,7 @@ export async function fallbackCreateCustomerJob(
         : "Job saved as draft.",
   });
 
-  // Notify targeted professional for direct requests, or compute match count
+  // Notify targeted professional for direct requests, or matching professionals for open jobs
   let matchedCount = 0;
   if (isPublish) {
     if (targetProfessionalId) {
@@ -139,11 +139,21 @@ export async function fallbackCreateCustomerJob(
       }
     } else {
       try {
-        const { count } = await supabase
-          .from("professional_skills")
-          .select("profile_id", { count: "exact", head: true })
-          .eq("category_id", input.categoryId);
-        matchedCount = count ?? 0;
+        const { data: notifiedCount, error: notifyErr } = await supabase.rpc(
+          "notify_job_opportunity_professionals",
+          {
+            p_job_id: String(job.id),
+          }
+        );
+        if (!notifyErr && typeof notifiedCount === "number") {
+          matchedCount = notifiedCount;
+        } else {
+          const { count } = await supabase
+            .from("professional_skills")
+            .select("professional_id", { count: "exact", head: true })
+            .eq("category_id", input.categoryId);
+          matchedCount = count ?? 0;
+        }
       } catch {
         matchedCount = 0;
       }
@@ -297,12 +307,43 @@ export async function fallbackPublishCustomerJob(
     note: "Job published by customer.",
   });
 
+  let matchedCount = 0;
+  const jobTargetProId =
+    typeof (job as { target_professional_id?: unknown }).target_professional_id === "string"
+      ? String((job as { target_professional_id?: unknown }).target_professional_id)
+      : null;
+
+  if (jobTargetProId) {
+    matchedCount = 1;
+    try {
+      await supabase.rpc("notify_direct_job_request", {
+        p_job_id: jobId,
+      });
+    } catch {
+      // Non-fatal if RPC is unavailable
+    }
+  } else {
+    try {
+      const { data: notifiedCount, error: notifyErr } = await supabase.rpc(
+        "notify_job_opportunity_professionals",
+        {
+          p_job_id: jobId,
+        }
+      );
+      if (!notifyErr && typeof notifiedCount === "number") {
+        matchedCount = notifiedCount;
+      }
+    } catch {
+      matchedCount = 0;
+    }
+  }
+
   return {
     id: String(job.id),
     previousStatus: "Draft",
     status: "Open",
     expiresAt,
-    matchedProfessionals: 1,
+    matchedProfessionals: matchedCount,
     updatedAt,
   };
 }
