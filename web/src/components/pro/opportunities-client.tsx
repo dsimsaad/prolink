@@ -1,15 +1,30 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Compass, Search } from "lucide-react";
+import {
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Compass,
+  Flame,
+  MapPin,
+  Search,
+  Users,
+} from "lucide-react";
 import { getOpportunityTravelHints } from "@/lib/api/professional";
 import {
   formatBudgetRange,
   formatKarachiDate,
   formatPkr,
 } from "@/lib/customer/format";
+import {
+  getJobCardImage,
+  getTradeTheme,
+} from "@/lib/customer/marketplace-images";
 import { sortOpportunities } from "@/lib/pro/opportunity-sort";
 import type {
   AreaOption,
@@ -18,14 +33,14 @@ import type {
 } from "@/lib/pro/types";
 import type { MapOpportunityMarker } from "@/lib/geo/helpers";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { DataTable, Pagination, type DataTableColumn } from "@/components/ui/data-table";
+import { Pagination } from "@/components/ui/data-table";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Checkbox, Input, Select } from "@/components/ui/form-controls";
-import { StatusChip, UrgentMarker } from "@/components/ui/status-chip";
 import { SegmentedControl } from "@/components/ui/tabs";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 12;
 
 interface OpportunitiesClientProps {
   initialJobs: OpportunityJobRow[];
@@ -33,6 +48,134 @@ interface OpportunitiesClientProps {
   areas: AreaOption[];
   myCategoryIds: number[];
   myAreaIds: number[];
+}
+
+export type JobSortBy =
+  | "newest"
+  | "nearest"
+  | "price_high"
+  | "price_low"
+  | "urgent";
+
+function OpportunityJobCard({
+  job,
+  travelMinutes,
+}: {
+  job: OpportunityJobRow;
+  travelMinutes?: number;
+}) {
+  const theme = getTradeTheme(job.category_name);
+  const coverSrc = getJobCardImage(job.category_name);
+  const budgetText = formatBudgetRange(job.budget_min, job.budget_max);
+
+  return (
+    <Link
+      href={`/pro/opportunities/${job.id}`}
+      className="group flex h-full flex-col overflow-hidden rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)]/50 hover:shadow-[var(--shadow-popover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+    >
+      {/* Top image matching Find Professionals showcase cards */}
+      <div className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--surface-muted)]">
+        <Image
+          src={coverSrc}
+          alt={job.title}
+          fill
+          unoptimized
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+          className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
+        />
+
+        {job.my_offer ? (
+          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[#FCD34D] bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-semibold text-[#92400E]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#D97706]" aria-hidden="true" />
+            <span>Quoted {formatPkr(job.my_offer.price)}</span>
+          </span>
+        ) : job.is_direct_request ? (
+          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[#C7D2FE] bg-[#EEF2FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#3730A3]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#4F46E5]" aria-hidden="true" />
+            <span>Direct request</span>
+          </span>
+        ) : (
+          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[#86EFAC] bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-semibold text-[#166534]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" aria-hidden="true" />
+            <span>Open</span>
+          </span>
+        )}
+
+        {job.urgency === "urgent" ? (
+          <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#FEE2E2]/95 px-2.5 py-0.5 text-[11px] font-semibold text-[#991B1B]">
+            <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Urgent</span>
+          </span>
+        ) : typeof travelMinutes === "number" ? (
+          <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#FFFFFF]/95 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#0F6B3E]">
+            <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span>~{travelMinutes} min</span>
+          </span>
+        ) : null}
+      </div>
+
+      {/* Body */}
+      <div className="flex flex-1 flex-col justify-between gap-3 p-4">
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className={`inline-flex max-w-[65%] truncate rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${theme.badgeBg} ${theme.badgeText} ${theme.pillBorder}`}
+            >
+              {job.category_name}
+            </span>
+            <span className="shrink-0 text-xs font-medium tabular-nums text-[var(--text-muted)]">
+              {formatKarachiDate(job.created_at)}
+            </span>
+          </div>
+
+          <h3 className="truncate text-base font-semibold text-[var(--text)] group-hover:text-[var(--primary)]">
+            {job.title}
+          </h3>
+
+          <p className="line-clamp-2 min-h-[2.5rem] text-[13px] leading-relaxed text-[var(--text-muted)]">
+            {job.description ||
+              `${job.category_name} request posted by ${job.customer_first_name} in ${job.area_name}.`}
+          </p>
+
+          <p className="flex items-center gap-1 truncate text-xs text-[var(--text-muted)]">
+            <MapPin
+              className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]"
+              aria-hidden="true"
+            />
+            <span className="truncate">
+              {job.area_name}
+              {job.urgency === "urgent" && typeof travelMinutes === "number"
+                ? ` · ~${travelMinutes} min`
+                : ""}
+              {` · ${job.customer_first_name}`}
+            </span>
+          </p>
+        </div>
+
+        {/* Footer: offers & budget */}
+        <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
+          <span className="inline-flex items-center gap-1 text-xs font-medium tabular-nums text-[var(--text-muted)]">
+            <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              {job.active_offer_count}{" "}
+              {job.active_offer_count === 1 ? "offer" : "offers"}
+            </span>
+          </span>
+
+          {budgetText !== "Open budget" ? (
+            <span className="truncate text-xs font-semibold tabular-nums text-[var(--text)]">
+              {budgetText}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)]">
+              <span>View job</span>
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+          )}
+        </div>
+      </div>
+    </Link>
+  );
 }
 
 export function OpportunitiesClient({
@@ -43,7 +186,7 @@ export function OpportunitiesClient({
   myAreaIds,
 }: OpportunitiesClientProps) {
   const router = useRouter();
-  const [showAllMatches, setShowAllMatches] = useState(false);
+  const [showAllMatches, setShowAllMatches] = useState(true);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("all");
   const [selectedAreaId, setSelectedAreaId] = useState<string>("all");
   const [urgencyFilter, setUrgencyFilter] = useState<
@@ -52,12 +195,17 @@ export function OpportunitiesClient({
   const [budgetFilter, setBudgetFilter] = useState<
     "all" | "under_5k" | "5k_20k" | "over_20k" | "open_budget"
   >("all");
+  const [sortBy, setSortBy] = useState<JobSortBy>("newest");
   const [keyword, setKeyword] = useState("");
   const [hideQuoted, setHideQuoted] = useState(false);
   const [directOnly, setDirectOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [viewMode, setViewMode] = useState<"list" | "map">("list");
   const [travelHints, setTravelHints] = useState<Record<string, number>>({});
+
+  const marqueeViewportRef = useRef<HTMLDivElement>(null);
+  const isMarqueePausedRef = useRef(false);
+  const manualScrollUntilRef = useRef(0);
 
   const myCategorySet = useMemo(
     () => new Set(myCategoryIds),
@@ -82,6 +230,112 @@ export function OpportunitiesClient({
     () => initialJobs.filter((j) => j.is_direct_request).length,
     [initialJobs]
   );
+
+  // Build Popular Job cards for the continuous sliding carousel
+  const marqueeBoxes = useMemo(() => {
+    const countsByCategory = new Map<number, number>();
+    for (const job of initialJobs) {
+      countsByCategory.set(
+        job.category_id,
+        (countsByCategory.get(job.category_id) ?? 0) + 1
+      );
+    }
+
+    return orderedCategories.map((cat) => {
+      const count = countsByCategory.get(cat.id) ?? 0;
+      return {
+        key: `cat-${cat.id}`,
+        categoryId: cat.id,
+        categoryName: cat.name,
+        title: cat.name,
+        subtitle:
+          count > 0
+            ? `${count} open ${count === 1 ? "job" : "jobs"}`
+            : "Browse open requests",
+        jobCount: count,
+        imageSrc: getJobCardImage(cat.name),
+      };
+    });
+  }, [initialJobs, orderedCategories]);
+
+  // Continuous smooth right-to-left glide with pause-on-hover and manual arrow stepping
+  useEffect(() => {
+    if (marqueeBoxes.length === 0) return;
+
+    let frameId = 0;
+    let lastTime = performance.now();
+    let fractional = 0;
+
+    const tick = (now: number) => {
+      const delta = Math.min(now - lastTime, 100);
+      lastTime = now;
+
+      const el = marqueeViewportRef.current;
+      if (
+        el &&
+        !isMarqueePausedRef.current &&
+        now >= manualScrollUntilRef.current
+      ) {
+        fractional += (34 * delta) / 1000;
+        if (fractional >= 1) {
+          const wholePx = Math.floor(fractional);
+          fractional -= wholePx;
+          el.scrollLeft += wholePx;
+          const halfWidth = el.scrollWidth / 2;
+          if (halfWidth > 0 && el.scrollLeft >= halfWidth) {
+            el.scrollLeft -= halfWidth;
+          }
+        }
+      }
+
+      frameId = window.requestAnimationFrame(tick);
+    };
+
+    frameId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frameId);
+  }, [marqueeBoxes.length]);
+
+  function handleManualSlide(direction: "left" | "right") {
+    const el = marqueeViewportRef.current;
+    if (!el) return;
+
+    const halfWidth = el.scrollWidth / 2;
+    const step = el.clientWidth >= 768 ? 512 : 256;
+    manualScrollUntilRef.current = performance.now() + 650;
+
+    if (direction === "left") {
+      if (halfWidth > 0 && el.scrollLeft < step) {
+        el.scrollLeft += halfWidth;
+      }
+      el.scrollBy({ left: -step, behavior: "smooth" });
+    } else {
+      if (
+        halfWidth > 0 &&
+        el.scrollLeft + step >= halfWidth * 2 - el.clientWidth
+      ) {
+        el.scrollLeft -= halfWidth;
+      }
+      el.scrollBy({ left: step, behavior: "smooth" });
+    }
+  }
+
+  function handleSelectPopularBox(categoryId: number) {
+    const idStr = String(categoryId);
+    if (selectedCategoryId === idStr) {
+      setSelectedCategoryId("all");
+    } else {
+      setSelectedCategoryId(idStr);
+      setShowAllMatches(true);
+    }
+    setPage(1);
+  }
+
+  const selectedCategoryName = useMemo(() => {
+    if (selectedCategoryId === "all") return null;
+    return (
+      categories.find((c) => String(c.id) === selectedCategoryId)?.name ?? null
+    );
+  }, [categories, selectedCategoryId]);
 
   const filteredJobs = useMemo(() => {
     const cleanQuery = keyword.trim().toLowerCase();
@@ -150,7 +404,53 @@ export function OpportunitiesClient({
       return true;
     });
 
-    return sortOpportunities(matches);
+    if (sortBy === "urgent") {
+      return sortOpportunities(matches);
+    }
+
+    const list = [...matches];
+    if (sortBy === "nearest") {
+      return list.sort((a, b) => {
+        const ta =
+          typeof travelHints[a.id] === "number"
+            ? travelHints[a.id]
+            : myAreaSet.has(a.area_id)
+              ? 15
+              : 9999;
+        const tb =
+          typeof travelHints[b.id] === "number"
+            ? travelHints[b.id]
+            : myAreaSet.has(b.area_id)
+              ? 15
+              : 9999;
+        if (ta !== tb) return ta - tb;
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      });
+    }
+
+    if (sortBy === "price_high") {
+      return list.sort((a, b) => {
+        const pa = a.budget_max ?? a.budget_min ?? -1;
+        const pb = b.budget_max ?? b.budget_min ?? -1;
+        if (pb !== pa) return pb - pa;
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      });
+    }
+
+    if (sortBy === "price_low") {
+      return list.sort((a, b) => {
+        const pa = a.budget_min ?? a.budget_max ?? Number.MAX_SAFE_INTEGER;
+        const pb = b.budget_min ?? b.budget_max ?? Number.MAX_SAFE_INTEGER;
+        if (pa !== pb) return pa - pb;
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      });
+    }
+
+    // Default: newest recent jobs first
+    return list.sort(
+      (a, b) =>
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
   }, [
     initialJobs,
     showAllMatches,
@@ -163,6 +463,8 @@ export function OpportunitiesClient({
     directOnly,
     budgetFilter,
     keyword,
+    sortBy,
+    travelHints,
   ]);
 
   const totalPages = Math.max(1, Math.ceil(filteredJobs.length / PAGE_SIZE));
@@ -171,10 +473,17 @@ export function OpportunitiesClient({
     (safePage - 1) * PAGE_SIZE,
     safePage * PAGE_SIZE
   );
-  const pageJobIdsKey = pageItems.map((j) => j.id).join(",");
+  const allJobIdsKey = useMemo(
+    () =>
+      initialJobs
+        .slice(0, 50)
+        .map((j) => j.id)
+        .join(","),
+    [initialJobs]
+  );
 
   useEffect(() => {
-    const ids = pageJobIdsKey ? pageJobIdsKey.split(",") : [];
+    const ids = allJobIdsKey ? allJobIdsKey.split(",") : [];
     if (ids.length === 0) return;
 
     let active = true;
@@ -186,7 +495,7 @@ export function OpportunitiesClient({
     return () => {
       active = false;
     };
-  }, [pageJobIdsKey]);
+  }, [allJobIdsKey]);
 
   const mapMarkers: MapOpportunityMarker[] = useMemo(() => {
     const out: MapOpportunityMarker[] = [];
@@ -210,21 +519,23 @@ export function OpportunitiesClient({
   }, [pageItems]);
 
   const hasActiveFilters =
-    showAllMatches ||
+    !showAllMatches ||
     selectedCategoryId !== "all" ||
     selectedAreaId !== "all" ||
     urgencyFilter !== "all" ||
     budgetFilter !== "all" ||
+    sortBy !== "newest" ||
     keyword.trim().length > 0 ||
     hideQuoted ||
     directOnly;
 
   function resetFilters() {
-    setShowAllMatches(false);
+    setShowAllMatches(true);
     setSelectedCategoryId("all");
     setSelectedAreaId("all");
     setUrgencyFilter("all");
     setBudgetFilter("all");
+    setSortBy("newest");
     setKeyword("");
     setHideQuoted(false);
     setDirectOnly(false);
@@ -268,13 +579,13 @@ export function OpportunitiesClient({
           value={viewMode}
           onChange={setViewMode}
           options={[
-            { key: "list", label: "List" },
+            { key: "list", label: "Cards" },
             { key: "map", label: "Map" },
           ]}
         />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
         <div className="relative sm:col-span-2 lg:col-span-1">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
@@ -294,6 +605,26 @@ export function OpportunitiesClient({
             placeholder="Keyword..."
             className="pl-9"
           />
+        </div>
+
+        <div>
+          <label htmlFor="opp-sort" className="sr-only">
+            Sort jobs by
+          </label>
+          <Select
+            id="opp-sort"
+            value={sortBy}
+            onChange={(e) => {
+              setSortBy(e.target.value as JobSortBy);
+              setPage(1);
+            }}
+          >
+            <option value="newest">Sort: Recent first</option>
+            <option value="nearest">Sort: Nearest first</option>
+            <option value="price_high">Sort: Highest price</option>
+            <option value="price_low">Sort: Lowest price</option>
+            <option value="urgent">Sort: Urgent first</option>
+          </Select>
         </div>
 
         <div>
@@ -393,8 +724,8 @@ export function OpportunitiesClient({
       <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-[var(--text-muted)]">
         <span className="tabular-nums">
           {filteredJobs.length}{" "}
-          {filteredJobs.length === 1 ? "opportunity" : "opportunities"} (urgent
-          first, then newest)
+          {filteredJobs.length === 1 ? "job" : "jobs"}
+          {selectedCategoryName ? ` in ${selectedCategoryName}` : ""}
         </span>
         {hasActiveFilters && (
           <button
@@ -409,216 +740,261 @@ export function OpportunitiesClient({
     </div>
   );
 
-  const columns: DataTableColumn<OpportunityJobRow>[] = [
-    {
-      key: "title",
-      header: "Opportunity",
-      sortable: true,
-      sortValue: (j) => j.title,
-      render: (job) => (
-        <div className="min-w-0 max-w-md space-y-0.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href={`/pro/opportunities/${job.id}`}
-              className="font-medium text-[var(--text)] hover:text-[var(--primary)] hover:underline"
-            >
-              {job.title}
-            </Link>
-            {job.is_direct_request && (
-              <StatusChip status="direct" label="Direct request" />
-            )}
-            {job.urgency === "urgent" && <UrgentMarker />}
-          </div>
-          <p className="truncate text-xs text-[var(--text-muted)]">
-            {job.category_name} · {job.area_name}
-            {typeof travelHints[job.id] === "number"
-              ? ` · about ${travelHints[job.id]} min from base`
-              : ""}
-            {job.my_offer
-              ? ` · Quoted ${formatPkr(job.my_offer.price)}`
-              : ""}
+  const popularJobsCarousel = marqueeBoxes.length > 0 && (
+    <section
+      aria-labelledby="pro-popular-jobs-heading"
+      className="min-w-0 space-y-3 overflow-hidden"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2
+            id="pro-popular-jobs-heading"
+            className="text-lg font-semibold text-[var(--text)]"
+          >
+            Popular jobs
+          </h2>
+          <p className="text-[13px] text-[var(--text-muted)]">
+            Hover to pause, use the arrows to browse, or click any card to show
+            only jobs in that trade.
           </p>
         </div>
-      ),
-    },
-    {
-      key: "customer",
-      header: "Customer",
-      render: (job) => (
-        <span className="text-[var(--text-muted)]">
-          {job.customer_first_name}
-        </span>
-      ),
-    },
-    {
-      key: "budget",
-      header: "Budget",
-      align: "right",
-      render: (job) => (
-        <span className="whitespace-nowrap tabular-nums text-[var(--text)]">
-          {formatBudgetRange(job.budget_min, job.budget_max)}
-        </span>
-      ),
-    },
-    {
-      key: "offers",
-      header: "Offers",
-      align: "right",
-      sortable: true,
-      sortValue: (j) => j.active_offer_count,
-      render: (job) => (
-        <span className="tabular-nums text-[var(--text-muted)]">
-          {job.active_offer_count}
-        </span>
-      ),
-    },
-    {
-      key: "status",
-      header: "Status",
-      render: (job) =>
-        job.my_offer ? (
-          <StatusChip status="pending" label="Quoted" />
-        ) : (
-          <StatusChip status={job.status} />
-        ),
-    },
-    {
-      key: "posted",
-      header: "Posted",
-      sortable: true,
-      sortValue: (j) => j.created_at,
-      render: (job) => (
-        <span className="whitespace-nowrap tabular-nums text-[var(--text-muted)]">
-          {formatKarachiDate(job.created_at)}
-        </span>
-      ),
-    },
-    {
-      key: "action",
-      header: "",
-      align: "right",
-      render: (job) => (
-        <ButtonLink
-          href={`/pro/opportunities/${job.id}`}
-          variant={job.my_offer ? "secondary" : "primary"}
-          size="sm"
+        {selectedCategoryId !== "all" && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setSelectedCategoryId("all");
+              setPage(1);
+            }}
+          >
+            Show all jobs
+          </Button>
+        )}
+      </div>
+
+      <div
+        className="relative"
+        onMouseEnter={() => {
+          isMarqueePausedRef.current = true;
+        }}
+        onMouseLeave={() => {
+          isMarqueePausedRef.current = false;
+        }}
+        onFocusCapture={() => {
+          isMarqueePausedRef.current = true;
+        }}
+        onBlurCapture={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            isMarqueePausedRef.current = false;
+          }
+        }}
+      >
+        <button
+          type="button"
+          aria-label="Scroll popular jobs left"
+          onClick={() => handleManualSlide("left")}
+          className="absolute left-2 top-1/2 z-20 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)]/95 text-[var(--primary)] shadow-[var(--shadow-popover)] transition-all duration-150 hover:border-[var(--primary)]/50 hover:bg-[var(--primary-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
         >
-          {job.my_offer ? "View quote" : "Quote"}
-        </ButtonLink>
-      ),
-    },
-  ];
+          <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          aria-label="Scroll popular jobs right"
+          onClick={() => handleManualSlide("right")}
+          className="absolute right-2 top-1/2 z-20 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)]/95 text-[var(--primary)] shadow-[var(--shadow-popover)] transition-all duration-150 hover:border-[var(--primary)]/50 hover:bg-[var(--primary-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+        >
+          <ChevronRight className="h-5 w-5" aria-hidden="true" />
+        </button>
+
+        <div
+          ref={marqueeViewportRef}
+          className="prolink-marquee prolink-marquee-scroll w-full max-w-full py-2"
+        >
+          <div className="flex w-max flex-row flex-nowrap items-stretch">
+            {[0, 1].map((dupIndex) => (
+              <div
+                key={dupIndex}
+                aria-hidden={dupIndex === 1 || undefined}
+                className="flex shrink-0 flex-row flex-nowrap items-stretch gap-4 pr-4"
+              >
+                {marqueeBoxes.map((box) => {
+                  const isSelected = selectedCategoryId === String(box.categoryId);
+                  const theme = getTradeTheme(box.categoryName);
+                  return (
+                    <button
+                      key={`${dupIndex}-${box.key}`}
+                      type="button"
+                      tabIndex={dupIndex === 1 ? -1 : 0}
+                      aria-pressed={dupIndex === 0 ? isSelected : undefined}
+                      onClick={() => handleSelectPopularBox(box.categoryId)}
+                      className={`group flex h-[216px] w-[236px] shrink-0 flex-col overflow-hidden rounded-[var(--radius-surface)] border bg-[var(--surface)] text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-popover)] ${
+                        isSelected
+                          ? "border-[var(--primary)] ring-2 ring-[var(--primary)]/25"
+                          : "border-[var(--border)] hover:border-[var(--primary)]/50"
+                      }`}
+                    >
+                      <div className="relative h-[116px] w-full shrink-0 overflow-hidden bg-[var(--surface-muted)]">
+                        <Image
+                          src={box.imageSrc}
+                          alt={box.title}
+                          fill
+                          unoptimized
+                          sizes="236px"
+                          className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
+                        />
+                      </div>
+
+                      <div className="flex min-h-0 flex-1 flex-col justify-between gap-1 p-3.5">
+                        <span
+                          className={`inline-flex w-fit max-w-full truncate rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${theme.badgeBg} ${theme.badgeText} ${theme.pillBorder}`}
+                        >
+                          {box.categoryName}
+                        </span>
+                        <p className="line-clamp-1 text-sm font-semibold text-[var(--text)]">
+                          {box.title}
+                        </p>
+                        <p className="truncate text-xs tabular-nums text-[var(--text-muted)]">
+                          {box.subtitle}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
 
   if (viewMode === "map") {
     return (
-      <div className="space-y-4">
-        <Card>{toolbar}</Card>
+      <div className="space-y-6">
+        {popularJobsCarousel}
+        <div className="space-y-4">
+          <Card>{toolbar}</Card>
 
-        <Card className="space-y-4">
-          <CardHeader
-            title="Approximate job locations"
-            description={`Showing ${mapMarkers.length} of ${pageItems.length} opportunities on this page`}
-          />
-          <DynamicMapPicker
-            mode="view"
-            areas={areas}
-            markers={mapMarkers}
-            onMarkerNavigate={(href) => router.push(href)}
-            heightClassName="h-96"
-          />
-          {filteredJobs.length > PAGE_SIZE && (
-            <Pagination
-              page={safePage}
-              pageSize={PAGE_SIZE}
-              totalCount={filteredJobs.length}
-              onPageChange={setPage}
-              itemLabel="opportunities"
-              className="px-0 pb-0"
+          <Card className="space-y-4">
+            <CardHeader
+              title={
+                selectedCategoryName
+                  ? `${selectedCategoryName} job locations`
+                  : "Approximate job locations"
+              }
+              description={`Showing ${mapMarkers.length} of ${pageItems.length} jobs on this page`}
             />
-          )}
-        </Card>
+            <DynamicMapPicker
+              mode="view"
+              areas={areas}
+              markers={mapMarkers}
+              onMarkerNavigate={(href) => router.push(href)}
+              heightClassName="h-96"
+            />
+            {filteredJobs.length > PAGE_SIZE && (
+              <Pagination
+                page={safePage}
+                pageSize={PAGE_SIZE}
+                totalCount={filteredJobs.length}
+                onPageChange={setPage}
+                itemLabel="jobs"
+                className="px-0 pb-0"
+              />
+            )}
+          </Card>
+        </div>
       </div>
     );
   }
 
   return (
-    <DataTable
-      columns={columns}
-      rows={pageItems}
-      getRowKey={(job) => job.id}
-      toolbar={toolbar}
-      hasActiveFilters={hasActiveFilters}
-      onClearFilters={resetFilters}
-      emptyState={{
-        icon: <Compass className="h-6 w-6" />,
-        title: "No matching opportunities",
-        description: showAllMatches
-          ? "No open customer jobs match your current filters right now."
-          : "Enable 'Show all categories and areas' to view open requests across all of Lahore.",
-        action: !showAllMatches ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setShowAllMatches(true)}
-          >
-            Show all categories and areas
-          </Button>
-        ) : undefined,
-      }}
-      renderMobileCard={(job) => (
-        <div className="space-y-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            {job.my_offer ? (
-              <StatusChip
-                status="pending"
-                label={`Quoted ${formatPkr(job.my_offer.price)}`}
-              />
-            ) : (
-              <StatusChip status={job.status} />
-            )}
-            {job.urgency === "urgent" && <UrgentMarker />}
-          </div>
+    <div className="space-y-6">
+      {popularJobsCarousel}
 
-          <div>
-            <Link
-              href={`/pro/opportunities/${job.id}`}
-              className="text-sm font-semibold text-[var(--text)] hover:text-[var(--primary)]"
+      <section aria-labelledby="pro-recent-jobs-heading" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2
+              id="pro-recent-jobs-heading"
+              className="text-lg font-semibold text-[var(--text)]"
             >
-              {job.title}
-            </Link>
-            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-              {job.category_name} · {job.area_name}
-              {typeof travelHints[job.id] === "number"
-                ? ` · about ${travelHints[job.id]} min from base`
-                : ""}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs tabular-nums text-[var(--text-muted)]">
-              <strong className="font-medium text-[var(--text)]">
-                {formatBudgetRange(job.budget_min, job.budget_max)}
-              </strong>{" "}
-              · {job.active_offer_count}{" "}
-              {job.active_offer_count === 1 ? "offer" : "offers"}
+              {selectedCategoryName
+                ? `${selectedCategoryName} jobs`
+                : "Recent jobs"}
+            </h2>
+            <span className="inline-flex h-6 items-center rounded-full bg-[var(--surface-muted)] px-2.5 text-xs font-medium tabular-nums text-[var(--text-muted)]">
+              {filteredJobs.length}
             </span>
-            <ButtonLink
-              href={`/pro/opportunities/${job.id}`}
-              variant={job.my_offer ? "secondary" : "primary"}
-              size="sm"
-            >
-              {job.my_offer ? "View quote" : "Send offer"}
-            </ButtonLink>
           </div>
+          <p className="text-[13px] text-[var(--text-muted)]">
+            Filter by price, nearest distance, area, or urgency — click any card
+            to open the job.
+          </p>
         </div>
-      )}
-      pagination={{
-        page: safePage,
-        pageSize: PAGE_SIZE,
-        totalCount: filteredJobs.length,
-        onPageChange: setPage,
-        itemLabel: "opportunities",
-      }}
-    />
+
+        <Card>{toolbar}</Card>
+
+        {pageItems.length === 0 ? (
+          <Card>
+            <EmptyState
+              icon={<Compass className="h-6 w-6" />}
+              title="No matching opportunities"
+              description={
+                showAllMatches
+                  ? "No open customer jobs match your current filters right now."
+                  : "Enable 'Show all categories and areas' to view open requests across all of Lahore."
+              }
+              action={
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {hasActiveFilters && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={resetFilters}
+                    >
+                      Clear filters
+                    </Button>
+                  )}
+                  {!showAllMatches && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setShowAllMatches(true)}
+                    >
+                      Show all categories and areas
+                    </Button>
+                  )}
+                </div>
+              }
+            />
+          </Card>
+        ) : (
+          <div className="space-y-5">
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {pageItems.map((job) => (
+                <OpportunityJobCard
+                  key={job.id}
+                  job={job}
+                  travelMinutes={travelHints[job.id]}
+                />
+              ))}
+            </div>
+
+            {totalPages > 1 && (
+              <Card padding="none">
+                <Pagination
+                  page={safePage}
+                  pageSize={PAGE_SIZE}
+                  totalCount={filteredJobs.length}
+                  onPageChange={setPage}
+                  itemLabel="jobs"
+                />
+              </Card>
+            )}
+          </div>
+        )}
+      </section>
+    </div>
   );
 }

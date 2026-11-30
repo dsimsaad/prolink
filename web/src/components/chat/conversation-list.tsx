@@ -148,6 +148,7 @@ export function ConversationList({
           </div>
         ) : conversations.length === 0 ? (
           <EmptyState
+            hideMascot
             icon={<MessageSquare className="h-6 w-6" />}
             title="No conversations yet"
             description="No conversations yet. A chat opens when an offer is accepted."
@@ -159,6 +160,7 @@ export function ConversationList({
           />
         ) : filtered.length === 0 ? (
           <EmptyState
+            hideMascot
             title="No matching conversations"
             description="Try a different search or switch back to All."
           />

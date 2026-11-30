@@ -1812,7 +1812,7 @@ h3:where(:not(.portal-root *)) {
 .auth-visual-panel {
   position: relative;
   min-height: 100svh;
-  background: linear-gradient(155deg, #06281a 0%, var(--forest-deep) 50%, #041d12 100%);
+  background: linear-gradient(155deg, #1b8a53 0%, var(--forest) 52%, #0b5a36 100%);
   color: #ffffff;
   display: flex;
   flex-direction: column;
@@ -1829,7 +1829,7 @@ h3:where(:not(.portal-root *)) {
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  background: radial-gradient(circle at 50% 36%, rgba(47, 174, 96, 0.2) 0%, rgba(15, 107, 62, 0.07) 45%, transparent 70%);
+  background: radial-gradient(circle at 50% 36%, rgba(134, 239, 172, 0.28) 0%, rgba(47, 174, 96, 0.12) 48%, transparent 72%);
 }
 
 .auth-visual-grid-dots {
@@ -3270,8 +3270,350 @@ input[type="range"]::-moz-range-thumb {
 @media (prefers-reduced-motion: reduce) {
   .chat-state-layer,
   .chat-state-layer::after,
-  .chat-reconnect-dot {
+  .chat-reconnect-dot,
+  .md-ripple-wave,
+  .prolink-bar-grow,
+  .prolink-celeb-dialog,
+  .prolink-celeb-badge,
+  .prolink-star-pop,
+  .gecko-anim-float,
+  .gecko-anim-jump,
+  .gecko-anim-run,
+  .gecko-anim-pop,
+  .gecko-anim-breathe,
+  .gecko-anim-scan,
+  .gecko-sprite-run,
+  .gecko-sprite-wave,
+  .gecko-sprite-jump,
+  .gecko-shadow-jump,
+  .gecko-dust-1,
+  .gecko-dust-2,
+  .gecko-dust-3,
+  .gecko-zzz-1,
+  .gecko-zzz-2,
+  .gecko-track-sprint {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* True 4-Frame Sprite-Sheet Character Animations (GPU-only) */
+@keyframes gecko-frames-4 {
+  0% {
+    background-position: 0% 0%;
+  }
+  25% {
+    background-position: 33.3333% 0%;
+  }
+  50% {
+    background-position: 66.6667% 0%;
+  }
+  75% {
+    background-position: 100% 0%;
+  }
+  100% {
+    background-position: 0% 0%;
+  }
+}
+
+.gecko-sprite-run {
+  animation: gecko-frames-4 460ms step-end infinite;
+}
+
+.gecko-sprite-wave {
+  animation:
+    gecko-frames-4 2400ms step-end infinite,
+    gecko-wave-sway 2.8s ease-in-out infinite;
+}
+
+@keyframes gecko-wave-sway {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(1.5deg);
+  }
+}
+
+.gecko-sprite-jump {
+  animation:
+    gecko-frames-4 1400ms step-end infinite,
+    gecko-jump-arc 1400ms cubic-bezier(0.34, 1.3, 0.45, 1) infinite;
+}
+
+@keyframes gecko-jump-arc {
+  0% {
+    transform: translateY(4px) scaleY(0.94) scaleX(1.05);
+  }
+  25% {
+    transform: translateY(-6px) scaleY(1.04) scaleX(0.97);
+  }
+  50% {
+    transform: translateY(-18px) scaleY(1.02) scaleX(0.99);
+  }
+  75% {
+    transform: translateY(2px) scaleY(0.96) scaleX(1.03);
+  }
+  100% {
+    transform: translateY(4px) scaleY(0.94) scaleX(1.05);
+  }
+}
+
+.gecko-shadow-jump {
+  animation: gecko-shadow-scale 1400ms ease-in-out infinite;
+}
+
+@keyframes gecko-shadow-scale {
+  0%,
+  100% {
+    transform: scaleX(1.08);
+    opacity: 0.25;
+  }
+  50% {
+    transform: scaleX(0.68);
+    opacity: 0.1;
+  }
+}
+
+/* Dust puffs behind running gecko feet */
+.gecko-dust-1 {
+  animation: gecko-dust 460ms ease-out infinite;
+}
+.gecko-dust-2 {
+  animation: gecko-dust 460ms ease-out 140ms infinite;
+}
+.gecko-dust-3 {
+  animation: gecko-dust 460ms ease-out 280ms infinite;
+}
+
+@keyframes gecko-dust {
+  0% {
+    opacity: 0.7;
+    transform: translate(0, 0) scale(0.7);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-18px, -8px) scale(1.4);
+  }
+}
+
+/* Running gecko sprinting smoothly across loading track */
+.gecko-track-sprint {
+  animation: gecko-sprint-across 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes gecko-sprint-across {
+  0% {
+    transform: translateX(-16px);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(calc(100% - 56px));
+    opacity: 0;
+  }
+}
+
+/* Rising Zzz for sleeping gecko */
+.gecko-zzz-1 {
+  animation: gecko-zzz 2s ease-out infinite;
+}
+.gecko-zzz-2 {
+  animation: gecko-zzz 2s ease-out 750ms infinite;
+}
+
+@keyframes gecko-zzz {
+  0% {
+    opacity: 0;
+    transform: translate(0, 4px) scale(0.7);
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(8px, -16px) scale(1.15);
+  }
+}
+
+/* Magnifying-glass scan for empty-state search gecko */
+.gecko-anim-scan {
+  animation: gecko-scan 3.4s ease-in-out infinite;
+}
+
+@keyframes gecko-scan {
+  0%,
+  100% {
+    transform: translateX(0px) rotate(0deg);
+  }
+  30% {
+    transform: translateX(-6px) rotate(-3deg);
+  }
+  70% {
+    transform: translateX(6px) rotate(3deg);
+  }
+}
+
+/* Smooth Gecko Mascot Animations (restrained, GPU-only transform + opacity) */
+.gecko-anim-float {
+  animation: gecko-float 3.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+@keyframes gecko-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+.gecko-anim-jump {
+  animation: gecko-jump 2.2s cubic-bezier(0.34, 1.3, 0.45, 1) infinite;
+}
+
+@keyframes gecko-jump {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  30% {
+    transform: translateY(-14px) rotate(-2deg);
+  }
+  55% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  72% {
+    transform: translateY(-5px) rotate(1.5deg);
+  }
+  88% {
+    transform: translateY(0px) rotate(0deg);
+  }
+}
+
+.gecko-anim-run {
+  animation: gecko-run 0.9s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+}
+
+@keyframes gecko-run {
+  0%,
+  100% {
+    transform: translateX(-4px) translateY(0px) rotate(-2deg);
+  }
+  50% {
+    transform: translateX(4px) translateY(-5px) rotate(2deg);
+  }
+}
+
+.gecko-anim-pop {
+  animation: gecko-pop 480ms cubic-bezier(0.34, 1.38, 0.4, 1) both;
+}
+
+@keyframes gecko-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.72) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.gecko-anim-breathe {
+  animation: gecko-breathe 3.6s ease-in-out infinite;
+}
+
+@keyframes gecko-breathe {
+  0%,
+  100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-3px) scale(1.02);
+  }
+}
+
+/* Subtle button ripple, bar grow-in, and Job Completed popup animations */
+.md-ripple-wave {
+  position: absolute;
+  border-radius: 9999px;
+  background-color: currentColor;
+  opacity: 0.16;
+  transform: scale(0);
+  pointer-events: none;
+  animation: prolink-ripple 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes prolink-ripple {
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+.prolink-bar-grow {
+  transform-origin: left center;
+  animation: prolink-bar-grow-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes prolink-bar-grow-in {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.prolink-celeb-dialog {
+  animation: prolink-celeb-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes prolink-celeb-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.prolink-celeb-badge {
+  animation: prolink-badge-pop 420ms cubic-bezier(0.34, 1.35, 0.4, 1) both;
+}
+
+@keyframes prolink-badge-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.prolink-star-pop {
+  animation: prolink-star-in 380ms cubic-bezier(0.34, 1.4, 0.4, 1) both;
+}
+
+@keyframes prolink-star-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
   }
 }

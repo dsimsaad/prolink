@@ -4,14 +4,7 @@ const pkrFormatter = new Intl.NumberFormat("en-PK", {
   maximumFractionDigits: 0,
 });
 
-const karachiDateFormatter = new Intl.DateTimeFormat("en-PK", {
-  timeZone: "Asia/Karachi",
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
-
-const karachiDateTimeFormatter = new Intl.DateTimeFormat("en-PK", {
+const karachiDateTimePartsFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: "Asia/Karachi",
   day: "numeric",
   month: "short",
@@ -20,6 +13,16 @@ const karachiDateTimeFormatter = new Intl.DateTimeFormat("en-PK", {
   minute: "2-digit",
   hour12: true,
 });
+
+function getKarachiParts(date: Date): Record<string, string> {
+  const parts: Record<string, string> = {};
+  for (const part of karachiDateTimePartsFormatter.formatToParts(date)) {
+    if (part.type !== "literal") {
+      parts[part.type] = part.value;
+    }
+  }
+  return parts;
+}
 
 export function formatPkr(amount: number | null | undefined): string {
   if (amount === null || amount === undefined || Number.isNaN(Number(amount))) {
@@ -58,7 +61,8 @@ export function formatKarachiDate(iso: string | null | undefined): string {
   if (Number.isNaN(parsed.getTime())) {
     return "—";
   }
-  return karachiDateFormatter.format(parsed);
+  const { day, month, year } = getKarachiParts(parsed);
+  return `${day} ${month} ${year}`;
 }
 
 export function formatKarachiDateTime(iso: string | null | undefined): string {
@@ -69,7 +73,9 @@ export function formatKarachiDateTime(iso: string | null | undefined): string {
   if (Number.isNaN(parsed.getTime())) {
     return "—";
   }
-  return karachiDateTimeFormatter.format(parsed);
+  const { day, month, year, hour, minute, dayPeriod } = getKarachiParts(parsed);
+  const period = (dayPeriod ?? "").toUpperCase();
+  return `${day} ${month} ${year}, ${hour}:${minute} ${period}`.trim();
 }
 
 export function formatEtaMinutes(etaMinutes: number): string {

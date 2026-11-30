@@ -82,16 +82,11 @@ export const PORTAL_CONFIGS: Record<PortalId, PortalConfig> = {
     maxWidthClass: "max-w-[1200px]",
     navGroups: [
       {
-        label: "Work",
         items: [
           { label: "Overview", href: "/pro", icon: "overview", exact: true },
+          { label: "Browse opportunities", href: "/pro/opportunities", icon: "opportunities" },
           { label: "My offers", href: "/pro/offers", icon: "offers" },
           { label: "My jobs", href: "/pro/jobs", icon: "jobs" },
-        ],
-      },
-      {
-        label: "Account",
-        items: [
           { label: "Reviews", href: "/pro/reviews", icon: "reviews" },
           { label: "Performance", href: "/pro/performance", icon: "performance" },
           { label: "Messages", href: "/pro/messages", icon: "messages" },

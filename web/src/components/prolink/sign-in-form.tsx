@@ -52,7 +52,11 @@ export function SignInForm({
         ? "forgot"
         : "signin";
 
-  const queryError = searchParams.get("error") || "";
+  const queryError =
+    searchParams.get("error") ||
+    (searchParams.get("reason") === "session_expired"
+      ? "You were signed out after 30 days of inactivity. Please sign in again."
+      : "");
 
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">(initialMode);
   const [spinCount, setSpinCount] = useState(1);

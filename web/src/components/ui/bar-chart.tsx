@@ -243,7 +243,7 @@ export function HorizontalBarChart({
             <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]">
               <div
                 className={cn(
-                  "h-full rounded-full bg-gradient-to-r transition-all duration-500 ease-out",
+                  "prolink-bar-grow h-full rounded-full bg-gradient-to-r transition-all duration-500 ease-out",
                   barGradient
                 )}
                 style={{ width: `${pct}%` }}

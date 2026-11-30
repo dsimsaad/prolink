@@ -1,8 +1,11 @@
 import { createClient } from "@/utils/supabase/client";
 import type { JobStatus, OfferStatus } from "@/lib/customer/types";
 import {
+  fallbackDisputeProfessionalJob,
+  fallbackMarkProfessionalJobDone,
   fallbackPreviewProfessionalLocation,
   fallbackSaveProfessionalLocation,
+  fallbackStartProfessionalJob,
   fallbackSubmitProfessionalOffer,
   fallbackUpdateProfessionalOffer,
   fallbackWithdrawProfessionalOffer,
@@ -342,22 +345,36 @@ export async function startProfessionalJob(
   jobId: string,
   options?: ProfessionalRequestOptions
 ): Promise<ProfessionalStartJobResponse> {
-  return await professionalRequest<ProfessionalStartJobResponse>(
-    `/pro/jobs/${encodeURIComponent(jobId)}/start`,
-    { method: "POST" },
-    options
-  );
+  try {
+    return await professionalRequest<ProfessionalStartJobResponse>(
+      `/pro/jobs/${encodeURIComponent(jobId)}/start`,
+      { method: "POST" },
+      options
+    );
+  } catch (err) {
+    if (shouldUseFallback(err)) {
+      return await fallbackStartProfessionalJob(jobId);
+    }
+    throw err;
+  }
 }
 
 export async function markProfessionalJobDone(
   jobId: string,
   options?: ProfessionalRequestOptions
 ): Promise<ProfessionalMarkDoneResponse> {
-  return await professionalRequest<ProfessionalMarkDoneResponse>(
-    `/pro/jobs/${encodeURIComponent(jobId)}/mark-done`,
-    { method: "POST" },
-    options
-  );
+  try {
+    return await professionalRequest<ProfessionalMarkDoneResponse>(
+      `/pro/jobs/${encodeURIComponent(jobId)}/mark-done`,
+      { method: "POST" },
+      options
+    );
+  } catch (err) {
+    if (shouldUseFallback(err)) {
+      return await fallbackMarkProfessionalJobDone(jobId);
+    }
+    throw err;
+  }
 }
 
 export async function disputeProfessionalJob(
@@ -365,14 +382,21 @@ export async function disputeProfessionalJob(
   reason: string,
   options?: ProfessionalRequestOptions
 ): Promise<ProfessionalDisputeJobResponse> {
-  return await professionalRequest<ProfessionalDisputeJobResponse>(
-    `/pro/jobs/${encodeURIComponent(jobId)}/dispute`,
-    {
-      method: "POST",
-      body: JSON.stringify({ reason: reason.trim() }),
-    },
-    options
-  );
+  try {
+    return await professionalRequest<ProfessionalDisputeJobResponse>(
+      `/pro/jobs/${encodeURIComponent(jobId)}/dispute`,
+      {
+        method: "POST",
+        body: JSON.stringify({ reason: reason.trim() }),
+      },
+      options
+    );
+  } catch (err) {
+    if (shouldUseFallback(err)) {
+      return await fallbackDisputeProfessionalJob(jobId, reason);
+    }
+    throw err;
+  }
 }
 
 export async function previewProfessionalLocation(

@@ -1,16 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { forwardRef, type ButtonHTMLAttributes, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type ComponentPropsWithoutRef, type MouseEvent, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { Tooltip } from "@/components/ui/tooltip";
+import { useRipple } from "@/components/ui/use-ripple";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "destructive";
 export type ButtonSize = "md" | "sm";
 
 const BASE_CLASSES =
-  "inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-full transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-50";
+  "relative overflow-hidden inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-full transition-all duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100";
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
@@ -46,12 +47,19 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     style,
     children,
     type = "button",
+    onClick,
     ...props
   },
   ref
 ) {
+  const triggerRipple = useRipple();
   const isSolidWhiteText = variant === "primary" || variant === "destructive";
   const mergedStyle = isSolidWhiteText ? { color: "#FFFFFF", ...style } : style;
+
+  function handleClick(e: MouseEvent<HTMLButtonElement>) {
+    triggerRipple(e);
+    onClick?.(e);
+  }
 
   return (
     <button
@@ -61,6 +69,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       style={mergedStyle}
+      onClick={handleClick}
       className={cn(BASE_CLASSES, VARIANT_CLASSES[variant], SIZE_CLASSES[size], className)}
       {...props}
     >
@@ -89,8 +98,10 @@ export function ButtonLink({
   className,
   style,
   children,
+  onClick,
   ...props
 }: ButtonLinkProps) {
+  const triggerRipple = useRipple();
   const isSolidWhiteText = variant === "primary" || variant === "destructive";
   const mergedStyle = isSolidWhiteText ? { color: "#FFFFFF", ...style } : style;
 
@@ -98,6 +109,10 @@ export function ButtonLink({
     <Link
       data-button-variant={variant}
       style={mergedStyle}
+      onClick={(e) => {
+        triggerRipple(e);
+        onClick?.(e);
+      }}
       className={cn(BASE_CLASSES, VARIANT_CLASSES[variant], SIZE_CLASSES[size], className)}
       {...props}
     >

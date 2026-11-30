@@ -189,28 +189,29 @@ export default async function ProfessionalOverviewPage() {
           value={matchingNewOpportunities.length}
           caption="Open in your skills and areas"
           href="/pro/opportunities"
-          icon={<Compass className="h-5 w-5" />}
+          mascotPose="search"
         />
         <StatCard
           label="Pending offers"
           value={pendingOffers.length}
           caption="Awaiting customer decision"
           href="/pro/offers"
-          icon={<FileText className="h-5 w-5" />}
+          mascotPose="checklist"
         />
         <StatCard
           label="Active jobs"
           value={activeJobs.length}
           caption="Assigned or in progress"
           href="/pro/jobs"
-          icon={<Briefcase className="h-5 w-5" />}
+          accent="sky"
+          mascotSprite="run"
         />
         <StatCard
           label="Completed jobs"
           value={completedJobs.length}
           caption="Confirmed by customers"
           href="/pro/jobs?tab=completed"
-          icon={<CheckCircle2 className="h-5 w-5" />}
+          mascotPose="celebrate"
         />
       </section>
 

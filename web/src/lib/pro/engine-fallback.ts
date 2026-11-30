@@ -1,7 +1,10 @@
 import { createClient } from "@/utils/supabase/client";
 import type {
   CoveredAreaDto,
+  ProfessionalDisputeJobResponse,
+  ProfessionalMarkDoneResponse,
   ProfessionalOfferDto,
+  ProfessionalStartJobResponse,
   ProfessionalSubmitOfferResponse,
   ProfessionalWithdrawOfferResponse,
   ProLocationCoverageResponse,
@@ -554,5 +557,132 @@ export async function fallbackWithdrawProfessionalOffer(
     status: "withdrawn",
     jobStatus: (jobRow?.status ? String(jobRow.status) : "Open") as JobStatus,
     updatedAt,
+  };
+}
+
+function mapProJobRpcError(
+  error: { code?: string; message?: string },
+  fallbackMessage: string
+): Error {
+  const msg = error.message ?? "";
+  if (
+    error.code === "PGRST202" ||
+    error.code === "42883" ||
+    msg.includes("Could not find the function")
+  ) {
+    return new Error(
+      "Database migration 025_pro_job_lifecycle_rpcs.sql has not been applied in Supabase yet. Run it in the Supabase SQL Editor (or start the ProLink API server)."
+    );
+  }
+  if (msg.includes("unauthenticated")) {
+    return new Error("Your session has expired. Please sign in again.");
+  }
+  if (msg.includes("not_approved")) {
+    return new Error(
+      "Only approved, non-suspended professionals can perform this action."
+    );
+  }
+  if (msg.includes("already_marked_done")) {
+    return new Error("You have already marked this job as done.");
+  }
+  if (msg.includes("invalid_transition:")) {
+    return new Error(msg.split("invalid_transition:")[1].trim());
+  }
+  if (msg.includes("invalid_input:")) {
+    return new Error(msg.split("invalid_input:")[1].trim());
+  }
+  if (msg.includes("not_found:")) {
+    return new Error("This job could not be found or is not assigned to you.");
+  }
+  return new Error(msg || fallbackMessage);
+}
+
+export async function fallbackStartProfessionalJob(
+  jobId: string
+): Promise<ProfessionalStartJobResponse> {
+  const supabase = createClient();
+  const { data, error } = await supabase.rpc("pro_start_job", {
+    p_job_id: jobId,
+  });
+
+  if (error) {
+    throw mapProJobRpcError(error, "Could not start work on this job.");
+  }
+
+  const parsed = (data ?? {}) as {
+    id?: string;
+    previous_status?: string;
+    status?: string;
+    work_started_at?: string;
+    updated_at?: string;
+  };
+  const now = new Date().toISOString();
+
+  return {
+    id: String(parsed.id ?? jobId),
+    previousStatus: (parsed.previous_status ?? "Assigned") as JobStatus,
+    status: (parsed.status ?? "In progress") as JobStatus,
+    workStartedAt: String(parsed.work_started_at ?? now),
+    updatedAt: String(parsed.updated_at ?? now),
+  };
+}
+
+export async function fallbackMarkProfessionalJobDone(
+  jobId: string,
+  note?: string | null
+): Promise<ProfessionalMarkDoneResponse> {
+  const supabase = createClient();
+  const { data, error } = await supabase.rpc("pro_mark_job_done", {
+    p_job_id: jobId,
+    p_note: note?.trim() || null,
+  });
+
+  if (error) {
+    throw mapProJobRpcError(error, "Could not mark this job as done.");
+  }
+
+  const parsed = (data ?? {}) as {
+    id?: string;
+    status?: string;
+    professional_marked_done_at?: string;
+    updated_at?: string;
+  };
+  const now = new Date().toISOString();
+
+  return {
+    id: String(parsed.id ?? jobId),
+    status: (parsed.status ?? "In progress") as JobStatus,
+    professionalMarkedDoneAt: String(parsed.professional_marked_done_at ?? now),
+    updatedAt: String(parsed.updated_at ?? now),
+  };
+}
+
+export async function fallbackDisputeProfessionalJob(
+  jobId: string,
+  reason: string
+): Promise<ProfessionalDisputeJobResponse> {
+  const supabase = createClient();
+  const { data, error } = await supabase.rpc("pro_dispute_job", {
+    p_job_id: jobId,
+    p_reason: reason.trim(),
+  });
+
+  if (error) {
+    throw mapProJobRpcError(error, "Could not report a problem on this job.");
+  }
+
+  const parsed = (data ?? {}) as {
+    id?: string;
+    previous_status?: string;
+    status?: string;
+    updated_at?: string;
+  };
+  const now = new Date().toISOString();
+
+  return {
+    id: String(parsed.id ?? jobId),
+    previousStatus: (parsed.previous_status ?? "In progress") as JobStatus,
+    status: (parsed.status ?? "Disputed") as JobStatus,
+    updatedAt: String(parsed.updated_at ?? now),
   };
 }

@@ -28,8 +28,8 @@ export default async function ProfessionalOpportunitiesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Opportunities"
-        description="Review open customer requests in Lahore and send direct PKR quotes."
+        title="Find Jobs"
+        description="Explore popular trade categories, browse recent customer requests in Lahore, and filter by price or nearest location."
       />
 
       <OpportunitiesClient

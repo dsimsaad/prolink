@@ -6,7 +6,6 @@ import {
   Briefcase,
   CheckCircle2,
   Clock,
-  Inbox,
   Plus,
   Search,
 } from "lucide-react";
@@ -146,28 +145,28 @@ export default async function CustomerOverviewPage() {
           value={activeJobsCount}
           caption="Open or assigned requests"
           href="/dashboard/jobs?tab=open"
-          icon={<Briefcase className="h-5 w-5" />}
+          mascotSprite="wave"
         />
         <StatCard
           label="Offers waiting"
           value={offersWaitingCount}
           caption="Pending quotes to compare"
           href="/dashboard/jobs?tab=offers"
-          icon={<Inbox className="h-5 w-5" />}
+          mascotPose="thinking"
         />
         <StatCard
           label="In progress"
           value={inProgressCount}
           caption="Assigned or underway"
           href="/dashboard/jobs?tab=in_progress"
-          icon={<Clock className="h-5 w-5" />}
+          mascotSprite="run"
         />
         <StatCard
           label="Completed"
           value={completedCount}
           caption="Confirmed completed jobs"
           href="/dashboard/jobs?tab=completed"
-          icon={<CheckCircle2 className="h-5 w-5" />}
+          mascotPose="celebrate"
         />
       </section>
 

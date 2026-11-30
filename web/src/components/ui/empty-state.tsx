@@ -1,16 +1,21 @@
 import type { ReactNode } from "react";
-import { AlertCircle, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { Button } from "@/components/ui/button";
+import { GeckoMascot, type MascotPose } from "@/components/ui/gecko-mascot";
 
 export function EmptyState({
   icon,
+  mascotPose = "search",
+  hideMascot = false,
   title,
   description,
   action,
   className,
 }: {
   icon?: ReactNode;
+  mascotPose?: MascotPose;
+  hideMascot?: boolean;
   title: string;
   description: string;
   action?: ReactNode;
@@ -23,13 +28,23 @@ export function EmptyState({
         className
       )}
     >
-      {icon && (
-        <div
-          className="mb-3.5 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#E6F4EA] to-[#DFF7F5] text-[#0F6B3E] ring-4 ring-[#0F6B3E]/5"
-          aria-hidden="true"
-        >
-          {icon}
+      {!hideMascot ? (
+        <div className="mb-3" aria-hidden="true">
+          <GeckoMascot
+            pose={mascotPose}
+            animation={mascotPose === "search" ? "scan" : "float"}
+            size={104}
+          />
         </div>
+      ) : (
+        icon && (
+          <div
+            className="mb-3.5 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#E6F4EA] to-[#DFF7F5] text-[#0F6B3E] ring-4 ring-[#0F6B3E]/5"
+            aria-hidden="true"
+          >
+            {icon}
+          </div>
+        )
       )}
       <h2 className="text-base font-semibold text-[var(--text)]">{title}</h2>
       <p className="mt-1 max-w-md text-sm text-[var(--text-muted)]">
@@ -63,11 +78,8 @@ export function ErrorState({
         className
       )}
     >
-      <div
-        className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-[var(--danger-soft)] text-[var(--danger)]"
-        aria-hidden="true"
-      >
-        <AlertCircle className="h-6 w-6" />
+      <div className="mb-2" aria-hidden="true">
+        <GeckoMascot pose="confused" animation="breathe" size={88} />
       </div>
       <h2 className="text-base font-semibold text-[var(--text)]">{title}</h2>
       <p className="mt-1 max-w-md text-sm text-[var(--text-muted)]">{message}</p>

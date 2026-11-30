@@ -431,8 +431,9 @@ export function MessageList({
         <div className="flex shrink-0 items-center gap-2 border-b border-[var(--md-outline-variant)] bg-[var(--md-surface-container-high)] px-4 py-2 text-xs text-[var(--md-on-surface-variant)]">
           <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
-            This conversation is closed because the job status is{" "}
-            {closedStatusLabel}.
+            {closedStatusLabel === "Completed"
+              ? "This job is completed. You can view your chat history, but new messages cannot be sent."
+              : `This conversation is closed because the job status is ${closedStatusLabel}.`}
           </span>
         </div>
       )}

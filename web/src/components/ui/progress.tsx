@@ -31,7 +31,7 @@ export function Progress({
         className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]"
       >
         <div
-          className="h-full rounded-full bg-gradient-to-r from-[#0F6B3E] via-[#10B981] to-[#0D9488] transition-all duration-500 ease-out"
+          className="prolink-bar-grow h-full rounded-full bg-gradient-to-r from-[#0F6B3E] via-[#10B981] to-[#0D9488] transition-all duration-500 ease-out"
           style={{ width: `${pct}%` }}
         />
       </div>

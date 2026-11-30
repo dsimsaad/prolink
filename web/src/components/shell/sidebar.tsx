@@ -103,7 +103,10 @@ export function SidebarNavList({
   const showGroupLabels = totalItems > 7 && !collapsed;
 
   return (
-    <nav aria-label={`${config.roleLabel} navigation`} className="space-y-4">
+    <nav
+      aria-label={`${config.roleLabel} navigation`}
+      className={showGroupLabels ? "space-y-4" : "space-y-1"}
+    >
       {config.navGroups.map((group, idx) => (
         <div key={group.label ?? idx} className="space-y-1">
           {showGroupLabels && group.label && (

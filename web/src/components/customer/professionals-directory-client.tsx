@@ -861,9 +861,6 @@ export function ProfessionalsDirectoryClient({
                               sizes="240px"
                               className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
                             />
-                            <div
-                              className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${theme.accentBar}`}
-                            />
                           </div>
 
                           <div className="flex min-h-0 flex-1 flex-col justify-between gap-1 p-3.5">

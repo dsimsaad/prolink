@@ -44,6 +44,7 @@ import { RatingDisplay } from "@/components/ui/rating-display";
 import { StatusChip, UrgentMarker } from "@/components/ui/status-chip";
 import { Timeline } from "@/components/ui/timeline";
 import { useToast } from "@/components/ui/toast";
+import { useJobCelebration } from "@/components/ui/job-completed-popup";
 
 interface ProJobDetailClientProps {
   job: ProfessionalAssignedJobRow;
@@ -66,6 +67,7 @@ export function ProJobDetailClient({
 }: ProJobDetailClientProps) {
   const router = useRouter();
   const { toast } = useToast();
+  const celebrateJobCompleted = useJobCelebration();
   const [showMap, setShowMap] = useState(false);
 
   const [wakingUp, setWakingUp] = useState(false);
@@ -143,10 +145,11 @@ export function ProJobDetailClient({
     setBusyAction("mark-done");
     try {
       await markProfessionalJobDone(job.id, { onWakingUp: setWakingUp });
-      toast({
-        title: "Work marked as done",
-        description: "Waiting for the customer to confirm completion.",
-        tone: "success",
+      celebrateJobCompleted({
+        kind: "work_done",
+        jobId: job.id,
+        jobTitle: job.title,
+        role: "professional",
       });
       router.refresh();
     } catch (err) {

@@ -44,7 +44,7 @@ export const CHAT_DIAGNOSTICS_SAMPLE_SIZE = 50;
 
 export const CHAT_BUCKET_ID = "chat-attachments";
 
-export const CHAT_CLOSED_STATUSES = ["Cancelled", "Expired"] as const;
+export const CHAT_CLOSED_STATUSES = ["Completed", "Cancelled", "Expired"] as const;
 
 export const CHAT_PRIVACY_STATEMENT =
   "Messages are stored on ProLink servers. Admins can read them only if a job is disputed.";

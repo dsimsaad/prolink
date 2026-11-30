@@ -216,28 +216,29 @@ export default function AdminOverviewPage() {
               value={stats.total_users}
               caption={`+${stats.new_users_last_7_days} in the last 7 days`}
               href="/admin/users"
-              icon={<Users className="h-5 w-5" />}
+              mascotSprite="wave"
             />
             <StatCard
               label="Pending applications"
               value={stats.pending_applications}
               caption={`${stats.professionals_by_status?.approved ?? 0} approved pros`}
               href="/admin/applications"
-              icon={<CheckCircle2 className="h-5 w-5" />}
+              mascotPose="checklist"
             />
             <StatCard
               label="Jobs (last 7 days)"
               value={stats.jobs_last_7_days}
               caption={`${stats.jobs_by_status?.Completed ?? 0} completed overall`}
               href="/admin/jobs"
-              icon={<Briefcase className="h-5 w-5" />}
+              mascotSprite="run"
             />
             <StatCard
               label="Disputes and reports"
               value={`${stats.disputed_jobs} / ${stats.open_reports}`}
               caption={`${stats.disputed_jobs} disputed · ${stats.open_reports} open reports`}
               href="/admin/disputes"
-              icon={<ShieldAlert className="h-5 w-5" />}
+              accent="rose"
+              mascotPose="confident"
             />
           </section>
         )

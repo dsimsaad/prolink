@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { ProfessionalState } from "@/utils/professional";
 import type { ProfessionalAvailability } from "@/lib/pro/types";
 import { ToastProvider } from "@/components/ui/toast";
+import { JobCelebrationProvider } from "@/components/ui/job-completed-popup";
 import type { PortalId } from "@/components/shell/portal-config";
 import { PortalViewerProvider } from "@/components/shell/shell-context";
 import { AppShellFrame } from "@/components/shell/app-shell-frame";
@@ -33,19 +34,21 @@ export function AppShell({
 }: AppShellProps) {
   return (
     <ToastProvider>
-      <PortalViewerProvider
-        portal={portal}
-        userId={userId}
-        initialName={userName}
-        email={userEmail}
-        role={role}
-        professionalState={professionalState}
-        reviewNote={reviewNote}
-        initialAvailability={initialAvailability}
-        initialUnreadNotifications={initialUnreadNotifications}
-      >
-        <AppShellFrame portal={portal}>{children}</AppShellFrame>
-      </PortalViewerProvider>
+      <JobCelebrationProvider>
+        <PortalViewerProvider
+          portal={portal}
+          userId={userId}
+          initialName={userName}
+          email={userEmail}
+          role={role}
+          professionalState={professionalState}
+          reviewNote={reviewNote}
+          initialAvailability={initialAvailability}
+          initialUnreadNotifications={initialUnreadNotifications}
+        >
+          <AppShellFrame portal={portal}>{children}</AppShellFrame>
+        </PortalViewerProvider>
+      </JobCelebrationProvider>
     </ToastProvider>
   );
 }

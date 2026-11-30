@@ -24,6 +24,7 @@ import {
 } from "@/lib/chat/realtime";
 import type { PortalId } from "@/components/shell/portal-config";
 import { useToast } from "@/components/ui/toast";
+import { useJobCelebration } from "@/components/ui/job-completed-popup";
 
 export interface PortalViewerContextValue {
   portal: PortalId;
@@ -147,6 +148,7 @@ export function PortalViewerProvider({
 }) {
   const router = useRouter();
   const { toast } = useToast();
+  const celebrateJobCompleted = useJobCelebration();
 
   const [name, setName] = useState(initialName);
   const [availability, setAvailability] =
@@ -326,9 +328,26 @@ export function PortalViewerProvider({
           table: "notifications",
           filter: `user_id=eq.${userId}`,
         },
-        () => {
+        (change) => {
           setNotificationsVersion((v) => v + 1);
           void loadHeaderData();
+          if (portal !== "professional" || change.eventType !== "INSERT" || !change.new) {
+            return;
+          }
+          const row = change.new as {
+            id?: string;
+            type?: string;
+            payload?: Record<string, unknown>;
+          };
+          const p =
+            row.payload && typeof row.payload === "object" ? row.payload : {};
+          if (row.type === "job_status_changed" && p.status === "Completed") {
+            const jobId = typeof p.job_id === "string" ? p.job_id : String(row.id ?? "");
+            const jobTitle = typeof p.title === "string" ? p.title : undefined;
+            if (jobId) {
+              celebrateJobCompleted({ jobId, jobTitle, role: "professional" });
+            }
+          }
         }
       )
       .subscribe();
@@ -338,7 +357,7 @@ export function PortalViewerProvider({
       clearTimeout(timer);
       void supabase.removeChannel(channel);
     };
-  }, [portal, userId, refreshTick]);
+  }, [portal, userId, refreshTick, celebrateJobCompleted]);
 
   const updateAvailability = useCallback(
     async (next: ProfessionalAvailability) => {

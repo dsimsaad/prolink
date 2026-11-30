@@ -64,6 +64,7 @@ import { RatingDisplay } from "@/components/ui/rating-display";
 import { StatusChip, UrgentMarker } from "@/components/ui/status-chip";
 import { Timeline } from "@/components/ui/timeline";
 import { useToast } from "@/components/ui/toast";
+import { useJobCelebration } from "@/components/ui/job-completed-popup";
 
 interface JobDetailClientProps {
   job: CustomerJobRow;
@@ -96,6 +97,7 @@ export function JobDetailClient({
 }: JobDetailClientProps) {
   const router = useRouter();
   const { toast } = useToast();
+  const celebrateJobCompleted = useJobCelebration();
 
   const [sortBy, setSortBy] = useState<OfferSortBy>("price");
   const [showMap, setShowMap] = useState(false);
@@ -303,10 +305,18 @@ export function JobDetailClient({
     try {
       await completeCustomerJob(job.id, { onWakingUp: setWakingUp });
       setCompleteDialogOpen(false);
-      toast({
-        title: "Job marked as completed",
-        description: "You can now leave a review for the professional.",
-        tone: "success",
+      celebrateJobCompleted({
+        jobId: job.id,
+        jobTitle: job.title,
+        professionalName: assignedProfessional?.full_name ?? undefined,
+        role: "customer",
+        onPrimaryAction: () => {
+          const textarea = document.querySelector("textarea");
+          if (textarea instanceof HTMLElement) {
+            textarea.scrollIntoView({ behavior: "smooth", block: "center" });
+            textarea.focus();
+          }
+        },
       });
       router.refresh();
     } catch (err) {
@@ -353,7 +363,13 @@ export function JobDetailClient({
       await createJobReview(job.id, rating, reviewComment, {
         onWakingUp: setWakingUp,
       });
-      toast({ title: "Review submitted", tone: "success" });
+      celebrateJobCompleted({
+        kind: "review_submitted",
+        jobId: job.id,
+        jobTitle: job.title,
+        rating,
+        role: "customer",
+      });
       router.refresh();
     } catch (err) {
       setErrorMessage(
