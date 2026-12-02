@@ -3,26 +3,23 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import {
   ArrowRight,
-  Bell,
-  Briefcase,
   CheckCircle2,
   Compass,
-  FileText,
 } from "lucide-react";
 import { createClient } from "@/utils/supabase/server";
 import {
   fetchProfessionalAssignedJobs,
-  fetchProfessionalNotifications,
   fetchProfessionalOffers,
   fetchProfessionalOpportunities,
   fetchProfessionalProfileData,
 } from "@/lib/pro/queries";
+import { fetchProfessionalAnalytics } from "@/lib/pro/analytics";
+import { ProAnalyticsSection } from "@/components/analytics/pro-analytics-section";
 import { formatPkr } from "@/lib/customer/format";
 import { PageHeader } from "@/components/shell/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { NotificationRow } from "@/components/ui/notification-row";
 import { Progress } from "@/components/ui/progress";
 import { StatCard } from "@/components/ui/stat-card";
 import { StatusChip } from "@/components/ui/status-chip";
@@ -44,13 +41,13 @@ export default async function ProfessionalOverviewPage() {
     opportunities,
     offers,
     assignedJobs,
-    notifications,
+    analytics,
   ] = await Promise.all([
     fetchProfessionalProfileData(user.id, user.email ?? ""),
     fetchProfessionalOpportunities(user.id),
     fetchProfessionalOffers(user.id),
     fetchProfessionalAssignedJobs(user.id),
-    fetchProfessionalNotifications(user.id),
+    fetchProfessionalAnalytics(user.id),
   ]);
 
   const { profile } = profileBundle;
@@ -91,10 +88,6 @@ export default async function ProfessionalOverviewPage() {
   const totalChecklistSteps = 5;
   const completedChecklistSteps = totalChecklistSteps - missingItems.length;
 
-  const unreadMatchNotifs = notifications.filter(
-    (n) => n.type === "new_job_match" && !n.read_at
-  );
-
   const attentionItems = [
     ...assignedJobs
       .filter((j) => j.status === "Assigned")
@@ -122,28 +115,15 @@ export default async function ProfessionalOverviewPage() {
         ctaLabel: "Manage",
         href: `/pro/jobs/${j.id}`,
       })),
-    ...unreadMatchNotifs.slice(0, 3).map((n) => {
-      const payload = n.payload ?? {};
-      const jobId =
-        typeof payload.job_id === "string"
-          ? payload.job_id
-          : typeof payload.jobId === "string"
-            ? payload.jobId
-            : null;
-      const jobTitle =
-        typeof payload.title === "string" && payload.title.trim().length > 0
-          ? payload.title.trim()
-          : "New matching customer job";
-      return {
-        id: `match-${n.id}`,
-        title: jobTitle,
-        status: "Open",
-        statusLabel: "New match",
-        reason: "Matches your trade category and service area.",
-        ctaLabel: "View",
-        href: jobId ? `/pro/opportunities/${jobId}` : "/pro/opportunities",
-      };
-    }),
+    ...matchingNewOpportunities.slice(0, 3).map((opp) => ({
+      id: `match-${opp.id}`,
+      title: opp.title,
+      status: "Open",
+      statusLabel: "New match",
+      reason: `Matches your trade (${opp.category_name}) in ${opp.area_name}.`,
+      ctaLabel: "View",
+      href: `/pro/opportunities/${opp.id}`,
+    })),
   ];
 
   const isFirstTimePro = offers.length === 0 && assignedJobs.length === 0;
@@ -215,6 +195,61 @@ export default async function ProfessionalOverviewPage() {
         />
       </section>
 
+      <Card>
+        <CardHeader
+          title="Needs attention"
+          description="Accepted offers ready to start, active jobs, and new matches"
+          action={
+            <Link
+              href="/pro/jobs"
+              className="text-sm font-medium text-[var(--primary)] hover:underline"
+            >
+              All jobs
+            </Link>
+          }
+        />
+
+        {attentionItems.length === 0 ? (
+          <EmptyState
+            icon={<CheckCircle2 className="h-6 w-6" />}
+            title="Nothing needs attention"
+            description="No accepted jobs or new matches need action right now."
+          />
+        ) : (
+          <ul className="divide-y divide-[var(--border)]">
+            {attentionItems.slice(0, 5).map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:items-center"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      href={item.href}
+                      className="truncate text-sm font-medium text-[var(--text)] hover:text-[var(--primary)]"
+                    >
+                      {item.title}
+                    </Link>
+                    <StatusChip status={item.status} label={item.statusLabel} />
+                  </div>
+                  <p className="text-[13px] text-[var(--text-muted)]">
+                    {item.reason}
+                  </p>
+                </div>
+                <ButtonLink
+                  href={item.href}
+                  variant="secondary"
+                  size="sm"
+                  icon={<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />}
+                >
+                  {item.ctaLabel}
+                </ButtonLink>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
       {isFirstTimePro && (
         <Card>
           <EmptyState
@@ -233,98 +268,7 @@ export default async function ProfessionalOverviewPage() {
         </Card>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="lg:col-span-7">
-          <CardHeader
-            title="Needs attention"
-            description="Accepted offers ready to start, active jobs, and new matches"
-            action={
-              <Link
-                href="/pro/jobs"
-                className="text-sm font-medium text-[var(--primary)] hover:underline"
-              >
-                All jobs
-              </Link>
-            }
-          />
-
-          {attentionItems.length === 0 ? (
-            <EmptyState
-              icon={<CheckCircle2 className="h-6 w-6" />}
-              title="Nothing needs attention"
-              description="No accepted jobs or new matches need action right now."
-            />
-          ) : (
-            <ul className="divide-y divide-[var(--border)]">
-              {attentionItems.slice(0, 5).map((item) => (
-                <li
-                  key={item.id}
-                  className="flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:items-center"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Link
-                        href={item.href}
-                        className="truncate text-sm font-medium text-[var(--text)] hover:text-[var(--primary)]"
-                      >
-                        {item.title}
-                      </Link>
-                      <StatusChip status={item.status} label={item.statusLabel} />
-                    </div>
-                    <p className="text-[13px] text-[var(--text-muted)]">
-                      {item.reason}
-                    </p>
-                  </div>
-                  <ButtonLink
-                    href={item.href}
-                    variant="secondary"
-                    size="sm"
-                    icon={<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />}
-                  >
-                    {item.ctaLabel}
-                  </ButtonLink>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-
-        <Card className="lg:col-span-5">
-          <CardHeader
-            title="Recent notifications"
-            description="Updates on matches, offers, and reviews"
-            action={
-              notifications.length > 0 ? (
-                <Link
-                  href="/pro/notifications"
-                  className="text-sm font-medium text-[var(--primary)] hover:underline"
-                >
-                  View all
-                </Link>
-              ) : undefined
-            }
-          />
-
-          {notifications.length === 0 ? (
-            <EmptyState
-              icon={<Bell className="h-6 w-6" />}
-              title="No notifications yet"
-              description="Alerts appear here when matching jobs are posted or customers respond to your offers."
-            />
-          ) : (
-            <div className="divide-y divide-[var(--border)]">
-              {notifications.slice(0, 8).map((notif) => (
-                <NotificationRow
-                  key={notif.id}
-                  item={notif}
-                  mode="professional"
-                  compact
-                />
-              ))}
-            </div>
-          )}
-        </Card>
-      </div>
+      <ProAnalyticsSection data={analytics} />
     </div>
   );
 }

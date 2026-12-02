@@ -3,33 +3,26 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
-  Briefcase,
   CheckCircle2,
   Megaphone,
   RefreshCw,
-  ShieldAlert,
-  Users,
 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
-import {
-  fetchAdminJobsByDay,
-  fetchAdminOverview,
-} from "@/lib/admin/queries";
+import { fetchAdminOverview } from "@/lib/admin/queries";
 import {
   getAdminReviewQueue,
   reloadAdminEngine,
 } from "@/lib/api/admin";
 import type {
   AdminOverviewStats,
-  DailyJobCount,
   EngineReloadResponse,
   ReviewQueueItemDto,
 } from "@/lib/admin/types";
 import { SendAnnouncementDialog } from "@/components/admin/announcement-dialog";
+import { AdminAnalyticsSection } from "@/components/analytics/admin-analytics-section";
 import { PageHeader } from "@/components/shell/page-header";
-import { BarChart } from "@/components/ui/bar-chart";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { ErrorState } from "@/components/ui/empty-state";
 import { WakingServerAlert } from "@/components/ui/inline-alert";
@@ -41,7 +34,6 @@ import { useToast } from "@/components/ui/toast";
 export default function AdminOverviewPage() {
   const { toast } = useToast();
   const [stats, setStats] = useState<AdminOverviewStats | null>(null);
-  const [dailyJobs, setDailyJobs] = useState<DailyJobCount[]>([]);
   const [queueItems, setQueueItems] = useState<ReviewQueueItemDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [wakingUp, setWakingUp] = useState(false);
@@ -62,12 +54,8 @@ export default function AdminOverviewPage() {
     const supabase = createClient();
 
     try {
-      const [overviewData, byDayData] = await Promise.all([
-        fetchAdminOverview(supabase),
-        fetchAdminJobsByDay(supabase, 14),
-      ]);
+      const overviewData = await fetchAdminOverview(supabase);
       setStats(overviewData);
-      setDailyJobs(byDayData);
     } catch (err) {
       setError(
         err instanceof Error
@@ -170,17 +158,11 @@ export default function AdminOverviewPage() {
     },
   ];
 
-  const chartData = dailyJobs.map((entry) => ({
-    label: entry.day.slice(5),
-    fullLabel: entry.day,
-    value: entry.job_count,
-  }));
-
   return (
     <div className="space-y-6">
       <PageHeader
         title="Overview"
-        description="Marketplace metrics, daily job volume, and moderation queue."
+        description="Marketplace metrics, platform analytics, and moderation queue."
         primaryAction={{
           label: "Send announcement",
           icon: <Megaphone className="h-4 w-4" aria-hidden="true" />,
@@ -244,80 +226,59 @@ export default function AdminOverviewPage() {
         )
       )}
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-6 space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="h-4 w-1 shrink-0 rounded-full bg-[#0B5D3B]"
+              />
               <h2 className="text-base font-semibold text-[var(--text)]">
                 Needs attention
               </h2>
-              <p className="text-[13px] text-[var(--text-muted)]">
-                Prioritized moderation queue (disputes, reports, applications)
-              </p>
             </div>
+            <p className="mt-0.5 text-[13px] text-[var(--text-muted)]">
+              Prioritized moderation queue (disputes, reports, applications)
+            </p>
           </div>
-
-          <DataTable
-            dense
-            columns={queueColumns}
-            rows={queueItems.slice(0, 8)}
-            getRowKey={(item) => item.key}
-            loading={loading && queueItems.length === 0}
-            error={queueError}
-            onRetry={() => void loadData()}
-            showWakingHint
-            emptyState={{
-              icon: <CheckCircle2 className="h-6 w-6" />,
-              title: "Nothing needs attention",
-              description: "No disputes, reports, or applications require moderation.",
-            }}
-            renderMobileCard={(item) => (
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <StatusChip status={item.kind} />
-                  <span className="text-xs tabular-nums text-[var(--text-muted)]">
-                    {new Date(item.createdAt).toLocaleDateString()}
-                  </span>
-                </div>
-                <Link
-                  href={item.link}
-                  className="block text-sm font-medium text-[var(--text)] hover:text-[var(--primary)]"
-                >
-                  {item.title}
-                </Link>
-                <p className="text-xs text-[var(--text-muted)]">{item.subtitle}</p>
-              </div>
-            )}
-          />
         </div>
 
-        <Card className="lg:col-span-6 space-y-4">
-          <CardHeader
-            title="Jobs created per day (last 14 days)"
-            description="Daily job creation volume"
-            action={
+        <DataTable
+          dense
+          columns={queueColumns}
+          rows={queueItems.slice(0, 8)}
+          getRowKey={(item) => item.key}
+          loading={loading && queueItems.length === 0}
+          error={queueError}
+          onRetry={() => void loadData()}
+          showWakingHint
+          emptyState={{
+            icon: <CheckCircle2 className="h-6 w-6" />,
+            title: "Nothing needs attention",
+            description: "No disputes, reports, or applications require moderation.",
+          }}
+          renderMobileCard={(item) => (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <StatusChip status={item.kind} />
+                <span className="text-xs tabular-nums text-[var(--text-muted)]">
+                  {new Date(item.createdAt).toLocaleDateString()}
+                </span>
+              </div>
               <Link
-                href="/admin/analytics"
-                className="text-sm font-medium text-[var(--primary)] hover:underline"
+                href={item.link}
+                className="block text-sm font-medium text-[var(--text)] hover:text-[var(--primary)]"
               >
-                Full analytics
+                {item.title}
               </Link>
-            }
-          />
-
-          {chartData.length === 0 ? (
-            <p className="py-10 text-center text-sm text-[var(--text-muted)]">
-              No daily job statistics available yet.
-            </p>
-          ) : (
-            <BarChart
-              data={chartData}
-              ariaLabel="Jobs created per day over the last 14 days"
-              valueLabel="Jobs"
-            />
+              <p className="text-xs text-[var(--text-muted)]">{item.subtitle}</p>
+            </div>
           )}
-        </Card>
+        />
       </div>
+
+      <AdminAnalyticsSection />
 
       {/* Compact Engine Statistics & Reload Card at bottom */}
       <Card className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
