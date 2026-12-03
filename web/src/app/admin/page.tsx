@@ -232,7 +232,7 @@ export default function AdminOverviewPage() {
             <div className="flex items-center gap-2">
               <span
                 aria-hidden="true"
-                className="h-4 w-1 shrink-0 rounded-full bg-[#0B5D3B]"
+                className="h-4 w-1 shrink-0 rounded-full bg-gradient-to-b from-[#0F6B3E] to-[#0D9488]"
               />
               <h2 className="text-base font-semibold text-[var(--text)]">
                 Needs attention

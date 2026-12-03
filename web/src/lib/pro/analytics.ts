@@ -4,7 +4,13 @@ import type {
   MonthlyEarningsPoint,
   OfferFunnelStage,
   ProAnalyticsData,
+  ProCategoryBreakdownItem,
+  ProJobOutcomeSlice,
 } from "@/lib/analytics/types";
+import {
+  ANALYTICS_COLORS,
+  getSeriesColor,
+} from "@/lib/analytics/format";
 
 const KARACHI_OFFSET_MS = 5 * 60 * 60 * 1000;
 const SHORT_MONTHS = [
@@ -34,19 +40,23 @@ function formatMonthKey(year: number, monthIndex: number): string {
   return `${year}-${String(monthIndex + 1).padStart(2, "0")}`;
 }
 
-function buildLastSixMonthBuckets(now: Date): MonthlyEarningsPoint[] {
+function buildLastNMonthBuckets(now: Date, months: number): MonthlyEarningsPoint[] {
   const { year: curYear, month: curMonth } = getKarachiYearMonth(now);
   const buckets: MonthlyEarningsPoint[] = [];
 
-  for (let offset = 5; offset >= 0; offset -= 1) {
+  for (let offset = months - 1; offset >= 0; offset -= 1) {
     const totalMonths = curYear * 12 + curMonth - offset;
     const year = Math.floor(totalMonths / 12);
     const month = ((totalMonths % 12) + 12) % 12;
+    const short = SHORT_MONTHS[month] ?? "";
     buckets.push({
       monthKey: formatMonthKey(year, month),
-      monthLabel: SHORT_MONTHS[month] ?? "",
+      monthLabel: short,
+      fullLabel: `${short} ${year}`,
       earningsPkr: 0,
       completedJobs: 0,
+      offersSent: 0,
+      cancelledJobs: 0,
     });
   }
 
@@ -59,19 +69,22 @@ export async function fetchProfessionalAnalytics(
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
 
-  const [offersRes, jobsRes, reviewsRes] = await Promise.all([
+  const [offersRes, jobsRes, reviewsRes, categoriesRes] = await Promise.all([
     supabase
       .from("offers")
       .select("id, job_id, price, status, created_at")
       .eq("professional_id", professionalId),
     supabase
       .from("jobs")
-      .select("id, status, professional_marked_done_at, updated_at, created_at")
+      .select(
+        "id, category_id, status, professional_marked_done_at, updated_at, created_at"
+      )
       .eq("assigned_professional_id", professionalId),
     supabase
       .from("reviews")
       .select("rating")
       .eq("professional_id", professionalId),
+    supabase.from("categories").select("id, name"),
   ]);
 
   const rawOffers = (offersRes.data ?? []) as {
@@ -84,6 +97,7 @@ export async function fetchProfessionalAnalytics(
 
   const rawJobs = (jobsRes.data ?? []) as {
     id: string;
+    category_id: number | null;
     status: string;
     professional_marked_done_at: string | null;
     updated_at: string;
@@ -93,6 +107,20 @@ export async function fetchProfessionalAnalytics(
   const rawReviews = (reviewsRes.data ?? []) as {
     rating: number | string;
   }[];
+
+  const categoryNameById = new Map<number, string>();
+  for (const row of (categoriesRes.data ?? []) as {
+    id: number;
+    name: string;
+  }[]) {
+    categoryNameById.set(Number(row.id), String(row.name));
+  }
+
+  const monthlyTrend = buildLastNMonthBuckets(new Date(), 12);
+  const bucketByKey = new Map<string, MonthlyEarningsPoint>();
+  for (const bucket of monthlyTrend) {
+    bucketByKey.set(bucket.monthKey, bucket);
+  }
 
   const offersSent = rawOffers.length;
   const acceptedOfferPriceByJobId = new Map<string, number>();
@@ -106,33 +134,73 @@ export async function fetchProfessionalAnalytics(
         Number(offer.price ?? 0)
       );
     }
+
+    const parsedOffer = new Date(offer.created_at);
+    if (!Number.isNaN(parsedOffer.getTime())) {
+      const { year, month } = getKarachiYearMonth(parsedOffer);
+      const bucket = bucketByKey.get(formatMonthKey(year, month));
+      if (bucket) {
+        bucket.offersSent += 1;
+      }
+    }
   }
 
   const offerWinRatePct =
     offersSent > 0 ? Math.round((offersAccepted / offersSent) * 100) : 0;
 
-  const monthlyTrend = buildLastSixMonthBuckets(new Date());
-  const bucketByKey = new Map<string, MonthlyEarningsPoint>();
-  for (const bucket of monthlyTrend) {
-    bucketByKey.set(bucket.monthKey, bucket);
-  }
-
   let totalEarningsPkr = 0;
   let pendingEarningsPkr = 0;
   let completedJobs = 0;
   let activeJobs = 0;
+  let cancelledJobs = 0;
+  let disputedJobs = 0;
+
+  const categoryStats = new Map<
+    number,
+    { completedJobs: number; earningsPkr: number }
+  >();
 
   for (const job of rawJobs) {
-    if (job.status === "Assigned" || job.status === "In progress") {
+    const status = job.status;
+    if (status === "Assigned" || status === "In progress") {
       activeJobs += 1;
       pendingEarningsPkr += acceptedOfferPriceByJobId.get(String(job.id)) ?? 0;
       continue;
     }
 
-    if (job.status === "Completed") {
+    if (status === "Cancelled" || status === "Expired") {
+      cancelledJobs += 1;
+      const parsed = new Date(job.updated_at ?? job.created_at);
+      if (!Number.isNaN(parsed.getTime())) {
+        const { year, month } = getKarachiYearMonth(parsed);
+        const bucket = bucketByKey.get(formatMonthKey(year, month));
+        if (bucket) {
+          bucket.cancelledJobs += 1;
+        }
+      }
+      continue;
+    }
+
+    if (status === "Disputed") {
+      disputedJobs += 1;
+      continue;
+    }
+
+    if (status === "Completed") {
       completedJobs += 1;
       const agreedPrice = acceptedOfferPriceByJobId.get(String(job.id)) ?? 0;
       totalEarningsPkr += agreedPrice;
+
+      const catId = Number(job.category_id ?? 0);
+      if (catId > 0) {
+        const cur = categoryStats.get(catId) ?? {
+          completedJobs: 0,
+          earningsPkr: 0,
+        };
+        cur.completedJobs += 1;
+        cur.earningsPkr += agreedPrice;
+        categoryStats.set(catId, cur);
+      }
 
       const completedIso =
         job.professional_marked_done_at ?? job.updated_at ?? job.created_at;
@@ -145,6 +213,101 @@ export async function fetchProfessionalAnalytics(
           bucket.earningsPkr += agreedPrice;
         }
       }
+    }
+  }
+
+  const avgEarningsPerJobPkr =
+    completedJobs > 0 ? Math.round(totalEarningsPkr / completedJobs) : 0;
+
+  const resolvedTotal = completedJobs + cancelledJobs + disputedJobs;
+  const completionRatePct =
+    resolvedTotal > 0 ? Math.round((completedJobs / resolvedTotal) * 100) : 0;
+  const cancellationRatePct =
+    resolvedTotal > 0 ? Math.round((cancelledJobs / resolvedTotal) * 100) : 0;
+
+  const serviceDistribution: ProCategoryBreakdownItem[] = Array.from(
+    categoryStats.entries()
+  )
+    .sort(
+      (a, b) =>
+        b[1].completedJobs - a[1].completedJobs ||
+        b[1].earningsPkr - a[1].earningsPkr
+    )
+    .map(([catId, stats], idx) => ({
+      categoryId: catId,
+      categoryName: categoryNameById.get(catId) ?? `Category #${catId}`,
+      completedJobs: stats.completedJobs,
+      sharePct:
+        completedJobs > 0
+          ? Math.round((stats.completedJobs / completedJobs) * 100)
+          : 0,
+      earningsPkr: Math.round(stats.earningsPkr),
+      avgEarningsPkr:
+        stats.completedJobs > 0
+          ? Math.round(stats.earningsPkr / stats.completedJobs)
+          : 0,
+      color: getSeriesColor(idx),
+    }));
+
+  const totalAssignedOutcomes =
+    completedJobs + activeJobs + cancelledJobs + disputedJobs;
+  const pctOfAssigned = (n: number) =>
+    totalAssignedOutcomes > 0
+      ? Math.round((n / totalAssignedOutcomes) * 100)
+      : 0;
+
+  const jobOutcomes: ProJobOutcomeSlice[] = [
+    {
+      status: "Completed",
+      count: completedJobs,
+      pct: pctOfAssigned(completedJobs),
+      color: ANALYTICS_COLORS.primary,
+    },
+    {
+      status: "Active",
+      count: activeJobs,
+      pct: pctOfAssigned(activeJobs),
+      color: ANALYTICS_COLORS.sky,
+    },
+    {
+      status: "Cancelled",
+      count: cancelledJobs,
+      pct: pctOfAssigned(cancelledJobs),
+      color: ANALYTICS_COLORS.neutral,
+    },
+    {
+      status: "Disputed",
+      count: disputedJobs,
+      pct: pctOfAssigned(disputedJobs),
+      color: ANALYTICS_COLORS.rose,
+    },
+  ];
+
+  // Determine peak active month (by completed jobs, breaking ties with offersSent then earnings)
+  let mostActiveMonth: ProAnalyticsData["mostActiveMonth"] = null;
+  for (const bucket of monthlyTrend) {
+    if (
+      bucket.completedJobs === 0 &&
+      bucket.offersSent === 0 &&
+      bucket.earningsPkr === 0
+    ) {
+      continue;
+    }
+    if (
+      !mostActiveMonth ||
+      bucket.completedJobs > mostActiveMonth.completedJobs ||
+      (bucket.completedJobs === mostActiveMonth.completedJobs &&
+        bucket.offersSent > mostActiveMonth.offersSent) ||
+      (bucket.completedJobs === mostActiveMonth.completedJobs &&
+        bucket.offersSent === mostActiveMonth.offersSent &&
+        bucket.earningsPkr > mostActiveMonth.earningsPkr)
+    ) {
+      mostActiveMonth = {
+        fullLabel: bucket.fullLabel,
+        completedJobs: bucket.completedJobs,
+        offersSent: bucket.offersSent,
+        earningsPkr: Math.round(bucket.earningsPkr),
+      };
     }
   }
 
@@ -166,35 +329,43 @@ export async function fetchProfessionalAnalytics(
       stage: "Offers Sent",
       count: offersSent,
       conversionPct: offersSent > 0 ? 100 : 0,
-      fill: "#0B5D3B",
+      fill: ANALYTICS_COLORS.primary,
     },
     {
       stage: "Hired",
       count: hiredCount,
       conversionPct:
         funnelBase > 0 ? Math.round((hiredCount / funnelBase) * 100) : 0,
-      fill: "#F59E0B",
+      fill: ANALYTICS_COLORS.amber,
     },
     {
       stage: "Completed",
       count: completedJobs,
       conversionPct:
         funnelBase > 0 ? Math.round((completedJobs / funnelBase) * 100) : 0,
-      fill: "#22C55E",
+      fill: ANALYTICS_COLORS.teal,
     },
   ];
 
   return {
-    totalEarningsPkr,
-    pendingEarningsPkr,
+    totalEarningsPkr: Math.round(totalEarningsPkr),
+    pendingEarningsPkr: Math.round(pendingEarningsPkr),
+    avgEarningsPerJobPkr,
     offersSent,
     offersAccepted,
     offerWinRatePct,
     completedJobs,
     activeJobs,
+    cancelledJobs,
+    disputedJobs,
+    completionRatePct,
+    cancellationRatePct,
     averageRating,
     reviewCount,
     monthlyTrend,
+    serviceDistribution,
+    jobOutcomes,
     offerFunnel,
+    mostActiveMonth,
   };
 }

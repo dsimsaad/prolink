@@ -10,6 +10,7 @@ export type NavIconKey =
   | "offers"
   | "reviews"
   | "performance"
+  | "insights"
   | "applications"
   | "disputes"
   | "reports"
@@ -89,6 +90,7 @@ export const PORTAL_CONFIGS: Record<PortalId, PortalConfig> = {
           { label: "My jobs", href: "/pro/jobs", icon: "jobs" },
           { label: "Reviews", href: "/pro/reviews", icon: "reviews" },
           { label: "Performance", href: "/pro/performance", icon: "performance" },
+          { label: "Insights", href: "/pro/insights", icon: "insights" },
           { label: "Messages", href: "/pro/messages", icon: "messages" },
           { label: "Contact Us", href: "/pro/contact", icon: "contact" },
         ],
@@ -132,6 +134,7 @@ export const PORTAL_CONFIGS: Record<PortalId, PortalConfig> = {
         label: "Insight",
         items: [
           { label: "Analytics", href: "/admin/analytics", icon: "analytics" },
+          { label: "Insights", href: "/admin/insights", icon: "insights" },
           { label: "Audit log", href: "/admin/audit", icon: "audit" },
           { label: "Network health", href: "/admin/network", icon: "network" },
         ],

@@ -2,10 +2,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   AdminAnalyticsData,
   AdminAnalyticsRange,
+  AdminMonthlyGrowthPoint,
   CategorySupplyDemandPoint,
   JobStatusSlice,
   PlatformGrowthPoint,
 } from "@/lib/analytics/types";
+import { ANALYTICS_COLORS } from "@/lib/analytics/format";
 
 const DAY_MS = 86_400_000;
 const KARACHI_OFFSET_MS = 5 * 60 * 60 * 1000;
@@ -65,6 +67,47 @@ function formatShortDayLabelFromUtcMs(utcMs: number): string {
   return `${SHORT_MONTHS[d.getUTCMonth()] ?? ""} ${d.getUTCDate()}`;
 }
 
+function getKarachiMonthKey(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const k = toKarachiDate(parsed);
+  return `${k.getUTCFullYear()}-${String(k.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+function buildLast12MonthBuckets(now: Date): {
+  buckets: AdminMonthlyGrowthPoint[];
+  byKey: Map<string, AdminMonthlyGrowthPoint>;
+} {
+  const k = toKarachiDate(now);
+  const curYear = k.getUTCFullYear();
+  const curMonth = k.getUTCMonth();
+  const buckets: AdminMonthlyGrowthPoint[] = [];
+  const byKey = new Map<string, AdminMonthlyGrowthPoint>();
+
+  for (let offset = 11; offset >= 0; offset -= 1) {
+    const totalM = curYear * 12 + curMonth - offset;
+    const year = Math.floor(totalM / 12);
+    const monthIdx = ((totalM % 12) + 12) % 12;
+    const monthKey = `${year}-${String(monthIdx + 1).padStart(2, "0")}`;
+    const short = SHORT_MONTHS[monthIdx] ?? "";
+    const pt: AdminMonthlyGrowthPoint = {
+      monthKey,
+      monthLabel: short,
+      fullLabel: `${short} ${year}`,
+      newCustomers: 0,
+      newPros: 0,
+      newJobs: 0,
+      completedJobs: 0,
+      gmvPkr: 0,
+    };
+    buckets.push(pt);
+    byKey.set(monthKey, pt);
+  }
+
+  return { buckets, byKey };
+}
+
 function buildGrowthBuckets(
   range: AdminAnalyticsRange,
   now: Date,
@@ -87,6 +130,8 @@ function buildGrowthBuckets(
         label: formatShortDayLabelFromUtcMs(dayMs),
         newJobs: 0,
         newUsers: 0,
+        newCustomers: 0,
+        newPros: 0,
       };
       buckets.push(point);
       bucketByKey.set(key, point);
@@ -116,6 +161,8 @@ function buildGrowthBuckets(
       label: formatShortDayLabelFromUtcMs(weekMs),
       newJobs: 0,
       newUsers: 0,
+      newCustomers: 0,
+      newPros: 0,
     };
     buckets.push(point);
     bucketByKey.set(key, point);
@@ -154,11 +201,12 @@ export async function fetchAdminAnalyticsServer(
   ] = await Promise.all([
     supabase
       .from("jobs")
-      .select("id, status, category_id, assigned_professional_id, created_at, updated_at"),
+      .select(
+        "id, status, category_id, assigned_professional_id, created_at, updated_at"
+      ),
     supabase
       .from("offers")
-      .select("job_id, price, status")
-      .eq("status", "accepted"),
+      .select("job_id, professional_id, price, status, created_at"),
     supabase
       .from("profiles")
       .select("id, role, is_suspended, created_at"),
@@ -188,10 +236,12 @@ export async function fetchAdminAnalyticsServer(
     updated_at: string;
   }[];
 
-  const acceptedOffers = (offersRes.data ?? []) as {
+  const allOffers = (offersRes.data ?? []) as {
     job_id: string;
+    professional_id: string;
     price: number | string;
     status: string;
+    created_at: string;
   }[];
 
   let profiles = (profilesRes.data ?? []) as {
@@ -231,17 +281,36 @@ export async function fetchAdminAnalyticsServer(
 
   const openReportsCount = reportsRes.error ? 0 : (reportsRes.data ?? []).length;
 
-  // Map accepted offer price by job_id
+  // Map accepted offer price by job_id and compute offer activity in range
   const acceptedPriceByJobId = new Map<string, number>();
-  for (const offer of acceptedOffers) {
-    acceptedPriceByJobId.set(String(offer.job_id), Number(offer.price ?? 0));
+  const activeQuotingPros = new Set<string>();
+  const offersCountByJobInRange = new Map<string, number>();
+
+  for (const offer of allOffers) {
+    if (offer.status === "accepted") {
+      const jobId = String(offer.job_id);
+      const price = Number(offer.price ?? 0);
+      acceptedPriceByJobId.set(
+        jobId,
+        Math.max(acceptedPriceByJobId.get(jobId) ?? 0, price)
+      );
+    }
+    if (isInRange(offer.created_at)) {
+      activeQuotingPros.add(String(offer.professional_id));
+      const jid = String(offer.job_id);
+      offersCountByJobInRange.set(
+        jid,
+        (offersCountByJobInRange.get(jid) ?? 0) + 1
+      );
+    }
   }
 
   // Filter jobs by selected range
+  const allPostedJobs = allJobs.filter((j) => j.status !== "Draft");
   const jobsInRange = allJobs.filter((j) => isInRange(j.created_at));
   const postedJobsInRange = jobsInRange.filter((j) => j.status !== "Draft");
 
-  // 1. Total GMV (PKR) & Completed jobs in range
+  // 1. Total GMV (PKR), Fill Rate, Completion Rate & Category breakdown in range
   let totalGmvPkr = 0;
   let completedJobsCount = 0;
   let filledJobsCount = 0;
@@ -252,13 +321,17 @@ export async function fetchAdminAnalyticsServer(
   let cancelledStatusCount = 0;
 
   const openJobsByCategory = new Map<number, number>();
+  const totalJobsByCategory = new Map<number, number>();
+  const completedJobsByCategory = new Map<number, number>();
+  const gmvByCategory = new Map<number, number>();
 
   for (const job of postedJobsInRange) {
     const status = job.status;
+    const catId = Number(job.category_id);
+    totalJobsByCategory.set(catId, (totalJobsByCategory.get(catId) ?? 0) + 1);
 
     if (status === "Open" || status === "Offers received") {
       openStatusCount += 1;
-      const catId = Number(job.category_id);
       openJobsByCategory.set(catId, (openJobsByCategory.get(catId) ?? 0) + 1);
     } else if (
       status === "Assigned" ||
@@ -273,7 +346,13 @@ export async function fetchAdminAnalyticsServer(
       completedStatusCount += 1;
       completedJobsCount += 1;
       filledJobsCount += 1;
-      totalGmvPkr += acceptedPriceByJobId.get(String(job.id)) ?? 0;
+      const jobGmv = acceptedPriceByJobId.get(String(job.id)) ?? 0;
+      totalGmvPkr += jobGmv;
+      completedJobsByCategory.set(
+        catId,
+        (completedJobsByCategory.get(catId) ?? 0) + 1
+      );
+      gmvByCategory.set(catId, (gmvByCategory.get(catId) ?? 0) + jobGmv);
     } else if (status === "Cancelled" || status === "Expired") {
       cancelledStatusCount += 1;
     }
@@ -284,17 +363,28 @@ export async function fetchAdminAnalyticsServer(
     postedJobsCount > 0
       ? Math.round((filledJobsCount / postedJobsCount) * 100)
       : 0;
+  const completionRatePct =
+    postedJobsCount > 0
+      ? Math.round((completedJobsCount / postedJobsCount) * 100)
+      : 0;
+  const avgJobValuePkr =
+    completedJobsCount > 0 ? Math.round(totalGmvPkr / completedJobsCount) : 0;
+
+  let totalOffersOnPostedInRange = 0;
+  for (const job of postedJobsInRange) {
+    totalOffersOnPostedInRange +=
+      offersCountByJobInRange.get(String(job.id)) ?? 0;
+  }
+  const avgOffersPerJob =
+    postedJobsCount > 0
+      ? Number((totalOffersOnPostedInRange / postedJobsCount).toFixed(1))
+      : 0;
 
   // 2. Users Split (Verified Pros vs. Active Customers) & Pending Actions
   const suspendedUserIds = new Set<string>();
-  let newUsersInRange = 0;
-
   for (const profile of profiles) {
     if (profile.is_suspended) {
       suspendedUserIds.add(String(profile.id));
-    }
-    if (profile.role !== "admin" && isInRange(profile.created_at)) {
-      newUsersInRange += 1;
     }
   }
 
@@ -302,10 +392,28 @@ export async function fetchAdminAnalyticsServer(
   let pendingVerificationsCount = 0;
 
   for (const pp of proProfiles) {
-    if (pp.status === "approved" && !suspendedUserIds.has(String(pp.profile_id))) {
+    if (
+      pp.status === "approved" &&
+      !suspendedUserIds.has(String(pp.profile_id))
+    ) {
       verifiedProIds.add(String(pp.profile_id));
     } else if (pp.status === "pending") {
       pendingVerificationsCount += 1;
+    }
+  }
+
+  let newUsersInRange = 0;
+  let newCustomersInRange = 0;
+  let newProsInRange = 0;
+
+  for (const profile of profiles) {
+    if (profile.role !== "admin" && isInRange(profile.created_at)) {
+      newUsersInRange += 1;
+      if (verifiedProIds.has(String(profile.id))) {
+        newProsInRange += 1;
+      } else {
+        newCustomersInRange += 1;
+      }
     }
   }
 
@@ -317,15 +425,16 @@ export async function fetchAdminAnalyticsServer(
       !verifiedProIds.has(String(p.id))
   ).length;
 
-  const disputedJobsCount = allJobs.filter((j) => j.status === "Disputed").length;
+  const disputedJobsCount = allJobs.filter(
+    (j) => j.status === "Disputed"
+  ).length;
   const pendingActionsCount =
     pendingVerificationsCount + disputedJobsCount + openReportsCount;
 
-  // 3. Platform Growth Trend (new jobs posted & new user signups)
+  // 3. Platform Growth Trend (new jobs posted & new user signups split by customer/pro)
   let earliestMs: number | null = null;
   if (range === "all") {
-    for (const j of allJobs) {
-      if (j.status === "Draft") continue;
+    for (const j of allPostedJobs) {
       const ts = Date.parse(j.created_at);
       if (!Number.isNaN(ts) && (earliestMs === null || ts < earliestMs)) {
         earliestMs = ts;
@@ -369,11 +478,55 @@ export async function fetchAdminAnalyticsServer(
     const key = getBucketKey(profile.created_at);
     if (key) {
       const point = bucketByKey.get(key);
-      if (point) point.newUsers += 1;
+      if (point) {
+        point.newUsers += 1;
+        if (verifiedProIds.has(String(profile.id))) {
+          point.newPros += 1;
+        } else {
+          point.newCustomers += 1;
+        }
+      }
     }
   }
 
-  // 4. Supply vs. Demand by Category
+  // 4. 12-Month Growth, Job Completion & Revenue (GMV) Trend
+  const { buckets: monthlyGrowth, byKey: monthlyByKey } =
+    buildLast12MonthBuckets(now);
+
+  for (const profile of profiles) {
+    if (profile.role === "admin") continue;
+    const mk = getKarachiMonthKey(profile.created_at);
+    if (!mk) continue;
+    const pt = monthlyByKey.get(mk);
+    if (!pt) continue;
+    if (verifiedProIds.has(String(profile.id))) {
+      pt.newPros += 1;
+    } else {
+      pt.newCustomers += 1;
+    }
+  }
+
+  for (const job of allPostedJobs) {
+    const createdMk = getKarachiMonthKey(job.created_at);
+    if (createdMk) {
+      const pt = monthlyByKey.get(createdMk);
+      if (pt) pt.newJobs += 1;
+    }
+    if (job.status === "Completed") {
+      const compMk = getKarachiMonthKey(job.updated_at ?? job.created_at);
+      if (compMk) {
+        const pt = monthlyByKey.get(compMk);
+        if (pt) {
+          pt.completedJobs += 1;
+          pt.gmvPkr += Math.round(
+            acceptedPriceByJobId.get(String(job.id)) ?? 0
+          );
+        }
+      }
+    }
+  }
+
+  // 5. Supply vs. Demand & Category Activity
   const verifiedProsByCategory = new Map<number, Set<string>>();
   for (const skill of proSkills) {
     const proId = String(skill.professional_id);
@@ -391,23 +544,44 @@ export async function fetchAdminAnalyticsServer(
         categoryId: catId,
         categoryName: String(cat.name),
         openJobs: openJobsByCategory.get(catId) ?? 0,
+        totalJobs: totalJobsByCategory.get(catId) ?? 0,
+        completedJobs: completedJobsByCategory.get(catId) ?? 0,
         verifiedPros: verifiedProsByCategory.get(catId)?.size ?? 0,
+        gmvPkr: Math.round(gmvByCategory.get(catId) ?? 0),
       };
     })
-    .filter((row) => row.openJobs > 0 || row.verifiedPros > 0)
+    .filter(
+      (row) => row.totalJobs > 0 || row.openJobs > 0 || row.verifiedPros > 0
+    )
     .sort(
       (a, b) =>
-        b.openJobs + b.verifiedPros - (a.openJobs + a.verifiedPros) ||
+        b.totalJobs + b.verifiedPros - (a.totalJobs + a.verifiedPros) ||
         a.categoryName.localeCompare(b.categoryName)
     )
-    .slice(0, 7);
+    .slice(0, 8);
 
-  // 5. Job Status Breakdown
+  // 6. Job Status Breakdown (harmonized ProLink brand palette)
   const jobStatusBreakdown: JobStatusSlice[] = [
-    { status: "Open", count: openStatusCount, color: "#0B5D3B" },
-    { status: "In Progress", count: inProgressStatusCount, color: "#F59E0B" },
-    { status: "Completed", count: completedStatusCount, color: "#22C55E" },
-    { status: "Cancelled", count: cancelledStatusCount, color: "#94A3B8" },
+    {
+      status: "Open",
+      count: openStatusCount,
+      color: ANALYTICS_COLORS.primary,
+    },
+    {
+      status: "In Progress",
+      count: inProgressStatusCount,
+      color: ANALYTICS_COLORS.amber,
+    },
+    {
+      status: "Completed",
+      count: completedStatusCount,
+      color: ANALYTICS_COLORS.teal,
+    },
+    {
+      status: "Cancelled",
+      count: cancelledStatusCount,
+      color: ANALYTICS_COLORS.neutral,
+    },
   ];
 
   const totalJobsInBreakdown =
@@ -418,20 +592,27 @@ export async function fetchAdminAnalyticsServer(
 
   return {
     range,
-    totalGmvPkr,
+    totalGmvPkr: Math.round(totalGmvPkr),
+    avgJobValuePkr,
     completedJobsCount,
     jobFillRatePct,
+    completionRatePct,
     filledJobsCount,
     postedJobsCount,
     verifiedProsCount,
     activeCustomersCount,
     newUsersInRange,
+    newCustomersInRange,
+    newProsInRange,
+    activeQuotingProsCount: activeQuotingPros.size,
+    avgOffersPerJob,
     pendingVerificationsCount,
     disputedJobsCount,
     openReportsCount,
     pendingActionsCount,
     growthTrendGranularity,
     growthTrend,
+    monthlyGrowth,
     supplyVsDemand,
     jobStatusBreakdown,
     totalJobsInBreakdown,

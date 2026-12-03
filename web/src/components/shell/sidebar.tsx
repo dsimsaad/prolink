@@ -13,6 +13,7 @@ import {
   FileText,
   FolderTree,
   LayoutDashboard,
+  LineChart,
   Mail,
   MessageSquare,
   MessageSquareText,
@@ -64,6 +65,8 @@ export function NavIcon({
       return <MessageSquareText {...props} />;
     case "performance":
       return <BarChart3 {...props} />;
+    case "insights":
+      return <LineChart {...props} />;
     case "applications":
       return <CheckSquare {...props} />;
     case "disputes":

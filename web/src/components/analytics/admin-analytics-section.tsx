@@ -1,6 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Banknote,
+  Briefcase,
+  CheckCircle2,
+  Layers,
+  PieChart as PieChartIcon,
+  TrendingUp,
+  UserCheck,
+  Users,
+} from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -8,39 +21,38 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  ComposedChart,
+  Line,
   Pie,
   PieChart,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
-import {
-  AlertTriangle,
-  Banknote,
-  CheckCircle2,
-  Layers,
-  PieChart as PieChartIcon,
-  RefreshCw,
-  TrendingUp,
-  Users,
-} from "lucide-react";
 import type {
   AdminAnalyticsData,
   AdminAnalyticsRange,
 } from "@/lib/analytics/types";
 import { cn } from "@/components/ui/cn";
+import { ErrorState } from "@/components/ui/empty-state";
+import { SkeletonCard } from "@/components/ui/skeleton";
 import {
   ANALYTICS_COLORS,
   AnalyticsChartCard,
   AnalyticsChartFrame,
   AnalyticsEmptyChart,
   AnalyticsKpiCard,
+  AnalyticsLegend,
   AnalyticsSectionHeader,
+  AnalyticsSegmentedFilter,
   AnalyticsTooltip,
+  formatNumberPk,
+  formatPkrCompact,
   formatPkrExact,
+  truncateLabel,
 } from "@/components/analytics/analytics-primitives";
 
-const RANGE_OPTIONS: { key: AdminAnalyticsRange; label: string }[] = [
+const RANGE_OPTIONS: readonly { key: AdminAnalyticsRange; label: string }[] = [
   { key: "7d", label: "7D" },
   { key: "30d", label: "30D" },
   { key: "all", label: "All Time" },
@@ -52,12 +64,14 @@ const RANGE_LABELS: Record<AdminAnalyticsRange, string> = {
   all: "all time",
 };
 
-function truncateCategory(name: string, maxLen = 12): string {
-  return name.length > maxLen ? `${name.slice(0, maxLen - 1)}…` : name;
-}
-
-export function AdminAnalyticsSection() {
-  const [range, setRange] = useState<AdminAnalyticsRange>("30d");
+export function AdminAnalyticsSection({
+  variant = "overview",
+}: {
+  variant?: "overview" | "analytics";
+}) {
+  const [range, setRange] = useState<AdminAnalyticsRange>(
+    variant === "analytics" ? "all" : "30d"
+  );
   const [reloadToken, setReloadToken] = useState(0);
   const [data, setData] = useState<AdminAnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -122,8 +136,18 @@ export function AdminAnalyticsSection() {
   const hasGrowthData =
     data !== null &&
     data.growthTrend.some((p) => p.newJobs > 0 || p.newUsers > 0);
+  const hasMonthlyRegData =
+    data !== null &&
+    data.monthlyGrowth.some((p) => p.newCustomers > 0 || p.newPros > 0);
+  const hasMonthlyRevData =
+    data !== null &&
+    data.monthlyGrowth.some(
+      (p) => p.gmvPkr > 0 || p.completedJobs > 0 || p.newJobs > 0
+    );
   const hasSupplyDemandData =
     data !== null && data.supplyVsDemand.length > 0;
+  const hasCategoryJobActivity =
+    data !== null && data.supplyVsDemand.some((c) => c.totalJobs > 0);
   const hasStatusData =
     data !== null && data.totalJobsInBreakdown > 0;
   const nonZeroStatusSlices =
@@ -132,79 +156,68 @@ export function AdminAnalyticsSection() {
   const rangeSubtitle = RANGE_LABELS[range];
 
   return (
-    <section
-      aria-label="Platform analytics"
-      className="space-y-5 rounded-2xl border border-gray-200/70 bg-[#F8FAF9] p-4 sm:p-5"
-    >
+    <section aria-label="Platform analytics" className="space-y-6">
       <AnalyticsSectionHeader
-        title="Platform Analytics"
-        subtitle={`Marketplace GMV, job fill efficiency, category balance, and growth (${rangeSubtitle}).`}
+        title={
+          variant === "analytics"
+            ? "Marketplace KPIs & growth trends"
+            : "Platform analytics"
+        }
+        subtitle={`Marketplace GMV, job fill efficiency, user acquisition, and category balance (${rangeSubtitle}).`}
         action={
-          <div
-            role="group"
-            aria-label="Analytics date range"
-            className="inline-flex items-center rounded-full bg-gray-100 p-1"
-          >
-            {RANGE_OPTIONS.map((option) => {
-              const active = range === option.key;
-              return (
-                <button
-                  key={option.key}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => handleRangeChange(option.key)}
-                  className={cn(
-                    "min-h-[32px] rounded-full px-3.5 text-xs whitespace-nowrap transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5D3B]",
-                    active
-                      ? "bg-white font-semibold text-[#0B5D3B] shadow-sm"
-                      : "font-medium text-gray-500 hover:text-gray-900"
-                  )}
+          <div className="flex flex-wrap items-center gap-3">
+            {variant === "overview" && (
+              <div className="hidden items-center gap-2.5 text-xs font-medium sm:flex">
+                <Link
+                  href="/admin/analytics"
+                  className="inline-flex items-center gap-1 text-[var(--primary)] hover:underline"
                 >
-                  {option.label}
-                </button>
-              );
-            })}
+                  Full analytics
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+                <span aria-hidden="true" className="text-[var(--border-strong)]">
+                  ·
+                </span>
+                <Link
+                  href="/admin/insights"
+                  className="inline-flex items-center gap-1 text-[var(--primary)] hover:underline"
+                >
+                  Insights
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            )}
+            <AnalyticsSegmentedFilter
+              ariaLabel="Analytics date range"
+              options={RANGE_OPTIONS}
+              value={range}
+              onChange={handleRangeChange}
+            />
           </div>
         }
       />
 
       {error && (
-        <div
-          role="alert"
-          className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-gray-200/80 bg-white p-5 sm:flex-row sm:items-center"
-        >
-          <div>
-            <p className="text-sm font-semibold text-gray-900">
-              Could not load analytics
-            </p>
-            <p className="mt-0.5 text-xs text-gray-500">{error}</p>
-          </div>
-          <button
-            type="button"
-            onClick={handleRetry}
-            className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-800 hover:bg-gray-50"
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            Retry
-          </button>
-        </div>
+        <ErrorState
+          title="Could not load platform analytics"
+          message={error}
+          onRetry={handleRetry}
+        />
       )}
 
-      {/* Loading skeleton on initial fetch */}
+      {/* Initial loading skeleton */}
       {loading && !data ? (
         <div className="space-y-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-[132px] animate-pulse rounded-2xl border border-gray-200/80 bg-white p-5"
-              />
-            ))}
+            <SkeletonCard />
+            <SkeletonCard />
+            <SkeletonCard />
+            <SkeletonCard />
           </div>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="h-[360px] animate-pulse rounded-2xl border border-gray-200/80 bg-white lg:col-span-12" />
-            <div className="h-[360px] animate-pulse rounded-2xl border border-gray-200/80 bg-white lg:col-span-7" />
-            <div className="h-[360px] animate-pulse rounded-2xl border border-gray-200/80 bg-white lg:col-span-5" />
+            <div className="h-[340px] animate-pulse rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] lg:col-span-12" />
+            <div className="h-[340px] animate-pulse rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] lg:col-span-7" />
+            <div className="h-[340px] animate-pulse rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] lg:col-span-5" />
           </div>
         </div>
       ) : (
@@ -215,216 +228,272 @@ export function AdminAnalyticsSection() {
               loading ? "opacity-65" : "opacity-100"
             )}
           >
-            {/* 4 KPI Number Cards */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {/* Modern KPI Cards matching StatCard design language */}
+            <div
+              className={
+                variant === "analytics"
+                  ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+                  : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+              }
+            >
               <AnalyticsKpiCard
                 label="Total GMV (PKR)"
                 value={formatPkrExact(data.totalGmvPkr)}
-                subtitle={`${data.completedJobsCount} completed ${
-                  data.completedJobsCount === 1 ? "job" : "jobs"
-                } (${rangeSubtitle})`}
-                icon={<Banknote className="h-4 w-4" />}
+                subtitle={
+                  data.completedJobsCount > 0
+                    ? `${formatNumberPk(data.completedJobsCount)} completed · Avg ${formatPkrExact(
+                        data.avgJobValuePkr
+                      )}`
+                    : `0 completed jobs (${rangeSubtitle})`
+                }
+                icon={<Banknote className="h-5 w-5" />}
+                accent="emerald"
               />
 
               <AnalyticsKpiCard
-                label="Job Fill Rate"
+                label="Job fill rate"
                 value={`${data.jobFillRatePct}%`}
-                subtitle={`${data.filledJobsCount} of ${data.postedJobsCount} posted jobs filled`}
-                icon={<CheckCircle2 className="h-4 w-4" />}
-                tone={data.jobFillRatePct > 0 ? "positive" : "default"}
+                subtitle={`${formatNumberPk(
+                  data.filledJobsCount
+                )} of ${formatNumberPk(data.postedJobsCount)} posted filled · ${
+                  data.completionRatePct
+                }% completed`}
+                icon={<CheckCircle2 className="h-5 w-5" />}
+                accent="teal"
               />
 
               <AnalyticsKpiCard
-                label="Users Split"
+                label="Marketplace users"
                 value={
-                  <span className="inline-flex items-baseline gap-1.5">
-                    <span>{data.verifiedProsCount.toLocaleString("en-PK")}</span>
-                    <span className="text-xs font-medium text-gray-400">
+                  <span className="inline-flex flex-wrap items-baseline gap-1.5">
+                    <span>{formatNumberPk(data.verifiedProsCount)}</span>
+                    <span className="text-xs font-medium text-[var(--text-muted)]">
                       Pros
                     </span>
-                    <span className="text-gray-300">/</span>
-                    <span>
-                      {data.activeCustomersCount.toLocaleString("en-PK")}
-                    </span>
-                    <span className="text-xs font-medium text-gray-400">
+                    <span className="text-[var(--border-strong)]">/</span>
+                    <span>{formatNumberPk(data.activeCustomersCount)}</span>
+                    <span className="text-xs font-medium text-[var(--text-muted)]">
                       Cust.
                     </span>
                   </span>
                 }
-                subtitle={`+${data.newUsersInRange} new user ${
-                  data.newUsersInRange === 1 ? "signup" : "signups"
-                } (${rangeSubtitle})`}
-                icon={<Users className="h-4 w-4" />}
+                subtitle={`+${formatNumberPk(
+                  data.newUsersInRange
+                )} signups (${data.newCustomersInRange} cust · ${
+                  data.newProsInRange
+                } pros)`}
+                icon={<Users className="h-5 w-5" />}
+                accent="sky"
+                href="/admin/users"
               />
 
               <AnalyticsKpiCard
-                label="Pending Actions"
-                value={data.pendingActionsCount.toLocaleString("en-PK")}
+                label="Pending actions"
+                value={formatNumberPk(data.pendingActionsCount)}
                 subtitle={
                   data.pendingActionsCount === 0
-                    ? "All queues clear"
-                    : `${data.pendingVerificationsCount} verifications · ${
+                    ? "All moderation queues clear"
+                    : `${data.pendingVerificationsCount} applications · ${
                         data.disputedJobsCount + data.openReportsCount
                       } disputes/reports`
                 }
-                icon={<AlertTriangle className="h-4 w-4" />}
-                tone={data.pendingActionsCount > 0 ? "amber" : "default"}
+                icon={<AlertTriangle className="h-5 w-5" />}
+                accent={data.pendingActionsCount > 0 ? "amber" : "emerald"}
+                href={
+                  data.pendingVerificationsCount > 0
+                    ? "/admin/applications"
+                    : "/admin/disputes"
+                }
                 badge={
                   data.pendingActionsCount > 0 ? (
-                    <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                    <span className="inline-flex items-center rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#92400E]">
                       Needs review
                     </span>
                   ) : null
                 }
               />
+
+              {variant === "analytics" && (
+                <>
+                  <AnalyticsKpiCard
+                    label="Pro engagement"
+                    value={formatNumberPk(data.activeQuotingProsCount)}
+                    subtitle={`Active quoting pros · Avg ${data.avgOffersPerJob} offers / posted job`}
+                    icon={<UserCheck className="h-5 w-5" />}
+                    accent="violet"
+                  />
+
+                  <AnalyticsKpiCard
+                    label="Avg. completed job value"
+                    value={
+                      data.completedJobsCount > 0
+                        ? formatPkrExact(data.avgJobValuePkr)
+                        : "—"
+                    }
+                    subtitle={`Across ${formatNumberPk(
+                      data.completedJobsCount
+                    )} completed jobs (${rangeSubtitle})`}
+                    icon={<Briefcase className="h-5 w-5" />}
+                    accent="emerald"
+                  />
+                </>
+              )}
             </div>
 
-            {/* 3 Charts Grid */}
+            {/* Charts Grid */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              {/* Platform Growth Trend (12 cols) */}
-              <AnalyticsChartCard
-                title="Platform Growth Trend"
-                subtitle={
-                  data.growthTrendGranularity === "daily"
-                    ? "Daily new jobs posted and new user signups over the last 7 days"
-                    : "Weekly new jobs posted and new user signups across the platform"
-                }
-                className="lg:col-span-12"
-                headerRight={
-                  <div className="flex items-center gap-4 text-xs text-gray-500">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full bg-[#0B5D3B]" />
-                      New Jobs
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full bg-[#22C55E]" />
-                      New Users
-                    </span>
-                  </div>
-                }
-              >
-                {!hasGrowthData ? (
-                  <AnalyticsEmptyChart
-                    icon={<TrendingUp className="h-5 w-5" />}
-                    title="No platform growth activity in this period"
-                    description="New job postings and user registrations for the selected timeframe will appear here."
-                  />
-                ) : (
-                  <AnalyticsChartFrame>
-                    <AreaChart
-                      data={data.growthTrend}
-                      margin={{ top: 10, right: 12, left: -16, bottom: 0 }}
-                    >
-                      <defs>
-                        <linearGradient
-                          id="prolinkJobsFill"
-                          x1="0"
-                          y1="0"
-                          x2="0"
-                          y2="1"
-                        >
-                          <stop
-                            offset="5%"
-                            stopColor={ANALYTICS_COLORS.primary}
-                            stopOpacity={0.24}
-                          />
-                          <stop
-                            offset="95%"
-                            stopColor={ANALYTICS_COLORS.primary}
-                            stopOpacity={0.01}
-                          />
-                        </linearGradient>
-                        <linearGradient
-                          id="prolinkUsersFill"
-                          x1="0"
-                          y1="0"
-                          x2="0"
-                          y2="1"
-                        >
-                          <stop
-                            offset="5%"
-                            stopColor={ANALYTICS_COLORS.positive}
-                            stopOpacity={0.2}
-                          />
-                          <stop
-                            offset="95%"
-                            stopColor={ANALYTICS_COLORS.positive}
-                            stopOpacity={0.01}
-                          />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid
-                        strokeDasharray="3 3"
-                        vertical={false}
-                        stroke={ANALYTICS_COLORS.grid}
-                      />
-                      <XAxis
-                        dataKey="label"
-                        tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
-                        axisLine={false}
-                        tickLine={false}
-                      />
-                      <YAxis
-                        allowDecimals={false}
-                        tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
-                        axisLine={false}
-                        tickLine={false}
-                        width={40}
-                      />
-                      <Tooltip content={<AnalyticsTooltip />} />
-                      <Area
-                        type="monotone"
-                        dataKey="newJobs"
-                        name="New Jobs"
-                        stroke={ANALYTICS_COLORS.primary}
-                        strokeWidth={2.5}
-                        fill="url(#prolinkJobsFill)"
-                        activeDot={{ r: 5, fill: ANALYTICS_COLORS.primary }}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="newUsers"
-                        name="New Users"
-                        stroke={ANALYTICS_COLORS.positive}
-                        strokeWidth={2}
-                        fill="url(#prolinkUsersFill)"
-                        activeDot={{ r: 4, fill: ANALYTICS_COLORS.positive }}
-                      />
-                    </AreaChart>
-                  </AnalyticsChartFrame>
-                )}
-              </AnalyticsChartCard>
+              {/* Overview mode: Short-term Platform Growth Trend (12 cols) */}
+              {variant === "overview" && (
+                <AnalyticsChartCard
+                  title="Platform growth trend"
+                  subtitle={
+                    data.growthTrendGranularity === "daily"
+                      ? "Daily new jobs posted and new user signups over the last 7 days"
+                      : "Weekly new jobs posted and new user signups across the platform"
+                  }
+                  className="lg:col-span-12"
+                  headerRight={
+                    <AnalyticsLegend
+                      items={[
+                        { label: "New jobs", color: ANALYTICS_COLORS.primary },
+                        { label: "New users", color: ANALYTICS_COLORS.teal },
+                      ]}
+                    />
+                  }
+                >
+                  {!hasGrowthData ? (
+                    <AnalyticsEmptyChart
+                      icon={<TrendingUp className="h-5 w-5" />}
+                      title="No platform growth activity in this period"
+                      description="New job postings and user registrations for the selected timeframe will appear here."
+                    />
+                  ) : (
+                    <AnalyticsChartFrame height={270}>
+                      <AreaChart
+                        data={data.growthTrend}
+                        margin={{ top: 10, right: 12, left: -14, bottom: 0 }}
+                      >
+                        <defs>
+                          <linearGradient
+                            id="prolinkJobsFill"
+                            x1="0"
+                            y1="0"
+                            x2="0"
+                            y2="1"
+                          >
+                            <stop
+                              offset="5%"
+                              stopColor={ANALYTICS_COLORS.primary}
+                              stopOpacity={0.22}
+                            />
+                            <stop
+                              offset="95%"
+                              stopColor={ANALYTICS_COLORS.primary}
+                              stopOpacity={0.01}
+                            />
+                          </linearGradient>
+                          <linearGradient
+                            id="prolinkUsersFill"
+                            x1="0"
+                            y1="0"
+                            x2="0"
+                            y2="1"
+                          >
+                            <stop
+                              offset="5%"
+                              stopColor={ANALYTICS_COLORS.teal}
+                              stopOpacity={0.2}
+                            />
+                            <stop
+                              offset="95%"
+                              stopColor={ANALYTICS_COLORS.teal}
+                              stopOpacity={0.01}
+                            />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid
+                          strokeDasharray="3 3"
+                          vertical={false}
+                          stroke={ANALYTICS_COLORS.grid}
+                        />
+                        <XAxis
+                          dataKey="label"
+                          tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          allowDecimals={false}
+                          tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
+                          axisLine={false}
+                          tickLine={false}
+                          width={38}
+                        />
+                        <Tooltip content={<AnalyticsTooltip />} />
+                        <Area
+                          type="monotone"
+                          dataKey="newJobs"
+                          name="New jobs"
+                          stroke={ANALYTICS_COLORS.primary}
+                          strokeWidth={2.5}
+                          fill="url(#prolinkJobsFill)"
+                          activeDot={{ r: 5, fill: ANALYTICS_COLORS.primary }}
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey="newUsers"
+                          name="New users"
+                          stroke={ANALYTICS_COLORS.teal}
+                          strokeWidth={2}
+                          fill="url(#prolinkUsersFill)"
+                          activeDot={{ r: 4, fill: ANALYTICS_COLORS.teal }}
+                        />
+                      </AreaChart>
+                    </AnalyticsChartFrame>
+                  )}
+                </AnalyticsChartCard>
+              )}
 
-              {/* Supply vs. Demand by Category (7 cols) */}
+              {/* Monthly GMV & Job Completion Trend (both views, expanded in analytics) */}
               <AnalyticsChartCard
-                title="Supply vs. Demand by Category"
-                subtitle="Open jobs compared against verified professionals across top categories"
-                className="lg:col-span-7"
+                title="Monthly GMV & job activity"
+                subtitle="12-month platform revenue (PKR) paired with posted and completed job volume"
+                className={
+                  variant === "analytics" ? "lg:col-span-7" : "lg:col-span-7"
+                }
                 headerRight={
-                  <div className="flex items-center gap-3 text-xs text-gray-500">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-sm bg-[#22C55E]" />
-                      Open Jobs
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-sm bg-[#0B5D3B]" />
-                      Verified Pros
-                    </span>
-                  </div>
+                  <AnalyticsLegend
+                    items={[
+                      {
+                        label: "GMV (PKR)",
+                        color: ANALYTICS_COLORS.primary,
+                        shape: "square",
+                      },
+                      {
+                        label: "Jobs posted",
+                        color: ANALYTICS_COLORS.sky,
+                        shape: "circle",
+                      },
+                      {
+                        label: "Completed",
+                        color: ANALYTICS_COLORS.teal,
+                        shape: "circle",
+                      },
+                    ]}
+                  />
                 }
               >
-                {!hasSupplyDemandData ? (
+                {!hasMonthlyRevData ? (
                   <AnalyticsEmptyChart
-                    icon={<Layers className="h-5 w-5" />}
-                    title="No category supply or demand data yet"
-                    description="Once verified professionals or open jobs exist in active trade categories, the comparison will appear here."
+                    icon={<Banknote className="h-5 w-5" />}
+                    title="No monthly job or GMV history yet"
+                    description="As jobs are posted and completed across months, platform GMV and completion trends will display here."
                   />
                 ) : (
-                  <AnalyticsChartFrame>
-                    <BarChart
-                      data={data.supplyVsDemand}
-                      margin={{ top: 10, right: 8, left: -16, bottom: 4 }}
-                      barGap={4}
+                  <AnalyticsChartFrame height={275}>
+                    <ComposedChart
+                      data={data.monthlyGrowth}
+                      margin={{ top: 10, right: 8, left: -4, bottom: 0 }}
                     >
                       <CartesianGrid
                         strokeDasharray="3 3"
@@ -432,47 +501,93 @@ export function AdminAnalyticsSection() {
                         stroke={ANALYTICS_COLORS.grid}
                       />
                       <XAxis
-                        dataKey="categoryName"
-                        tickFormatter={(val) => truncateCategory(String(val))}
+                        dataKey="monthLabel"
                         tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
                         axisLine={false}
                         tickLine={false}
-                        interval={0}
                       />
                       <YAxis
+                        yAxisId="gmv"
+                        tickFormatter={(val) => formatPkrCompact(Number(val))}
+                        tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
+                        axisLine={false}
+                        tickLine={false}
+                        width={48}
+                      />
+                      <YAxis
+                        yAxisId="count"
+                        orientation="right"
                         allowDecimals={false}
                         tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
                         axisLine={false}
                         tickLine={false}
-                        width={40}
+                        width={30}
                       />
                       <Tooltip
-                        cursor={{ fill: "#F8FAF9" }}
-                        content={<AnalyticsTooltip />}
+                        cursor={{
+                          fill: ANALYTICS_COLORS.hoverFill,
+                          opacity: 0.6,
+                        }}
+                        content={
+                          <AnalyticsTooltip
+                            labelFormatter={(lbl) => {
+                              const match = data.monthlyGrowth.find(
+                                (m) => m.monthLabel === String(lbl)
+                              );
+                              return match?.fullLabel ?? String(lbl);
+                            }}
+                            valueFormatter={(val, key) =>
+                              key === "gmvPkr"
+                                ? formatPkrExact(val)
+                                : `${formatNumberPk(val)} ${
+                                    val === 1 ? "job" : "jobs"
+                                  }`
+                            }
+                          />
+                        }
                       />
                       <Bar
-                        dataKey="openJobs"
-                        name="Open Jobs"
-                        fill={ANALYTICS_COLORS.positive}
-                        radius={[6, 6, 0, 0]}
-                        maxBarSize={26}
-                      />
-                      <Bar
-                        dataKey="verifiedPros"
-                        name="Verified Pros"
+                        yAxisId="gmv"
+                        dataKey="gmvPkr"
+                        name="GMV"
                         fill={ANALYTICS_COLORS.primary}
                         radius={[6, 6, 0, 0]}
-                        maxBarSize={26}
+                        maxBarSize={30}
                       />
-                    </BarChart>
+                      <Line
+                        yAxisId="count"
+                        type="monotone"
+                        dataKey="newJobs"
+                        name="Jobs posted"
+                        stroke={ANALYTICS_COLORS.sky}
+                        strokeWidth={2}
+                        dot={false}
+                        activeDot={{ r: 4, fill: ANALYTICS_COLORS.sky }}
+                      />
+                      <Line
+                        yAxisId="count"
+                        type="monotone"
+                        dataKey="completedJobs"
+                        name="Completed"
+                        stroke={ANALYTICS_COLORS.teal}
+                        strokeWidth={2.5}
+                        dot={{
+                          r: 3.5,
+                          fill: "#FFFFFF",
+                          stroke: ANALYTICS_COLORS.teal,
+                          strokeWidth: 2,
+                        }}
+                        activeDot={{ r: 5, fill: ANALYTICS_COLORS.teal }}
+                      />
+                    </ComposedChart>
                   </AnalyticsChartFrame>
                 )}
               </AnalyticsChartCard>
 
-              {/* Job Status Breakdown (5 cols - Donut PieChart) */}
+              {/* Job Status Breakdown Donut (5 cols) */}
               <AnalyticsChartCard
-                title="Job Status Breakdown"
-                subtitle={`Distribution across job lifecycle states (${rangeSubtitle})`}
+                title="Job status breakdown"
+                subtitle={`Distribution across lifecycle states (${rangeSubtitle})`}
                 className="lg:col-span-5"
               >
                 {!hasStatusData ? (
@@ -484,7 +599,7 @@ export function AdminAnalyticsSection() {
                 ) : (
                   <div className="space-y-4">
                     <div className="relative">
-                      <AnalyticsChartFrame>
+                      <AnalyticsChartFrame height={225}>
                         <PieChart>
                           <Pie
                             data={nonZeroStatusSlices}
@@ -492,8 +607,8 @@ export function AdminAnalyticsSection() {
                             nameKey="status"
                             cx="50%"
                             cy="50%"
-                            innerRadius={68}
-                            outerRadius={98}
+                            innerRadius={62}
+                            outerRadius={90}
                             paddingAngle={nonZeroStatusSlices.length > 1 ? 3 : 0}
                             strokeWidth={0}
                           >
@@ -511,7 +626,7 @@ export function AdminAnalyticsSection() {
                                           (val / data.totalJobsInBreakdown) * 100
                                         )
                                       : 0;
-                                  return `${val.toLocaleString("en-PK")} (${pct}%)`;
+                                  return `${formatNumberPk(val)} (${pct}%)`;
                                 }}
                               />
                             }
@@ -519,21 +634,20 @@ export function AdminAnalyticsSection() {
                         </PieChart>
                       </AnalyticsChartFrame>
 
-                      {/* Centered total inside Donut ring */}
                       <div
                         aria-hidden="true"
                         className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
                       >
-                        <span className="text-3xl font-bold tracking-tight tabular-nums text-gray-900">
-                          {data.totalJobsInBreakdown.toLocaleString("en-PK")}
+                        <span className="text-2xl font-bold tracking-tight tabular-nums text-[var(--text)]">
+                          {formatNumberPk(data.totalJobsInBreakdown)}
                         </span>
-                        <span className="mt-0.5 text-xs font-medium text-gray-500">
-                          Total Jobs
+                        <span className="mt-0.5 text-xs font-medium text-[var(--text-muted)]">
+                          Total jobs
                         </span>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 border-t border-gray-100 pt-3">
+                    <div className="grid grid-cols-2 gap-2 border-t border-[var(--border)] pt-3">
                       {data.jobStatusBreakdown.map((slice) => {
                         const pct =
                           data.totalJobsInBreakdown > 0
@@ -544,19 +658,21 @@ export function AdminAnalyticsSection() {
                         return (
                           <div
                             key={slice.status}
-                            className="flex items-center justify-between rounded-xl bg-[#F8FAF9] px-3 py-2 text-xs"
+                            className="flex items-center justify-between rounded-[var(--radius-control)] bg-[var(--surface-muted)]/60 px-3 py-2 text-xs"
                           >
-                            <span className="flex items-center gap-2 text-gray-600">
+                            <span className="flex items-center gap-2 text-[var(--text-muted)]">
                               <span
                                 aria-hidden="true"
                                 className="h-2.5 w-2.5 shrink-0 rounded-full"
                                 style={{ backgroundColor: slice.color }}
                               />
-                              <span className="truncate">{slice.status}</span>
+                              <span className="truncate font-medium text-[var(--text)]">
+                                {slice.status}
+                              </span>
                             </span>
-                            <span className="font-semibold tabular-nums text-gray-900">
+                            <span className="font-semibold tabular-nums text-[var(--text)]">
                               {slice.count}
-                              <span className="ml-1 font-normal text-gray-400">
+                              <span className="ml-1 font-normal text-[var(--text-muted)]">
                                 ({pct}%)
                               </span>
                             </span>
@@ -567,6 +683,261 @@ export function AdminAnalyticsSection() {
                   </div>
                 )}
               </AnalyticsChartCard>
+
+              {/* Monthly User Registrations: Customers vs. Professionals */}
+              <AnalyticsChartCard
+                title="Monthly user growth: customers vs. pros"
+                subtitle="12-month registration trend separating customer demand from verified professional supply"
+                className="lg:col-span-6"
+                headerRight={
+                  <AnalyticsLegend
+                    items={[
+                      {
+                        label: "Customers",
+                        color: ANALYTICS_COLORS.sky,
+                        shape: "square",
+                      },
+                      {
+                        label: "Verified pros",
+                        color: ANALYTICS_COLORS.primary,
+                        shape: "square",
+                      },
+                    ]}
+                  />
+                }
+              >
+                {!hasMonthlyRegData ? (
+                  <AnalyticsEmptyChart
+                    icon={<Users className="h-5 w-5" />}
+                    title="No registrations recorded in the last 12 months"
+                    description="Customer and professional monthly registration bars will populate as users sign up."
+                  />
+                ) : (
+                  <AnalyticsChartFrame height={260}>
+                    <BarChart
+                      data={data.monthlyGrowth}
+                      margin={{ top: 10, right: 8, left: -14, bottom: 0 }}
+                      barGap={4}
+                    >
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        vertical={false}
+                        stroke={ANALYTICS_COLORS.grid}
+                      />
+                      <XAxis
+                        dataKey="monthLabel"
+                        tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        allowDecimals={false}
+                        tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
+                        axisLine={false}
+                        tickLine={false}
+                        width={36}
+                      />
+                      <Tooltip
+                        cursor={{
+                          fill: ANALYTICS_COLORS.hoverFill,
+                          opacity: 0.6,
+                        }}
+                        content={
+                          <AnalyticsTooltip
+                            labelFormatter={(lbl) => {
+                              const match = data.monthlyGrowth.find(
+                                (m) => m.monthLabel === String(lbl)
+                              );
+                              return match?.fullLabel ?? String(lbl);
+                            }}
+                          />
+                        }
+                      />
+                      <Bar
+                        dataKey="newCustomers"
+                        name="Customers"
+                        fill={ANALYTICS_COLORS.sky}
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={20}
+                      />
+                      <Bar
+                        dataKey="newPros"
+                        name="Verified pros"
+                        fill={ANALYTICS_COLORS.primary}
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={20}
+                      />
+                    </BarChart>
+                  </AnalyticsChartFrame>
+                )}
+              </AnalyticsChartCard>
+
+              {/* Supply vs. Demand by Category */}
+              <AnalyticsChartCard
+                title="Supply vs. demand by category"
+                subtitle={
+                  variant === "analytics"
+                    ? `Total jobs, completed jobs, and verified pros across top trades (${rangeSubtitle})`
+                    : `Open jobs compared against verified professionals across active categories (${rangeSubtitle})`
+                }
+                className="lg:col-span-6"
+                headerRight={
+                  <AnalyticsLegend
+                    items={
+                      variant === "analytics"
+                        ? [
+                            {
+                              label: "Total jobs",
+                              color: ANALYTICS_COLORS.teal,
+                              shape: "square",
+                            },
+                            {
+                              label: "Verified pros",
+                              color: ANALYTICS_COLORS.primary,
+                              shape: "square",
+                            },
+                          ]
+                        : [
+                            {
+                              label: "Open jobs",
+                              color: ANALYTICS_COLORS.teal,
+                              shape: "square",
+                            },
+                            {
+                              label: "Verified pros",
+                              color: ANALYTICS_COLORS.primary,
+                              shape: "square",
+                            },
+                          ]
+                    }
+                  />
+                }
+              >
+                {!hasSupplyDemandData ? (
+                  <AnalyticsEmptyChart
+                    icon={<Layers className="h-5 w-5" />}
+                    title="No category supply or demand data yet"
+                    description="Once verified professionals or jobs exist in active trade categories, the comparison will appear here."
+                  />
+                ) : (
+                  <AnalyticsChartFrame height={260}>
+                    <BarChart
+                      data={data.supplyVsDemand}
+                      margin={{ top: 10, right: 8, left: -14, bottom: 4 }}
+                      barGap={4}
+                    >
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        vertical={false}
+                        stroke={ANALYTICS_COLORS.grid}
+                      />
+                      <XAxis
+                        dataKey="categoryName"
+                        tickFormatter={(val) => truncateLabel(String(val), 11)}
+                        tick={{ fontSize: 11, fill: ANALYTICS_COLORS.axis }}
+                        axisLine={false}
+                        tickLine={false}
+                        interval={0}
+                      />
+                      <YAxis
+                        allowDecimals={false}
+                        tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
+                        axisLine={false}
+                        tickLine={false}
+                        width={36}
+                      />
+                      <Tooltip
+                        cursor={{
+                          fill: ANALYTICS_COLORS.hoverFill,
+                          opacity: 0.6,
+                        }}
+                        content={<AnalyticsTooltip />}
+                      />
+                      <Bar
+                        dataKey={
+                          variant === "analytics" ? "totalJobs" : "openJobs"
+                        }
+                        name={
+                          variant === "analytics" ? "Total jobs" : "Open jobs"
+                        }
+                        fill={ANALYTICS_COLORS.teal}
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={22}
+                      />
+                      <Bar
+                        dataKey="verifiedPros"
+                        name="Verified pros"
+                        fill={ANALYTICS_COLORS.primary}
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={22}
+                      />
+                    </BarChart>
+                  </AnalyticsChartFrame>
+                )}
+              </AnalyticsChartCard>
+
+              {/* Analytics page extra: Category Activity & Revenue Table */}
+              {variant === "analytics" && hasCategoryJobActivity && (
+                <AnalyticsChartCard
+                  title="Category activity & GMV breakdown"
+                  subtitle={`Most active service categories with job volume, completions, and agreed PKR value (${rangeSubtitle})`}
+                  className="lg:col-span-12"
+                >
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
+                          <th className="py-2 pr-3 font-medium">Category</th>
+                          <th className="py-2 px-2 text-right font-medium">
+                            Total jobs
+                          </th>
+                          <th className="py-2 px-2 text-right font-medium">
+                            Open
+                          </th>
+                          <th className="py-2 px-2 text-right font-medium">
+                            Completed
+                          </th>
+                          <th className="py-2 px-2 text-right font-medium">
+                            Verified pros
+                          </th>
+                          <th className="py-2 pl-2 text-right font-medium">
+                            GMV (PKR)
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--border)]">
+                        {data.supplyVsDemand.map((row) => (
+                          <tr
+                            key={row.categoryId}
+                            className="hover:bg-[var(--surface-muted)]/40"
+                          >
+                            <td className="py-2.5 pr-3 font-medium text-[var(--text)]">
+                              {row.categoryName}
+                            </td>
+                            <td className="py-2.5 px-2 text-right font-semibold tabular-nums text-[var(--text)]">
+                              {formatNumberPk(row.totalJobs)}
+                            </td>
+                            <td className="py-2.5 px-2 text-right tabular-nums text-[var(--text-muted)]">
+                              {formatNumberPk(row.openJobs)}
+                            </td>
+                            <td className="py-2.5 px-2 text-right tabular-nums text-[var(--text)]">
+                              {formatNumberPk(row.completedJobs)}
+                            </td>
+                            <td className="py-2.5 px-2 text-right tabular-nums text-[var(--text)]">
+                              {formatNumberPk(row.verifiedPros)}
+                            </td>
+                            <td className="py-2.5 pl-2 text-right font-semibold tabular-nums text-[var(--text)]">
+                              {row.gmvPkr > 0
+                                ? formatPkrExact(row.gmvPkr)
+                                : "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </AnalyticsChartCard>
+              )}
             </div>
           </div>
         )

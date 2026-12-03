@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { MapPin } from "lucide-react";
+import { LineChart, MapPin } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { fetchAdminJobsByArea, fetchAdminJobsByDay } from "@/lib/admin/queries";
 import {
@@ -16,6 +16,7 @@ import type {
   RankedGroupCountDto,
 } from "@/lib/admin/types";
 import type { GeoArea, MapDemandCircle } from "@/lib/geo/helpers";
+import { AdminAnalyticsSection } from "@/components/analytics/admin-analytics-section";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
 import { PageHeader } from "@/components/shell/page-header";
 import { BarChart, HorizontalBarChart } from "@/components/ui/bar-chart";
@@ -105,11 +106,18 @@ export default function AdminAnalyticsPage() {
   }));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Analytics"
-        description="Conversion funnel, top categories and areas, and 30-day job demand."
+        description="Platform KPIs, user and revenue growth, conversion funnel, category rankings, and geographic job demand."
+        primaryAction={{
+          label: "Platform insights",
+          href: "/admin/insights",
+          icon: <LineChart className="h-4 w-4" aria-hidden="true" />,
+        }}
       />
+
+      <AdminAnalyticsSection variant="analytics" />
 
       {error && (
         <ErrorState

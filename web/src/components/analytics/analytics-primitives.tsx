@@ -1,39 +1,100 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { ResponsiveContainer } from "recharts";
 import { BarChart3 } from "lucide-react";
 import { cn } from "@/components/ui/cn";
+import type { StatAccent } from "@/components/ui/stat-card";
+import {
+  ANALYTICS_COLORS,
+  CHART_SERIES_COLORS,
+  formatNumberPk,
+  formatPkrCompact,
+  formatPkrExact,
+  getSeriesColor,
+  truncateLabel,
+} from "@/lib/analytics/format";
 
-export const ANALYTICS_COLORS = {
-  primary: "#0B5D3B",
-  positive: "#22C55E",
-  pending: "#F59E0B",
-  neutral: "#94A3B8",
-  grid: "#E5E7EB",
-  axis: "#64748B",
-} as const;
+export {
+  ANALYTICS_COLORS,
+  CHART_SERIES_COLORS,
+  formatNumberPk,
+  formatPkrCompact,
+  formatPkrExact,
+  getSeriesColor,
+  truncateLabel,
+};
 
-const exactPkrFormatter = new Intl.NumberFormat("en-PK", {
-  maximumFractionDigits: 0,
-});
-
-export function formatPkrExact(amount: number): string {
-  const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
-  return `PKR ${exactPkrFormatter.format(safe)}`;
-}
-
-export function formatPkrCompact(amount: number): string {
-  const safe = Number.isFinite(amount) ? amount : 0;
-  if (Math.abs(safe) >= 1_000_000) {
-    const m = safe / 1_000_000;
-    return `${m % 1 === 0 ? m.toFixed(0) : m.toFixed(1)}M`;
+const KPI_ACCENT_STYLES: Record<
+  StatAccent,
+  {
+    cardBorder: string;
+    hoverBorder: string;
+    valueText: string;
+    labelText: string;
+    iconBg: string;
+    iconText: string;
   }
-  if (Math.abs(safe) >= 1_000) {
-    const k = safe / 1_000;
-    return `${k % 1 === 0 ? k.toFixed(0) : k.toFixed(1)}k`;
-  }
-  return `${Math.round(safe)}`;
+> = {
+  emerald: {
+    cardBorder: "border-[#A7F3D0]",
+    hoverBorder: "hover:border-[#34D399]",
+    valueText: "text-[#065F46]",
+    labelText: "text-[#047857]",
+    iconBg: "bg-[#D1FAE5]",
+    iconText: "text-[#065F46]",
+  },
+  teal: {
+    cardBorder: "border-[#99F6E4]",
+    hoverBorder: "hover:border-[#2DD4BF]",
+    valueText: "text-[#115E59]",
+    labelText: "text-[#0F766E]",
+    iconBg: "bg-[#CCFBF1]",
+    iconText: "text-[#115E59]",
+  },
+  sky: {
+    cardBorder: "border-[#BAE6FD]",
+    hoverBorder: "hover:border-[#38BDF8]",
+    valueText: "text-[#075985]",
+    labelText: "text-[#0369A1]",
+    iconBg: "bg-[#E0F2FE]",
+    iconText: "text-[#075985]",
+  },
+  amber: {
+    cardBorder: "border-[#FDE68A]",
+    hoverBorder: "hover:border-[#FBBF24]",
+    valueText: "text-[#92400E]",
+    labelText: "text-[#B45309]",
+    iconBg: "bg-[#FEF3C7]",
+    iconText: "text-[#92400E]",
+  },
+  violet: {
+    cardBorder: "border-[#DDD6FE]",
+    hoverBorder: "hover:border-[#A78BFA]",
+    valueText: "text-[#5B21B6]",
+    labelText: "text-[#6D28D9]",
+    iconBg: "bg-[#EDE9FE]",
+    iconText: "text-[#5B21B6]",
+  },
+  rose: {
+    cardBorder: "border-[#FECDD3]",
+    hoverBorder: "hover:border-[#FB7185]",
+    valueText: "text-[#9F1239]",
+    labelText: "text-[#BE123C]",
+    iconBg: "bg-[#FFE4E6]",
+    iconText: "text-[#9F1239]",
+  },
+};
+
+function mapToneToAccent(
+  tone?: "default" | "positive" | "amber",
+  accent?: StatAccent
+): StatAccent {
+  if (accent) return accent;
+  if (tone === "amber") return "amber";
+  if (tone === "positive") return "teal";
+  return "emerald";
 }
 
 export function AnalyticsSectionHeader({
@@ -43,148 +104,253 @@ export function AnalyticsSectionHeader({
   className,
 }: {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   action?: ReactNode;
   className?: string;
 }) {
   return (
     <div
       className={cn(
-        "flex flex-col justify-between gap-3 sm:flex-row sm:items-center",
+        "flex flex-col justify-between gap-3 sm:flex-row sm:items-end",
         className
       )}
     >
       <div className="min-w-0">
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <span
             aria-hidden="true"
-            className="h-4 w-1 shrink-0 rounded-full bg-[#0B5D3B]"
+            className="h-4 w-1 shrink-0 rounded-full bg-gradient-to-b from-[#0F6B3E] to-[#0D9488]"
           />
-          <h2 className="text-base font-semibold tracking-tight text-gray-900">
+          <h2 className="text-base font-semibold tracking-tight text-[var(--text)]">
             {title}
           </h2>
         </div>
-        <p className="mt-1 text-[13px] text-gray-500">{subtitle}</p>
+        {subtitle && (
+          <p className="mt-0.5 text-[13px] text-[var(--text-muted)]">
+            {subtitle}
+          </p>
+        )}
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>
   );
 }
 
+/**
+ * Modern ProLink KPI card matching the visual hierarchy, soft colored borders,
+ * circular icon badge, elevation, and hover micro-interaction of StatCard.
+ */
 export function AnalyticsKpiCard({
   label,
   value,
   subtitle,
   icon,
-  tone = "default",
+  accent,
+  tone,
   badge,
+  delta,
+  href,
+  className,
 }: {
   label: string;
   value: ReactNode;
-  subtitle: string;
+  subtitle?: string;
   icon: ReactNode;
+  accent?: StatAccent;
   tone?: "default" | "positive" | "amber";
   badge?: ReactNode;
+  delta?: {
+    text: string;
+    direction: "up" | "down" | "neutral";
+  };
+  href?: string;
+  className?: string;
 }) {
-  const isAmber = tone === "amber";
-  const isPositive = tone === "positive";
+  const resolvedAccent = mapToneToAccent(tone, accent);
+  const theme = KPI_ACCENT_STYLES[resolvedAccent];
 
-  return (
-    <div
-      className={cn(
-        "min-w-0 rounded-2xl border p-5 transition-shadow duration-200 hover:shadow-sm",
-        isAmber
-          ? "border-amber-200/90 bg-amber-50/45"
-          : "border-gray-200/80 bg-white"
-      )}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <span
-          className={cn(
-            "text-[13px] font-medium",
-            isAmber ? "text-amber-900/90" : "text-gray-500"
+  const inner = (
+    <div className="relative flex h-full items-start justify-between gap-3 p-5">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-baseline gap-2">
+          <div
+            className={cn(
+              "text-[26px] sm:text-[28px] leading-tight font-bold tracking-tight tabular-nums",
+              theme.valueText
+            )}
+          >
+            {value}
+          </div>
+          {delta && (
+            <span
+              className={cn(
+                "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
+                delta.direction === "up"
+                  ? "bg-[#DCFCE7] text-[#166534]"
+                  : delta.direction === "down"
+                    ? "bg-[#FEE2E2] text-[#B91C1C]"
+                    : "bg-[var(--surface-muted)] text-[var(--text-muted)]"
+              )}
+            >
+              {delta.text}
+            </span>
           )}
-        >
-          {label}
-        </span>
-        <span
-          aria-hidden="true"
-          className={cn(
-            "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
-            isAmber
-              ? "bg-amber-100/90 text-[#B45309]"
-              : isPositive
-                ? "bg-emerald-50 text-[#22C55E]"
-                : "bg-[#0B5D3B]/10 text-[#0B5D3B]"
-          )}
-        >
-          {icon}
-        </span>
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-baseline gap-2">
-        <div
-          className={cn(
-            "text-2xl font-bold tracking-tight tabular-nums",
-            isAmber ? "text-amber-950" : "text-gray-900"
-          )}
-        >
-          {value}
+          {badge}
         </div>
-        {badge}
+
+        <p className={cn("mt-1.5 text-sm font-semibold", theme.labelText)}>
+          {label}
+        </p>
+
+        {subtitle && (
+          <p className="mt-1 text-xs leading-snug text-[var(--text-muted)]">
+            {subtitle}
+          </p>
+        )}
       </div>
 
-      <p
+      <span
+        aria-hidden="true"
         className={cn(
-          "mt-1.5 text-xs",
-          isAmber ? "text-amber-800/80" : "text-gray-500"
+          "flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-transform duration-200 group-hover:scale-110",
+          theme.iconBg,
+          theme.iconText
         )}
       >
-        {subtitle}
-      </p>
+        {icon}
+      </span>
     </div>
   );
+
+  const cardClasses = cn(
+    "group relative block min-w-0 overflow-hidden rounded-[var(--radius-surface)] border bg-[var(--surface)] shadow-[0_6px_20px_-8px_rgba(12,42,27,0.08)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[var(--shadow-card-hover)]",
+    theme.cardBorder,
+    theme.hoverBorder,
+    href &&
+      "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+    className
+  );
+
+  if (href) {
+    return (
+      <Link href={href} className={cardClasses}>
+        {inner}
+      </Link>
+    );
+  }
+
+  return <div className={cardClasses}>{inner}</div>;
 }
 
+/**
+ * Modern chart container matching ProLink's Card + CardHeader architecture.
+ */
 export function AnalyticsChartCard({
   title,
   subtitle,
   headerRight,
+  footer,
   className,
   children,
 }: {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   headerRight?: ReactNode;
+  footer?: ReactNode;
   className?: string;
   children: ReactNode;
 }) {
   return (
-    <div
+    <section
       className={cn(
-        "min-w-0 rounded-2xl border border-gray-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(11,93,59,0.03)]",
+        "min-w-0 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 shadow-[0_6px_22px_-10px_rgba(12,42,27,0.08)] transition-shadow duration-200 hover:shadow-[0_12px_28px_-10px_rgba(15,107,62,0.12)]",
         className
       )}
     >
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 pb-3.5">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] pb-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span
               aria-hidden="true"
-              className="h-4 w-1 shrink-0 rounded-full bg-[#0B5D3B]"
+              className="h-4 w-1 shrink-0 rounded-full bg-gradient-to-b from-[#0F6B3E] to-[#0D9488]"
             />
-            <h3 className="text-[15px] font-semibold text-gray-900">{title}</h3>
+            <h3 className="text-base font-semibold text-[var(--text)]">
+              {title}
+            </h3>
           </div>
-          <p className="mt-0.5 text-xs text-gray-500">{subtitle}</p>
+          {subtitle && (
+            <p className="mt-0.5 text-[13px] text-[var(--text-muted)]">
+              {subtitle}
+            </p>
+          )}
         </div>
         {headerRight && <div className="shrink-0">{headerRight}</div>}
       </div>
       <div className="min-w-0 w-full">{children}</div>
+      {footer && (
+        <div className="mt-4 border-t border-[var(--border)] pt-3">
+          {footer}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Pill segmented control aligned with ProLink's SegmentedControl tokens.
+ */
+export function AnalyticsSegmentedFilter<T extends string>({
+  options,
+  value,
+  onChange,
+  ariaLabel,
+  className,
+}: {
+  options: readonly { key: T; label: string }[];
+  value: T;
+  onChange: (next: T) => void;
+  ariaLabel: string;
+  className?: string;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={ariaLabel}
+      className={cn(
+        "inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface-muted)] p-0.5",
+        className
+      )}
+    >
+      {options.map((option) => {
+        const active = value === option.key;
+        return (
+          <button
+            key={option.key}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(option.key)}
+            className={cn(
+              "min-h-[30px] rounded-full px-3 text-xs whitespace-nowrap transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+              active
+                ? "bg-[var(--surface)] font-semibold text-[var(--primary)] shadow-xs"
+                : "font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
+            )}
+          >
+            {option.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
-export function AnalyticsChartFrame({ children }: { children: ReactNode }) {
+export function AnalyticsChartFrame({
+  height = 280,
+  children,
+}: {
+  height?: number;
+  children: ReactNode;
+}) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -196,14 +362,15 @@ export function AnalyticsChartFrame({ children }: { children: ReactNode }) {
     return (
       <div
         aria-hidden="true"
-        className="h-[280px] w-full animate-pulse rounded-xl bg-[#F8FAF9]"
+        style={{ height }}
+        className="w-full animate-pulse rounded-[var(--radius-control)] bg-[var(--surface-muted)]"
       />
     );
   }
 
   return (
-    <div className="h-[280px] w-full min-w-0">
-      <ResponsiveContainer width="100%" height={280}>
+    <div style={{ height }} className="w-full min-w-0">
+      <ResponsiveContainer width="100%" height={height}>
         {children}
       </ResponsiveContainer>
     </div>
@@ -214,21 +381,26 @@ export function AnalyticsEmptyChart({
   title,
   description,
   icon,
+  height = 260,
 }: {
   title: string;
   description: string;
   icon?: ReactNode;
+  height?: number;
 }) {
   return (
-    <div className="flex h-[280px] flex-col items-center justify-center rounded-xl border border-dashed border-gray-200/90 bg-[#F8FAF9] px-5 text-center">
+    <div
+      style={{ minHeight: height }}
+      className="flex flex-col items-center justify-center rounded-[var(--radius-control)] border border-dashed border-[var(--border)] bg-[var(--bg)]/60 px-6 py-8 text-center"
+    >
       <div
         aria-hidden="true"
-        className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-[#0B5D3B]/10 text-[#0B5D3B]"
+        className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[var(--primary)]"
       >
         {icon ?? <BarChart3 className="h-5 w-5" />}
       </div>
-      <p className="text-sm font-semibold text-gray-900">{title}</p>
-      <p className="mt-1 max-w-xs text-xs leading-relaxed text-gray-500">
+      <p className="text-sm font-semibold text-[var(--text)]">{title}</p>
+      <p className="mt-1 max-w-sm text-[13px] leading-relaxed text-[var(--text-muted)]">
         {description}
       </p>
     </div>
@@ -240,6 +412,7 @@ export interface TooltipPayloadItem {
   value?: number | string;
   color?: string;
   dataKey?: string | number;
+  payload?: Record<string, unknown>;
 }
 
 export function AnalyticsTooltip({
@@ -247,27 +420,42 @@ export function AnalyticsTooltip({
   payload,
   label,
   valueFormatter,
+  labelFormatter,
 }: {
   active?: boolean;
   payload?: readonly TooltipPayloadItem[];
   label?: string | number;
-  valueFormatter?: (value: number, dataKey: string) => string;
+  valueFormatter?: (
+    value: number,
+    dataKey: string,
+    item: TooltipPayloadItem
+  ) => string;
+  labelFormatter?: (label: string | number) => string;
 }) {
   if (!active || !payload || payload.length === 0) {
     return null;
   }
 
+  const formattedLabel =
+    label !== undefined && label !== ""
+      ? labelFormatter
+        ? labelFormatter(label)
+        : String(label)
+      : null;
+
   return (
-    <div className="rounded-xl border border-gray-100 bg-white px-3.5 py-2.5 text-xs shadow-lg">
-      {label !== undefined && label !== "" && (
-        <p className="mb-1.5 font-semibold text-gray-900">{String(label)}</p>
+    <div className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-xs shadow-[var(--shadow-popover)]">
+      {formattedLabel && (
+        <p className="mb-1.5 font-semibold text-[var(--text)]">
+          {formattedLabel}
+        </p>
       )}
       <div className="space-y-1">
         {payload.map((entry, idx) => {
           const numericVal = Number(entry.value ?? 0);
           const key = String(entry.dataKey ?? entry.name ?? idx);
           const formatted = valueFormatter
-            ? valueFormatter(numericVal, key)
+            ? valueFormatter(numericVal, key, entry)
             : numericVal.toLocaleString("en-PK");
 
           return (
@@ -275,21 +463,54 @@ export function AnalyticsTooltip({
               key={`${key}-${idx}`}
               className="flex items-center justify-between gap-4"
             >
-              <span className="flex items-center gap-1.5 text-gray-600">
+              <span className="flex items-center gap-1.5 text-[var(--text-muted)]">
                 <span
                   aria-hidden="true"
-                  className="inline-block h-2 w-2 rounded-full"
-                  style={{ backgroundColor: entry.color ?? ANALYTICS_COLORS.primary }}
+                  className="inline-block h-2 w-2 shrink-0 rounded-full"
+                  style={{
+                    backgroundColor: entry.color ?? ANALYTICS_COLORS.primary,
+                  }}
                 />
                 <span>{String(entry.name ?? key)}</span>
               </span>
-              <span className="font-semibold tabular-nums text-gray-900">
+              <span className="font-semibold tabular-nums text-[var(--text)]">
                 {formatted}
               </span>
             </div>
           );
         })}
       </div>
+    </div>
+  );
+}
+
+export function AnalyticsLegend({
+  items,
+  className,
+}: {
+  items: { label: string; color: string; shape?: "circle" | "square" }[];
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)]",
+        className
+      )}
+    >
+      {items.map((item) => (
+        <span key={item.label} className="inline-flex items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className={cn(
+              "h-2.5 w-2.5 shrink-0",
+              item.shape === "square" ? "rounded-[3px]" : "rounded-full"
+            )}
+            style={{ backgroundColor: item.color }}
+          />
+          <span>{item.label}</span>
+        </span>
+      ))}
     </div>
   );
 }
