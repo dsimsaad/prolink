@@ -44,7 +44,9 @@
 .services-search-input {
   width: 100%;
   min-height: 50px;
-  padding: 13px 20px 13px 46px;
+  padding-block: 13px;
+  padding-inline-start: 46px;
+  padding-inline-end: 20px;
   border-radius: var(--radius-pill);
   border: 1.5px solid var(--border);
   background: var(--surface-white);
@@ -61,7 +63,7 @@
 
 .services-search-icon {
   position: absolute;
-  left: 18px;
+  inset-inline-start: 18px;
   width: 18px;
   height: 18px;
   color: var(--muted);

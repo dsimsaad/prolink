@@ -8,20 +8,25 @@ import { Brand } from "./brand";
 import { BecomeProfessionalCta } from "./become-professional-cta";
 import { useNavigationAccount } from "./use-navigation-account";
 import { siteConfig } from "@/config/site";
+import { LanguageToggle } from "@/components/ui/language-toggle";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
+import type { TranslationKey } from "@/lib/i18n/en";
 
 export const services = siteConfig.categories.map((category) => category.name);
 
-const navigation = [
-  { href: "/dashboard/professionals", label: "Find Professionals" },
-  { href: "/services", label: "Services" },
-  { href: "/features", label: "Features" },
-  { href: "/about", label: "About" },
-  { href: "/faqs", label: "FAQs" },
-  { href: "/contact", label: "Contact" },
+const navigation: { href: string; labelKey: TranslationKey }[] = [
+  { href: "/dashboard/professionals", labelKey: "nav.findProfessionals" },
+  { href: "/services", labelKey: "nav.services" },
+  { href: "/features", labelKey: "nav.features" },
+  { href: "/about", labelKey: "nav.about" },
+  { href: "/faqs", labelKey: "nav.faqs" },
+  { href: "/contact", labelKey: "nav.contact" },
 ];
 
 export function HomeNavbar() {
-  const { isLoggedIn, isAdmin, proState, userName, handleSignOut } = useNavigationAccount();
+  const { isLoggedIn, isAdmin, proState, userName, handleSignOut } =
+    useNavigationAccount();
+  const { t } = useLanguage();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -37,15 +42,16 @@ export function HomeNavbar() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Handle outside clicks and ESC key for user dropdown
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (
-        userMenuRef.current &&
-        !userMenuRef.current.contains(event.target as Node)
-      ) {
-        setUserMenuOpen(false);
+    function handleClickOutside(event: PointerEvent) {
+      const container = userMenuRef.current;
+      if (!container) return;
+      const path =
+        typeof event.composedPath === "function" ? event.composedPath() : [];
+      if (path.includes(container) || container.contains(event.target as Node)) {
+        return;
       }
+      setUserMenuOpen(false);
     }
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -53,51 +59,54 @@ export function HomeNavbar() {
       }
     }
     if (userMenuOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("pointerdown", handleClickOutside);
       document.addEventListener("keydown", handleKeyDown);
     }
     return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("pointerdown", handleClickOutside);
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [userMenuOpen]);
 
   return (
     <header className={`site-header ${scrolled ? "is-scrolled" : ""}`.trim()}>
-      <div className="container flex h-[72px] items-center justify-between gap-6">
+      <div className="container flex h-[72px] items-center justify-between gap-4">
         <Brand href={isLoggedIn ? (isAdmin ? "/admin" : "/dashboard") : "/"} />
 
         {/* Desktop Navigation Links */}
         <nav
           className="hidden items-center gap-1 lg:flex"
-          aria-label="Main navigation"
+          aria-label={t("nav.mainNavigation")}
         >
           {navigation.map((item) => {
             const active =
               item.href === "/"
                 ? pathname === "/"
                 : item.href.startsWith("/#")
-                ? false
-                : pathname === item.href || pathname.startsWith(item.href + "/");
+                  ? false
+                  : pathname === item.href ||
+                    pathname.startsWith(item.href + "/");
 
             return (
               <Link
                 href={item.href}
                 key={item.href}
-                className={`relative inline-flex h-[72px] items-center px-3 text-sm font-medium transition-[color,font-weight] duration-300 ease-out after:absolute after:bottom-[-1px] after:left-3 after:right-3 after:h-0.5 after:origin-left after:scale-x-0 after:bg-[var(--forest)] after:transition-transform after:duration-300 after:ease-out after:content-[''] ${
+                className={`relative inline-flex h-[72px] items-center px-3 text-sm font-medium transition-[color,font-weight] duration-300 ease-out after:absolute after:bottom-[-1px] after:left-3 after:right-3 after:h-0.5 after:origin-left rtl:after:origin-right after:scale-x-0 after:bg-[var(--forest)] after:transition-transform after:duration-300 after:ease-out after:content-[''] ${
                   active
                     ? "font-semibold text-[var(--ink)] after:scale-x-100"
                     : "text-[var(--muted)] hover:text-[var(--ink)] hover:after:scale-x-100"
                 }`}
               >
-                {item.label}
+                {t(item.labelKey)}
               </Link>
             );
           })}
         </nav>
 
         {/* Desktop Action Area */}
-        <div className="hidden items-center gap-3 lg:flex">
+        <div className="hidden items-center gap-2.5 lg:flex">
+          <LanguageToggle size="compact" />
+
           {isLoggedIn ? (
             <div className="user-menu-container" ref={userMenuRef}>
               <button
@@ -111,9 +120,7 @@ export function HomeNavbar() {
                   {userName ? userName.charAt(0).toUpperCase() : "U"}
                 </span>
                 <span className="user-name-text">{userName}</span>
-                <span style={{ fontSize: "9px", opacity: 0.7, marginLeft: "2px" }}>
-                  ▼
-                </span>
+                <span className="ms-0.5 text-[9px] opacity-70">▼</span>
               </button>
               {userMenuOpen && (
                 <div className="user-dropdown-panel" role="menu">
@@ -121,16 +128,16 @@ export function HomeNavbar() {
                     <strong>{userName}</strong>
                     <small>
                       {isAdmin
-                        ? "Administrator"
+                        ? t("nav.role.admin")
                         : proState === "approved"
-                        ? "Approved Professional"
-                        : proState === "pending"
-                        ? "Application Under Review"
-                        : proState === "rejected"
-                        ? "Application Needs Update"
-                        : proState === "suspended"
-                        ? "Account On Hold"
-                        : "Customer Account"}
+                          ? t("nav.role.approvedPro")
+                          : proState === "pending"
+                            ? t("nav.role.pendingPro")
+                            : proState === "rejected"
+                              ? t("nav.role.rejectedPro")
+                              : proState === "suspended"
+                                ? t("nav.role.suspendedPro")
+                                : t("nav.role.customer")}
                     </small>
                   </div>
                   <Link
@@ -138,7 +145,7 @@ export function HomeNavbar() {
                     role="menuitem"
                     onClick={() => setUserMenuOpen(false)}
                   >
-                    {isAdmin ? "Admin portal" : "My dashboard"}
+                    {isAdmin ? t("nav.adminPortal") : t("nav.myDashboard")}
                   </Link>
                   {!isAdmin && (
                     <BecomeProfessionalCta
@@ -157,7 +164,7 @@ export function HomeNavbar() {
                       setMenuOpen(false);
                     }}
                   >
-                    Sign out
+                    {t("nav.signOut")}
                   </button>
                 </div>
               )}
@@ -167,7 +174,7 @@ export function HomeNavbar() {
               href="/sign-in"
               className="inline-flex items-center rounded-full border border-[#0F6B3E] bg-white px-5 py-2 text-sm font-semibold text-[#0F6B3E] transition-all duration-200 hover:bg-[#F4FAF6] hover:border-[#0B5632] hover:text-[#0B5632]"
             >
-              Sign in
+              {t("nav.signIn")}
             </Link>
           )}
 
@@ -185,24 +192,29 @@ export function HomeNavbar() {
             >
               <span>
                 {isLoggedIn && proState === "approved"
-                  ? "Pro Dashboard"
-                  : "Become a Professional"}
+                  ? t("nav.proDashboard")
+                  : t("nav.becomeProfessional")}
               </span>
-              <ArrowUpRight className="h-4 w-4 text-white" aria-hidden="true" />
+              <ArrowUpRight className="rtl-flip h-4 w-4 text-white" aria-hidden="true" />
             </Link>
           )}
         </div>
 
-        {/* Mobile Hamburger Toggle Button */}
-        <button
-          type="button"
-          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[var(--border)] p-2.5 text-[var(--ink)] transition hover:bg-[var(--surface-mint)] lg:hidden"
-          onClick={() => setMenuOpen((v) => !v)}
-          aria-expanded={menuOpen}
-          aria-label={menuOpen ? "Close navigation" : "Open navigation"}
-        >
-          {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        {/* Mobile Actions: Language Toggle + Hamburger Toggle */}
+        <div className="flex items-center gap-2 lg:hidden">
+          <LanguageToggle size="compact" />
+          <button
+            type="button"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[var(--border)] p-2.5 text-[var(--ink)] transition hover:bg-[var(--surface-mint)]"
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-expanded={menuOpen}
+            aria-label={
+              menuOpen ? t("nav.closeNavigation") : t("nav.openNavigation")
+            }
+          >
+            {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile Drawer */}
@@ -210,21 +222,21 @@ export function HomeNavbar() {
         <div className="max-h-[calc(100dvh-72px)] overflow-y-auto overscroll-contain border-t border-[var(--border)] bg-white/98 backdrop-blur-xl px-4 pb-5 pt-3 lg:hidden">
           <nav
             className="mx-auto grid max-w-7xl gap-1"
-            aria-label="Mobile navigation"
+            aria-label={t("nav.mobileNavigation")}
           >
             {isLoggedIn && (
               <div className="mb-2 rounded-xl border border-[var(--border)] bg-[var(--surface-mint)] p-3 text-xs">
                 <div>
-                  Signed in as <strong>{userName}</strong>
+                  {t("nav.signedInAs")} <strong>{userName}</strong>
                 </div>
                 {proState === "approved" && (
                   <span className="mt-1 block font-semibold text-[var(--forest)]">
-                    ✓ Approved Professional
+                    ✓ {t("nav.role.approvedPro")}
                   </span>
                 )}
                 {proState === "pending" && (
                   <span className="mt-1 block font-semibold text-blue-600">
-                    ⏳ Application Under Review
+                    ⏳ {t("nav.role.pendingPro")}
                   </span>
                 )}
               </div>
@@ -236,7 +248,7 @@ export function HomeNavbar() {
                 className="inline-flex min-h-[44px] items-center rounded-full px-4 py-3 text-sm font-medium text-[var(--muted)] transition hover:bg-[var(--surface-mint)] hover:text-[var(--ink)]"
                 onClick={() => setMenuOpen(false)}
               >
-                {item.label}
+                {t(item.labelKey)}
               </Link>
             ))}
 
@@ -248,7 +260,7 @@ export function HomeNavbar() {
                     className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[var(--border)] px-4 py-3 text-center text-sm font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-mint)]"
                     onClick={() => setMenuOpen(false)}
                   >
-                    {isAdmin ? "Admin portal" : "Dashboard"}
+                    {isAdmin ? t("nav.adminPortal") : t("nav.dashboard")}
                   </Link>
                   <button
                     type="button"
@@ -259,7 +271,7 @@ export function HomeNavbar() {
                       setMenuOpen(false);
                     }}
                   >
-                    Sign out
+                    {t("nav.signOut")}
                   </button>
                 </>
               ) : (
@@ -269,7 +281,7 @@ export function HomeNavbar() {
                     className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[#0F6B3E] bg-white px-4 py-3 text-center text-sm font-semibold text-[#0F6B3E] transition hover:bg-[#F4FAF6]"
                     onClick={() => setMenuOpen(false)}
                   >
-                    Sign in
+                    {t("nav.signIn")}
                   </Link>
                   <Link
                     href={
@@ -284,10 +296,10 @@ export function HomeNavbar() {
                   >
                     <span className="!text-white text-white">
                       {isLoggedIn && proState === "approved"
-                        ? "Pro Dashboard"
-                        : "Become a Professional"}
+                        ? t("nav.proDashboard")
+                        : t("nav.becomeProfessional")}
                     </span>
-                    <ArrowUpRight className="h-4 w-4 !text-white text-white" aria-hidden="true" />
+                    <ArrowUpRight className="rtl-flip h-4 w-4 !text-white text-white" aria-hidden="true" />
                   </Link>
                 </>
               )}

@@ -44,6 +44,7 @@ import { computeInsightsViewModel } from "@/lib/insights/compute";
 import { PageHeader } from "@/components/shell/page-header";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { cn } from "@/components/ui/cn";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 import {
   ANALYTICS_COLORS,
   AnalyticsChartCard,
@@ -191,6 +192,7 @@ export function InsightsView({
 }: {
   payload: MarketplaceInsightsPayload;
 }) {
+  const { t } = useLanguage();
   const [timeframe, setTimeframe] = useState<InsightsTimeframe>("all");
   const [selectedCategory, setSelectedCategory] = useState<number | "all">(
     "all"
@@ -304,21 +306,19 @@ export function InsightsView({
   return (
     <div className="space-y-8">
       <PageHeader
-        title={isAdmin ? "Platform insights" : "Market insights"}
+        title={isAdmin ? t("admin.insights.title") : t("pro.insights.title")}
         description={
-          isAdmin
-            ? "Platform-wide service demand, historical GMV, supply gaps, seasonal cycles, and marketplace growth intelligence."
-            : "Market demand trends, category distributions, high-demand Lahore areas, seasonal cycles, and upcoming trade opportunities."
+          isAdmin ? t("admin.insights.description") : t("pro.insights.description")
         }
         primaryAction={
           isAdmin
             ? {
-                label: "Review applications",
+                label: t("admin.applications.title"),
                 href: "/admin/applications",
                 icon: <Users className="h-4 w-4" aria-hidden="true" />,
               }
             : {
-                label: "Browse opportunities",
+                label: t("pro.overview.browseOpportunities"),
                 href: "/pro/opportunities",
                 icon: <Compass className="h-4 w-4" aria-hidden="true" />,
               }

@@ -1,0 +1,283 @@
+"use client";
+
+import Link from "next/link";
+import { ArrowRight, CheckCircle2, Compass } from "lucide-react";
+import type {
+  OpportunityJobRow,
+  ProfessionalAssignedJobRow,
+  ProfessionalOfferRow,
+  ProfessionalProfileFullData,
+} from "@/lib/pro/types";
+import type { ProAnalyticsData } from "@/lib/analytics/types";
+import { ProAnalyticsSection } from "@/components/analytics/pro-analytics-section";
+import { formatPkr } from "@/lib/customer/format";
+import { PageHeader } from "@/components/shell/page-header";
+import { ButtonLink } from "@/components/ui/button";
+import { Card, CardHeader } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Progress } from "@/components/ui/progress";
+import { StatCard } from "@/components/ui/stat-card";
+import { StatusChip } from "@/components/ui/status-chip";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
+
+export function ProOverviewClient({
+  profile,
+  opportunities,
+  offers,
+  assignedJobs,
+  analytics,
+}: {
+  profile: ProfessionalProfileFullData;
+  opportunities: OpportunityJobRow[];
+  offers: ProfessionalOfferRow[];
+  assignedJobs: ProfessionalAssignedJobRow[];
+  analytics: ProAnalyticsData;
+}) {
+  const { t, translateCategory } = useLanguage();
+
+  const myCategorySet = new Set(profile.category_ids);
+  const myAreaSet = new Set(profile.area_ids);
+
+  const matchingNewOpportunities = opportunities.filter(
+    (o) =>
+      !o.my_offer &&
+      (myCategorySet.size === 0 || myCategorySet.has(o.category_id)) &&
+      (myAreaSet.size === 0 || myAreaSet.has(o.area_id))
+  );
+
+  const pendingOffers = offers.filter((o) => o.status === "pending");
+  const activeJobs = assignedJobs.filter(
+    (j) => j.status === "Assigned" || j.status === "In progress"
+  );
+  const completedJobs = assignedJobs.filter((j) => j.status === "Completed");
+
+  const missingItems: string[] = [];
+  if (!profile.gender) {
+    missingItems.push(t("gender.checklistItem"));
+  }
+  if (profile.bio.trim().length < 30) {
+    missingItems.push(t("pro.checklist.bio"));
+  }
+  if (profile.category_ids.length === 0) {
+    missingItems.push(t("pro.checklist.category"));
+  }
+  if (profile.area_ids.length === 0) {
+    missingItems.push(t("pro.checklist.area"));
+  }
+  if (!profile.base_location) {
+    missingItems.push(t("pro.checklist.location"));
+  }
+  if (!profile.phone.trim()) {
+    missingItems.push(t("pro.checklist.phone"));
+  }
+
+  const totalChecklistSteps = 6;
+  const completedChecklistSteps = totalChecklistSteps - missingItems.length;
+
+  const attentionItems = [
+    ...assignedJobs
+      .filter((j) => j.status === "Assigned")
+      .map((j) => ({
+        id: `start-${j.id}`,
+        title: j.title,
+        status: "Assigned",
+        statusLabel: t("pro.attention.readyToStart"),
+        reason: t("pro.attention.acceptedReason", {
+          name: j.customer_name,
+          price: j.agreed_price
+            ? t("pro.attention.acceptedPrice", {
+                price: formatPkr(j.agreed_price),
+              })
+            : "",
+        }),
+        ctaLabel: t("pro.attention.openJob"),
+        href: `/pro/jobs/${j.id}`,
+      })),
+    ...assignedJobs
+      .filter((j) => j.status === "In progress")
+      .map((j) => ({
+        id: `progress-${j.id}`,
+        title: j.title,
+        status: "In progress",
+        statusLabel: j.professional_marked_done_at
+          ? t("pro.attention.awaitingConfirmation")
+          : t("status.In progress"),
+        reason: j.professional_marked_done_at
+          ? t("pro.attention.markedDoneReason")
+          : t("pro.attention.underwayReason", {
+              name: j.customer_name,
+              area: j.area_name,
+            }),
+        ctaLabel: t("common.manage"),
+        href: `/pro/jobs/${j.id}`,
+      })),
+    ...matchingNewOpportunities.slice(0, 3).map((opp) => ({
+      id: `match-${opp.id}`,
+      title: opp.title,
+      status: "Open",
+      statusLabel: t("pro.attention.newMatch"),
+      reason: t("pro.attention.matchReason", {
+        category: translateCategory(opp.category_name),
+        area: opp.area_name,
+      }),
+      ctaLabel: t("common.view"),
+      href: `/pro/opportunities/${opp.id}`,
+    })),
+  ];
+
+  const isFirstTimePro = offers.length === 0 && assignedJobs.length === 0;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={t("pro.overview.title")}
+        description={t("pro.overview.description")}
+        primaryAction={{
+          label: t("pro.overview.browseOpportunities"),
+          href: "/pro/opportunities",
+          icon: <Compass className="h-4 w-4" aria-hidden="true" />,
+        }}
+      />
+
+      {missingItems.length > 0 && (
+        <Card className="space-y-3">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div className="min-w-0 flex-1 space-y-2">
+              <Progress
+                value={completedChecklistSteps}
+                max={totalChecklistSteps}
+                label={t("pro.overview.profileCompleteness")}
+              />
+              <p className="text-[13px] text-[var(--text-muted)]">
+                {t("pro.overview.remaining", {
+                  items: missingItems.join(" · "),
+                })}
+              </p>
+            </div>
+            <ButtonLink href="/pro/profile" variant="secondary" size="sm">
+              {t("pro.overview.completeProfile")}
+            </ButtonLink>
+          </div>
+        </Card>
+      )}
+
+      <section
+        aria-label={t("pro.overview.metricsLabel")}
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+      >
+        <StatCard
+          label={t("pro.stat.newOpportunities")}
+          value={matchingNewOpportunities.length}
+          caption={t("pro.stat.newOpportunitiesCaption")}
+          href="/pro/opportunities"
+          accent="emerald"
+          mascotPose="search"
+        />
+        <StatCard
+          label={t("pro.stat.pendingOffers")}
+          value={pendingOffers.length}
+          caption={t("pro.stat.pendingOffersCaption")}
+          href="/pro/offers"
+          accent="amber"
+          mascotPose="checklist"
+        />
+        <StatCard
+          label={t("pro.stat.activeJobs")}
+          value={activeJobs.length}
+          caption={t("pro.stat.activeJobsCaption")}
+          href="/pro/jobs"
+          accent="sky"
+          mascotSprite="run"
+        />
+        <StatCard
+          label={t("pro.stat.completedJobs")}
+          value={completedJobs.length}
+          caption={t("pro.stat.completedJobsCaption")}
+          href="/pro/jobs?tab=completed"
+          accent="teal"
+          mascotPose="celebrate"
+        />
+      </section>
+
+      <Card>
+        <CardHeader
+          title={t("pro.needsAttention.title")}
+          description={t("pro.needsAttention.desc")}
+          action={
+            <Link
+              href="/pro/jobs"
+              className="text-sm font-medium text-[var(--primary)] hover:underline"
+            >
+              {t("pro.needsAttention.allJobs")}
+            </Link>
+          }
+        />
+
+        {attentionItems.length === 0 ? (
+          <EmptyState
+            icon={<CheckCircle2 className="h-6 w-6" />}
+            title={t("pro.needsAttention.emptyTitle")}
+            description={t("pro.needsAttention.emptyDesc")}
+          />
+        ) : (
+          <ul className="divide-y divide-[var(--border)]">
+            {attentionItems.slice(0, 5).map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:items-center"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      href={item.href}
+                      className="truncate text-sm font-medium text-[var(--text)] hover:text-[var(--primary)]"
+                    >
+                      {item.title}
+                    </Link>
+                    <StatusChip status={item.status} label={item.statusLabel} />
+                  </div>
+                  <p className="text-[13px] text-[var(--text-muted)]">
+                    {item.reason}
+                  </p>
+                </div>
+                <ButtonLink
+                  href={item.href}
+                  variant="secondary"
+                  size="sm"
+                  icon={
+                    <ArrowRight
+                      className="rtl-flip h-3.5 w-3.5"
+                      aria-hidden="true"
+                    />
+                  }
+                >
+                  {item.ctaLabel}
+                </ButtonLink>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      {isFirstTimePro && (
+        <Card>
+          <EmptyState
+            icon={<Compass className="h-6 w-6" />}
+            title={t("pro.firstTime.title")}
+            description={t("pro.firstTime.desc")}
+            action={
+              <ButtonLink
+                href="/pro/opportunities"
+                icon={<Compass className="h-4 w-4" aria-hidden="true" />}
+              >
+                {t("pro.overview.browseOpportunities")}
+              </ButtonLink>
+            }
+          />
+        </Card>
+      )}
+
+      <ProAnalyticsSection data={analytics} />
+    </div>
+  );
+}

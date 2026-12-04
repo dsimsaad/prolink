@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { createClient } from "@/utils/supabase/server";
 import { getProfessionalState } from "@/utils/professional";
+import { fetchCustomerCompletenessProfile } from "@/utils/customer-profile-server";
 import { AppShell } from "@/components/shell/app-shell";
 
 export const metadata: Metadata = {
@@ -27,13 +28,14 @@ export default async function DashboardLayout({
     redirect("/sign-in?next=/dashboard");
   }
 
-  const [{ data: profile }, proState, unreadRes] = await Promise.all([
+  const [{ data: profile }, proState, customerCompleteness, unreadRes] = await Promise.all([
     supabase
       .from("profiles")
       .select("id, full_name, role, is_suspended, suspended_reason")
       .eq("id", user.id)
       .maybeSingle(),
     getProfessionalState(),
+    fetchCustomerCompletenessProfile(supabase, user),
     supabase
       .from("notifications")
       .select("id", { count: "exact", head: true })
@@ -71,6 +73,8 @@ export default async function DashboardLayout({
       role="user"
       professionalState={proState.state}
       reviewNote={proState.reviewNote}
+      initialGender={proState.profile?.gender ?? null}
+      initialCustomerProfile={customerCompleteness}
       initialUnreadNotifications={unreadRes.count ?? 0}
     >
       {children}

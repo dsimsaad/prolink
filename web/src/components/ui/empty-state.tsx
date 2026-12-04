@@ -1,8 +1,11 @@
+"use client";
+
 import type { ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { Button } from "@/components/ui/button";
 import { GeckoMascot, type MascotPose } from "@/components/ui/gecko-mascot";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export function EmptyState({
   icon,
@@ -56,7 +59,7 @@ export function EmptyState({
 }
 
 export function ErrorState({
-  title = "Unable to load this view",
+  title,
   message,
   onRetry,
   showWakingHint = false,
@@ -70,6 +73,8 @@ export function ErrorState({
   secondaryAction?: ReactNode;
   className?: string;
 }) {
+  const { t } = useLanguage();
+  const resolvedTitle = title ?? t("common.unableToLoad");
   return (
     <div
       role="alert"
@@ -81,11 +86,11 @@ export function ErrorState({
       <div className="mb-2" aria-hidden="true">
         <GeckoMascot pose="confused" animation="breathe" size={88} />
       </div>
-      <h2 className="text-base font-semibold text-[var(--text)]">{title}</h2>
+      <h2 className="text-base font-semibold text-[var(--text)]">{resolvedTitle}</h2>
       <p className="mt-1 max-w-md text-sm text-[var(--text-muted)]">{message}</p>
       {showWakingHint && (
         <p className="mt-1.5 text-[13px] text-[var(--text-muted)]">
-          The server may be waking up. This can take up to a minute.
+          {t("common.serverWakingHint")}
         </p>
       )}
       {(onRetry || secondaryAction) && (
@@ -97,7 +102,7 @@ export function ErrorState({
               onClick={onRetry}
               icon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
             >
-              Try again
+              {t("common.retry")}
             </Button>
           )}
           {secondaryAction}

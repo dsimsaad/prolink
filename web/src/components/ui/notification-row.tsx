@@ -7,16 +7,19 @@ import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
 import type { CustomerNotificationItem } from "@/lib/customer/types";
 import { cn } from "@/components/ui/cn";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { useLanguage, type Language } from "@/lib/i18n/LanguageContext";
 
 export function formatNotificationContent(
   item: CustomerNotificationItem,
-  mode: "customer" | "professional"
+  mode: "customer" | "professional",
+  lang: Language = "en"
 ): {
   title: string;
   body: string;
   href: string | null;
   ctaLabel: string;
 } {
+  const isUr = lang === "ur";
   const payload = item.payload ?? {};
   const rawJobId =
     typeof payload.job_id === "string"
@@ -102,44 +105,78 @@ export function formatNotificationContent(
   switch (item.type) {
     case "new_message":
       return {
-        title: `New message from ${senderName ?? "participant"}`,
-        body: "Open the conversation to read and reply.",
+        title: isUr
+          ? `${senderName ?? "صارف"} کی جانب سے نیا پیغام`
+          : `New message from ${senderName ?? "participant"}`,
+        body: isUr
+          ? "پیغام پڑھنے اور جواب دینے کے لیے گفتگو کھولیں۔"
+          : "Open the conversation to read and reply.",
         href: chatHref,
-        ctaLabel: "Open chat",
+        ctaLabel: isUr ? "چیٹ کھولیں" : "Open chat",
       };
     case "counter_offer":
       return {
-        title: `Counter offer on ${jobTitle}`,
-        body: "The customer proposed a new price on your offer.",
+        title: isUr ? `${jobTitle} پر جوابی پیشکش` : `Counter offer on ${jobTitle}`,
+        body: isUr
+          ? "صارف نے آپ کی پیشکش پر نئی قیمت تجویز کی ہے۔"
+          : "The customer proposed a new price on your offer.",
         href: proOpportunityHref ?? "/pro/offers",
-        ctaLabel: "Review counter",
+        ctaLabel: isUr ? "جوابی پیشکش دیکھیں" : "Review counter",
       };
     case "counter_offer_accepted":
       return {
-        title: `Counter offer accepted on ${jobTitle}`,
-        body: "The professional accepted your counter offer. The job is now assigned.",
+        title: isUr
+          ? `${jobTitle} پر جوابی پیشکش منظور ہو گئی`
+          : `Counter offer accepted on ${jobTitle}`,
+        body: isUr
+          ? "پروفیشنل نے آپ کی جوابی پیشکش منظور کر لی ہے۔ اب کام تفویض ہو چکا ہے۔"
+          : "The professional accepted your counter offer. The job is now assigned.",
         href: customerJobHref ?? "/dashboard/jobs",
-        ctaLabel: "Open job",
+        ctaLabel: isUr ? "کام کھولیں" : "Open job",
       };
     case "counter_offer_declined":
       return {
-        title: `Counter offer declined on ${jobTitle}`,
-        body: "The professional declined your counter offer. Their original offer remains open.",
+        title: isUr
+          ? `${jobTitle} پر جوابی پیشکش مسترد ہو گئی`
+          : `Counter offer declined on ${jobTitle}`,
+        body: isUr
+          ? "پروفیشنل نے آپ کی جوابی پیشکش مسترد کر دی۔ ان کی اصل پیشکش ابھی کھلی ہے۔"
+          : "The professional declined your counter offer. Their original offer remains open.",
         href: customerJobHref ?? "/dashboard/jobs",
-        ctaLabel: "View offers",
+        ctaLabel: isUr ? "پیشکشیں دیکھیں" : "View offers",
       };
     case "direct_job_request":
       return {
-        title: "Direct job request received",
-        body: `A customer sent a direct job request to you: "${jobTitle}".`,
+        title: isUr ? "براہِ راست کام کی درخواست موصول ہوئی" : "Direct job request received",
+        body: isUr
+          ? `ایک صارف نے آپ کو براہِ راست کام کی درخواست بھیجی ہے: "${jobTitle}"۔`
+          : `A customer sent a direct job request to you: "${jobTitle}".`,
         href: mode === "professional" ? proOpportunityHref : customerJobHref,
-        ctaLabel: mode === "professional" ? "Review request" : "Open job",
+        ctaLabel:
+          mode === "professional"
+            ? isUr
+              ? "درخواست دیکھیں"
+              : "Review request"
+            : isUr
+              ? "کام کھولیں"
+              : "Open job",
       };
     case "new_job_match": {
       const isUrgent = payload.urgency === "urgent";
-      const matchTitle = isUrgent ? "Urgent new opportunity" : "New opportunity";
+      const matchTitle = isUrgent
+        ? isUr
+          ? "فوری نیا موقع"
+          : "Urgent new opportunity"
+        : isUr
+          ? "نیا موقع"
+          : "New opportunity";
       let matchBody: string;
-      if (categoryName || areaName) {
+      if (isUr) {
+        matchBody =
+          categoryName || areaName
+            ? `${areaName ? `${areaName} میں ` : ""}${categoryName ?? "کام"} کا نیا موقع: "${jobTitle}"۔`
+            : `آپ کی مہارت کے مطابق نیا کام پوسٹ ہوا ہے: "${jobTitle}"۔`;
+      } else if (categoryName || areaName) {
         const scope = categoryName
           ? `${categoryName} opportunity`
           : "opportunity";
@@ -152,71 +189,112 @@ export function formatNotificationContent(
         title: matchTitle,
         body: matchBody,
         href: mode === "professional" ? proOpportunityHref : customerJobHref,
-        ctaLabel: mode === "professional" ? "View opportunity" : "Open job",
+        ctaLabel:
+          mode === "professional"
+            ? isUr
+              ? "موقع دیکھیں"
+              : "View opportunity"
+            : isUr
+              ? "کام کھولیں"
+              : "Open job",
       };
     }
     case "offer_received":
       return {
-        title: "New offer received",
-        body:
-          priceVal !== null
+        title: isUr ? "نئی پیشکش موصول ہوئی" : "New offer received",
+        body: isUr
+          ? priceVal !== null
+            ? `${professionalName ?? "ایک پروفیشنل"} نے "${jobTitle}" کے لیے ${formatPkr(priceVal)} کی پیشکش بھیجی ہے۔`
+            : `آپ کو "${jobTitle}" کے لیے ${professionalName ?? "ایک پروفیشنل"} کی نئی پیشکش موصول ہوئی ہے۔`
+          : priceVal !== null
             ? `${professionalName ?? "A professional"} sent a quote of ${formatPkr(priceVal)} for "${jobTitle}".`
             : `You received a new quote from ${professionalName ?? "a professional"} for "${jobTitle}".`,
         href: customerJobHref,
-        ctaLabel: "Open job",
+        ctaLabel: isUr ? "کام کھولیں" : "Open job",
       };
     case "offer_accepted":
       return {
-        title: "Offer accepted",
-        body:
-          mode === "professional"
+        title: isUr ? "پیشکش منظور ہو گئی" : "Offer accepted",
+        body: isUr
+          ? mode === "professional"
+            ? `"${jobTitle}" کے لیے آپ کی پیشکش منظور ہو گئی ہے۔ اب صارف کا رابطہ دستیاب ہے۔`
+            : `"${jobTitle}" کے لیے پیشکش منظور ہو گئی ہے۔ اب رابطے کی تفصیلات کام کے صفحے پر دستیاب ہیں۔`
+          : mode === "professional"
             ? `Your offer for "${jobTitle}" was accepted. Customer contact details are now available.`
             : `Offer accepted for "${jobTitle}". Contact details are now available on the job page.`,
         href: mode === "professional" ? proJobHref : customerJobHref,
-        ctaLabel: "Open job",
+        ctaLabel: isUr ? "کام کھولیں" : "Open job",
       };
     case "offer_rejected":
       return {
-        title: "Offer declined",
-        body: `The customer selected another professional for "${jobTitle}".`,
+        title: isUr ? "پیشکش مسترد ہو گئی" : "Offer declined",
+        body: isUr
+          ? `صارف نے "${jobTitle}" کے لیے کسی دوسرے ماہر کا انتخاب کیا ہے۔`
+          : `The customer selected another professional for "${jobTitle}".`,
         href: mode === "professional" ? "/pro/offers?tab=rejected" : customerJobHref,
-        ctaLabel: mode === "professional" ? "View offers" : "Open job",
+        ctaLabel:
+          mode === "professional"
+            ? isUr
+              ? "پیشکشیں دیکھیں"
+              : "View offers"
+            : isUr
+              ? "کام کھولیں"
+              : "Open job",
       };
     case "job_started":
       return {
-        title: "Work started",
-        body: `Work has started on "${jobTitle}".`,
+        title: isUr ? "کام شروع ہو گیا" : "Work started",
+        body: isUr
+          ? `"${jobTitle}" پر کام شروع ہو چکا ہے۔`
+          : `Work has started on "${jobTitle}".`,
         href: mode === "professional" ? proJobHref : customerJobHref,
-        ctaLabel: "Open job",
+        ctaLabel: isUr ? "کام کھولیں" : "Open job",
       };
     case "work_marked_done":
       return {
-        title: "Work marked as done",
-        body:
-          mode === "professional"
+        title: isUr ? "کام مکمل نشان زد ہو گیا" : "Work marked as done",
+        body: isUr
+          ? mode === "professional"
+            ? `آپ نے "${jobTitle}" کو مکمل نشان زد کیا ہے۔ صارف کی تصدیق کا انتظار ہے۔`
+            : `پروفیشنل نے "${jobTitle}" کو مکمل نشان زد کیا ہے۔ مطمئن ہونے پر براہ کرم تصدیق کریں۔`
+          : mode === "professional"
             ? `You marked "${jobTitle}" as done. Waiting for customer confirmation.`
             : `Your professional marked "${jobTitle}" as done. Please confirm if you are satisfied.`,
         href: mode === "professional" ? proJobHref : customerJobHref,
-        ctaLabel: "Open job",
+        ctaLabel: isUr ? "کام کھولیں" : "Open job",
       };
     case "job_status_changed":
       return {
-        title: "Job status updated",
-        body: statusText
-          ? `"${jobTitle}" moved to status: ${statusText}.`
-          : `The status of "${jobTitle}" was updated.`,
+        title: isUr ? "کام کی حیثیت اپڈیٹ ہوئی" : "Job status updated",
+        body: isUr
+          ? statusText
+            ? `"${jobTitle}" کی نئی حیثیت: ${statusText}۔`
+            : `"${jobTitle}" کی حیثیت اپڈیٹ ہو گئی ہے۔`
+          : statusText
+            ? `"${jobTitle}" moved to status: ${statusText}.`
+            : `The status of "${jobTitle}" was updated.`,
         href: mode === "professional" ? proJobHref : customerJobHref,
-        ctaLabel: "Open job",
+        ctaLabel: isUr ? "کام کھولیں" : "Open job",
       };
     case "review_received":
       return {
-        title: "New customer review received",
-        body:
-          ratingVal !== null
+        title: isUr ? "صارف کا نیا ریویو موصول ہوا" : "New customer review received",
+        body: isUr
+          ? ratingVal !== null
+            ? `آپ کو "${jobTitle}" پر ${ratingVal} اسٹار ریویو ملا ہے۔`
+            : `صارف نے "${jobTitle}" پر ریویو دیا ہے۔`
+          : ratingVal !== null
             ? `You received a ${ratingVal}-star review for "${jobTitle}".`
             : `A customer left a review for "${jobTitle}".`,
         href: mode === "professional" ? "/pro/reviews" : customerJobHref,
-        ctaLabel: mode === "professional" ? "View reviews" : "Open job",
+        ctaLabel:
+          mode === "professional"
+            ? isUr
+              ? "ریویوز دیکھیں"
+              : "View reviews"
+            : isUr
+              ? "کام کھولیں"
+              : "Open job",
       };
     case "professional_application_reviewed":
     case "application_reviewed": {
@@ -385,8 +463,9 @@ export function NotificationRow({
   onMarkRead?: (id: string) => void;
   onNavigate?: () => void;
 }) {
+  const { lang, pick } = useLanguage();
   const isUnread = !item.read_at;
-  const formatted = formatNotificationContent(item, mode);
+  const formatted = formatNotificationContent(item, mode, lang);
 
   if (compact) {
     return (
@@ -432,7 +511,7 @@ export function NotificationRow({
                 onClick={() => onMarkRead(item.id)}
                 className="text-[11px] font-medium text-[var(--primary)] hover:underline disabled:opacity-50"
               >
-                Mark read
+                {pick("Mark read", "پڑھا ہوا نشان زد کریں")}
               </button>
             )}
           </div>
@@ -452,7 +531,7 @@ export function NotificationRow({
         <div className="flex items-center gap-2">
           {isUnread && (
             <span
-              aria-label="Unread"
+              aria-label={pick("Unread", "غیر پڑھا")}
               className="h-2 w-2 shrink-0 rounded-full bg-[var(--primary)]"
             />
           )}
@@ -486,7 +565,7 @@ export function NotificationRow({
             onClick={() => onMarkRead(item.id)}
             icon={<Check className="h-3.5 w-3.5" aria-hidden="true" />}
           >
-            Mark read
+            {pick("Mark read", "پڑھا ہوا نشان زد کریں")}
           </Button>
         )}
       </div>

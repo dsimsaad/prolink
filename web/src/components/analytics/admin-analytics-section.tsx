@@ -51,6 +51,7 @@ import {
   formatPkrExact,
   truncateLabel,
 } from "@/components/analytics/analytics-primitives";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 const RANGE_OPTIONS: readonly { key: AdminAnalyticsRange; label: string }[] = [
   { key: "7d", label: "7D" },
@@ -69,6 +70,7 @@ export function AdminAnalyticsSection({
 }: {
   variant?: "overview" | "analytics";
 }) {
+  const { pick } = useLanguage();
   const [range, setRange] = useState<AdminAnalyticsRange>(
     variant === "analytics" ? "all" : "30d"
   );
@@ -160,10 +162,13 @@ export function AdminAnalyticsSection({
       <AnalyticsSectionHeader
         title={
           variant === "analytics"
-            ? "Marketplace KPIs & growth trends"
-            : "Platform analytics"
+            ? pick("Marketplace KPIs & growth trends", "مارکیٹ پلیس KPIs اور ترقی کے رجحانات")
+            : pick("Platform analytics", "پلیٹ فارم تجزیات")
         }
-        subtitle={`Marketplace GMV, job fill efficiency, user acquisition, and category balance (${rangeSubtitle}).`}
+        subtitle={pick(
+          `Marketplace GMV, job fill efficiency, user acquisition, and category balance (${rangeSubtitle}).`,
+          "مارکیٹ پلیس کل حجم، کاموں کی تکمیل، نئے صارفین اور کیٹیگری کارکردگی۔"
+        )}
         action={
           <div className="flex flex-wrap items-center gap-3">
             {variant === "overview" && (
@@ -172,8 +177,8 @@ export function AdminAnalyticsSection({
                   href="/admin/analytics"
                   className="inline-flex items-center gap-1 text-[var(--primary)] hover:underline"
                 >
-                  Full analytics
-                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  {pick("Full analytics", "مکمل تجزیات")}
+                  <ArrowUpRight className="rtl-flip h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
                 <span aria-hidden="true" className="text-[var(--border-strong)]">
                   ·
@@ -182,13 +187,13 @@ export function AdminAnalyticsSection({
                   href="/admin/insights"
                   className="inline-flex items-center gap-1 text-[var(--primary)] hover:underline"
                 >
-                  Insights
-                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  {pick("Insights", "بصیرت")}
+                  <ArrowUpRight className="rtl-flip h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
             )}
             <AnalyticsSegmentedFilter
-              ariaLabel="Analytics date range"
+              ariaLabel={pick("Analytics date range", "دورانیہ منتخب کریں")}
               options={RANGE_OPTIONS}
               value={range}
               onChange={handleRangeChange}
@@ -237,65 +242,83 @@ export function AdminAnalyticsSection({
               }
             >
               <AnalyticsKpiCard
-                label="Total GMV (PKR)"
+                label={pick("Total GMV (PKR)", "کل حجم (روپے)")}
                 value={formatPkrExact(data.totalGmvPkr)}
                 subtitle={
                   data.completedJobsCount > 0
-                    ? `${formatNumberPk(data.completedJobsCount)} completed · Avg ${formatPkrExact(
-                        data.avgJobValuePkr
-                      )}`
-                    : `0 completed jobs (${rangeSubtitle})`
+                    ? pick(
+                        `${formatNumberPk(data.completedJobsCount)} completed · Avg ${formatPkrExact(
+                          data.avgJobValuePkr
+                        )}`,
+                        `${formatNumberPk(data.completedJobsCount)} مکمل · اوسط ${formatPkrExact(
+                          data.avgJobValuePkr
+                        )}`
+                      )
+                    : pick(`0 completed jobs (${rangeSubtitle})`, "0 مکمل کام")
                 }
                 icon={<Banknote className="h-5 w-5" />}
                 accent="emerald"
               />
 
               <AnalyticsKpiCard
-                label="Job fill rate"
+                label={pick("Job fill rate", "کام تفویض شرح")}
                 value={`${data.jobFillRatePct}%`}
-                subtitle={`${formatNumberPk(
-                  data.filledJobsCount
-                )} of ${formatNumberPk(data.postedJobsCount)} posted filled · ${
-                  data.completionRatePct
-                }% completed`}
+                subtitle={pick(
+                  `${formatNumberPk(
+                    data.filledJobsCount
+                  )} of ${formatNumberPk(data.postedJobsCount)} posted filled · ${
+                    data.completionRatePct
+                  }% completed`,
+                  `${formatNumberPk(data.postedJobsCount)} میں سے ${formatNumberPk(
+                    data.filledJobsCount
+                  )} تفویض · ${data.completionRatePct}% مکمل`
+                )}
                 icon={<CheckCircle2 className="h-5 w-5" />}
                 accent="teal"
               />
 
               <AnalyticsKpiCard
-                label="Marketplace users"
+                label={pick("Marketplace users", "پلیٹ فارم صارفین")}
                 value={
                   <span className="inline-flex flex-wrap items-baseline gap-1.5">
                     <span>{formatNumberPk(data.verifiedProsCount)}</span>
                     <span className="text-xs font-medium text-[var(--text-muted)]">
-                      Pros
+                      {pick("Pros", "ماہرین")}
                     </span>
                     <span className="text-[var(--border-strong)]">/</span>
                     <span>{formatNumberPk(data.activeCustomersCount)}</span>
                     <span className="text-xs font-medium text-[var(--text-muted)]">
-                      Cust.
+                      {pick("Cust.", "صارفین")}
                     </span>
                   </span>
                 }
-                subtitle={`+${formatNumberPk(
-                  data.newUsersInRange
-                )} signups (${data.newCustomersInRange} cust · ${
-                  data.newProsInRange
-                } pros)`}
+                subtitle={pick(
+                  `+${formatNumberPk(
+                    data.newUsersInRange
+                  )} signups (${data.newCustomersInRange} cust · ${
+                    data.newProsInRange
+                  } pros)`,
+                  `+${formatNumberPk(data.newUsersInRange)} نئے اکاؤنٹس`
+                )}
                 icon={<Users className="h-5 w-5" />}
                 accent="sky"
                 href="/admin/users"
               />
 
               <AnalyticsKpiCard
-                label="Pending actions"
+                label={pick("Pending actions", "زیرِ التواء معاملات")}
                 value={formatNumberPk(data.pendingActionsCount)}
                 subtitle={
                   data.pendingActionsCount === 0
-                    ? "All moderation queues clear"
-                    : `${data.pendingVerificationsCount} applications · ${
-                        data.disputedJobsCount + data.openReportsCount
-                      } disputes/reports`
+                    ? pick("All moderation queues clear", "کوئی زیرِ التواء معاملہ نہیں")
+                    : pick(
+                        `${data.pendingVerificationsCount} applications · ${
+                          data.disputedJobsCount + data.openReportsCount
+                        } disputes/reports`,
+                        `${data.pendingVerificationsCount} درخواستیں · ${
+                          data.disputedJobsCount + data.openReportsCount
+                        } تنازعات/رپورٹس`
+                      )
                 }
                 icon={<AlertTriangle className="h-5 w-5" />}
                 accent={data.pendingActionsCount > 0 ? "amber" : "emerald"}
@@ -307,7 +330,7 @@ export function AdminAnalyticsSection({
                 badge={
                   data.pendingActionsCount > 0 ? (
                     <span className="inline-flex items-center rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#92400E]">
-                      Needs review
+                      {pick("Needs review", "جائزہ درکار")}
                     </span>
                   ) : null
                 }

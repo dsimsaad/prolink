@@ -48,9 +48,12 @@ export default async function ProfessionalPerformancePage() {
     <div className="space-y-6">
       <PageHeader
         title="Performance"
+        titleKey="pro.performance.title"
         description="Detailed breakdown of your completed services, monthly workload, earnings by trade, and quote conversion."
+        descriptionKey="pro.performance.description"
         primaryAction={{
           label: "Market insights",
+          labelKey: "pro.insights.title",
           href: "/pro/insights",
           icon: <LineChart className="h-4 w-4" aria-hidden="true" />,
         }}

@@ -31,7 +31,9 @@ export default async function ProfessionalReviewsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Reviews"
+        titleKey="pro.reviews.title"
         description="Ratings left by customers after confirming job completion."
+        descriptionKey="pro.reviews.description"
       />
 
       <section
@@ -106,7 +108,7 @@ export default async function ProfessionalReviewsPage() {
               </div>
 
               {rev.comment ? (
-                <p className="border-l-2 border-[var(--border)] pl-3 text-sm leading-relaxed text-[var(--text)]">
+                <p className="border-s-2 border-[var(--border)] ps-3 text-sm leading-relaxed text-[var(--text)]">
                   {rev.comment}
                 </p>
               ) : (

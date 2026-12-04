@@ -251,9 +251,12 @@ export default function AdminUsersPage() {
     <div className="space-y-6">
       <PageHeader
         title="Users"
+        titleKey="admin.users.title"
         description="Search user accounts and manage account suspensions."
+        descriptionKey="admin.users.description"
         primaryAction={{
           label: "Send announcement",
+          labelKey: "admin.overview.sendAnnouncement",
           icon: <Megaphone className="h-4 w-4" aria-hidden="true" />,
           onClick: () => setAnnouncementOpen(true),
         }}

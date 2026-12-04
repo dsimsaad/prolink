@@ -30,9 +30,11 @@ import { SkeletonCard } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export default function AdminOverviewPage() {
   const { toast } = useToast();
+  const { t } = useLanguage();
   const [stats, setStats] = useState<AdminOverviewStats | null>(null);
   const [queueItems, setQueueItems] = useState<ReviewQueueItemDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -93,17 +95,17 @@ export default function AdminOverviewPage() {
       const result = await reloadAdminEngine({ onWakingUp: setWakingUp });
       setEngineInfo(result);
       toast({
-        title: "Engine data reloaded",
-        description: `Active state version v${result.version}.`,
+        title: t("admin.engine.reloadSuccess"),
+        description: t("admin.engine.reloadSuccessDesc", { version: result.version }),
         tone: "success",
       });
       const queueRes = await getAdminReviewQueue(20);
       setQueueItems(queueRes.items);
     } catch (err) {
       toast({
-        title: "Could not reload engine state",
+        title: t("admin.engine.reloadError"),
         description:
-          err instanceof Error ? err.message : "Failed to reload engine state.",
+          err instanceof Error ? err.message : t("admin.engine.reloadError"),
         tone: "error",
       });
     } finally {
@@ -114,12 +116,12 @@ export default function AdminOverviewPage() {
   const queueColumns: DataTableColumn<ReviewQueueItemDto>[] = [
     {
       key: "type",
-      header: "Type",
+      header: t("admin.queue.colType"),
       render: (item) => <StatusChip status={item.kind} />,
     },
     {
       key: "item",
-      header: "Item",
+      header: t("admin.queue.colItem"),
       render: (item) => (
         <div className="min-w-0 max-w-md space-y-0.5">
           <Link
@@ -136,7 +138,7 @@ export default function AdminOverviewPage() {
     },
     {
       key: "created",
-      header: "Created",
+      header: t("admin.queue.colCreated"),
       render: (item) => (
         <span className="whitespace-nowrap text-xs tabular-nums text-[var(--text-muted)]">
           {new Date(item.createdAt).toLocaleDateString()}
@@ -152,7 +154,7 @@ export default function AdminOverviewPage() {
           href={item.link}
           className="text-xs font-medium text-[var(--primary)] hover:underline"
         >
-          Open
+          {t("common.open")}
         </Link>
       ),
     },
@@ -161,10 +163,10 @@ export default function AdminOverviewPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Overview"
-        description="Marketplace metrics, platform analytics, and moderation queue."
+        title={t("admin.overview.title")}
+        description={t("admin.overview.description")}
         primaryAction={{
-          label: "Send announcement",
+          label: t("admin.overview.sendAnnouncement"),
           icon: <Megaphone className="h-4 w-4" aria-hidden="true" />,
           onClick: () => setAnnouncementOpen(true),
         }}
@@ -190,34 +192,46 @@ export default function AdminOverviewPage() {
       ) : (
         stats && (
           <section
-            aria-label="Key platform statistics"
+            aria-label={t("admin.overview.statsLabel")}
             className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
           >
             <StatCard
-              label="Total users"
+              label={t("admin.stat.totalUsers")}
               value={stats.total_users}
-              caption={`+${stats.new_users_last_7_days} in the last 7 days`}
+              caption={t("admin.stat.newUsers7d", {
+                count: stats.new_users_last_7_days,
+              })}
               href="/admin/users"
+              accent="sky"
               mascotSprite="wave"
             />
             <StatCard
-              label="Pending applications"
+              label={t("admin.stat.pendingApplications")}
               value={stats.pending_applications}
-              caption={`${stats.professionals_by_status?.approved ?? 0} approved pros`}
+              caption={t("admin.stat.approvedPros", {
+                count: stats.professionals_by_status?.approved ?? 0,
+              })}
               href="/admin/applications"
+              accent="amber"
               mascotPose="checklist"
             />
             <StatCard
-              label="Jobs (last 7 days)"
+              label={t("admin.stat.jobs7d")}
               value={stats.jobs_last_7_days}
-              caption={`${stats.jobs_by_status?.Completed ?? 0} completed overall`}
+              caption={t("admin.stat.completedOverall", {
+                count: stats.jobs_by_status?.Completed ?? 0,
+              })}
               href="/admin/jobs"
+              accent="emerald"
               mascotSprite="run"
             />
             <StatCard
-              label="Disputes and reports"
+              label={t("admin.stat.disputesReports")}
               value={`${stats.disputed_jobs} / ${stats.open_reports}`}
-              caption={`${stats.disputed_jobs} disputed · ${stats.open_reports} open reports`}
+              caption={t("admin.stat.disputesReportsCaption", {
+                disputes: stats.disputed_jobs,
+                reports: stats.open_reports,
+              })}
               href="/admin/disputes"
               accent="rose"
               mascotPose="confident"
@@ -235,11 +249,11 @@ export default function AdminOverviewPage() {
                 className="h-4 w-1 shrink-0 rounded-full bg-gradient-to-b from-[#0F6B3E] to-[#0D9488]"
               />
               <h2 className="text-base font-semibold text-[var(--text)]">
-                Needs attention
+                {t("admin.queue.title")}
               </h2>
             </div>
             <p className="mt-0.5 text-[13px] text-[var(--text-muted)]">
-              Prioritized moderation queue (disputes, reports, applications)
+              {t("admin.queue.desc")}
             </p>
           </div>
         </div>
@@ -255,8 +269,8 @@ export default function AdminOverviewPage() {
           showWakingHint
           emptyState={{
             icon: <CheckCircle2 className="h-6 w-6" />,
-            title: "Nothing needs attention",
-            description: "No disputes, reports, or applications require moderation.",
+            title: t("admin.queue.emptyTitle"),
+            description: t("admin.queue.emptyDesc"),
           }}
           renderMobileCard={(item) => (
             <div className="space-y-1.5">
@@ -284,14 +298,15 @@ export default function AdminOverviewPage() {
       <Card className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div className="space-y-0.5">
           <h2 className="text-sm font-semibold text-[var(--text)]">
-            Matching and index engine
+            {t("admin.engine.title")}
           </h2>
           <p className="text-[13px] tabular-nums text-[var(--text-muted)]">
             {engineInfo
-              ? `State version v${engineInfo.version} · Reloaded ${new Date(
-                  engineInfo.reloadedAt
-                ).toLocaleTimeString()}`
-              : `${queueItems.length} queued items loaded · Rebuild in-memory search and priority indices`}
+              ? t("admin.engine.reloaded", {
+                  version: engineInfo.version,
+                  time: new Date(engineInfo.reloadedAt).toLocaleTimeString(),
+                })
+              : t("admin.engine.summary", { count: queueItems.length })}
           </p>
         </div>
         <Button
@@ -301,7 +316,7 @@ export default function AdminOverviewPage() {
           onClick={() => void handleReloadEngine()}
           icon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
         >
-          {reloadingEngine ? "Reloading..." : "Reload engine data"}
+          {reloadingEngine ? t("admin.engine.reloading") : t("admin.engine.reload")}
         </Button>
       </Card>
 

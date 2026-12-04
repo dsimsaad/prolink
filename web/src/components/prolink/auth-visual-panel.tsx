@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Home, Wrench } from "lucide-react";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 interface AuthVisualPanelProps {
   spinCount?: number;
@@ -12,6 +13,7 @@ export function AuthVisualPanel({
   isLoading = false,
 }: AuthVisualPanelProps) {
   const isSpinning = spinCount > 0 || isLoading;
+  const { pick } = useLanguage();
 
   return (
     <aside
@@ -166,11 +168,17 @@ export function AuthVisualPanel({
         {/* Hero Copy */}
         <div className="auth-hero-copy">
           <h2 className="auth-hero-title">
-            Connecting you with the<br />
-            <span className="auth-hero-highlight">best local professionals.</span>
+            {pick("Connecting you with the", "آپ کو جوڑتا ہے")}
+            <br />
+            <span className="auth-hero-highlight">
+              {pick("best local professionals.", "بہترین مقامی ماہرین کے ساتھ۔")}
+            </span>
           </h2>
           <p className="auth-hero-subtitle">
-            Simple, secure, and reliable. Empowering your household and pro services, every day.
+            {pick(
+              "Simple, secure, and reliable. Empowering your household and pro services, every day.",
+              "آسان، محفوظ اور قابلِ اعتماد۔ ہر روز آپ کے گھریلو اور پروفیشنل کاموں کا بہترین ساتھی۔"
+            )}
           </p>
         </div>
       </div>

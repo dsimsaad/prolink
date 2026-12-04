@@ -7,6 +7,13 @@ import { Icon } from "./brand";
 import { useNavigationAccount } from "./use-navigation-account";
 import { submitProfessionalApplicationAction } from "@/app/become-professional/actions";
 import type { ProfessionalState } from "@/utils/professional";
+import {
+  GENDER_VALUES,
+  getGenderTranslationKey,
+  normalizeGender,
+  type GenderValue,
+} from "@/utils/gender";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
 import {
   findNearestAreaPreview,
@@ -34,6 +41,7 @@ export interface MultiStepInitialData {
   state: ProfessionalState;
   fullName: string;
   fatherName: string;
+  gender: GenderValue | "";
   cnic: string;
   phone: string;
   residentialAddress: string;
@@ -173,6 +181,7 @@ interface SavedApplicationDraft {
   step?: WizardStep;
   fullName?: string;
   fatherName?: string;
+  gender?: GenderValue | "";
   cnic?: string;
   phone?: string;
   residentialAddress?: string;
@@ -209,6 +218,7 @@ export function ProfessionalApplicationWizard({
   areas,
 }: ProfessionalApplicationWizardProps) {
   const router = useRouter();
+  const { t } = useLanguage();
   const { refreshAccount } = useNavigationAccount();
   const storageKey = `prolink_pro_app_draft_${initialData.userId}`;
   const savedDraft = useMemo(
@@ -233,6 +243,11 @@ export function ProfessionalApplicationWizard({
       (typeof savedDraft?.fatherName === "string" && savedDraft.fatherName) ||
       initialData.fatherName
   );
+  const [gender, setGender] = useState<GenderValue | "">(() => {
+    const draftGender = normalizeGender(savedDraft?.gender);
+    if (draftGender) return draftGender;
+    return normalizeGender(initialData.gender) ?? "";
+  });
   const [cnic, setCnic] = useState(() =>
     formatCnicInput(
       (typeof savedDraft?.cnic === "string" && savedDraft.cnic) ||
@@ -344,6 +359,7 @@ export function ProfessionalApplicationWizard({
           step,
           fullName,
           fatherName,
+          gender,
           cnic,
           phone,
           residentialAddress,
@@ -366,6 +382,7 @@ export function ProfessionalApplicationWizard({
     step,
     fullName,
     fatherName,
+    gender,
     cnic,
     phone,
     residentialAddress,
@@ -618,6 +635,16 @@ export function ProfessionalApplicationWizard({
                 <strong style={{ color: "var(--ink)" }}>{fatherName}</strong>
               </div>
             )}
+            {gender && (
+              <div>
+                <span style={{ color: "var(--muted)", display: "block" }}>
+                  {t("gender.label")}:
+                </span>
+                <strong style={{ color: "var(--ink)" }}>
+                  {t(getGenderTranslationKey(gender))}
+                </strong>
+              </div>
+            )}
             {cnic && (
               <div>
                 <span style={{ color: "var(--muted)", display: "block" }}>
@@ -794,6 +821,10 @@ export function ProfessionalApplicationWizard({
       errors.fatherName = "Father's Name is required.";
     } else if (cleanFather.length < 3) {
       errors.fatherName = "Father's Name must be at least 3 characters.";
+    }
+
+    if (!normalizeGender(gender)) {
+      errors.gender = t("gender.requiredError");
     }
 
     if (!cleanCnic) {
@@ -1000,6 +1031,7 @@ export function ProfessionalApplicationWizard({
       const result = await submitProfessionalApplicationAction({
         fullName: fullName.trim(),
         fatherName: fatherName.trim(),
+        gender: normalizeGender(gender) ?? "",
         cnic: cnic.trim(),
         phone: phone.trim(),
         residentialAddress: residentialAddress.trim(),
@@ -1404,6 +1436,75 @@ export function ProfessionalApplicationWizard({
                   </p>
                 )}
               </div>
+            </div>
+
+            {/* Gender (Shared Profile Field) */}
+            <div style={{ marginBottom: "20px" }}>
+              <label
+                htmlFor="pro-app-gender"
+                style={{
+                  display: "block",
+                  fontWeight: 700,
+                  fontSize: "13px",
+                  color: "var(--ink)",
+                  marginBottom: "6px",
+                }}
+              >
+                {t("gender.label")} <span style={{ color: "#dc2626" }}>*</span>
+              </label>
+              <select
+                id="pro-app-gender"
+                required
+                value={gender}
+                onChange={(e) => {
+                  setGender(e.target.value as GenderValue | "");
+                  if (step1Errors.gender) {
+                    setStep1Errors((prev) => ({ ...prev, gender: "" }));
+                  }
+                }}
+                aria-invalid={Boolean(step1Errors.gender)}
+                style={{
+                  width: "100%",
+                  padding: "11px 14px",
+                  borderRadius: "8px",
+                  border: step1Errors.gender
+                    ? "1px solid #dc2626"
+                    : "1px solid var(--border)",
+                  fontSize: "14px",
+                  color: "var(--ink)",
+                  background: "white",
+                }}
+              >
+                <option value="">{t("gender.placeholder")}</option>
+                {GENDER_VALUES.map((val) => (
+                  <option key={val} value={val}>
+                    {t(getGenderTranslationKey(val))}
+                  </option>
+                ))}
+              </select>
+              {step1Errors.gender ? (
+                <p
+                  role="alert"
+                  style={{
+                    color: "#dc2626",
+                    fontSize: "12px",
+                    marginTop: "5px",
+                    fontWeight: 500,
+                  }}
+                >
+                  {step1Errors.gender}
+                </p>
+              ) : (
+                <p
+                  style={{
+                    color: "var(--muted)",
+                    fontSize: "11px",
+                    marginTop: "4px",
+                  }}
+                >
+                  {t("gender.helperShared")}
+                </p>
+              )}
             </div>
 
             <div

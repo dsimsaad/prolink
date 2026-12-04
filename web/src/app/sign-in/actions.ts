@@ -2,16 +2,35 @@
 
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
-import { getSignInDestination } from "@/utils/auth-destination";
+import {
+  getSignInDestination,
+  hasExplicitSignInDestination,
+} from "@/utils/auth-destination";
+import {
+  LANG_COOKIE_NAME,
+  MODE_COOKIE_NAME,
+  PREFERENCE_COOKIE_MAX_AGE,
+  type LanguagePreference,
+  type PortalModePreference,
+} from "@/lib/preferences/cookies";
+import { resolveDefaultPortalDestination } from "@/lib/preferences/server-mode";
+import { fetchUserAccountPreferences } from "@/lib/preferences/server-preferences";
 
 export type PostLoginCheckResult =
   | { status: "suspended"; message: string }
-  | { status: "ok"; destination: string };
+  | {
+      status: "ok";
+      destination: string;
+      preferredLanguage: LanguagePreference | null;
+      preferredMode: PortalModePreference | null;
+    };
 
 // Server-side post-login verification.
-// Checks profiles.is_suspended and profiles.role before redirecting the user.
+// Checks profiles.is_suspended, profiles.role, and restores the user's saved
+// account language and portal mode preferences before redirecting.
 export async function resolvePostLoginAction(
-  requestedNext: string | null
+  requestedNext: string | null,
+  requestedRole: string | null = null
 ): Promise<PostLoginCheckResult> {
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
@@ -24,7 +43,9 @@ export async function resolvePostLoginAction(
   if (authError || !user) {
     return {
       status: "ok",
-      destination: getSignInDestination(requestedNext, null),
+      destination: getSignInDestination(requestedNext, requestedRole),
+      preferredLanguage: null,
+      preferredMode: null,
     };
   }
 
@@ -45,15 +66,58 @@ export async function resolvePostLoginAction(
     };
   }
 
+  const { preferredLanguage, preferredMode } =
+    await fetchUserAccountPreferences(supabase, user);
+
+  if (preferredLanguage) {
+    cookieStore.set(LANG_COOKIE_NAME, preferredLanguage, {
+      path: "/",
+      maxAge: PREFERENCE_COOKIE_MAX_AGE,
+      sameSite: "lax",
+    });
+  }
+
+  // Never redirect Admin users away from the Admin portal
   if (profile?.role === "admin") {
     return {
       status: "ok",
       destination: "/admin",
+      preferredLanguage,
+      preferredMode: null,
     };
   }
 
+  if (preferredMode) {
+    cookieStore.set(MODE_COOKIE_NAME, preferredMode, {
+      path: "/",
+      maxAge: PREFERENCE_COOKIE_MAX_AGE,
+      sameSite: "lax",
+    });
+  }
+
+  // Respect explicit deep links (e.g. /dashboard/jobs or /pro/offers)
+  if (hasExplicitSignInDestination(requestedNext, requestedRole)) {
+    return {
+      status: "ok",
+      destination: getSignInDestination(requestedNext, requestedRole),
+      preferredLanguage,
+      preferredMode,
+    };
+  }
+
+  // Default sign-in: prefer account-saved mode, then browser cookie, safely verified against pro role
+  const effectiveMode =
+    preferredMode ?? cookieStore.get(MODE_COOKIE_NAME)?.value;
+  const defaultDest = await resolveDefaultPortalDestination(
+    supabase,
+    user.id,
+    effectiveMode
+  );
+
   return {
     status: "ok",
-    destination: getSignInDestination(requestedNext, null),
+    destination: defaultDest,
+    preferredLanguage,
+    preferredMode,
   };
 }

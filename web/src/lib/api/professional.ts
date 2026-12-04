@@ -1,5 +1,6 @@
 import { createClient } from "@/utils/supabase/client";
 import type { JobStatus, OfferStatus } from "@/lib/customer/types";
+import { normalizeGender, type GenderValue } from "@/utils/gender";
 import {
   fallbackDisputeProfessionalJob,
   fallbackMarkProfessionalJobDone,
@@ -8,6 +9,7 @@ import {
   fallbackStartProfessionalJob,
   fallbackSubmitProfessionalOffer,
   fallbackUpdateProfessionalOffer,
+  fallbackUpdateUserGender,
   fallbackWithdrawProfessionalOffer,
 } from "@/lib/pro/engine-fallback";
 
@@ -160,6 +162,12 @@ function toFriendlyProErrorMessage(
     return (
       fallback ||
       "This job's status has changed. Please refresh the page and try again."
+    );
+  }
+  if (code === "gender_required") {
+    return (
+      fallback ||
+      "Please select your gender in your profile before bidding on jobs or starting work."
     );
   }
   return (
@@ -499,5 +507,39 @@ export async function cancelProfessionalJob(
   });
   if (error) {
     throw new Error(error.message || "Could not cancel this job.");
+  }
+}
+
+export async function updateUserGender(
+  gender: GenderValue,
+  options?: ProfessionalRequestOptions
+): Promise<{ gender: GenderValue }> {
+  const normalized = normalizeGender(gender);
+  if (!normalized) {
+    throw new ProfessionalApiError(
+      400,
+      "validation_error",
+      "Please select a valid gender option."
+    );
+  }
+
+  try {
+    const res = await professionalRequest<{ gender: string }>(
+      "/profile/gender",
+      {
+        method: "PUT",
+        body: JSON.stringify({ gender: normalized }),
+      },
+      options
+    );
+    // Keep Supabase auth user_metadata synced as well for graceful fallback reads
+    const supabase = createClient();
+    await supabase.auth.updateUser({ data: { gender: normalized } });
+    return { gender: normalizeGender(res?.gender) ?? normalized };
+  } catch (err) {
+    if (shouldUseFallback(err)) {
+      return await fallbackUpdateUserGender(normalized);
+    }
+    throw err;
   }
 }

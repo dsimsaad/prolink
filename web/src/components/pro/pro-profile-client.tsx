@@ -28,8 +28,17 @@ import {
 import {
   previewProfessionalLocation,
   saveProfessionalLocation,
+  updateUserGender,
   type ProLocationCoverageResponse,
 } from "@/lib/api/professional";
+import {
+  GENDER_VALUES,
+  getGenderTranslationKey,
+  normalizeGender,
+  type GenderValue,
+} from "@/utils/gender";
+import { isValidCustomerAddress } from "@/utils/customer-profile";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 import {
   findNearestAreaPreview,
   type LatLngPoint,
@@ -79,6 +88,8 @@ interface SavedProfileSnapshot {
   categoryIds: number[];
   areaIds: number[];
   phone: string;
+  gender: GenderValue | null;
+  address: string;
 }
 
 function availabilityPill(avail: ProfessionalAvailability) {
@@ -109,10 +120,17 @@ export function ProProfileClient({
   areas,
 }: ProProfileClientProps) {
   const router = useRouter();
-  const { setAvailabilityState, refreshHeaderCounts } = useProViewer();
+  const {
+    setAvailabilityState,
+    setGenderState,
+    setCustomerProfileState,
+    refreshHeaderCounts,
+  } = useProViewer();
   const { toast } = useToast();
+  const { t } = useLanguage();
 
   const initialDigits = initialProfile.phone.replace(/\D/g, "").slice(0, 11);
+  const initialAddress = (initialProfile.address ?? "").trim();
 
   const [savedSnapshot, setSavedSnapshot] = useState<SavedProfileSnapshot>({
     bio: initialProfile.bio,
@@ -122,6 +140,8 @@ export function ProProfileClient({
     categoryIds: initialProfile.category_ids,
     areaIds: initialProfile.area_ids,
     phone: initialDigits,
+    gender: initialProfile.gender ?? null,
+    address: initialAddress,
   });
 
   const [isEditing, setIsEditing] = useState(false);
@@ -141,6 +161,13 @@ export function ProProfileClient({
     initialProfile.area_ids
   );
   const [phone, setPhone] = useState(initialDigits);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
+  const [gender, setGender] = useState<GenderValue | "">(
+    initialProfile.gender ?? ""
+  );
+  const [genderError, setGenderError] = useState<string | null>(null);
+  const [address, setAddress] = useState(initialAddress);
+  const [addressError, setAddressError] = useState<string | null>(null);
 
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -274,6 +301,11 @@ export function ProProfileClient({
     setSelectedCategoryIds(savedSnapshot.categoryIds);
     setSelectedAreaIds(savedSnapshot.areaIds);
     setPhone(savedSnapshot.phone);
+    setPhoneError(null);
+    setGender(savedSnapshot.gender ?? "");
+    setGenderError(null);
+    setAddress(savedSnapshot.address);
+    setAddressError(null);
     setErrorMessage(null);
     setLocationError(null);
     setMapOpen(true);
@@ -288,6 +320,11 @@ export function ProProfileClient({
     setSelectedCategoryIds(savedSnapshot.categoryIds);
     setSelectedAreaIds(savedSnapshot.areaIds);
     setPhone(savedSnapshot.phone);
+    setPhoneError(null);
+    setGender(savedSnapshot.gender ?? "");
+    setGenderError(null);
+    setAddress(savedSnapshot.address);
+    setAddressError(null);
     setErrorMessage(null);
     setLocationError(null);
     setMapOpen(false);
@@ -360,6 +397,16 @@ export function ProProfileClient({
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setErrorMessage(null);
+    setGenderError(null);
+    setPhoneError(null);
+    setAddressError(null);
+
+    const validGender = normalizeGender(gender);
+    if (!validGender) {
+      setGenderError(t("gender.requiredError"));
+      setErrorMessage(t("gender.requiredError"));
+      return;
+    }
 
     const cleanBio = bio.trim();
     if (cleanBio.length < 30 || cleanBio.length > 1000) {
@@ -394,34 +441,84 @@ export function ProProfileClient({
       return;
     }
 
-    let cleanPhone: string | null = null;
-    if (phone.trim().length > 0) {
-      const normalized = normalizePakistaniMobilePhone(phone.trim());
-      if (!normalized) {
-        setErrorMessage(
-          "Phone number must be an 11-digit Pakistani mobile number starting with 03 (prefixes 036, 038, and 039 are not allowed)."
-        );
-        return;
-      }
-      cleanPhone = normalized;
+    const cleanPhone = normalizePakistaniMobilePhone(phone.trim());
+    if (!cleanPhone) {
+      const msg = t("profileGate.phoneRequired");
+      setPhoneError(msg);
+      setErrorMessage(msg);
+      return;
+    }
+
+    const cleanAddress = address.trim();
+    if (!isValidCustomerAddress(cleanAddress)) {
+      const msg = t("profileGate.addressRequired");
+      setAddressError(msg);
+      setErrorMessage(msg);
+      return;
     }
 
     setSaving(true);
     const supabase = createClient();
 
     try {
-      const { error } = await supabase.rpc("update_my_professional_profile", {
+      let { error } = await supabase.rpc("update_my_professional_profile", {
         p_bio: cleanBio,
         p_years: years,
         p_availability: availability,
         p_category_ids: selectedCategoryIds,
         p_area_ids: areaIdsToSave,
         p_phone: cleanPhone,
+        p_gender: validGender,
       });
+
+      if (
+        error &&
+        (error.code === "PGRST202" ||
+          error.code === "42883" ||
+          error.message.includes("update_my_professional_profile"))
+      ) {
+        const retry = await supabase.rpc("update_my_professional_profile", {
+          p_bio: cleanBio,
+          p_years: years,
+          p_availability: availability,
+          p_category_ids: selectedCategoryIds,
+          p_area_ids: areaIdsToSave,
+          p_phone: cleanPhone,
+        });
+        error = retry.error;
+      }
 
       if (error) {
         throw new Error(error.message);
       }
+
+      await updateUserGender(validGender);
+
+      const { error: addrColErr } = await supabase
+        .from("profiles")
+        .update({ address: cleanAddress })
+        .eq("id", initialProfile.profile_id);
+      if (
+        addrColErr &&
+        addrColErr.code !== "42703" &&
+        addrColErr.code !== "PGRST204" &&
+        !addrColErr.message.includes("address")
+      ) {
+        throw new Error(addrColErr.message);
+      }
+
+      await supabase
+        .from("professional_profiles")
+        .update({ residential_address: cleanAddress })
+        .eq("profile_id", initialProfile.profile_id);
+
+      await supabase.auth.updateUser({
+        data: {
+          gender: validGender,
+          phone: cleanPhone,
+          address: cleanAddress,
+        },
+      });
 
       const trimmedAvatar = avatarUrl.trim();
       const savedAvatarTrimmed = savedSnapshot.avatarUrl.trim();
@@ -444,10 +541,8 @@ export function ProProfileClient({
         }
       }
 
-      const nextPhone = cleanPhone ?? "";
-      if (cleanPhone) {
-        setPhone(cleanPhone);
-      }
+      setPhone(cleanPhone);
+      setAddress(cleanAddress);
 
       const syncAreaId =
         activeCoverage?.homeArea?.id ??
@@ -477,10 +572,18 @@ export function ProProfileClient({
         availability,
         categoryIds: [...selectedCategoryIds],
         areaIds: [...areaIdsToSave],
-        phone: nextPhone,
+        phone: cleanPhone,
+        gender: validGender,
+        address: cleanAddress,
       });
 
       setAvailabilityState(availability);
+      setGenderState(validGender);
+      setCustomerProfileState({
+        gender: validGender,
+        phoneNumber: cleanPhone,
+        address: cleanAddress,
+      });
       refreshHeaderCounts();
       toast({ title: "Profile saved", tone: "success" });
       router.refresh();
@@ -659,6 +762,12 @@ export function ProProfileClient({
                       value: initialProfile.email || "—",
                     },
                     {
+                      label: t("gender.label"),
+                      value: savedSnapshot.gender
+                        ? t(getGenderTranslationKey(savedSnapshot.gender))
+                        : t("gender.notSet"),
+                    },
+                    {
                       label: "Contact phone",
                       value: (
                         <span className="inline-flex items-center gap-1.5 tabular-nums">
@@ -672,6 +781,10 @@ export function ProProfileClient({
                           </span>
                         </span>
                       ),
+                    },
+                    {
+                      label: t("profileGate.addressLabel"),
+                      value: savedSnapshot.address || "Not set",
                     },
                     {
                       label: "Home location",
@@ -1211,7 +1324,36 @@ export function ProProfileClient({
                   </div>
 
                   <FormField
+                    label={t("gender.label")}
+                    required
+                    error={genderError ?? undefined}
+                    helperText={t("gender.helperShared")}
+                  >
+                    {({ id, describedBy }) => (
+                      <Select
+                        id={id}
+                        aria-describedby={describedBy}
+                        required
+                        value={gender}
+                        onChange={(e) => {
+                          setGender(e.target.value as GenderValue | "");
+                          if (genderError) setGenderError(null);
+                        }}
+                      >
+                        <option value="">{t("gender.placeholder")}</option>
+                        {GENDER_VALUES.map((val) => (
+                          <option key={val} value={val}>
+                            {t(getGenderTranslationKey(val))}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
+                  </FormField>
+
+                  <FormField
                     label="Mobile phone (03XXXXXXXXX)"
+                    required
+                    error={phoneError ?? undefined}
                     helperText="Shared with customers only after they accept your offer."
                   >
                     {({ id, describedBy }) => (
@@ -1220,12 +1362,38 @@ export function ProProfileClient({
                         aria-describedby={describedBy}
                         type="tel"
                         inputMode="numeric"
+                        required
                         maxLength={11}
                         value={phone}
-                        onChange={(e) =>
-                          setPhone(sanitizePakistaniPhoneInput(e.target.value))
-                        }
+                        onChange={(e) => {
+                          setPhone(sanitizePakistaniPhoneInput(e.target.value));
+                          if (phoneError) setPhoneError(null);
+                        }}
                         placeholder="03001234567"
+                      />
+                    )}
+                  </FormField>
+
+                  <FormField
+                    label={t("profileGate.addressLabel")}
+                    required
+                    error={addressError ?? undefined}
+                    helperText={t("profileGate.addressHelper")}
+                  >
+                    {({ id, describedBy }) => (
+                      <Input
+                        id={id}
+                        aria-describedby={describedBy}
+                        type="text"
+                        autoComplete="street-address"
+                        required
+                        maxLength={500}
+                        value={address}
+                        onChange={(e) => {
+                          setAddress(e.target.value);
+                          if (addressError) setAddressError(null);
+                        }}
+                        placeholder={t("profileGate.addressPlaceholder")}
                       />
                     )}
                   </FormField>

@@ -10,16 +10,18 @@ export function Tooltip({
   className,
 }: {
   label: string;
-  side?: "right" | "bottom" | "top";
+  side?: "left" | "right" | "bottom" | "top";
   children: ReactNode;
   className?: string;
 }) {
   const positionClass =
     side === "right"
       ? "left-full top-1/2 -translate-y-1/2 ml-2"
-      : side === "top"
-        ? "bottom-full left-1/2 -translate-x-1/2 mb-1.5"
-        : "top-full left-1/2 -translate-x-1/2 mt-1.5";
+      : side === "left"
+        ? "right-full top-1/2 -translate-y-1/2 mr-2"
+        : side === "top"
+          ? "bottom-full left-1/2 -translate-x-1/2 mb-1.5"
+          : "top-full left-1/2 -translate-x-1/2 mt-1.5";
 
   return (
     <span className={cn("group/tooltip relative inline-flex", className)}>

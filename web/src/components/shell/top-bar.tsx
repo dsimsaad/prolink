@@ -21,36 +21,45 @@ import { cn } from "@/components/ui/cn";
 import { Avatar } from "@/components/ui/avatar";
 import { CountBadge } from "@/components/ui/badge";
 import { IconButton } from "@/components/ui/button";
+import { LanguageToggle } from "@/components/ui/language-toggle";
 import { ActionMenu, Popover, type MenuItem } from "@/components/ui/popover";
 import { SegmentedControl } from "@/components/ui/tabs";
 import { NotificationRow } from "@/components/ui/notification-row";
 import { useState } from "react";
 import { isNavItemActive, type PortalConfig } from "@/components/shell/portal-config";
 import { usePortalViewer } from "@/components/shell/shell-context";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
+import type { TranslationKey } from "@/lib/i18n/en";
+import { writeModeCookie } from "@/lib/preferences/cookies";
+import { persistAccountMode } from "@/lib/preferences/account-preferences";
 
 const AVAILABILITY_META: Record<
   ProfessionalAvailability,
-  { label: string; dotClass: string }
+  { labelKey: TranslationKey; dotClass: string }
 > = {
-  available: { label: "Available", dotClass: "bg-[var(--success)]" },
-  busy: { label: "Busy", dotClass: "bg-[var(--warning)]" },
-  offline: { label: "Offline", dotClass: "bg-[var(--neutral)]" },
+  available: { labelKey: "status.available", dotClass: "bg-[var(--success)]" },
+  busy: { labelKey: "status.busy", dotClass: "bg-[var(--warning)]" },
+  offline: { labelKey: "status.offline", dotClass: "bg-[var(--neutral)]" },
 };
 
-function getSectionLabel(config: PortalConfig, pathname: string): string {
+function getSectionLabelKey(
+  config: PortalConfig,
+  pathname: string
+): TranslationKey | null {
   for (const group of config.navGroups) {
     for (const item of group.items) {
       if (isNavItemActive(item, pathname)) {
-        return item.label;
+        return item.labelKey;
       }
     }
   }
-  return "";
+  return null;
 }
 
 export function TopBar({ config }: { config: PortalConfig }) {
   const pathname = usePathname();
   const [bellOpen, setBellOpen] = useState(false);
+  const { t, lang } = useLanguage();
   const {
     portal,
     name,
@@ -72,7 +81,8 @@ export function TopBar({ config }: { config: PortalConfig }) {
     portal === "professional" ||
     (portal === "customer" && professionalState === "approved");
 
-  const sectionLabel = getSectionLabel(config, pathname);
+  const sectionLabelKey = getSectionLabelKey(config, pathname);
+  const sectionLabel = sectionLabelKey ? t(sectionLabelKey) : "";
   const isHome = pathname === config.homeHref;
 
   async function handleSignOut() {
@@ -84,14 +94,14 @@ export function TopBar({ config }: { config: PortalConfig }) {
   const userMenuItems: MenuItem[] = [
     {
       key: "profile",
-      label: "Profile",
+      label: t("nav.profile"),
       href: config.profileHref,
       icon: <User className="h-4 w-4" />,
     },
   ];
 
   if (portal !== "admin" && professionalState !== "approved") {
-    const cta = getCtaConfig(professionalState, "menu-item");
+    const cta = getCtaConfig(professionalState, "menu-item", lang);
     userMenuItems.push({
       key: "become-pro",
       label: cta.label,
@@ -103,7 +113,7 @@ export function TopBar({ config }: { config: PortalConfig }) {
   if (role === "admin" && portal !== "admin") {
     userMenuItems.push({
       key: "admin",
-      label: "Admin",
+      label: t("nav.admin"),
       href: "/admin",
       icon: <Shield className="h-4 w-4" />,
     });
@@ -112,13 +122,13 @@ export function TopBar({ config }: { config: PortalConfig }) {
   userMenuItems.push(
     {
       key: "support",
-      label: "Support",
+      label: t("nav.support"),
       href: `mailto:${siteConfig.supportEmail}`,
       icon: <Headphones className="h-4 w-4" />,
     },
     {
       key: "sign-out",
-      label: "Sign out",
+      label: t("nav.signOut"),
       onClick: () => void handleSignOut(),
       icon: <LogOut className="h-4 w-4" />,
       tone: "destructive",
@@ -127,11 +137,12 @@ export function TopBar({ config }: { config: PortalConfig }) {
   );
 
   const availInfo = AVAILABILITY_META[availability];
+  const availLabel = t(availInfo.labelKey);
   const availabilityMenuItems: MenuItem[] = (
     ["available", "busy", "offline"] as ProfessionalAvailability[]
   ).map((opt) => ({
     key: opt,
-    label: AVAILABILITY_META[opt].label,
+    label: t(AVAILABILITY_META[opt].labelKey),
     disabled: savingAvailability,
     icon: (
       <span
@@ -146,10 +157,10 @@ export function TopBar({ config }: { config: PortalConfig }) {
 
   return (
     <header className="relative z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)]/90 px-4 shadow-[0_1px_12px_-4px_rgba(12,42,27,0.06)] backdrop-blur-md sm:px-6 lg:px-8">
-      {/* Left: mobile menu button, Hire|Work switch, and section label */}
+      {/* Start: mobile menu button, Hire|Work switch, and section label */}
       <div className="flex min-w-0 items-center gap-3">
         <IconButton
-          label="Open navigation menu"
+          label={t("nav.openNavigation")}
           variant="secondary"
           tooltip={false}
           onClick={() => setMobileDrawerOpen(true)}
@@ -160,19 +171,27 @@ export function TopBar({ config }: { config: PortalConfig }) {
 
         {showHireWorkSwitch && (
           <SegmentedControl
-            ariaLabel="Workspace mode"
+            ariaLabel={t("shell.workspaceMode")}
             options={[
               {
                 key: "hire",
-                label: "Hire",
+                label: t("shell.hire"),
                 href: "/dashboard",
                 active: portal === "customer",
+                onClick: () => {
+                  writeModeCookie("hire");
+                  void persistAccountMode("hire");
+                },
               },
               {
                 key: "work",
-                label: "Work",
+                label: t("shell.work"),
                 href: "/pro",
                 active: portal === "professional",
+                onClick: () => {
+                  writeModeCookie("work");
+                  void persistAccountMode("work");
+                },
               },
             ]}
           />
@@ -193,11 +212,11 @@ export function TopBar({ config }: { config: PortalConfig }) {
         )}
       </div>
 
-      {/* Right: availability (pro), notifications bell, user menu */}
+      {/* End: availability (pro), EN|اردو toggle (immediately before bell), notifications bell, user menu */}
       <div className="flex items-center gap-2 sm:gap-3">
         {portal === "professional" && (
           <ActionMenu
-            ariaLabel="Work availability"
+            ariaLabel={t("shell.availability")}
             items={availabilityMenuItems}
             widthClass="w-44"
             trigger={(props) => (
@@ -205,25 +224,34 @@ export function TopBar({ config }: { config: PortalConfig }) {
                 type="button"
                 {...props}
                 disabled={savingAvailability}
-                aria-label={`Availability: ${availInfo.label}`}
+                aria-label={t("shell.availabilityLabel", { status: availLabel })}
                 className="inline-flex min-h-[40px] sm:min-h-0 sm:h-9 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 text-[13px] font-medium text-[var(--text)] hover:bg-[var(--surface-muted)] disabled:opacity-50"
               >
                 <span
                   className={cn("h-2 w-2 rounded-full", availInfo.dotClass)}
                   aria-hidden="true"
                 />
-                <span className="hidden md:inline">{availInfo.label}</span>
-                <ChevronDown className="h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+                <span className="hidden md:inline">{availLabel}</span>
+                <ChevronDown
+                  className={cn(
+                    "h-3.5 w-3.5 text-[var(--text-muted)] transition-transform duration-150",
+                    props["aria-expanded"] && "rotate-180"
+                  )}
+                  aria-hidden="true"
+                />
               </button>
             )}
           />
         )}
 
+        {/* Compact EN | اردو Pill Toggle immediately before the notification bell */}
+        <LanguageToggle size="compact" />
+
         {/* Notifications Bell Popover */}
         <Popover
           open={bellOpen}
           onOpenChange={setBellOpen}
-          ariaLabel="Recent notifications"
+          ariaLabel={t("shell.recentNotifications")}
           widthClass="w-80 max-w-[calc(100vw-2rem)]"
           trigger={(props) => (
             <button
@@ -231,8 +259,8 @@ export function TopBar({ config }: { config: PortalConfig }) {
               {...props}
               aria-label={
                 unreadNotifications > 0
-                  ? `Notifications (${unreadNotifications} unread)`
-                  : "Notifications"
+                  ? t("shell.notificationsUnread", { count: unreadNotifications })
+                  : t("shell.notifications")
               }
               className="relative inline-flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
             >
@@ -240,7 +268,7 @@ export function TopBar({ config }: { config: PortalConfig }) {
               {unreadNotifications > 0 && (
                 <CountBadge
                   count={unreadNotifications}
-                  className="absolute -right-1 -top-1"
+                  className="absolute -end-1 -top-1"
                 />
               )}
             </button>
@@ -248,7 +276,7 @@ export function TopBar({ config }: { config: PortalConfig }) {
         >
           <div className="flex items-center justify-between border-b border-[var(--border)] px-3.5 py-2.5">
             <span className="text-sm font-semibold text-[var(--text)]">
-              Notifications
+              {t("shell.notifications")}
             </span>
             {(unreadNotifications > 0 ||
               recentNotifications.some((item) => !item.read_at)) && (
@@ -260,7 +288,9 @@ export function TopBar({ config }: { config: PortalConfig }) {
               >
                 <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>
-                  {markingAllNotificationsRead ? "Marking..." : "Mark all as read"}
+                  {markingAllNotificationsRead
+                    ? t("shell.marking")
+                    : t("shell.markAllRead")}
                 </span>
               </button>
             )}
@@ -269,7 +299,7 @@ export function TopBar({ config }: { config: PortalConfig }) {
           <div className="max-h-80 divide-y divide-[var(--border)] overflow-y-auto">
             {recentNotifications.length === 0 ? (
               <p className="px-4 py-6 text-center text-xs text-[var(--text-muted)]">
-                No notifications yet.
+                {t("shell.noNotifications")}
               </p>
             ) : (
               recentNotifications.map((item) => (
@@ -292,7 +322,7 @@ export function TopBar({ config }: { config: PortalConfig }) {
                 onClick={() => setBellOpen(false)}
                 className="text-xs font-medium text-[var(--primary)] hover:underline"
               >
-                View all notifications
+                {t("shell.viewAllNotifications")}
               </Link>
             </div>
           )}
@@ -300,7 +330,7 @@ export function TopBar({ config }: { config: PortalConfig }) {
 
         {/* User Menu */}
         <ActionMenu
-          ariaLabel="User menu"
+          ariaLabel={t("shell.userMenu")}
           items={userMenuItems}
           widthClass="w-60"
           header={
@@ -322,12 +352,15 @@ export function TopBar({ config }: { config: PortalConfig }) {
             <button
               type="button"
               {...props}
-              aria-label="Open user menu"
-              className="inline-flex min-h-[44px] sm:min-h-0 sm:h-9 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] p-1 pr-2 text-sm text-[var(--text)] hover:bg-[var(--surface-muted)]"
+              aria-label={t("shell.openUserMenu")}
+              className="inline-flex min-h-[44px] sm:min-h-0 sm:h-9 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] p-1 pe-2 text-sm text-[var(--text)] hover:bg-[var(--surface-muted)]"
             >
               <Avatar name={name} size="sm" />
               <ChevronDown
-                className="h-3.5 w-3.5 text-[var(--text-muted)]"
+                className={cn(
+                  "h-3.5 w-3.5 text-[var(--text-muted)] transition-transform duration-150",
+                  props["aria-expanded"] && "rotate-180"
+                )}
                 aria-hidden="true"
               />
             </button>

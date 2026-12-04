@@ -109,9 +109,12 @@ export default function AdminAnalyticsPage() {
     <div className="space-y-8">
       <PageHeader
         title="Analytics"
+        titleKey="admin.analytics.title"
         description="Platform KPIs, user and revenue growth, conversion funnel, category rankings, and geographic job demand."
+        descriptionKey="admin.analytics.description"
         primaryAction={{
           label: "Platform insights",
+          labelKey: "admin.insights.title",
           href: "/admin/insights",
           icon: <LineChart className="h-4 w-4" aria-hidden="true" />,
         }}

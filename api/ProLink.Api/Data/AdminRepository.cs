@@ -2526,6 +2526,240 @@ public sealed class AdminRepository : IAdminRepository
             createdAt);
     }
 
+    public async Task<string?> GetUserGenderAsync(Guid userId, CancellationToken ct = default)
+    {
+        const string sql = @"
+            SELECT p.gender
+            FROM public.profiles p
+            WHERE p.id = @userId
+            LIMIT 1;";
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+
+        try
+        {
+            await using var cmd = new NpgsqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("userId", userId);
+            object? value = await cmd.ExecuteScalarAsync(ct);
+            return value is null or DBNull ? null : Convert.ToString(value);
+        }
+        catch (PostgresException ex) when (ex.SqlState == "42703")
+        {
+            // Graceful fallback when migration 028_profile_gender.sql has not yet been applied
+            const string fallbackSql = @"
+                SELECT u.raw_user_meta_data->>'gender'
+                FROM auth.users u
+                WHERE u.id = @userId
+                LIMIT 1;";
+            await using var fbCmd = new NpgsqlCommand(fallbackSql, conn);
+            fbCmd.Parameters.AddWithValue("userId", userId);
+            object? value = await fbCmd.ExecuteScalarAsync(ct);
+            return value is null or DBNull ? null : Convert.ToString(value);
+        }
+    }
+
+    public async Task<CustomerProfileCompletenessRecord?> GetCustomerProfileCompletenessAsync(
+        Guid customerId,
+        CancellationToken ct = default)
+    {
+        const string sql = @"
+            SELECT
+                p.gender,
+                cd.phone,
+                COALESCE(NULLIF(BTRIM(p.address), ''), NULLIF(BTRIM(pp.residential_address), ''))
+            FROM public.profiles p
+            LEFT JOIN public.contact_details cd ON cd.profile_id = p.id
+            LEFT JOIN public.professional_profiles pp ON pp.profile_id = p.id
+            WHERE p.id = @customerId
+            LIMIT 1;";
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+
+        try
+        {
+            await using var cmd = new NpgsqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("customerId", customerId);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            if (!await reader.ReadAsync(ct))
+            {
+                return null;
+            }
+
+            return new CustomerProfileCompletenessRecord(
+                reader.IsDBNull(0) ? null : reader.GetString(0),
+                reader.IsDBNull(1) ? null : reader.GetString(1),
+                reader.IsDBNull(2) ? null : reader.GetString(2));
+        }
+        catch (PostgresException ex) when (ex.SqlState == "42703")
+        {
+            // Graceful fallback when migration 028/029 columns are not yet present in remote DB
+            const string fallbackSql = @"
+                SELECT
+                    u.raw_user_meta_data->>'gender',
+                    cd.phone,
+                    COALESCE(NULLIF(BTRIM(u.raw_user_meta_data->>'address'), ''), NULLIF(BTRIM(pp.residential_address), ''))
+                FROM public.profiles p
+                LEFT JOIN auth.users u ON u.id = p.id
+                LEFT JOIN public.contact_details cd ON cd.profile_id = p.id
+                LEFT JOIN public.professional_profiles pp ON pp.profile_id = p.id
+                WHERE p.id = @customerId
+                LIMIT 1;";
+            await using var fbCmd = new NpgsqlCommand(fallbackSql, conn);
+            fbCmd.Parameters.AddWithValue("customerId", customerId);
+            await using var reader = await fbCmd.ExecuteReaderAsync(ct);
+            if (!await reader.ReadAsync(ct))
+            {
+                return null;
+            }
+
+            return new CustomerProfileCompletenessRecord(
+                reader.IsDBNull(0) ? null : reader.GetString(0),
+                reader.IsDBNull(1) ? null : reader.GetString(1),
+                reader.IsDBNull(2) ? null : reader.GetString(2));
+        }
+    }
+
+    public async Task<bool> UpdateUserGenderAsync(Guid userId, string gender, CancellationToken ct = default)
+    {
+        const string sql = @"
+            UPDATE public.profiles
+            SET gender = @gender,
+                updated_at = now()
+            WHERE id = @userId;";
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("userId", userId);
+        cmd.Parameters.AddWithValue("gender", gender);
+        int affected = await cmd.ExecuteNonQueryAsync(ct);
+        return affected > 0;
+    }
+
+    public async Task UpdateProfessionalProfileAsync(
+        Guid professionalId,
+        string bio,
+        int yearsExperience,
+        string availability,
+        IReadOnlyList<long> categoryIds,
+        IReadOnlyList<long> areaIds,
+        string? phone,
+        string gender,
+        CancellationToken ct = default)
+    {
+        const string updateProfileGenderSql = @"
+            UPDATE public.profiles
+            SET gender = @gender,
+                updated_at = now()
+            WHERE id = @professionalId;";
+
+        const string updateProSql = @"
+            UPDATE public.professional_profiles
+            SET bio = @bio,
+                years_experience = @yearsExperience,
+                availability = @availability,
+                updated_at = now()
+            WHERE profile_id = @professionalId;";
+
+        const string selectExistingTagsSql = @"
+            SELECT COALESCE(array_agg(DISTINCT t), '{}')
+            FROM public.professional_skills ps,
+                 LATERAL unnest(ps.skill_tags) AS t
+            WHERE ps.professional_id = @professionalId;";
+
+        const string deleteSkillsSql = @"
+            DELETE FROM public.professional_skills
+            WHERE professional_id = @professionalId;";
+
+        const string insertSkillsSql = @"
+            INSERT INTO public.professional_skills (professional_id, category_id, skill_tags)
+            SELECT DISTINCT @professionalId, unnest(@categoryIds::bigint[]), @skillTags::text[];";
+
+        const string deleteAreasSql = @"
+            DELETE FROM public.professional_areas
+            WHERE professional_id = @professionalId;";
+
+        const string insertAreasSql = @"
+            INSERT INTO public.professional_areas (professional_id, area_id)
+            SELECT DISTINCT @professionalId, unnest(@areaIds::bigint[]);";
+
+        const string upsertPhoneSql = @"
+            INSERT INTO public.contact_details (profile_id, phone)
+            VALUES (@professionalId, @phone)
+            ON CONFLICT (profile_id) DO UPDATE
+            SET phone = EXCLUDED.phone;";
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        string[] existingTags = Array.Empty<string>();
+        await using (var tagsCmd = new NpgsqlCommand(selectExistingTagsSql, conn, tx))
+        {
+            tagsCmd.Parameters.AddWithValue("professionalId", professionalId);
+            object? tagsObj = await tagsCmd.ExecuteScalarAsync(ct);
+            if (tagsObj is string[] arr)
+            {
+                existingTags = arr;
+            }
+        }
+
+        await using (var genderCmd = new NpgsqlCommand(updateProfileGenderSql, conn, tx))
+        {
+            genderCmd.Parameters.AddWithValue("professionalId", professionalId);
+            genderCmd.Parameters.AddWithValue("gender", gender);
+            await genderCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        await using (var proCmd = new NpgsqlCommand(updateProSql, conn, tx))
+        {
+            proCmd.Parameters.AddWithValue("professionalId", professionalId);
+            proCmd.Parameters.AddWithValue("bio", bio);
+            proCmd.Parameters.AddWithValue("yearsExperience", yearsExperience);
+            proCmd.Parameters.AddWithValue("availability", availability);
+            await proCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        await using (var delSkillsCmd = new NpgsqlCommand(deleteSkillsSql, conn, tx))
+        {
+            delSkillsCmd.Parameters.AddWithValue("professionalId", professionalId);
+            await delSkillsCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        await using (var insSkillsCmd = new NpgsqlCommand(insertSkillsSql, conn, tx))
+        {
+            insSkillsCmd.Parameters.AddWithValue("professionalId", professionalId);
+            insSkillsCmd.Parameters.AddWithValue("categoryIds", categoryIds.ToArray());
+            insSkillsCmd.Parameters.AddWithValue("skillTags", existingTags);
+            await insSkillsCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        await using (var delAreasCmd = new NpgsqlCommand(deleteAreasSql, conn, tx))
+        {
+            delAreasCmd.Parameters.AddWithValue("professionalId", professionalId);
+            await delAreasCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        await using (var insAreasCmd = new NpgsqlCommand(insertAreasSql, conn, tx))
+        {
+            insAreasCmd.Parameters.AddWithValue("professionalId", professionalId);
+            insAreasCmd.Parameters.AddWithValue("areaIds", areaIds.ToArray());
+            await insAreasCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        if (!string.IsNullOrWhiteSpace(phone))
+        {
+            await using var phoneCmd = new NpgsqlCommand(upsertPhoneSql, conn, tx);
+            phoneCmd.Parameters.AddWithValue("professionalId", professionalId);
+            phoneCmd.Parameters.AddWithValue("phone", phone);
+            await phoneCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        await tx.CommitAsync(ct);
+    }
+
     private static CustomerJobRecord ReadCustomerJobRecord(NpgsqlDataReader reader)
     {
         DateTimeOffset? workStartedAt = null;

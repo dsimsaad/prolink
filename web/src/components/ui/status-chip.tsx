@@ -1,4 +1,7 @@
+"use client";
+
 import { cn } from "@/components/ui/cn";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 type ChipTone = {
   bg: string;
@@ -207,8 +210,12 @@ export function StatusChip({
   label?: string;
   className?: string;
 }) {
+  const { translateStatus } = useLanguage();
   const tone = STATUS_MAP[status] ?? FALLBACK_TONE;
-  const text = label ?? tone.defaultLabel ?? status;
+  const translated = translateStatus(status);
+  const text =
+    label ??
+    (translated !== status ? translated : tone.defaultLabel ?? status);
 
   return (
     <span
@@ -229,6 +236,7 @@ export function StatusChip({
 }
 
 export function UrgentMarker({ className }: { className?: string }) {
+  const { t } = useLanguage();
   return (
     <span
       className={cn(
@@ -240,7 +248,7 @@ export function UrgentMarker({ className }: { className?: string }) {
         className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]"
         aria-hidden="true"
       />
-      <span>Urgent</span>
+      <span>{t("common.urgent")}</span>
     </span>
   );
 }

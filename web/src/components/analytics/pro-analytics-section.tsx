@@ -43,6 +43,7 @@ import {
   formatPkrExact,
   truncateLabel,
 } from "@/components/analytics/analytics-primitives";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 type MonthWindow = "6m" | "12m";
 type TrendMode = "earnings" | "activity";
@@ -64,6 +65,7 @@ export function ProAnalyticsSection({
   data: ProAnalyticsData;
   variant?: "overview" | "full";
 }) {
+  const { pick } = useLanguage();
   const [monthWindow, setMonthWindow] = useState<MonthWindow>(
     variant === "full" ? "12m" : "6m"
   );
@@ -105,16 +107,19 @@ export function ProAnalyticsSection({
     >
       {variant === "overview" && (
         <AnalyticsSectionHeader
-          title="Performance & earnings"
-          subtitle="Completed job earnings, service category mix, monthly activity, and quote conversion."
+          title={pick("Performance & earnings", "کارکردگی اور آمدنی")}
+          subtitle={pick(
+            "Completed job earnings, service category mix, monthly activity, and quote conversion.",
+            "مکمل شدہ کاموں کی آمدنی، خدمات کی تقسیم، ماہانہ سرگرمی اور پیشکش منظوری کی شرح۔"
+          )}
           action={
             <div className="flex flex-wrap items-center gap-3 text-sm font-medium">
               <Link
                 href="/pro/performance"
                 className="inline-flex items-center gap-1 text-[var(--primary)] hover:underline"
               >
-                Full analytics
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                {pick("Full analytics", "مکمل تجزیات")}
+                <ArrowUpRight className="rtl-flip h-3.5 w-3.5" aria-hidden="true" />
               </Link>
               <span aria-hidden="true" className="text-[var(--border-strong)]">
                 ·
@@ -123,8 +128,8 @@ export function ProAnalyticsSection({
                 href="/pro/insights"
                 className="inline-flex items-center gap-1 text-[var(--primary)] hover:underline"
               >
-                Market insights
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                {pick("Market insights", "مارکیٹ بصیرت")}
+                <ArrowUpRight className="rtl-flip h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
           }
@@ -140,45 +145,58 @@ export function ProAnalyticsSection({
         }
       >
         <AnalyticsKpiCard
-          label="Total earnings"
+          label={pick("Total earnings", "کل آمدنی")}
           value={formatPkrExact(data.totalEarningsPkr)}
           subtitle={
             data.completedJobs === 0
-              ? "From completed jobs"
-              : `${data.completedJobs} completed ${
-                  data.completedJobs === 1 ? "job" : "jobs"
-                } · Avg ${formatPkrExact(data.avgEarningsPerJobPkr)}`
+              ? pick("From completed jobs", "مکمل شدہ کاموں سے")
+              : pick(
+                  `${data.completedJobs} completed ${
+                    data.completedJobs === 1 ? "job" : "jobs"
+                  } · Avg ${formatPkrExact(data.avgEarningsPerJobPkr)}`,
+                  `${data.completedJobs} مکمل کام · اوسط ${formatPkrExact(
+                    data.avgEarningsPerJobPkr
+                  )}`
+                )
           }
           icon={<Wallet className="h-5 w-5" />}
           accent="emerald"
         />
 
         <AnalyticsKpiCard
-          label="Offer win rate"
+          label={pick("Offer win rate", "پیشکش منظوری کی شرح")}
           value={`${data.offerWinRatePct}%`}
-          subtitle={`${formatNumberPk(data.offersAccepted)} of ${formatNumberPk(
-            data.offersSent
-          )} quotes accepted`}
+          subtitle={pick(
+            `${formatNumberPk(data.offersAccepted)} of ${formatNumberPk(
+              data.offersSent
+            )} quotes accepted`,
+            `${formatNumberPk(data.offersSent)} میں سے ${formatNumberPk(
+              data.offersAccepted
+            )} پیشکشیں منظور`
+          )}
           icon={<Percent className="h-5 w-5" />}
           accent="teal"
         />
 
         <AnalyticsKpiCard
-          label="Pending earnings"
+          label={pick("Pending earnings", "متوقع آمدنی")}
           value={formatPkrExact(data.pendingEarningsPkr)}
           subtitle={
             data.activeJobs === 0
-              ? "No active jobs right now"
-              : `Across ${data.activeJobs} active ${
-                  data.activeJobs === 1 ? "job" : "jobs"
-                }`
+              ? pick("No active jobs right now", "فی الحال کوئی فعال کام نہیں")
+              : pick(
+                  `Across ${data.activeJobs} active ${
+                    data.activeJobs === 1 ? "job" : "jobs"
+                  }`,
+                  `${data.activeJobs} فعال کاموں سے`
+                )
           }
           icon={<Clock className="h-5 w-5" />}
           accent="sky"
         />
 
         <AnalyticsKpiCard
-          label="Average rating"
+          label={pick("Average rating", "اوسط ریٹنگ")}
           value={
             <span className="inline-flex items-center gap-1.5">
               <span>
@@ -194,10 +212,13 @@ export function ProAnalyticsSection({
           }
           subtitle={
             data.reviewCount === 0
-              ? "No customer reviews yet"
-              : `${formatNumberPk(data.reviewCount)} verified ${
-                  data.reviewCount === 1 ? "review" : "reviews"
-                }`
+              ? pick("No customer reviews yet", "ابھی کوئی صارف ریویو نہیں")
+              : pick(
+                  `${formatNumberPk(data.reviewCount)} verified ${
+                    data.reviewCount === 1 ? "review" : "reviews"
+                  }`,
+                  `${formatNumberPk(data.reviewCount)} تصدیق شدہ ریویوز`
+                )
           }
           icon={<Star className="h-5 w-5" />}
           accent="amber"

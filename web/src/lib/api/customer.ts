@@ -19,12 +19,19 @@ const WAKING_NOTICE_DELAY_MS = 3_500;
 export class CustomerApiError extends Error {
   public readonly status: number;
   public readonly code: string;
+  public readonly missingFields?: string[];
 
-  constructor(status: number, code: string, message: string) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    missingFields?: string[]
+  ) {
     super(message);
     this.name = "CustomerApiError";
     this.status = status;
     this.code = code;
+    this.missingFields = missingFields;
   }
 }
 
@@ -147,6 +154,12 @@ function toFriendlyErrorMessage(status: number, code: string, fallback: string):
   if (code === "outside_service_area") {
     return "That point is outside our current service area.";
   }
+  if (code === "PROFILE_INCOMPLETE") {
+    return (
+      fallback ||
+      "Please complete your profile (gender, phone number, and address) before posting a job or hiring."
+    );
+  }
   if (code === "invalid_transition") {
     return fallback || "This job's status has changed. Please refresh the page and try again.";
   }
@@ -201,14 +214,22 @@ async function customerRequest<T>(
     if (!response.ok) {
       const errObj =
         parsed && typeof parsed === "object"
-          ? (parsed as { code?: string; message?: string })
+          ? (parsed as {
+              code?: string;
+              message?: string;
+              missingFields?: unknown;
+            })
           : null;
       const code = errObj?.code ?? `http_${response.status}`;
       const rawMessage = errObj?.message ?? `Request failed (${response.status}).`;
+      const missingFields = Array.isArray(errObj?.missingFields)
+        ? errObj.missingFields.map((f) => String(f))
+        : undefined;
       throw new CustomerApiError(
         response.status,
         code,
-        toFriendlyErrorMessage(response.status, code, rawMessage)
+        toFriendlyErrorMessage(response.status, code, rawMessage),
+        missingFields
       );
     }
 

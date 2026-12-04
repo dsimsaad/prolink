@@ -32,6 +32,7 @@ import {
   type PortalConfig,
 } from "@/components/shell/portal-config";
 import { usePortalViewer } from "@/components/shell/shell-context";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export function NavIcon({
   iconKey,
@@ -99,6 +100,7 @@ export function SidebarNavList({
 }) {
   const pathname = usePathname();
   const { unreadMessages } = usePortalViewer();
+  const { t, isRtl } = useLanguage();
   const totalItems = config.navGroups.reduce(
     (sum, group) => sum + group.items.length,
     0
@@ -107,19 +109,20 @@ export function SidebarNavList({
 
   return (
     <nav
-      aria-label={`${config.roleLabel} navigation`}
+      aria-label={`${t(config.roleLabelKey)} ${t("nav.mainNavigation")}`}
       className={showGroupLabels ? "space-y-4" : "space-y-1"}
     >
       {config.navGroups.map((group, idx) => (
         <div key={group.label ?? idx} className="space-y-1">
-          {showGroupLabels && group.label && (
+          {showGroupLabels && (group.labelKey || group.label) && (
             <p className="px-3 pb-1 pt-2 text-xs font-medium text-[var(--sidebar-muted)]">
-              {group.label}
+              {group.labelKey ? t(group.labelKey) : group.label}
             </p>
           )}
           <ul className="space-y-1">
             {group.items.map((item) => {
               const active = isNavItemActive(item, pathname);
+              const itemLabel = t(item.labelKey);
               const badgeCount =
                 item.icon === "messages" && unreadMessages > 0
                   ? unreadMessages
@@ -133,8 +136,8 @@ export function SidebarNavList({
                     "group relative flex h-10 items-center rounded-full text-sm transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
                     collapsed ? "mx-auto w-10 justify-center px-0" : "gap-3 px-3.5",
                     active
-                      ? "bg-gradient-to-r from-[#E6F4EA] to-[#E2F7F5] font-semibold text-[#0F6B3E] ring-1 ring-[#0F6B3E]/15 shadow-xs"
-                      : "font-medium text-[var(--sidebar-text)] hover:translate-x-0.5 hover:bg-[#EEF6F1] hover:text-[#0F6B3E]"
+                      ? "bg-gradient-to-r rtl:bg-gradient-to-l from-[#E6F4EA] to-[#E2F7F5] font-semibold text-[#0F6B3E] ring-1 ring-[#0F6B3E]/15 shadow-xs"
+                      : "font-medium text-[var(--sidebar-text)] ltr:hover:translate-x-0.5 rtl:hover:-translate-x-0.5 hover:bg-[#EEF6F1] hover:text-[#0F6B3E]"
                   )}
                 >
                   <NavIcon
@@ -146,29 +149,33 @@ export function SidebarNavList({
                         : "text-[var(--sidebar-muted)] group-hover:text-[#0F6B3E]"
                     )}
                   />
-                  {!collapsed && <span className="truncate">{item.label}</span>}
+                  {!collapsed && <span className="truncate">{itemLabel}</span>}
                   {!collapsed && badgeCount > 0 && (
                     <CountBadge
                       count={badgeCount}
-                      label={`${badgeCount} unread messages`}
-                      className="ml-auto"
+                      label={t("shell.unreadMessages", { count: badgeCount })}
+                      className="ms-auto"
                     />
                   )}
                   {collapsed && badgeCount > 0 && (
                     <CountBadge
                       count={badgeCount}
-                      label={`${badgeCount} unread messages`}
-                      className="absolute -right-0.5 -top-0.5 scale-90"
+                      label={t("shell.unreadMessages", { count: badgeCount })}
+                      className="absolute -end-0.5 -top-0.5 scale-90"
                     />
                   )}
-                  {collapsed && <span className="sr-only">{item.label}</span>}
+                  {collapsed && <span className="sr-only">{itemLabel}</span>}
                 </Link>
               );
 
               return (
                 <li key={item.href}>
                   {collapsed ? (
-                    <Tooltip label={item.label} side="right" className="w-full">
+                    <Tooltip
+                      label={itemLabel}
+                      side={isRtl ? "left" : "right"}
+                      className="w-full"
+                    >
                       {link}
                     </Tooltip>
                   ) : (
@@ -185,10 +192,11 @@ export function SidebarNavList({
 }
 
 export function Sidebar({ config }: { config: PortalConfig }) {
+  const { t } = useLanguage();
   return (
     <aside
-      aria-label={`${config.roleLabel} sidebar`}
-      className="hidden sm:flex w-[72px] lg:w-64 shrink-0 flex-col border-r border-[var(--sidebar-border)] bg-[var(--sidebar-bg)]"
+      aria-label={`ProLink ${t(config.roleLabelKey)}`}
+      className="hidden sm:flex w-[72px] lg:w-64 shrink-0 flex-col border-e border-[var(--sidebar-border)] bg-[var(--sidebar-bg)]"
     >
       <div className="flex min-h-0 flex-1 flex-col">
         {/* Brand logo */}

@@ -1,6 +1,11 @@
+"use client";
+
 import Link from "next/link";
 import { Icon } from "./brand";
 import type { ProfessionalState } from "@/utils/professional";
+import { useLanguage, type Language } from "@/lib/i18n/LanguageContext";
+import { en } from "@/lib/i18n/en";
+import { ur } from "@/lib/i18n/ur";
 
 interface BecomeProfessionalCtaProps {
   state: ProfessionalState;
@@ -12,49 +17,51 @@ interface BecomeProfessionalCtaProps {
 
 export function getCtaConfig(
   state: ProfessionalState,
-  variant?: "navbar" | "landing-section" | "menu-item" | "mobile"
+  variant?: "navbar" | "landing-section" | "menu-item" | "mobile",
+  lang: Language = "en"
 ): {
   href: string;
   label: string;
 } {
+  const dict = lang === "ur" ? ur : en;
   switch (state) {
     case "logged_out":
       return {
         href: "/become-professional/sign-in",
-        label: "Become a professional",
+        label: dict["nav.becomeProfessionalLower"],
       };
     case "none":
       return {
         href: "/become-professional",
-        label: "Become a professional",
+        label: dict["nav.becomeProfessionalLower"],
       };
     case "pending":
       return {
         href: "/become-professional",
         label:
           variant === "menu-item" || variant === "mobile"
-            ? "Application pending"
-            : "Application under review",
+            ? dict["nav.cta.applicationPending"]
+            : dict["nav.cta.applicationUnderReview"],
       };
     case "approved":
       return {
         href: "/pro",
-        label: "Switch to professional mode",
+        label: dict["nav.cta.switchToPro"],
       };
     case "rejected":
       return {
         href: "/become-professional",
         label:
           variant === "navbar"
-            ? "Reapply as professional"
+            ? dict["nav.cta.reapplyPro"]
             : variant === "menu-item"
-              ? "View application"
-              : "Update and reapply",
+              ? dict["nav.cta.viewApplication"]
+              : dict["nav.cta.updateReapply"],
       };
     case "suspended":
       return {
         href: "/become-professional",
-        label: "Account on hold",
+        label: dict["nav.cta.accountOnHold"],
       };
   }
 }
@@ -66,10 +73,10 @@ export function BecomeProfessionalCta({
   className = "",
   onClick,
 }: BecomeProfessionalCtaProps) {
-  const { href, label } = getCtaConfig(state, variant);
+  const { lang, t } = useLanguage();
+  const { href, label } = getCtaConfig(state, variant, lang);
 
   if (variant === "navbar") {
-    // For pending, approved, or suspended: DO NOT show a prominent primary CTA button in the navbar.
     if (state === "pending" || state === "approved" || state === "suspended") {
       return null;
     }
@@ -116,8 +123,6 @@ export function BecomeProfessionalCta({
   }
 
   if (variant === "landing-section") {
-    // Landing section above the footer:
-    // Show for logged_out, none, and rejected; hide for pending, approved, suspended.
     if (state === "pending" || state === "approved" || state === "suspended") {
       return null;
     }
@@ -127,18 +132,20 @@ export function BecomeProfessionalCta({
     return (
       <section className={`container pro-cta ${className}`.trim()}>
         <div>
-          {isRejected && <span className="eyebrow">Action Required</span>}
+          {isRejected && (
+            <span className="eyebrow">{t("landing.proCtaRejectedEyebrow")}</span>
+          )}
           <h2>
             {isRejected
-              ? "Update your professional application"
-              : "Grow your work with ProLink"}
+              ? t("landing.proCtaRejectedTitle")
+              : t("landing.proCtaTitle")}
           </h2>
           <p>
             {isRejected
               ? reviewNote
-                ? `Feedback from administrator: "${reviewNote}". Update your skills and coverage areas to reapply.`
-                : "Your previous application was not approved. Update your profile details to reapply."
-              : "Create a professional profile and get matched with local customers who need your skills."}
+                ? t("landing.proCtaRejectedFeedback", { note: reviewNote })
+                : t("landing.proCtaRejectedDesc")
+              : t("landing.proCtaDesc")}
           </p>
         </div>
         <Link href={href} className="button outline" onClick={onClick}>

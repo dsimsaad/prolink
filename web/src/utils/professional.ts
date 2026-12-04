@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
+import { normalizeGender, type GenderValue } from "@/utils/gender";
 
 export type ProfessionalState =
   | "logged_out"
@@ -30,6 +31,7 @@ export interface ProfessionalStateResult {
     id: string;
     role: "user" | "admin";
     full_name: string;
+    gender: GenderValue | null;
   } | null;
   professionalProfile: {
     bio: string | null;
@@ -73,26 +75,44 @@ export async function getProfessionalState(): Promise<ProfessionalStateResult> {
   const applicationMeta = (user.user_metadata?.professional_application ??
     undefined) as ProfessionalApplicationMetadata | undefined;
 
-  // Fetch base user profile (role: user | admin)
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id, role, full_name")
-    .eq("id", user.id)
-    .single();
+  // Fetch base user profile (role: user | admin) + gender safely
+  const [{ data: profile }, { data: genderRow, error: genderColErr }, { data: proProfile }] =
+    await Promise.all([
+      supabase
+        .from("profiles")
+        .select("id, role, full_name")
+        .eq("id", user.id)
+        .single(),
+      supabase
+        .from("profiles")
+        .select("gender")
+        .eq("id", user.id)
+        .maybeSingle(),
+      // Fetch current user's professional profile extension (using * so it works both before and after migration 007)
+      supabase
+        .from("professional_profiles")
+        .select("*")
+        .eq("profile_id", user.id)
+        .maybeSingle(),
+    ]);
 
-  // Fetch current user's professional profile extension (using * so it works both before and after migration 007)
-  const { data: proProfile } = await supabase
-    .from("professional_profiles")
-    .select("*")
-    .eq("profile_id", user.id)
-    .maybeSingle();
+  const resolvedGender: GenderValue | null =
+    (!genderColErr ? normalizeGender(genderRow?.gender) : null) ??
+    normalizeGender(user.user_metadata?.gender);
+
+  const normalizedProfile = profile
+    ? {
+        ...(profile as { id: string; role: "user" | "admin"; full_name: string }),
+        gender: resolvedGender,
+      }
+    : null;
 
   if (!proProfile) {
     return {
       state: "none",
       reviewNote: null,
       user: { id: user.id, email: user.email, applicationMeta },
-      profile: (profile as { id: string; role: "user" | "admin"; full_name: string }) ?? null,
+      profile: normalizedProfile,
       professionalProfile: null,
     };
   }
@@ -107,7 +127,7 @@ export async function getProfessionalState(): Promise<ProfessionalStateResult> {
     state: status,
     reviewNote: proProfile.review_note ?? null,
     user: { id: user.id, email: user.email, applicationMeta },
-    profile: (profile as { id: string; role: "user" | "admin"; full_name: string }) ?? null,
+    profile: normalizedProfile,
     professionalProfile: proProfile,
   };
 }

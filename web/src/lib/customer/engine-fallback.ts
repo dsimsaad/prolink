@@ -1,4 +1,6 @@
 import { createClient } from "@/utils/supabase/client";
+import { getMissingCustomerProfileFields } from "@/utils/customer-profile";
+import { normalizeGender } from "@/utils/gender";
 import type {
   AcceptOfferResponse,
   CategorySuggestionResponse,
@@ -9,6 +11,68 @@ import type {
   PublishJobResponse,
 } from "@/lib/api/customer";
 import type { JobStatus } from "@/lib/customer/types";
+
+async function assertCustomerProfileCompleteInFallback(
+  supabase: ReturnType<typeof createClient>,
+  user: { id: string; user_metadata?: Record<string, unknown> }
+): Promise<void> {
+  const [genderRes, addressRes, contactRes, proAddrRes] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("gender")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("profiles")
+      .select("address")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("contact_details")
+      .select("phone")
+      .eq("profile_id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("professional_profiles")
+      .select("residential_address")
+      .eq("profile_id", user.id)
+      .maybeSingle(),
+  ]);
+
+  const meta = user.user_metadata ?? {};
+  const gender =
+    (!genderRes.error ? normalizeGender(genderRes.data?.gender) : null) ??
+    normalizeGender(meta.gender);
+  const phoneNumber =
+    typeof contactRes.data?.phone === "string" ? contactRes.data.phone : null;
+  const profileAddress =
+    !addressRes.error && typeof addressRes.data?.address === "string"
+      ? addressRes.data.address
+      : null;
+  const proAddress =
+    !proAddrRes.error &&
+    typeof proAddrRes.data?.residential_address === "string"
+      ? proAddrRes.data.residential_address
+      : null;
+  const metaAddress = typeof meta.address === "string" ? meta.address : null;
+  const address =
+    (profileAddress && profileAddress.trim()) ||
+    (proAddress && proAddress.trim()) ||
+    (metaAddress && metaAddress.trim()) ||
+    null;
+
+  const missing = getMissingCustomerProfileFields({
+    gender,
+    phoneNumber,
+    address,
+  });
+
+  if (missing.length > 0) {
+    throw new Error(
+      `Please complete your profile before posting a job or hiring. Missing: ${missing.join(", ")}.`
+    );
+  }
+}
 
 function roundToGrid(value: number, step = 0.01): number {
   return Math.round((Math.floor(value / step) + 0.5) * step * 100000) / 100000;
@@ -36,6 +100,8 @@ export async function fallbackCreateCustomerJob(
   if (!user) {
     throw new Error("Please sign in to post a job.");
   }
+
+  await assertCustomerProfileCompleteInFallback(supabase, user);
 
   const isPublish = Boolean(input.publish);
   const targetStatus: JobStatus = isPublish ? "Open" : "Draft";
@@ -279,6 +345,8 @@ export async function fallbackPublishCustomerJob(
     throw new Error("Please sign in to publish this job.");
   }
 
+  await assertCustomerProfileCompleteInFallback(supabase, user);
+
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
   const updatedAt = new Date().toISOString();
 
@@ -449,6 +517,8 @@ export async function fallbackAcceptJobOffer(
   if (!user) {
     throw new Error("Please sign in to accept this offer.");
   }
+
+  await assertCustomerProfileCompleteInFallback(supabase, user);
 
   const { data: offer, error: offerErr } = await supabase
     .from("offers")

@@ -3,12 +3,20 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { CountBadge } from "@/components/ui/badge";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { Drawer } from "@/components/ui/drawer";
+import { FormField, Select } from "@/components/ui/form-controls";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import {
+  getMissingCustomerFieldTranslationKey,
+  getMissingCustomerProfileFields,
+  isCustomerProfileComplete,
+} from "@/utils/customer-profile";
 import {
   isNavItemActive,
   PORTAL_CONFIGS,
@@ -17,6 +25,18 @@ import {
 import { usePortalViewer } from "@/components/shell/shell-context";
 import { NavIcon, Sidebar, SidebarNavList } from "@/components/shell/sidebar";
 import { TopBar } from "@/components/shell/top-bar";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { writeModeCookie } from "@/lib/preferences/cookies";
+import {
+  persistAccountMode,
+  seedAccountLanguageIfUnset,
+} from "@/lib/preferences/account-preferences";
+import {
+  GENDER_VALUES,
+  getGenderTranslationKey,
+  normalizeGender,
+  type GenderValue,
+} from "@/utils/gender";
 
 export function AppShellFrame({
   portal,
@@ -27,12 +47,60 @@ export function AppShellFrame({
 }) {
   const pathname = usePathname();
   const config = PORTAL_CONFIGS[portal];
+  const { lang, t, translateStatus } = useLanguage();
   const {
+    gender,
+    customerProfile,
+    updateGender,
+    savingGender,
+    genderModalOpen,
+    setGenderModalOpen,
     availability,
     unreadMessages,
     mobileDrawerOpen,
     setMobileDrawerOpen,
   } = usePortalViewer();
+
+  const missingCustomerFields = getMissingCustomerProfileFields(customerProfile);
+  const showCustomerProfileBanner =
+    portal === "customer" &&
+    !isCustomerProfileComplete(customerProfile) &&
+    pathname !== "/dashboard/profile";
+
+  const [draftGender, setDraftGender] = useState<GenderValue | "">("");
+  const [genderError, setGenderError] = useState<string | null>(null);
+
+  // Sync prolink_mode cookie + user account preference whenever the user visits
+  // Customer or Professional portal routes; never touch on Admin routes.
+  useEffect(() => {
+    if (portal === "customer") {
+      writeModeCookie("hire");
+      void persistAccountMode("hire");
+    } else if (portal === "professional") {
+      writeModeCookie("work");
+      void persistAccountMode("work");
+    }
+  }, [portal, pathname]);
+
+  // Seed account preferred_language once if a logged-in user has never persisted one yet.
+  useEffect(() => {
+    void seedAccountLanguageIfUnset(lang);
+  }, [lang]);
+
+  async function handleSaveGateGender(e: React.FormEvent) {
+    e.preventDefault();
+    const valid = normalizeGender(draftGender);
+    if (!valid) {
+      setGenderError(t("gender.requiredError"));
+      return;
+    }
+    setGenderError(null);
+    const ok = await updateGender(valid);
+    if (ok) {
+      setDraftGender("");
+      setGenderModalOpen(false);
+    }
+  }
 
   const isMessagesWorkspace =
     pathname === "/dashboard/messages" ||
@@ -53,9 +121,9 @@ export function AppShellFrame({
     >
       <a
         href="#dashboard-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-full focus:bg-[var(--surface)] focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-[var(--text)] focus:shadow-[var(--shadow-popover)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-50 focus:rounded-full focus:bg-[var(--surface)] focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-[var(--text)] focus:shadow-[var(--shadow-popover)]"
       >
-        Skip to main content
+        {t("common.skipToMain")}
       </a>
 
       <Sidebar config={config} />
@@ -82,11 +150,54 @@ export function AppShellFrame({
                 config.maxWidthClass
               )}
             >
+              {showCustomerProfileBanner && (
+                <div className="mb-5">
+                  <InlineAlert
+                    tone="warning"
+                    role="status"
+                    title={t("profileGate.bannerTitle")}
+                    action={
+                      <ButtonLink href="/dashboard/profile?complete=1" size="sm">
+                        {t("profileGate.cta")}
+                      </ButtonLink>
+                    }
+                  >
+                    {t("profileGate.bannerDesc", {
+                      fields: missingCustomerFields
+                        .map((f) => t(getMissingCustomerFieldTranslationKey(f)))
+                        .join(", "),
+                    })}
+                  </InlineAlert>
+                </div>
+              )}
+              {portal === "professional" && !gender && (
+                <div className="mb-5">
+                  <InlineAlert
+                    tone="warning"
+                    role="status"
+                    title={t("gender.gateTitle")}
+                    action={
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setGenderError(null);
+                          setGenderModalOpen(true);
+                        }}
+                      >
+                        {t("gender.gateCta")}
+                      </Button>
+                    }
+                  >
+                    {t("gender.gateDescription")}
+                  </InlineAlert>
+                </div>
+              )}
               {portal === "professional" && availability !== "available" && (
                 <div className="mb-5">
                   <InlineAlert tone="warning" role="status">
-                    While {availability}, you will not be matched or notified when
-                    new customer jobs are posted.
+                    {t("shell.availabilityWarning", {
+                      status: translateStatus(availability),
+                    })}
                   </InlineAlert>
                 </div>
               )}
@@ -118,6 +229,71 @@ export function AppShellFrame({
         />
       </Drawer>
 
+      {/* Professional Gender Completion Dialog */}
+      <Dialog
+        open={genderModalOpen}
+        onClose={() => {
+          if (!savingGender) {
+            setGenderModalOpen(false);
+          }
+        }}
+        title={t("gender.gateModalTitle")}
+        description={t("gender.gateModalDesc")}
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={savingGender}
+              onClick={() => setGenderModalOpen(false)}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              type="submit"
+              form="shell-gender-completion-form"
+              loading={savingGender}
+              disabled={savingGender}
+            >
+              {savingGender ? t("gender.saving") : t("gender.saveButton")}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="shell-gender-completion-form"
+          onSubmit={(e) => void handleSaveGateGender(e)}
+          className="space-y-4"
+        >
+          <FormField
+            label={t("gender.label")}
+            required
+            error={genderError ?? undefined}
+            helperText={t("gender.helperShared")}
+          >
+            {({ id, describedBy }) => (
+              <Select
+                id={id}
+                aria-describedby={describedBy}
+                required
+                value={draftGender}
+                onChange={(e) => {
+                  setDraftGender(e.target.value as GenderValue | "");
+                  if (genderError) setGenderError(null);
+                }}
+              >
+                <option value="">{t("gender.placeholder")}</option>
+                {GENDER_VALUES.map((val) => (
+                  <option key={val} value={val}>
+                    {t(getGenderTranslationKey(val))}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+        </form>
+      </Dialog>
+
       {/* Mobile Bottom Tab Bar (max 5 items: 4 main + More) */}
       <nav
         aria-label={`${config.roleLabel} quick navigation`}
@@ -140,12 +316,12 @@ export function AppShellFrame({
               )}
             >
               <NavIcon iconKey={item.icon} className="h-5 w-5" />
-              <span className="truncate max-w-full">{item.label}</span>
+              <span className="truncate max-w-full">{t(item.labelKey)}</span>
               {badgeCount > 0 && (
                 <CountBadge
                   count={badgeCount}
-                  label={`${badgeCount} unread messages`}
-                  className="absolute right-2 top-0.5 scale-90"
+                  label={t("shell.unreadMessages", { count: badgeCount })}
+                  className="absolute end-2 top-0.5 scale-90"
                 />
               )}
             </Link>
@@ -159,12 +335,12 @@ export function AppShellFrame({
           className="relative flex min-h-[44px] min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-[11px] font-medium text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
         >
           <MoreHorizontal className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-          <span>More</span>
+          <span>{t("common.more")}</span>
           {!messagesInBottomTabs && unreadMessages > 0 && (
             <CountBadge
               count={unreadMessages}
-              label={`${unreadMessages} unread messages`}
-              className="absolute right-2 top-0.5 scale-90"
+              label={t("shell.unreadMessages", { count: unreadMessages })}
+              className="absolute end-2 top-0.5 scale-90"
             />
           )}
         </button>

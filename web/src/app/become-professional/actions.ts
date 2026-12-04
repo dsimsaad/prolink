@@ -2,10 +2,12 @@
 
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
+import { normalizeGender, type GenderValue } from "@/utils/gender";
 
 export interface SubmitProfessionalApplicationInput {
   fullName: string;
   fatherName: string;
+  gender: GenderValue | string;
   cnic: string;
   phone: string;
   residentialAddress: string;
@@ -116,6 +118,14 @@ export async function submitProfessionalApplicationAction(
     };
   }
 
+  const cleanGender = normalizeGender(input.gender);
+  if (!cleanGender) {
+    return {
+      ok: false,
+      error: "Please select your gender to continue.",
+    };
+  }
+
   const cleanCnic = (input.cnic || "").trim();
   if (!CNIC_REGEX.test(cleanCnic)) {
     return {
@@ -211,8 +221,8 @@ export async function submitProfessionalApplicationAction(
   }
 
   // 7. Persist Application to Database
-  // First try the extended RPC from migration 007
-  const { error: rpcError } = await supabase.rpc("submit_professional_application", {
+  // First try the extended RPC with p_gender from migration 028
+  let { error: rpcError } = await supabase.rpc("submit_professional_application", {
     p_full_name: cleanFullName,
     p_father_name: cleanFatherName,
     p_cnic: cleanCnic,
@@ -225,7 +235,34 @@ export async function submitProfessionalApplicationAction(
     p_area_ids: uniqueAreaIds,
     p_notification_preference: input.notificationPreference,
     p_availability: cleanAvailability,
+    p_gender: cleanGender,
   });
+
+  if (rpcError) {
+    const isMissingGenderArg =
+      rpcError.code === "PGRST202" ||
+      rpcError.code === "42883" ||
+      rpcError.message.includes("submit_professional_application");
+
+    if (isMissingGenderArg) {
+      // Try migration 007 12-arg signature before falling back to legacy apply_as_professional
+      const retry = await supabase.rpc("submit_professional_application", {
+        p_full_name: cleanFullName,
+        p_father_name: cleanFatherName,
+        p_cnic: cleanCnic,
+        p_phone: cleanPhone,
+        p_residential_address: cleanAddress,
+        p_bio: cleanBio,
+        p_years: years,
+        p_category_ids: uniqueCategoryIds,
+        p_skill_tags: cleanSkillTags,
+        p_area_ids: uniqueAreaIds,
+        p_notification_preference: input.notificationPreference,
+        p_availability: cleanAvailability,
+      });
+      rpcError = retry.error;
+    }
+  }
 
   if (rpcError) {
     const isMissingNewRpc =
@@ -241,7 +278,6 @@ export async function submitProfessionalApplicationAction(
     }
 
     // Fallback when migration 007 has not been applied to the remote DB yet.
-    // and update profile, skill_tags, and extended columns/user_metadata.
     const digitsOnlyPhone = cleanPhone;
     const { error: legacyRpcError } = await supabase.rpc("apply_as_professional", {
       p_bio: cleanBio,
@@ -294,10 +330,17 @@ export async function submitProfessionalApplicationAction(
     }
   }
 
+  // Ensure shared profiles.gender is updated even if an older RPC signature ran
+  await supabase
+    .from("profiles")
+    .update({ gender: cleanGender, updated_at: new Date().toISOString() })
+    .eq("id", user.id);
+
   // Persist structured metadata on the authenticated user record as well
   await supabase.auth.updateUser({
     data: {
       full_name: cleanFullName,
+      gender: cleanGender,
       professional_application: {
         father_name: cleanFatherName,
         cnic: cleanCnic,

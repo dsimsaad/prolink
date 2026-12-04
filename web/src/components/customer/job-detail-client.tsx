@@ -46,6 +46,7 @@ import type {
   OfferWithProfessional,
 } from "@/lib/customer/types";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
+import { useCustomerProfileGate } from "@/components/customer/use-customer-profile-gate";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardDivider, CardHeader } from "@/components/ui/card";
@@ -65,6 +66,7 @@ import { StatusChip, UrgentMarker } from "@/components/ui/status-chip";
 import { Timeline } from "@/components/ui/timeline";
 import { useToast } from "@/components/ui/toast";
 import { useJobCelebration } from "@/components/ui/job-completed-popup";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 interface JobDetailClientProps {
   job: CustomerJobRow;
@@ -98,6 +100,7 @@ export function JobDetailClient({
   const router = useRouter();
   const { toast } = useToast();
   const celebrateJobCompleted = useJobCelebration();
+  const { requireCompleteProfile } = useCustomerProfileGate();
 
   const [sortBy, setSortBy] = useState<OfferSortBy>("price");
   const [showMap, setShowMap] = useState(false);
@@ -172,6 +175,7 @@ export function JobDetailClient({
     job.status === "Assigned" || job.status === "In progress";
 
   async function handlePublishDraft() {
+    if (!requireCompleteProfile()) return;
     setErrorMessage(null);
     setBusyAction("publish");
     try {
@@ -196,6 +200,10 @@ export function JobDetailClient({
 
   async function handleConfirmAcceptOffer() {
     if (!offerToAccept) return;
+    if (!requireCompleteProfile()) {
+      setOfferToAccept(null);
+      return;
+    }
     setErrorMessage(null);
     setBusyAction(`accept-${offerToAccept.id}`);
     try {
@@ -380,10 +388,14 @@ export function JobDetailClient({
     }
   }
 
+  const { t, pick } = useLanguage();
   const primaryAction =
     job.status === "Draft"
       ? {
-          label: busyAction === "publish" ? "Publishing..." : "Publish job",
+          label:
+            busyAction === "publish"
+              ? pick("Publishing...", "شائع ہو رہا ہے...")
+              : t("customer.jobs.form.publishJob"),
           onClick: () => void handlePublishDraft(),
           loading: busyAction === "publish",
           disabled: busyAction !== null,
@@ -391,7 +403,7 @@ export function JobDetailClient({
         }
       : canMarkCompleted
         ? {
-            label: "Mark as completed",
+            label: t("customer.jobs.detail.confirmComplete"),
             onClick: () => setCompleteDialogOpen(true),
             disabled: busyAction !== null,
             icon: <CheckCircle2 className="h-4 w-4" aria-hidden="true" />,
@@ -401,7 +413,7 @@ export function JobDetailClient({
   const secondaryAction =
     job.status === "Draft"
       ? {
-          label: "Edit draft",
+          label: pick("Edit draft", "ڈرافٹ میں ترمیم کریں"),
           href: `/dashboard/jobs/${job.id}/edit`,
           icon: <Edit3 className="h-4 w-4" aria-hidden="true" />,
         }
@@ -439,7 +451,7 @@ export function JobDetailClient({
   const inlineActions: HeaderAction[] = [];
   if (canEditJob) {
     inlineActions.push({
-      label: "Edit job",
+      label: t("customer.jobs.editTitle"),
       icon: <Edit3 className="h-4 w-4" aria-hidden="true" />,
       href: `/dashboard/jobs/${job.id}/edit`,
       disabled: busyAction !== null,
@@ -448,7 +460,7 @@ export function JobDetailClient({
   }
   if (canOpenDispute) {
     inlineActions.push({
-      label: "Report a problem",
+      label: t("customer.jobs.detail.reportDispute"),
       icon: <AlertTriangle className="h-4 w-4" aria-hidden="true" />,
       disabled: busyAction !== null,
       onClick: () => setDisputeDialogOpen(true),
@@ -457,7 +469,7 @@ export function JobDetailClient({
   }
   if (canCustomerCancel) {
     inlineActions.push({
-      label: "Cancel job",
+      label: t("customer.jobs.detail.cancelJob"),
       icon: <XCircle className="h-4 w-4" aria-hidden="true" />,
       variant: "destructive",
       disabled: busyAction !== null,
@@ -469,7 +481,7 @@ export function JobDetailClient({
   }
   if (canDeleteJob) {
     inlineActions.push({
-      label: "Delete job",
+      label: t("customer.jobs.detail.deleteJob"),
       icon: <Trash2 className="h-4 w-4" aria-hidden="true" />,
       variant: "destructive",
       disabled: busyAction !== null,
@@ -482,15 +494,13 @@ export function JobDetailClient({
       <PageHeader
         title={job.title}
         breadcrumbs={[
-          { label: "My jobs", href: "/dashboard/jobs" },
+          { label: t("customer.jobs.title"), href: "/dashboard/jobs" },
           { label: job.title },
         ]}
         status={
           <div className="flex flex-wrap items-center gap-2">
             <StatusChip status={job.status} />
-            {job.target_professional_id && (
-              <StatusChip status="direct" label="Direct request" />
-            )}
+            {job.target_professional_id && <StatusChip status="direct" />}
             {job.urgency === "urgent" && <UrgentMarker />}
           </div>
         }
@@ -506,14 +516,17 @@ export function JobDetailClient({
       {job.status === "In progress" && job.professional_marked_done_at && (
         <InlineAlert
           tone="success"
-          title="Professional marked work as done"
+          title={pick(
+            "Professional marked work as done",
+            "پروفیشنل نے کام مکمل قرار دیا ہے"
+          )}
           action={
             <Button
               size="sm"
               disabled={busyAction !== null}
               onClick={() => setCompleteDialogOpen(true)}
             >
-              Confirm completion
+              {t("customer.jobs.detail.confirmComplete")}
             </Button>
           }
         >

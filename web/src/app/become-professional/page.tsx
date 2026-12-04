@@ -4,6 +4,7 @@ import Link from "next/link";
 import { createClient } from "@/utils/supabase/server";
 import { getProfessionalState } from "@/utils/professional";
 import { Brand } from "@/components/prolink/brand";
+import { LanguageToggle } from "@/components/ui/language-toggle";
 import {
   ProfessionalApplicationWizard,
   type MultiStepInitialData,
@@ -138,6 +139,7 @@ export default async function BecomeProfessionalPage() {
     state: proInfo.state,
     fullName: proInfo.profile?.full_name || "",
     fatherName: pp?.father_name || meta?.father_name || "",
+    gender: proInfo.profile?.gender ?? "",
     cnic: pp?.cnic || meta?.cnic || "",
     phone:
       meta?.phone_formatted ||
@@ -177,7 +179,8 @@ export default async function BecomeProfessionalPage() {
           }}
         >
           <Brand href="/dashboard" />
-          <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <LanguageToggle size="compact" />
             <Link href="/dashboard" className="pro-back-link" style={{ marginBottom: 0 }}>
               ← Back to Dashboard
             </Link>

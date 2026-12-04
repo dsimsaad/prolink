@@ -23,7 +23,9 @@ export default async function CustomerNotificationsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Notifications"
+        titleKey="customer.notifications.title"
         description="Updates on new offers and job status changes."
+        descriptionKey="customer.notifications.description"
       />
 
       <NotificationsClient initialItems={notifications} />

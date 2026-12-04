@@ -16,6 +16,7 @@ import {
 } from "@/lib/chat/attachments";
 import { COMPOSER_EMOJI_GROUPS } from "@/lib/chat/emoji";
 import type { ChatMessage, ChatPendingAttachment } from "@/lib/chat/types";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 interface MessageComposerProps {
   userId: string;
@@ -53,6 +54,7 @@ export function MessageComposer({
   onSaveEdit,
 }: MessageComposerProps) {
   const { toast } = useToast();
+  const { t, pick } = useLanguage();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const emojiPanelRef = useRef<HTMLDivElement>(null);
@@ -333,18 +335,18 @@ export function MessageComposer({
       )}
 
       {!editingMessage && replyTo && (
-        <div className="mb-2 flex items-center justify-between gap-2 rounded-[12px] border-l-2 border-[var(--md-primary)] bg-[var(--md-surface-container)] px-3 py-1.5 text-xs">
+        <div className="mb-2 flex items-center justify-between gap-2 rounded-[12px] border-s-2 border-[var(--md-primary)] bg-[var(--md-surface-container)] px-3 py-1.5 text-xs">
           <div className="min-w-0">
             <span className="font-medium text-[var(--md-primary)]">
-              Replying to{" "}
-              {replyTo.sender_id === userId ? "You" : otherUserName}
+              {pick("Replying to", "جواب دے رہے ہیں:")}{" "}
+              {replyTo.sender_id === userId ? pick("You", "آپ") : otherUserName}
             </span>
             <p className="truncate text-[var(--md-on-surface-variant)]">
-              {replyTo.body || "Photo attachment"}
+              {replyTo.body || pick("Photo attachment", "تصویر")}
             </p>
           </div>
           <IconButton
-            label="Cancel reply"
+            label={t("common.cancel")}
             tooltip={false}
             onClick={onCancelReply}
           >
@@ -417,7 +419,7 @@ export function MessageComposer({
         />
 
         <IconButton
-          label="Attach photo"
+          label={t("chat.attachImage")}
           tooltip={!disabled}
           tooltipSide="top"
           disabled={disabled || Boolean(editingMessage) || processingImages}
@@ -431,11 +433,11 @@ export function MessageComposer({
           rows={1}
           disabled={disabled}
           maxLength={CHAT_MAX_BODY_LENGTH}
-          aria-label={disabled ? disabledReason : "Message"}
+          aria-label={disabled ? disabledReason : t("chat.typeMessage")}
           placeholder={
             disabled
-              ? disabledReason || "Messaging is unavailable"
-              : "Write a message..."
+              ? disabledReason || t("chat.lockedChat")
+              : t("chat.typeMessage")
           }
           value={body}
           onChange={(e) => {
@@ -492,7 +494,7 @@ export function MessageComposer({
               : "text-[var(--md-on-surface-variant)] opacity-50 cursor-not-allowed"
           )}
         >
-          <SendHorizontal className="h-5 w-5" aria-hidden="true" />
+          <SendHorizontal className="rtl-flip h-5 w-5" aria-hidden="true" />
         </button>
 
         {/* Keyboard-accessible emoji picker */}
@@ -500,7 +502,7 @@ export function MessageComposer({
           <div
             role="dialog"
             aria-label="Emoji picker"
-            className="dash-popover-in absolute bottom-full right-0 z-50 mb-2 max-h-72 w-72 overflow-y-auto rounded-[16px] border border-[var(--md-outline-variant)] bg-[var(--md-surface)] p-3 shadow-[var(--shadow-popover)]"
+            className="dash-popover-in absolute bottom-full end-0 z-50 mb-2 max-h-72 w-72 overflow-y-auto rounded-[16px] border border-[var(--md-outline-variant)] bg-[var(--md-surface)] p-3 shadow-[var(--shadow-popover)]"
           >
             <div className="space-y-3">
               {COMPOSER_EMOJI_GROUPS.map((group) => (

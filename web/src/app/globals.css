@@ -228,6 +228,54 @@
     overflow-x: clip;
   }
 
+  /* Urdu RTL typography — IBM Plex Sans Arabic for crisp dashboard legibility */
+  html[lang="ur"],
+  html[lang="ur"] body {
+    font-family: var(--font-urdu), "IBM Plex Sans Arabic", "Noto Sans Arabic", var(--font-inter), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    line-height: 1.72;
+  }
+
+  /* Arabic/Urdu joined scripts must not use negative letter-spacing or uppercase transforms */
+  html[lang="ur"] h1,
+  html[lang="ur"] h2,
+  html[lang="ur"] h3,
+  html[lang="ur"] h4,
+  html[lang="ur"] .brand,
+  html[lang="ur"] .eyebrow,
+  html[lang="ur"] .eyebrow-pill,
+  html[lang="ur"] .sample-pill {
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  html[lang="ur"] h1:where(:not(.portal-root *)) {
+    line-height: 1.3;
+  }
+
+  html[lang="ur"] h2:where(:not(.portal-root *)) {
+    line-height: 1.38;
+  }
+
+  html[dir="rtl"] .pro-application-select {
+    background-position: left 14px center;
+    padding-left: 46px;
+    padding-right: 16px;
+  }
+
+  html[dir="rtl"] .text-link::after {
+    transform-origin: right center;
+  }
+
+  html[dir="rtl"] .skip-link {
+    left: auto;
+    right: 20px;
+  }
+
+  /* Mirror directional arrows in RTL */
+  html[dir="rtl"] .rtl-flip {
+    transform: scaleX(-1);
+  }
+
   a {
     color: inherit;
     text-decoration: none;
@@ -1302,7 +1350,7 @@ h3:where(:not(.portal-root *)) {
 
 .user-dropdown-panel {
   position: absolute;
-  right: 0;
+  inset-inline-end: 0;
   top: calc(100% + 8px);
   width: 240px;
   background: var(--surface-white);
@@ -1343,7 +1391,7 @@ h3:where(:not(.portal-root *)) {
   align-items: center;
   width: 100%;
   min-height: 40px;
-  text-align: left;
+  text-align: start;
   padding: 8px 14px;
   border-radius: var(--radius-pill);
   font-size: 13px;
@@ -1603,7 +1651,8 @@ h3:where(:not(.portal-root *)) {
   color: #1f2937;
 }
 
-.prolink-form-field input {
+.prolink-form-field input,
+.prolink-form-field select {
   width: 100%;
   min-height: 46px;
   padding: 0 16px;
@@ -1617,7 +1666,8 @@ h3:where(:not(.portal-root *)) {
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
 
-.prolink-form-field input:hover {
+.prolink-form-field input:hover,
+.prolink-form-field select:hover {
   border-color: #8bbfa1;
   background: #ffffff;
 }
@@ -1626,14 +1676,16 @@ h3:where(:not(.portal-root *)) {
   color: #788a80;
 }
 
-.prolink-form-field input:focus {
+.prolink-form-field input:focus,
+.prolink-form-field select:focus {
   outline: none;
   border-color: var(--forest);
   background: #ffffff;
   box-shadow: 0 0 0 4px rgba(15, 107, 62, 0.14);
 }
 
-.prolink-form-field input.has-error {
+.prolink-form-field input.has-error,
+.prolink-form-field select.has-error {
   border-color: #dc2626;
   background: #fffbfb;
 }
@@ -1652,12 +1704,12 @@ h3:where(:not(.portal-root *)) {
 }
 
 .prolink-password-wrapper input {
-  padding-right: 64px;
+  padding-inline-end: 64px;
 }
 
 .prolink-password-toggle {
   position: absolute;
-  right: 12px;
+  inset-inline-end: 12px;
   top: 50%;
   transform: translateY(-50%);
   background: none;

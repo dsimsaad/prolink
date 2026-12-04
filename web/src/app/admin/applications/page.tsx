@@ -221,7 +221,9 @@ export default function AdminApplicationsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Applications"
+        titleKey="admin.applications.title"
         description="Review professional applicant credentials, trade skills, and coverage areas."
+        descriptionKey="admin.applications.description"
       />
 
       <Tabs

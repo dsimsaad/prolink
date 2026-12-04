@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { IconButton } from "@/components/ui/button";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export function Dialog({
   open,
@@ -26,6 +27,7 @@ export function Dialog({
   const triggerRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
   const descId = useId();
+  const { t } = useLanguage();
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -94,10 +96,10 @@ export function Dialog({
           )}
         </div>
         <IconButton
-          label="Close dialog"
+          label={t("common.close")}
           tooltip={false}
           onClick={onClose}
-          className="-mr-1 -mt-1 shrink-0"
+          className="-me-1 -mt-1 shrink-0"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </IconButton>

@@ -394,4 +394,89 @@ public sealed class ProfessionalApiIntegrationTests
         Assert.Equal(HttpStatusCode.TooManyRequests, throttled.StatusCode);
         Assert.True(throttled.Headers.Contains("Retry-After"));
     }
+
+    [Fact]
+    public async Task GenderValidation_BlocksMissingGenderOnOnboardingProfileBiddingAndStartingWork()
+    {
+        var repo = new FakeAdminRepository();
+        repo.UserGenders[FakeAdminRepository.Pro1Id] = null;
+        var openJob = SeedOpenCustomerJob(repo, FakeAdminRepository.NormalUserId, categoryId: 1);
+        var assignedJob = SeedOpenCustomerJob(repo, FakeAdminRepository.NormalUserId, categoryId: 1, status: JobStateMachine.Assigned);
+        repo.CustomerJobs[assignedJob.Id] = assignedJob with { AssignedProfessionalId = FakeAdminRepository.Pro1Id };
+
+        await using var factory = CreateFactory(repo);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.Pro1Id.ToString());
+
+        // 1. PUT /profile/gender rejects missing/invalid gender with 400
+        var emptyGenderResp = await client.PutAsJsonAsync("/profile/gender", new { gender = "" });
+        Assert.Equal(HttpStatusCode.BadRequest, emptyGenderResp.StatusCode);
+
+        var invalidGenderResp = await client.PutAsJsonAsync("/profile/gender", new { gender = "unknown" });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidGenderResp.StatusCode);
+
+        // 2. POST /pro/onboarding rejects missing gender with 400
+        var badOnboardingResp = await client.PostAsJsonAsync("/pro/onboarding", new { fullName = "Tariq", gender = "" });
+        Assert.Equal(HttpStatusCode.BadRequest, badOnboardingResp.StatusCode);
+
+        // 3. PUT /pro/profile rejects missing gender with 400
+        var badProProfileResp = await client.PutAsJsonAsync("/pro/profile", new
+        {
+            bio = "Experienced Lahore electrician with over 8 years of residential service.",
+            yearsExperience = 8,
+            availability = "available",
+            categoryIds = new long[] { 1 },
+            areaIds = new long[] { 1 },
+            phone = "03001234567",
+            gender = (string?)null,
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, badProProfileResp.StatusCode);
+
+        // 4. Existing professional without gender cannot submit offers -> 400 gender_required
+        var bidBlockedResp = await client.PostAsJsonAsync($"/pro/jobs/{openJob.Id}/offers", new
+        {
+            price = 2500,
+            inspectionFee = 0,
+            etaMinutes = 30,
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, bidBlockedResp.StatusCode);
+        using var bidBlockedDoc = JsonDocument.Parse(await bidBlockedResp.Content.ReadAsStringAsync());
+        Assert.Equal("gender_required", bidBlockedDoc.RootElement.GetProperty("code").GetString());
+
+        // 5. Existing professional without gender cannot start assigned work -> 400 gender_required
+        var startBlockedResp = await client.PostAsync($"/pro/jobs/{assignedJob.Id}/start", null);
+        Assert.Equal(HttpStatusCode.BadRequest, startBlockedResp.StatusCode);
+        using var startBlockedDoc = JsonDocument.Parse(await startBlockedResp.Content.ReadAsStringAsync());
+        Assert.Equal("gender_required", startBlockedDoc.RootElement.GetProperty("code").GetString());
+
+        // 6. Completing gender via PUT /profile/gender unblocks bidding and starting work
+        var saveGenderResp = await client.PutAsJsonAsync("/profile/gender", new { gender = "prefer_not_to_say" });
+        Assert.Equal(HttpStatusCode.OK, saveGenderResp.StatusCode);
+        Assert.Equal("prefer_not_to_say", repo.UserGenders[FakeAdminRepository.Pro1Id]);
+
+        var bidAllowedResp = await client.PostAsJsonAsync($"/pro/jobs/{openJob.Id}/offers", new
+        {
+            price = 2500,
+            inspectionFee = 0,
+            etaMinutes = 30,
+        });
+        Assert.Equal(HttpStatusCode.Created, bidAllowedResp.StatusCode);
+
+        var startAllowedResp = await client.PostAsync($"/pro/jobs/{assignedJob.Id}/start", null);
+        Assert.Equal(HttpStatusCode.OK, startAllowedResp.StatusCode);
+
+        // 7. PUT /pro/profile succeeds with valid gender and syncs shared gender
+        var validProProfileResp = await client.PutAsJsonAsync("/pro/profile", new
+        {
+            bio = "Experienced Lahore electrician with over 8 years of residential service.",
+            yearsExperience = 8,
+            availability = "available",
+            categoryIds = new long[] { 1 },
+            areaIds = new long[] { 1 },
+            phone = "03001234567",
+            gender = "male",
+        });
+        Assert.Equal(HttpStatusCode.OK, validProProfileResp.StatusCode);
+        Assert.Equal("male", repo.UserGenders[FakeAdminRepository.Pro1Id]);
+    }
 }

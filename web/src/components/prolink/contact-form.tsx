@@ -10,6 +10,7 @@ import {
   Send,
   X,
 } from "lucide-react";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 const MAX_DAILY_QUERIES = 3;
 const WINDOW_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -26,6 +27,7 @@ interface SuccessNotice {
 }
 
 export function ContactForm() {
+  const { pick } = useLanguage();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [topic, setTopic] = useState("general");
@@ -228,31 +230,39 @@ export function ContactForm() {
             <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
           </div>
           <div className="contact-toast-body">
-            <h4 className="contact-toast-title">Email Sent Successfully!</h4>
+            <h4 className="contact-toast-title">
+              {pick("Email Sent Successfully!", "پیغام کامیابی سے بھیج دیا گیا!")}
+            </h4>
             <p className="contact-toast-desc">
-              Your inquiry has been delivered to <strong>{TARGET_EMAIL}</strong>. Our team will review your message promptly.
+              {pick(
+                "Your inquiry has been delivered to",
+                "آپ کا پیغام ارسال کر دیا گیا ہے:"
+              )}{" "}
+              <strong>{TARGET_EMAIL}</strong>.{" "}
+              {pick(
+                "Our team will review your message promptly.",
+                "ہماری ٹیم جلد آپ کے پیغام کا جائزہ لے گی۔"
+              )}
             </p>
           </div>
           <button
             type="button"
             className="contact-toast-close"
             onClick={closePopup}
-            aria-label="Dismiss notification"
+            aria-label={pick("Dismiss notification", "اطلاع بند کریں")}
           >
             <X className="h-4 w-4" />
           </button>
         </aside>
       )}
 
-      {/* 2. MAIN CONTACT FORM PANEL (Always visible, fully styled, never disappears) */}
+      {/* 2. MAIN CONTACT FORM PANEL */}
       <div className="contact-form-panel">
-        {/* Panel Header */}
         <div className="contact-form-header">
           <div className="contact-header-copy">
-            <h2>Send us a message</h2>
+            <h2>{pick("Send us a message", "ہمیں پیغام بھیجیں")}</h2>
           </div>
 
-          {/* Daily Quota Counter Badge */}
           <div
             className={`contact-quota-pill ${
               isRateLimited
@@ -261,13 +271,19 @@ export function ContactForm() {
                 ? "quota-warning"
                 : "quota-normal"
             }`}
-            title="To prevent spam, query submissions are limited to 3 per day"
+            title={pick(
+              "To prevent spam, query submissions are limited to 3 per day",
+              "اسپام سے بچاؤ کے لیے روزانہ زیادہ سے زیادہ 3 پیغامات بھیجے جا سکتے ہیں"
+            )}
           >
             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
               {isRateLimited
-                ? "Limit reached (3/3)"
-                : `${remainingCount} of ${MAX_DAILY_QUERIES} queries left today`}
+                ? pick("Limit reached (3/3)", "حد مکمل ہو گئی (3/3)")
+                : pick(
+                    `${remainingCount} of ${MAX_DAILY_QUERIES} queries left today`,
+                    `آج ${MAX_DAILY_QUERIES} میں سے ${remainingCount} پیغامات باقی`
+                  )}
             </span>
           </div>
         </div>
@@ -374,14 +390,15 @@ export function ContactForm() {
           <div className="contact-form-row">
             <div className="contact-form-field">
               <label htmlFor="contact-name">
-                Your Full Name <span className="field-required">*</span>
+                {pick("Your Full Name", "آپ کا مکمل نام")}{" "}
+                <span className="field-required">*</span>
               </label>
               <input
                 id="contact-name"
                 type="text"
                 required
                 disabled={isRateLimited || loading}
-                placeholder="e.g. Muhammad Saad"
+                placeholder={pick("e.g. Muhammad Saad", "مثلاً محمد سعد")}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 className="contact-text-input"
@@ -391,7 +408,8 @@ export function ContactForm() {
 
             <div className="contact-form-field">
               <label htmlFor="contact-email">
-                Your Email Address <span className="field-required">*</span>
+                {pick("Your Email Address", "آپ کا ای میل ایڈریس")}{" "}
+                <span className="field-required">*</span>
               </label>
               <input
                 id="contact-email"
@@ -410,7 +428,8 @@ export function ContactForm() {
           {/* Inquiry Topic Dropdown */}
           <div className="contact-form-field">
             <label htmlFor="contact-topic">
-              Inquiry Topic <span className="field-required">*</span>
+              {pick("Inquiry Topic", "موضوع")}{" "}
+              <span className="field-required">*</span>
             </label>
             <div className="contact-select-wrap">
               <select
@@ -420,11 +439,21 @@ export function ContactForm() {
                 onChange={(e) => setTopic(e.target.value)}
                 className="contact-select-input"
               >
-                <option value="general">General Inquiry</option>
-                <option value="support">Customer Support &amp; Job Requests</option>
-                <option value="professional">Professional Application Assistance</option>
-                <option value="billing">Billing &amp; Payment Support</option>
-                <option value="dispute">Report an Issue / Service Feedback</option>
+                <option value="general">
+                  {pick("General Inquiry", "عمومی سوال")}
+                </option>
+                <option value="support">
+                  {pick("Customer Support & Job Requests", "صارف سپورٹ اور کام کی درخواستیں")}
+                </option>
+                <option value="professional">
+                  {pick("Professional Application Assistance", "پروفیشنل درخواست میں مدد")}
+                </option>
+                <option value="billing">
+                  {pick("Billing & Payment Support", "بلنگ اور ادائیگی سے متعلق")}
+                </option>
+                <option value="dispute">
+                  {pick("Report an Issue / Service Feedback", "مسئلہ رپورٹ کریں / رائے دیں")}
+                </option>
               </select>
             </div>
           </div>
@@ -433,10 +462,11 @@ export function ContactForm() {
           <div className="contact-form-field">
             <div className="contact-label-row">
               <label htmlFor="contact-message">
-                Your Message <span className="field-required">*</span>
+                {pick("Your Message", "آپ کا پیغام")}{" "}
+                <span className="field-required">*</span>
               </label>
               <span className="contact-label-hint">
-                Sent to {TARGET_EMAIL}
+                {pick(`Sent to ${TARGET_EMAIL}`, `${TARGET_EMAIL} پر بھیجا جائے گا`)}
               </span>
             </div>
             <textarea
@@ -444,14 +474,17 @@ export function ContactForm() {
               rows={5}
               required
               disabled={isRateLimited || loading}
-              placeholder="Describe your inquiry, request, or issue in detail..."
+              placeholder={pick(
+                "Describe your inquiry, request, or issue in detail...",
+                "اپنا سوال، درخواست یا مسئلہ تفصیل سے لکھیں..."
+              )}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               className="contact-textarea-input"
             />
           </div>
 
-          {/* Form Actions Row: Primary Submit Button & Supplementary Controls */}
+          {/* Form Actions Row */}
           <div className="contact-actions-bar">
             <button
               type="submit"
@@ -461,29 +494,50 @@ export function ContactForm() {
               {loading ? (
                 <span className="contact-btn-spinner-wrap">
                   <span className="contact-spinner" aria-hidden="true" />
-                  <span>Sending to {TARGET_EMAIL}...</span>
+                  <span>
+                    {pick(
+                      `Sending to ${TARGET_EMAIL}...`,
+                      `${TARGET_EMAIL} پر بھیجا جا رہا ہے...`
+                    )}
+                  </span>
                 </span>
               ) : isRateLimited ? (
                 <span className="contact-btn-content">
                   <Clock className="h-4 w-4" aria-hidden="true" />
-                  <span>Wait {hoursRemaining}h to Send More Queries</span>
+                  <span>
+                    {pick(
+                      `Wait ${hoursRemaining}h to Send More Queries`,
+                      `مزید پیغامات کے لیے ${hoursRemaining} گھنٹے انتظار کریں`
+                    )}
+                  </span>
                 </span>
               ) : (
                 <span className="contact-btn-content">
                   <Send className="h-4 w-4" aria-hidden="true" />
-                  <span>{successNotice ? "Send Another Message" : "Send Message to Support"}</span>
+                  <span>
+                    {successNotice
+                      ? pick("Send Another Message", "ایک اور پیغام بھیجیں")
+                      : pick("Send Message to Support", "سپورٹ کو پیغام بھیجیں")}
+                  </span>
                 </span>
               )}
             </button>
 
-            {/* Quick compose mailto button if the user prefers external client */}
             <a
               href={`mailto:${TARGET_EMAIL}?subject=${encodeURIComponent("ProLink Support Inquiry")}`}
               className="contact-direct-mail-btn"
-              title="Open your device's default mail application"
+              title={pick(
+                "Open your device's default mail application",
+                "اپنی ای میل ایپ کھولیں"
+              )}
             >
               <Mail className="h-4 w-4" aria-hidden="true" />
-              <span>Email directly via {TARGET_EMAIL}</span>
+              <span>
+                {pick(
+                  `Email directly via ${TARGET_EMAIL}`,
+                  `براہِ راست ای میل کریں: ${TARGET_EMAIL}`
+                )}
+              </span>
             </a>
           </div>
         </form>

@@ -8,7 +8,9 @@ export default function AdminNetworkPlaceholderPage() {
     <div className="space-y-6">
       <PageHeader
         title="Network health"
+        titleKey="admin.network.title"
         description="Socket diagnostics, heartbeat telemetry, and connection pool status."
+        descriptionKey="admin.network.description"
       />
 
       <Card>

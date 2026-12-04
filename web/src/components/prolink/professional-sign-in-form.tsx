@@ -5,6 +5,18 @@ import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Brand } from "./brand";
 import { AuthVisualPanel } from "./auth-visual-panel";
+import { LanguageToggle } from "@/components/ui/language-toggle";
+import {
+  syncStoredLanguageClient,
+  useLanguage,
+} from "@/lib/i18n/LanguageContext";
+import { writeModeCookie } from "@/lib/preferences/cookies";
+import {
+  GENDER_VALUES,
+  getGenderTranslationKey,
+  normalizeGender,
+  type GenderValue,
+} from "@/utils/gender";
 import { createClient } from "@/utils/supabase/client";
 import {
   clearOAuthDestination,
@@ -39,6 +51,7 @@ function GoogleIcon({ className = "w-5 h-5" }: { className?: string }) {
 
 export function ProfessionalSignInForm() {
   const searchParams = useSearchParams();
+  const { lang, t } = useLanguage();
   const queryMode = searchParams.get("mode");
   const queryError = searchParams.get("error") || "";
 
@@ -47,12 +60,14 @@ export function ProfessionalSignInForm() {
   );
   const [spinCount, setSpinCount] = useState(1);
   const [fullName, setFullName] = useState("");
+  const [gender, setGender] = useState<GenderValue | "">("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
   const [fieldErrors, setFieldErrors] = useState<{
     fullName?: string;
+    gender?: string;
     email?: string;
     password?: string;
   }>({});
@@ -64,24 +79,33 @@ export function ProfessionalSignInForm() {
   const targetDestination = "/become-professional";
 
   function validateFields(): boolean {
-    const errors: { fullName?: string; email?: string; password?: string } = {};
+    const errors: {
+      fullName?: string;
+      gender?: string;
+      email?: string;
+      password?: string;
+    } = {};
     const trimmedEmail = email.trim();
     const trimmedName = fullName.trim();
 
     if (mode === "signup" && trimmedName.length < 3) {
-      errors.fullName = "Please enter your full name (at least 3 characters).";
+      errors.fullName = t("auth.errFullName");
+    }
+
+    if (mode === "signup" && !normalizeGender(gender)) {
+      errors.gender = t("gender.requiredError");
     }
 
     if (!trimmedEmail) {
-      errors.email = "Email address is required.";
+      errors.email = t("auth.errEmailRequired");
     } else if (!EMAIL_REGEX.test(trimmedEmail)) {
-      errors.email = "Please enter a valid email address (e.g. name@example.com).";
+      errors.email = t("auth.errEmailInvalid");
     }
 
     if (!password) {
-      errors.password = "Password is required.";
+      errors.password = t("auth.errPasswordRequired");
     } else if (password.length < 6) {
-      errors.password = "Password must be at least 6 characters long.";
+      errors.password = t("auth.errPasswordLength");
     }
 
     setFieldErrors(errors);
@@ -143,7 +167,7 @@ export function ProfessionalSignInForm() {
       const supabase = createClient();
 
       if (mode === "signin") {
-        const { data: authData, error } = await supabase.auth.signInWithPassword({
+        const { error } = await supabase.auth.signInWithPassword({
           email: trimmedEmail,
           password,
         });
@@ -154,44 +178,39 @@ export function ProfessionalSignInForm() {
           return;
         }
 
-        if (authData?.user) {
-          const { data: profile } = await supabase
-            .from("profiles")
-            .select("role, is_suspended, suspended_reason")
-            .eq("id", authData.user.id)
-            .maybeSingle();
-
-          if (profile?.is_suspended) {
-            await supabase.auth.signOut();
-            const msg = profile.suspended_reason
-              ? `Your account has been suspended: ${profile.suspended_reason}`
-              : "Your account has been suspended. Please contact support.";
-            setMessage(msg);
-            setLoading(false);
-            return;
-          }
-
-          if (profile?.role === "admin") {
-            window.location.replace("/admin");
-            return;
-          }
-        }
-
         const check = await resolvePostLoginAction(targetDestination);
         if (check.status === "suspended") {
           await supabase.auth.signOut();
           setMessage(check.message);
           setLoading(false);
         } else {
+          if (check.preferredLanguage) {
+            syncStoredLanguageClient(check.preferredLanguage);
+          }
+          if (check.preferredMode) {
+            writeModeCookie(check.preferredMode);
+          }
           window.location.replace(check.destination);
         }
       } else {
+        const validGender = normalizeGender(gender);
+        if (!validGender) {
+          setFieldErrors((prev) => ({
+            ...prev,
+            gender: t("gender.requiredError"),
+          }));
+          setLoading(false);
+          return;
+        }
+
         const { data, error } = await supabase.auth.signUp({
           email: trimmedEmail,
           password,
           options: {
             data: {
               full_name: trimmedName,
+              gender: validGender,
+              preferred_language: lang,
             },
           },
         });
@@ -203,12 +222,28 @@ export function ProfessionalSignInForm() {
         }
 
         if (data.session) {
+          if (data.user) {
+            await supabase
+              .from("profiles")
+              .update({ gender: validGender })
+              .eq("id", data.user.id);
+            await supabase
+              .from("profiles")
+              .update({ preferred_language: lang })
+              .eq("id", data.user.id);
+          }
           const check = await resolvePostLoginAction(targetDestination);
           if (check.status === "suspended") {
             await supabase.auth.signOut();
             setMessage(check.message);
             setLoading(false);
           } else {
+            if (check.preferredLanguage) {
+              syncStoredLanguageClient(check.preferredLanguage);
+            }
+            if (check.preferredMode) {
+              writeModeCookie(check.preferredMode);
+            }
             window.location.replace(check.destination);
           }
         } else if (data.user) {
@@ -235,10 +270,13 @@ export function ProfessionalSignInForm() {
         {/* Top Header */}
         <header className="prolink-auth-header">
           <Brand priority />
-          <Link href="/" className="prolink-auth-back-link">
-            <span>Back to home</span>
-            <span aria-hidden="true" className="arrow">→</span>
-          </Link>
+          <div className="flex items-center gap-3">
+            <LanguageToggle size="compact" />
+            <Link href="/" className="prolink-auth-back-link">
+              <span>{t("common.backToHome")}</span>
+              <span aria-hidden="true" className="arrow rtl-flip inline-block">→</span>
+            </Link>
+          </div>
         </header>
 
         {/* Content Form Area */}
@@ -246,16 +284,16 @@ export function ProfessionalSignInForm() {
           <div className="prolink-auth-intro">
             {mode === "signin" ? (
               <>
-                <h1 className="prolink-auth-title">Professional Sign In</h1>
+                <h1 className="prolink-auth-title">{t("auth.proSignInTitle")}</h1>
                 <p className="prolink-auth-subtitle">
-                  Sign in to track your trade application and manage your professional profile.
+                  {t("auth.proSignInSubtitle")}
                 </p>
               </>
             ) : (
               <>
-                <h1 className="prolink-auth-title">Become a Trade Partner</h1>
+                <h1 className="prolink-auth-title">{t("auth.proSignUpTitle")}</h1>
                 <p className="prolink-auth-subtitle">
-                  Create your account to start your professional application and offer local services.
+                  {t("auth.proSignUpSubtitle")}
                 </p>
               </>
             )}
@@ -271,51 +309,89 @@ export function ProfessionalSignInForm() {
             <GoogleIcon className="prolink-google-icon" />
             <span>
               {loading
-                ? "Connecting..."
+                ? t("auth.connecting")
                 : mode === "signin"
-                  ? "Continue with Google"
-                  : "Sign up with Google"}
+                  ? t("auth.continueWithGoogle")
+                  : t("auth.signUpWithGoogle")}
             </span>
           </button>
 
           <div className="prolink-auth-divider">
-            <span>Or with email</span>
+            <span>{t("auth.orWithEmail")}</span>
           </div>
 
           <form onSubmit={submit} className="prolink-auth-form" noValidate>
             {mode === "signup" && (
-              <div className="prolink-form-field">
-                <label htmlFor="proFullName">Full name</label>
-                <input
-                  id="proFullName"
-                  name="fullName"
-                  type="text"
-                  autoComplete="name"
-                  placeholder="e.g. Tariq Mehmood"
-                  value={fullName}
-                  onChange={(e) => {
-                    setFullName(e.target.value);
-                    if (fieldErrors.fullName) {
-                      setFieldErrors((prev) => ({ ...prev, fullName: undefined }));
-                    }
-                  }}
-                  disabled={loading}
-                  className={fieldErrors.fullName ? "has-error" : ""}
-                />
-                {fieldErrors.fullName && (
-                  <p className="prolink-field-error">{fieldErrors.fullName}</p>
-                )}
-              </div>
+              <>
+                <div className="prolink-form-field">
+                  <label htmlFor="proFullName">{t("auth.fullName")}</label>
+                  <input
+                    id="proFullName"
+                    name="fullName"
+                    type="text"
+                    autoComplete="name"
+                    placeholder={t("auth.proFullNamePlaceholder")}
+                    value={fullName}
+                    onChange={(e) => {
+                      setFullName(e.target.value);
+                      if (fieldErrors.fullName) {
+                        setFieldErrors((prev) => ({ ...prev, fullName: undefined }));
+                      }
+                    }}
+                    disabled={loading}
+                    className={fieldErrors.fullName ? "has-error" : ""}
+                  />
+                  {fieldErrors.fullName && (
+                    <p className="prolink-field-error">{fieldErrors.fullName}</p>
+                  )}
+                </div>
+
+                <div className="prolink-form-field">
+                  <label htmlFor="proGender">
+                    {t("gender.label")}{" "}
+                    <span className="text-[#dc2626]" aria-hidden="true">
+                      *
+                    </span>
+                  </label>
+                  <select
+                    id="proGender"
+                    name="gender"
+                    required
+                    value={gender}
+                    onChange={(e) => {
+                      setGender(e.target.value as GenderValue | "");
+                      if (fieldErrors.gender) {
+                        setFieldErrors((prev) => ({ ...prev, gender: undefined }));
+                      }
+                    }}
+                    disabled={loading}
+                    aria-invalid={Boolean(fieldErrors.gender)}
+                    className={fieldErrors.gender ? "has-error" : ""}
+                  >
+                    <option value="">{t("gender.placeholder")}</option>
+                    {GENDER_VALUES.map((val) => (
+                      <option key={val} value={val}>
+                        {t(getGenderTranslationKey(val))}
+                      </option>
+                    ))}
+                  </select>
+                  {fieldErrors.gender && (
+                    <p role="alert" className="prolink-field-error">
+                      {fieldErrors.gender}
+                    </p>
+                  )}
+                </div>
+              </>
             )}
 
             <div className="prolink-form-field">
-              <label htmlFor="proEmail">Email address</label>
+              <label htmlFor="proEmail">{t("auth.emailAddress")}</label>
               <input
                 id="proEmail"
                 name="email"
                 type="email"
                 autoComplete="email"
-                placeholder="name@example.com"
+                placeholder={t("auth.emailPlaceholder")}
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
@@ -332,7 +408,7 @@ export function ProfessionalSignInForm() {
             </div>
 
             <div className="prolink-form-field">
-              <label htmlFor="proPassword">Password</label>
+              <label htmlFor="proPassword">{t("auth.password")}</label>
               <div className="prolink-password-wrapper">
                 <input
                   id="proPassword"
@@ -341,8 +417,8 @@ export function ProfessionalSignInForm() {
                   autoComplete={mode === "signin" ? "current-password" : "new-password"}
                   placeholder={
                     mode === "signin"
-                      ? "Enter your password"
-                      : "Create a password (min 6 characters)"
+                      ? t("auth.passwordPlaceholder")
+                      : t("auth.createPasswordPlaceholder")
                   }
                   value={password}
                   onChange={(e) => {
@@ -359,7 +435,7 @@ export function ProfessionalSignInForm() {
                   onClick={() => setShowPassword(!showPassword)}
                   className="prolink-password-toggle"
                 >
-                  {showPassword ? "Hide" : "Show"}
+                  {showPassword ? t("common.hide") : t("common.show")}
                 </button>
               </div>
               {fieldErrors.password && (
@@ -371,10 +447,10 @@ export function ProfessionalSignInForm() {
               <div className="prolink-form-options">
                 <label className="prolink-remember-checkbox">
                   <input type="checkbox" name="remember" defaultChecked />
-                  <span>Remember me</span>
+                  <span>{t("auth.rememberMe")}</span>
                 </label>
                 <Link href="/forgot-password" className="prolink-forgot-link">
-                  Forgot password?
+                  {t("auth.forgotPassword")}
                 </Link>
               </div>
             )}
@@ -386,12 +462,12 @@ export function ProfessionalSignInForm() {
             >
               <span>
                 {loading
-                  ? "Processing..."
+                  ? t("common.processing")
                   : mode === "signin"
-                    ? "Sign In & Continue"
-                    : "Create Account & Continue"}
+                    ? t("auth.signInContinue")
+                    : t("auth.createAccountContinue")}
               </span>
-              <span aria-hidden="true" className="arrow">→</span>
+              <span aria-hidden="true" className="arrow rtl-flip inline-block">→</span>
             </button>
           </form>
 
@@ -399,7 +475,7 @@ export function ProfessionalSignInForm() {
           <div className="prolink-auth-switch">
             {mode === "signin" ? (
               <>
-                New to ProLink?{" "}
+                {t("auth.newToProLink")}{" "}
                 <button
                   type="button"
                   className="prolink-switch-link"
@@ -410,12 +486,12 @@ export function ProfessionalSignInForm() {
                     setFieldErrors({});
                   }}
                 >
-                  Create a professional account
+                  {t("auth.createProAccount")}
                 </button>
               </>
             ) : (
               <>
-                Already registered?{" "}
+                {t("auth.alreadyRegistered")}{" "}
                 <button
                   type="button"
                   className="prolink-switch-link"
@@ -426,7 +502,7 @@ export function ProfessionalSignInForm() {
                     setFieldErrors({});
                   }}
                 >
-                  Sign in
+                  {t("nav.signIn")}
                 </button>
               </>
             )}

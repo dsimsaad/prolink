@@ -33,7 +33,9 @@ export default async function ProfessionalJobsPage({
     <div className="space-y-6">
       <PageHeader
         title="My jobs"
+        titleKey="pro.jobs.title"
         description="Start work when you arrive, mark work as done when finished, and view customer reviews."
+        descriptionKey="pro.jobs.description"
       />
 
       <ProJobsClient initialJobs={jobs} initialTab={initialTab} />

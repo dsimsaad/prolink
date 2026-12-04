@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { cookies } from "next/headers";
+import { IBM_Plex_Sans_Arabic, Inter } from "next/font/google";
 import "./globals.css";
 import { SiteShell } from "@/components/prolink/site-shell";
 import { siteConfig } from "@/config/site";
+import {
+  LANG_COOKIE_NAME,
+  parseLanguageCookie,
+} from "@/lib/preferences/cookies";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -15,6 +20,20 @@ const inter = Inter({
     "Segoe UI",
     "Roboto",
     "Helvetica",
+    "Arial",
+    "sans-serif",
+  ],
+});
+
+const ibmPlexSansArabic = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-urdu",
+  display: "swap",
+  fallback: [
+    "Noto Sans Arabic",
+    "Tahoma",
+    "Segoe UI",
     "Arial",
     "sans-serif",
   ],
@@ -45,11 +64,23 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const cookieStore = await cookies();
+  const initialLang = parseLanguageCookie(
+    cookieStore.get(LANG_COOKIE_NAME)?.value
+  );
+  const initialDir = initialLang === "ur" ? "rtl" : "ltr";
+
   return (
-    <html lang="en" className={inter.variable}>
+    <html
+      lang={initialLang}
+      dir={initialDir}
+      data-lang={initialLang}
+      suppressHydrationWarning
+      className={`${inter.variable} ${ibmPlexSansArabic.variable}`}
+    >
       <head>
         <link rel="icon" href="/green-circular-logo.png?v=4" type="image/png" sizes="any" />
         <link rel="icon" href="/Green%20Circular%20P%20Logo-2.png?v=4" type="image/png" sizes="any" />
@@ -58,7 +89,7 @@ export default function RootLayout({
         <link rel="apple-touch-icon" href="/apple-icon.png?v=4" />
       </head>
       <body>
-        <SiteShell>{children}</SiteShell>
+        <SiteShell initialLang={initialLang}>{children}</SiteShell>
       </body>
     </html>
   );

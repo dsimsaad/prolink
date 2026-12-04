@@ -10,7 +10,9 @@ import {
   formatKarachiDate,
 } from "@/lib/customer/format";
 import type { CustomerJobRow } from "@/lib/customer/types";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { PageHeader } from "@/components/shell/page-header";
+import { useCustomerProfileGate } from "@/components/customer/use-customer-profile-gate";
+import { Button } from "@/components/ui/button";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { Dialog } from "@/components/ui/dialog";
 import { FormField, Input, Textarea } from "@/components/ui/form-controls";
@@ -18,6 +20,7 @@ import type { MenuItem } from "@/components/ui/popover";
 import { StatusChip, UrgentMarker } from "@/components/ui/status-chip";
 import { Tabs } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export type CustomerJobTabFilter =
   | "all"
@@ -71,6 +74,8 @@ export function JobsListClient({
 }) {
   const router = useRouter();
   const { toast } = useToast();
+  const { t, pick, translateCategory } = useLanguage();
+  const { navigateToPostJob } = useCustomerProfileGate();
   const [activeTab, setActiveTab] = useState<CustomerJobTabFilter>(initialTab);
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -79,14 +84,26 @@ export function JobsListClient({
   const [deleteTarget, setDeleteTarget] = useState<CustomerJobRow | null>(null);
   const [busyAction, setBusyAction] = useState<"cancel" | "delete" | null>(null);
 
+  const tabLabels: Record<CustomerJobTabFilter, string> = useMemo(
+    () => ({
+      all: t("customer.jobs.tab.all"),
+      open: t("customer.jobs.tab.open"),
+      offers: t("status.Offers received"),
+      in_progress: t("customer.jobs.tab.in_progress"),
+      completed: t("customer.jobs.tab.completed"),
+      closed: pick("Closed", "بند شدہ"),
+    }),
+    [t, pick]
+  );
+
   const tabItems = useMemo(
     () =>
-      TABS.map((t) => ({
-        key: t.key,
-        label: t.label,
-        count: jobs.filter((j) => matchesTab(j, t.key)).length,
+      TABS.map((tab) => ({
+        key: tab.key,
+        label: tabLabels[tab.key],
+        count: jobs.filter((j) => matchesTab(j, tab.key)).length,
       })),
-    [jobs]
+    [jobs, tabLabels]
   );
 
   const filteredJobs = useMemo(() => {
@@ -120,7 +137,7 @@ export function JobsListClient({
   const columns: DataTableColumn<CustomerJobRow>[] = [
     {
       key: "title",
-      header: "Job",
+      header: pick("Job", "کام"),
       sortable: true,
       sortValue: (j) => j.title,
       render: (job) => {
@@ -138,14 +155,12 @@ export function JobsListClient({
                 {job.title}
               </Link>
               {job.urgency === "urgent" && <UrgentMarker />}
-              {job.target_professional_id && (
-                <StatusChip status="direct" label="Direct request" />
-              )}
+              {job.target_professional_id && <StatusChip status="direct" />}
             </div>
             <p className="truncate text-xs text-[var(--text-muted)]">
-              {job.category_name} · {job.area_name}
+              {translateCategory(job.category_name)} · {job.area_name}
               {job.target_professional_name
-                ? ` · Sent to ${job.target_professional_name}`
+                ? ` · ${pick("Sent to", "بھیجا گیا:")} ${job.target_professional_name}`
                 : ""}
             </p>
           </div>
@@ -154,14 +169,14 @@ export function JobsListClient({
     },
     {
       key: "status",
-      header: "Status",
+      header: pick("Status", "حیثیت"),
       sortable: true,
       sortValue: (j) => j.status,
       render: (job) => <StatusChip status={job.status} />,
     },
     {
       key: "offers",
-      header: "Offers",
+      header: t("customer.jobs.detail.offers"),
       align: "right",
       sortable: true,
       sortValue: (j) => j.offer_count,
@@ -171,7 +186,7 @@ export function JobsListClient({
           {job.pending_offer_count > 0 ? (
             <span className="text-xs text-[var(--text-muted)]">
               {" "}
-              ({job.pending_offer_count} pending)
+              ({job.pending_offer_count} {pick("pending", "زیر التواء")})
             </span>
           ) : null}
         </span>
@@ -179,7 +194,7 @@ export function JobsListClient({
     },
     {
       key: "budget",
-      header: "Budget",
+      header: pick("Budget", "بجٹ"),
       align: "right",
       render: (job) => (
         <span className="whitespace-nowrap tabular-nums text-[var(--text)]">
@@ -189,7 +204,7 @@ export function JobsListClient({
     },
     {
       key: "created",
-      header: "Posted",
+      header: pick("Posted", "پوسٹ کی تاریخ"),
       sortable: true,
       sortValue: (j) => j.created_at,
       render: (job) => (
@@ -221,7 +236,7 @@ export function JobsListClient({
     if (canEdit) {
       items.push({
         key: "edit",
-        label: "Edit",
+        label: t("common.edit"),
         icon: <Edit3 className="h-4 w-4" />,
         href: `/dashboard/jobs/${job.id}/edit`,
       });
@@ -229,7 +244,7 @@ export function JobsListClient({
     if (canCancel) {
       items.push({
         key: "cancel",
-        label: "Cancel",
+        label: t("common.cancel"),
         icon: <XCircle className="h-4 w-4" />,
         tone: "destructive",
         onClick: () => {
@@ -241,7 +256,7 @@ export function JobsListClient({
     if (canDelete) {
       items.push({
         key: "delete",
-        label: "Delete",
+        label: t("common.delete"),
         icon: <Trash2 className="h-4 w-4" />,
         tone: "destructive",
         dividerBefore: items.length > 0,
@@ -251,7 +266,7 @@ export function JobsListClient({
     if (items.length === 0) {
       items.push({
         key: "view",
-        label: "View details",
+        label: pick("View details", "تفصیلات دیکھیں"),
         href: `/dashboard/jobs/${job.id}`,
       });
     }
@@ -300,48 +315,60 @@ export function JobsListClient({
   }
 
   return (
-    <div className="space-y-4">
-      <Tabs
-        items={tabItems}
-        value={activeTab}
-        ariaLabel="Filter jobs by status"
-        onChange={(next) => {
-          setActiveTab(next);
-          setPage(1);
+    <div className="space-y-6">
+      <PageHeader
+        title="My jobs"
+        titleKey="customer.jobs.title"
+        description="Track drafts, open requests, incoming offers, active assignments, and completed work."
+        descriptionKey="customer.jobs.description"
+        primaryAction={{
+          label: t("customer.overview.postJob"),
+          onClick: navigateToPostJob,
+          icon: <Plus className="h-4 w-4" aria-hidden="true" />,
         }}
       />
 
-      <DataTable
-        columns={columns}
-        rows={pageItems}
-        getRowKey={(job) => job.id}
-        rowActions={rowActions}
-        onRowClick={(job) => router.push(`/dashboard/jobs/${job.id}`)}
-        hasActiveFilters={hasActiveFilters}
-        onClearFilters={clearFilters}
-        emptyState={{
-          icon: <FolderOpen className="h-6 w-6" />,
-          title: "No jobs yet",
-          description:
-            "Create a job request to receive quotes from local professionals in Lahore.",
-          action: (
-            <ButtonLink
-              href="/dashboard/jobs/new"
-              icon={<Plus className="h-4 w-4" aria-hidden="true" />}
-            >
-              Post a job
-            </ButtonLink>
-          ),
-        }}
+      <div className="space-y-4">
+        <Tabs
+          items={tabItems}
+          value={activeTab}
+          ariaLabel="Filter jobs by status"
+          onChange={(next) => {
+            setActiveTab(next);
+            setPage(1);
+          }}
+        />
+
+        <DataTable
+          columns={columns}
+          rows={pageItems}
+          getRowKey={(job) => job.id}
+          rowActions={rowActions}
+          onRowClick={(job) => router.push(`/dashboard/jobs/${job.id}`)}
+          hasActiveFilters={hasActiveFilters}
+          onClearFilters={clearFilters}
+          emptyState={{
+            icon: <FolderOpen className="h-6 w-6" />,
+            title: t("customer.empty.noJobsTitle"),
+            description: t("customer.empty.noJobsDesc"),
+            action: (
+              <Button
+                onClick={navigateToPostJob}
+                icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+              >
+                {t("customer.overview.postJob")}
+              </Button>
+            ),
+          }}
         toolbar={
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative w-full sm:max-w-xs">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+                className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
                 aria-hidden="true"
               />
               <label htmlFor="jobs-title-search" className="sr-only">
-                Search jobs
+                {t("common.search")}
               </label>
               <Input
                 id="jobs-title-search"
@@ -351,15 +378,15 @@ export function JobsListClient({
                   setSearchQuery(e.target.value);
                   setPage(1);
                 }}
-                placeholder="Search by title, category, or area..."
-                className="pl-9"
+                placeholder={t("customer.jobs.searchPlaceholder")}
+                className="ps-9"
               />
             </div>
 
             <div className="flex items-center gap-3 text-[13px] tabular-nums text-[var(--text-muted)]">
               <span>
                 {filteredJobs.length}{" "}
-                {filteredJobs.length === 1 ? "job" : "jobs"}
+                {pick(filteredJobs.length === 1 ? "job" : "jobs", "کام")}
               </span>
               {hasActiveFilters && (
                 <button
@@ -367,7 +394,7 @@ export function JobsListClient({
                   onClick={clearFilters}
                   className="font-medium text-[var(--primary)] hover:underline"
                 >
-                  Clear filters
+                  {t("common.clearFilters")}
                 </button>
               )}
             </div>
@@ -418,8 +445,11 @@ export function JobsListClient({
 
       <Dialog
         open={cancelTarget !== null}
-        title="Cancel this job"
-        description="Pending offers will be declined and any assigned professional will be notified."
+        title={pick("Cancel this job", "یہ کام منسوخ کریں")}
+        description={pick(
+          "Pending offers will be declined and any assigned professional will be notified.",
+          "زیر التواء پیشکشیں مسترد ہو جائیں گی اور تفویض شدہ ماہر کو اطلاع دے دی جائے گی۔"
+        )}
         onClose={() => setCancelTarget(null)}
         footer={
           <>
@@ -427,7 +457,7 @@ export function JobsListClient({
               variant="secondary"
               onClick={() => setCancelTarget(null)}
             >
-              Keep job
+              {pick("Keep job", "کام برقرار رکھیں")}
             </Button>
             <Button
               variant="destructive"
@@ -435,12 +465,14 @@ export function JobsListClient({
               disabled={busyAction !== null}
               onClick={() => void handleConfirmCancel()}
             >
-              {busyAction === "cancel" ? "Cancelling..." : "Cancel job"}
+              {busyAction === "cancel"
+                ? pick("Cancelling...", "منسوخ ہو رہا ہے...")
+                : t("customer.jobs.detail.cancelJob")}
             </Button>
           </>
         }
       >
-        <FormField label="Reason for cancellation (optional)">
+        <FormField label={pick("Reason for cancellation (optional)", "منسوخی کی وجہ (اختیاری)")}>
           {({ id, describedBy }) => (
             <Textarea
               id={id}
@@ -449,7 +481,10 @@ export function JobsListClient({
               maxLength={500}
               value={cancelReason}
               onChange={(e) => setCancelReason(e.target.value)}
-              placeholder="e.g. Issue resolved or scheduling changed"
+              placeholder={pick(
+                "e.g. Issue resolved or scheduling changed",
+                "مثلاً مسئلہ حل ہو گیا یا وقت تبدیل ہو گیا"
+              )}
             />
           )}
         </FormField>
@@ -457,8 +492,11 @@ export function JobsListClient({
 
       <Dialog
         open={deleteTarget !== null}
-        title="Delete this job"
-        description="This permanently removes the job and any pending offers."
+        title={pick("Delete this job", "یہ کام حذف کریں")}
+        description={pick(
+          "This permanently removes the job and any pending offers.",
+          "اس سے یہ کام اور تمام زیر التواء پیشکشیں مستقل طور پر ختم ہو جائیں گی۔"
+        )}
         onClose={() => setDeleteTarget(null)}
         footer={
           <>
@@ -466,7 +504,7 @@ export function JobsListClient({
               variant="secondary"
               onClick={() => setDeleteTarget(null)}
             >
-              Keep job
+              {pick("Keep job", "کام برقرار رکھیں")}
             </Button>
             <Button
               variant="destructive"
@@ -474,16 +512,19 @@ export function JobsListClient({
               disabled={busyAction !== null}
               onClick={() => void handleConfirmDelete()}
             >
-              {busyAction === "delete" ? "Deleting..." : "Delete job"}
+              {busyAction === "delete"
+                ? pick("Deleting...", "حذف ہو رہا ہے...")
+                : t("customer.jobs.detail.deleteJob")}
             </Button>
           </>
         }
       >
         <p className="text-sm text-[var(--text-muted)]">
-          Are you sure you want to delete{" "}
+          {pick("Are you sure you want to delete", "کیا آپ واقعی حذف کرنا چاہتے ہیں")}{" "}
           <strong>{deleteTarget?.title}</strong>?
         </p>
       </Dialog>
+      </div>
     </div>
   );
 }

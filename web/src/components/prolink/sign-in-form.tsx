@@ -5,8 +5,23 @@ import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Brand } from "./brand";
 import { AuthVisualPanel } from "./auth-visual-panel";
+import { LanguageToggle } from "@/components/ui/language-toggle";
+import {
+  syncStoredLanguageClient,
+  useLanguage,
+} from "@/lib/i18n/LanguageContext";
+import { writeModeCookie } from "@/lib/preferences/cookies";
+import {
+  GENDER_VALUES,
+  getGenderTranslationKey,
+  normalizeGender,
+  type GenderValue,
+} from "@/utils/gender";
 import { createClient } from "@/utils/supabase/client";
-import { getSignInDestination } from "@/utils/auth-destination";
+import {
+  getSignInDestination,
+  hasExplicitSignInDestination,
+} from "@/utils/auth-destination";
 import {
   clearOAuthDestination,
   rememberOAuthDestination,
@@ -42,6 +57,7 @@ export function SignInForm({
   defaultMode?: "signin" | "signup" | "forgot";
 } = {}) {
   const searchParams = useSearchParams();
+  const { lang, t } = useLanguage();
 
   const queryMode = searchParams.get("mode");
   const hasRoleParam = searchParams.get("role") === "professional";
@@ -55,21 +71,23 @@ export function SignInForm({
   const queryError =
     searchParams.get("error") ||
     (searchParams.get("reason") === "session_expired"
-      ? "You were signed out after 30 days of inactivity. Please sign in again."
+      ? t("auth.sessionExpired")
       : "");
 
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">(initialMode);
   const [spinCount, setSpinCount] = useState(1);
+  const [gender, setGender] = useState<GenderValue | "">("");
+  const [genderError, setGenderError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState("");
   const [isSuccessMessage, setIsSuccessMessage] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const displayMessage = message || queryError;
-  const safeNext = getSignInDestination(
-    searchParams.get("next"),
-    searchParams.get("role"),
-  );
+  const rawNext = searchParams.get("next");
+  const rawRole = searchParams.get("role");
+  const hasExplicitDest = hasExplicitSignInDestination(rawNext, rawRole);
+  const safeNext = getSignInDestination(rawNext, rawRole);
 
   async function handleGoogleSignIn() {
     setSpinCount((prev) => prev + 1);
@@ -78,8 +96,13 @@ export function SignInForm({
       setIsSuccessMessage(false);
       setLoading(true);
       const supabase = createClient();
-      document.cookie = `prolink_oauth_next=${encodeURIComponent(safeNext)}; path=/; max-age=900; SameSite=Lax`;
-      rememberOAuthDestination(safeNext);
+      if (hasExplicitDest) {
+        document.cookie = `prolink_oauth_next=${encodeURIComponent(safeNext)}; path=/; max-age=900; SameSite=Lax`;
+        rememberOAuthDestination(safeNext);
+      } else {
+        clearOAuthDestination();
+        document.cookie = "prolink_oauth_next=; path=/; max-age=0";
+      }
 
       const callbackUrl = `${window.location.origin}/auth/callback`;
 
@@ -121,7 +144,7 @@ export function SignInForm({
       const supabase = createClient();
 
       if (mode === "signin") {
-        const { data: authData, error } = await supabase.auth.signInWithPassword({
+        const { error } = await supabase.auth.signInWithPassword({
           email,
           password,
         });
@@ -129,44 +152,38 @@ export function SignInForm({
         if (error) {
           setMessage(error.message);
         } else {
-          if (authData?.user) {
-            const { data: profile } = await supabase
-              .from("profiles")
-              .select("role, is_suspended, suspended_reason")
-              .eq("id", authData.user.id)
-              .maybeSingle();
-
-            if (profile?.is_suspended) {
-              await supabase.auth.signOut();
-              const msg = profile.suspended_reason
-                ? `Your account has been suspended: ${profile.suspended_reason}`
-                : "Your account has been suspended. Please contact support.";
-              setMessage(msg);
-              return;
-            }
-
-            if (profile?.role === "admin") {
-              window.location.replace("/admin");
-              return;
-            }
-          }
-
-          const check = await resolvePostLoginAction(safeNext);
+          const check = await resolvePostLoginAction(rawNext, rawRole);
           if (check.status === "suspended") {
             await supabase.auth.signOut();
             setMessage(check.message);
           } else {
+            if (check.preferredLanguage) {
+              syncStoredLanguageClient(check.preferredLanguage);
+            }
+            if (check.preferredMode) {
+              writeModeCookie(check.preferredMode);
+            }
             window.location.replace(check.destination);
           }
         }
       } else if (mode === "signup") {
         const fullName = (formData.get("fullName") as string)?.trim() || "";
+        const validGender = normalizeGender(gender);
+        if (!validGender) {
+          setGenderError(t("gender.requiredError"));
+          setLoading(false);
+          return;
+        }
+        setGenderError("");
+
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
             data: {
               full_name: fullName,
+              gender: validGender,
+              preferred_language: lang,
             },
           },
         });
@@ -174,11 +191,27 @@ export function SignInForm({
         if (error) {
           setMessage(error.message);
         } else if (data.session) {
-          const check = await resolvePostLoginAction(safeNext);
+          if (data.user) {
+            await supabase
+              .from("profiles")
+              .update({ gender: validGender })
+              .eq("id", data.user.id);
+            await supabase
+              .from("profiles")
+              .update({ preferred_language: lang })
+              .eq("id", data.user.id);
+          }
+          const check = await resolvePostLoginAction(rawNext, rawRole);
           if (check.status === "suspended") {
             await supabase.auth.signOut();
             setMessage(check.message);
           } else {
+            if (check.preferredLanguage) {
+              syncStoredLanguageClient(check.preferredLanguage);
+            }
+            if (check.preferredMode) {
+              writeModeCookie(check.preferredMode);
+            }
             window.location.replace(check.destination);
           }
         } else if (data.user) {
@@ -236,13 +269,16 @@ export function SignInForm({
   return (
     <div className="prolink-auth-page">
       <main className="prolink-auth-main">
-        {/* Top Header: ProLink logo on left, Back to home on right */}
+        {/* Top Header: ProLink logo on start, LanguageToggle + Back to home on end */}
         <header className="prolink-auth-header">
           <Brand priority />
-          <Link href="/" className="prolink-auth-back-link">
-            <span>Back to home</span>
-            <span aria-hidden="true" className="arrow">→</span>
-          </Link>
+          <div className="flex items-center gap-3">
+            <LanguageToggle size="compact" />
+            <Link href="/" className="prolink-auth-back-link">
+              <span>{t("common.backToHome")}</span>
+              <span aria-hidden="true" className="arrow rtl-flip inline-block">→</span>
+            </Link>
+          </div>
         </header>
 
         {/* Center Content / Form Area */}
@@ -250,26 +286,20 @@ export function SignInForm({
           <div className="prolink-auth-intro">
             {mode === "signin" && (
               <>
-                <h1 className="prolink-auth-title">Sign in to your account</h1>
-                <p className="prolink-auth-subtitle">
-                  Access your jobs, review offers, and manage your ProLink activity.
-                </p>
+                <h1 className="prolink-auth-title">{t("auth.signInTitle")}</h1>
+                <p className="prolink-auth-subtitle">{t("auth.signInSubtitle")}</p>
               </>
             )}
             {mode === "signup" && (
               <>
-                <h1 className="prolink-auth-title">Create your account</h1>
-                <p className="prolink-auth-subtitle">
-                  Set up your ProLink profile in seconds to get started.
-                </p>
+                <h1 className="prolink-auth-title">{t("auth.signUpTitle")}</h1>
+                <p className="prolink-auth-subtitle">{t("auth.signUpSubtitle")}</p>
               </>
             )}
             {mode === "forgot" && (
               <>
-                <h1 className="prolink-auth-title">Reset your password</h1>
-                <p className="prolink-auth-subtitle">
-                  Enter your email address and we&apos;ll send you a link to reset your password.
-                </p>
+                <h1 className="prolink-auth-title">{t("auth.forgotTitle")}</h1>
+                <p className="prolink-auth-subtitle">{t("auth.forgotSubtitle")}</p>
               </>
             )}
           </div>
@@ -283,21 +313,23 @@ export function SignInForm({
                 onClick={handleGoogleSignIn}
                 disabled={loading}
                 aria-label={
-                  mode === "signin" ? "Continue with Google" : "Sign up with Google"
+                  mode === "signin"
+                    ? t("auth.continueWithGoogle")
+                    : t("auth.signUpWithGoogle")
                 }
               >
                 <GoogleIcon className="prolink-google-icon" />
                 <span>
                   {loading
-                    ? "Connecting..."
+                    ? t("auth.connecting")
                     : mode === "signin"
-                      ? "Continue with Google"
-                      : "Sign up with Google"}
+                      ? t("auth.continueWithGoogle")
+                      : t("auth.signUpWithGoogle")}
                 </span>
               </button>
 
               <div className="prolink-auth-divider">
-                <span>Or with email</span>
+                <span>{t("auth.orWithEmail")}</span>
               </div>
             </>
           )}
@@ -305,34 +337,70 @@ export function SignInForm({
           {/* Form */}
           <form onSubmit={submit} className="prolink-auth-form">
             {mode === "signup" && (
-              <div className="prolink-form-field">
-                <label htmlFor="fullName">Full name</label>
-                <input
-                  id="fullName"
-                  name="fullName"
-                  type="text"
-                  autoComplete="name"
-                  placeholder="Enter your full name"
-                  required
-                />
-              </div>
+              <>
+                <div className="prolink-form-field">
+                  <label htmlFor="fullName">{t("auth.fullName")}</label>
+                  <input
+                    id="fullName"
+                    name="fullName"
+                    type="text"
+                    autoComplete="name"
+                    placeholder={t("auth.fullNamePlaceholder")}
+                    required
+                  />
+                </div>
+
+                <div className="prolink-form-field">
+                  <label htmlFor="signupGender">
+                    {t("gender.label")}{" "}
+                    <span className="text-[#dc2626]" aria-hidden="true">
+                      *
+                    </span>
+                  </label>
+                  <select
+                    id="signupGender"
+                    name="gender"
+                    required
+                    value={gender}
+                    onChange={(e) => {
+                      setGender(e.target.value as GenderValue | "");
+                      if (genderError) setGenderError("");
+                    }}
+                    disabled={loading}
+                    aria-invalid={Boolean(genderError)}
+                    className={genderError ? "has-error" : ""}
+                  >
+                    <option value="">{t("gender.placeholder")}</option>
+                    {GENDER_VALUES.map((val) => (
+                      <option key={val} value={val}>
+                        {t(getGenderTranslationKey(val))}
+                      </option>
+                    ))}
+                  </select>
+                  {genderError && (
+                    <p role="alert" className="prolink-field-error">
+                      {genderError}
+                    </p>
+                  )}
+                </div>
+              </>
             )}
 
             <div className="prolink-form-field">
-              <label htmlFor="email">Email address</label>
+              <label htmlFor="email">{t("auth.emailAddress")}</label>
               <input
                 id="email"
                 name="email"
                 type="email"
                 autoComplete="email"
-                placeholder="name@example.com"
+                placeholder={t("auth.emailPlaceholder")}
                 required
               />
             </div>
 
             {mode !== "forgot" && (
               <div className="prolink-form-field">
-                <label htmlFor="password">Password</label>
+                <label htmlFor="password">{t("auth.password")}</label>
                 <div className="prolink-password-wrapper">
                   <input
                     id="password"
@@ -343,20 +411,24 @@ export function SignInForm({
                     }
                     placeholder={
                       mode === "signin"
-                        ? "Enter your password"
-                        : "Create a password (min 6 characters)"
+                        ? t("auth.passwordPlaceholder")
+                        : t("auth.createPasswordPlaceholder")
                     }
                     minLength={6}
                     required
                   />
                   <button
                     type="button"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-label={
+                      showPassword
+                        ? t("auth.hidePassword")
+                        : t("auth.showPassword")
+                    }
                     aria-pressed={showPassword}
                     onClick={() => setShowPassword(!showPassword)}
                     className="prolink-password-toggle"
                   >
-                    {showPassword ? "Hide" : "Show"}
+                    {showPassword ? t("common.hide") : t("common.show")}
                   </button>
                 </div>
               </div>
@@ -366,14 +438,14 @@ export function SignInForm({
               <div className="prolink-form-options">
                 <label className="prolink-remember-checkbox">
                   <input type="checkbox" name="remember" defaultChecked />
-                  <span>Remember me</span>
+                  <span>{t("auth.rememberMe")}</span>
                 </label>
                 <button
                   type="button"
                   onClick={() => handleModeChange("forgot")}
                   className="prolink-forgot-link"
                 >
-                  Forgot password?
+                  {t("auth.forgotPassword")}
                 </button>
               </div>
             )}
@@ -386,14 +458,14 @@ export function SignInForm({
             >
               <span>
                 {loading
-                  ? "Processing..."
+                  ? t("common.processing")
                   : mode === "signin"
-                    ? "Sign In"
+                    ? t("auth.signInButton")
                     : mode === "signup"
-                      ? "Create Account"
-                      : "Send Reset Link"}
+                      ? t("auth.createAccountButton")
+                      : t("auth.sendResetLink")}
               </span>
-              <span aria-hidden="true" className="arrow">→</span>
+              <span aria-hidden="true" className="arrow rtl-flip inline-block">→</span>
             </button>
           </form>
 
@@ -401,37 +473,37 @@ export function SignInForm({
           <div className="prolink-auth-switch">
             {mode === "signin" && (
               <>
-                Don&apos;t have an account?{" "}
+                {t("auth.noAccount")}{" "}
                 <button
                   type="button"
                   onClick={() => handleModeChange("signup")}
                   className="prolink-switch-link"
                 >
-                  Sign up
+                  {t("nav.signUp")}
                 </button>
               </>
             )}
             {mode === "signup" && (
               <>
-                Already have an account?{" "}
+                {t("auth.haveAccount")}{" "}
                 <button
                   type="button"
                   onClick={() => handleModeChange("signin")}
                   className="prolink-switch-link"
                 >
-                  Sign in
+                  {t("nav.signIn")}
                 </button>
               </>
             )}
             {mode === "forgot" && (
               <>
-                Remember your password?{" "}
+                {t("auth.rememberPassword")}{" "}
                 <button
                   type="button"
                   onClick={() => handleModeChange("signin")}
                   className="prolink-switch-link"
                 >
-                  Sign in
+                  {t("nav.signIn")}
                 </button>
               </>
             )}

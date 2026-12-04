@@ -1136,6 +1136,78 @@ public sealed class FakeAdminRepository : IAdminRepository
             recipients.Length,
             now));
     }
+
+    public readonly Dictionary<Guid, string?> UserGenders = new()
+    {
+        [AdminId] = GenderRules.Male,
+        [NormalUserId] = GenderRules.Male,
+        [OtherCustomerId] = GenderRules.Female,
+        [Pro1Id] = GenderRules.Male,
+        [Pro2Id] = GenderRules.Female,
+        [PendingProId] = null,
+    };
+
+    public readonly Dictionary<Guid, string?> UserPhones = new()
+    {
+        [AdminId] = "03001111111",
+        [NormalUserId] = "03001234567",
+        [OtherCustomerId] = "03011234567",
+        [Pro1Id] = "03021234567",
+        [Pro2Id] = "03031234567",
+        [PendingProId] = "03041234567",
+    };
+
+    public readonly Dictionary<Guid, string?> UserAddresses = new()
+    {
+        [AdminId] = "Office 1, Gulberg III, Lahore",
+        [NormalUserId] = "House 12, Block B, Gulberg III, Lahore",
+        [OtherCustomerId] = "House 44, Phase 5, DHA Lahore",
+        [Pro1Id] = "Shop 7, Johar Town, Lahore",
+        [Pro2Id] = "Street 9, Model Town, Lahore",
+        [PendingProId] = "Flat 3, Shadman, Lahore",
+    };
+
+    public readonly Dictionary<Guid, (string Bio, int Years, string Availability, string? Phone)> UpdatedProProfiles = new();
+
+    public Task<string?> GetUserGenderAsync(Guid userId, CancellationToken ct = default)
+    {
+        UserGenders.TryGetValue(userId, out string? gender);
+        return Task.FromResult(gender);
+    }
+
+    public Task<CustomerProfileCompletenessRecord?> GetCustomerProfileCompletenessAsync(
+        Guid customerId,
+        CancellationToken ct = default)
+    {
+        UserGenders.TryGetValue(customerId, out string? gender);
+        UserPhones.TryGetValue(customerId, out string? phone);
+        UserAddresses.TryGetValue(customerId, out string? address);
+        return Task.FromResult<CustomerProfileCompletenessRecord?>(
+            new CustomerProfileCompletenessRecord(gender, phone, address));
+    }
+
+    public Task<bool> UpdateUserGenderAsync(Guid userId, string gender, CancellationToken ct = default)
+    {
+        UserGenders[userId] = gender;
+        return Task.FromResult(true);
+    }
+
+    public Task UpdateProfessionalProfileAsync(
+        Guid professionalId,
+        string bio,
+        int yearsExperience,
+        string availability,
+        IReadOnlyList<long> categoryIds,
+        IReadOnlyList<long> areaIds,
+        string? phone,
+        string gender,
+        CancellationToken ct = default)
+    {
+        UserGenders[professionalId] = gender;
+        UpdatedProProfiles[professionalId] = (bio, yearsExperience, availability, phone);
+        ProfessionalAreas[professionalId] = areaIds.Distinct().ToList();
+        return Task.CompletedTask;
+    }
 }
 
 public sealed class AdminApiIntegrationTests

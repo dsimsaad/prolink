@@ -19,8 +19,13 @@ public static class ProfessionalEndpoints
 
     public static void MapProfessionalEndpoints(this IEndpointRouteBuilder app)
     {
+        // Shared profile gender & professional onboarding endpoints (any authenticated non-suspended user)
+        app.MapPut("/profile/gender", UpdateProfileGenderAsync).RequireAuthorization("Customer");
+        app.MapPost("/pro/onboarding", ValidateAndSaveProfessionalOnboardingAsync).RequireAuthorization("Customer");
+
         var group = app.MapGroup("/pro").RequireAuthorization("ApprovedProfessional");
 
+        group.MapPut("/profile", UpdateProfessionalProfileAsync);
         group.MapPost("/jobs/{id}/offers", SubmitOfferAsync);
         group.MapPatch("/offers/{id}", UpdateOfferAsync);
         group.MapPost("/offers/{id}/withdraw", WithdrawOfferAsync);
@@ -30,6 +35,165 @@ public static class ProfessionalEndpoints
         group.MapPost("/location/preview", PreviewLocationAsync);
         group.MapPut("/location", SaveLocationAsync);
         group.MapGet("/opportunities/travel-hints", GetOpportunityTravelHintsAsync);
+    }
+
+    private static async Task<IResult> UpdateProfileGenderAsync(
+        UpdateProfileGenderRequest? request,
+        HttpContext ctx,
+        IAdminRepository repo,
+        CancellationToken ct)
+    {
+        if (!TryGetProfessionalId(ctx, out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (!GenderRules.TryNormalize(request?.Gender, out string normalizedGender))
+        {
+            return ValidationError("Gender is required and must be 'male', 'female', or 'prefer_not_to_say'.");
+        }
+
+        bool updated = await repo.UpdateUserGenderAsync(userId, normalizedGender, ct);
+        if (!updated)
+        {
+            return Results.NotFound(new ApiErrorResponse("profile_not_found", "User profile not found."));
+        }
+
+        return Results.Ok(new
+        {
+            userId,
+            gender = normalizedGender,
+        });
+    }
+
+    private static async Task<IResult> ValidateAndSaveProfessionalOnboardingAsync(
+        ProfessionalOnboardingRequest? request,
+        HttpContext ctx,
+        IAdminRepository repo,
+        CancellationToken ct)
+    {
+        if (!TryGetProfessionalId(ctx, out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (!GenderRules.TryNormalize(request?.Gender, out string normalizedGender))
+        {
+            return ValidationError("Gender is required for professional registration and must be 'male', 'female', or 'prefer_not_to_say'.");
+        }
+
+        if (request?.FullName is not null)
+        {
+            string cleanName = request.FullName.Trim();
+            if (cleanName.Length < 3 || cleanName.Length > 120)
+            {
+                return ValidationError("Full name must be between 3 and 120 characters.");
+            }
+        }
+
+        bool updated = await repo.UpdateUserGenderAsync(userId, normalizedGender, ct);
+        if (!updated)
+        {
+            return Results.NotFound(new ApiErrorResponse("profile_not_found", "User profile not found."));
+        }
+
+        return Results.Ok(new
+        {
+            userId,
+            gender = normalizedGender,
+        });
+    }
+
+    private static async Task<IResult> UpdateProfessionalProfileAsync(
+        UpdateProfessionalProfileRequest? request,
+        HttpContext ctx,
+        IAdminRepository repo,
+        CancellationToken ct)
+    {
+        if (!TryGetProfessionalId(ctx, out Guid proId))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (request is null)
+        {
+            return ValidationError("Profile payload is required.");
+        }
+
+        if (!GenderRules.TryNormalize(request.Gender, out string normalizedGender))
+        {
+            return ValidationError("Gender is required and must be 'male', 'female', or 'prefer_not_to_say'.");
+        }
+
+        string cleanBio = (request.Bio ?? string.Empty).Trim();
+        if (cleanBio.Length < 30 || cleanBio.Length > 1000)
+        {
+            return ValidationError("Bio must be between 30 and 1,000 characters.");
+        }
+
+        if (!request.YearsExperience.HasValue || request.YearsExperience.Value < 0 || request.YearsExperience.Value > 60)
+        {
+            return ValidationError("Years of experience must be between 0 and 60.");
+        }
+
+        string availability = (request.Availability ?? string.Empty).Trim().ToLowerInvariant();
+        if (availability is not ("available" or "busy" or "offline"))
+        {
+            return ValidationError("Availability must be 'available', 'busy', or 'offline'.");
+        }
+
+        long[] categoryIds = (request.CategoryIds ?? Array.Empty<long>()).Distinct().ToArray();
+        if (categoryIds.Length < 1 || categoryIds.Length > 5)
+        {
+            return ValidationError("Please select between 1 and 5 trade categories.");
+        }
+
+        foreach (long categoryId in categoryIds)
+        {
+            if (!await repo.IsActiveCategoryAsync(categoryId, ct))
+            {
+                return ValidationError($"Category {categoryId} does not exist or is inactive.");
+            }
+        }
+
+        long[] areaIds = (request.AreaIds ?? Array.Empty<long>()).Distinct().ToArray();
+        if (areaIds.Length < 1 || areaIds.Length > 12)
+        {
+            return ValidationError("Please select between 1 and 12 service areas.");
+        }
+
+        foreach (long areaId in areaIds)
+        {
+            if (!await repo.AreaExistsAsync(areaId, ct))
+            {
+                return ValidationError($"Service area {areaId} does not exist.");
+            }
+        }
+
+        string? cleanPhone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim();
+        if (cleanPhone is not null && !System.Text.RegularExpressions.Regex.IsMatch(cleanPhone, @"^03[0-57][0-9]{8}$"))
+        {
+            return ValidationError("Phone number must be an 11-digit Pakistani mobile number starting with 03.");
+        }
+
+        await repo.UpdateProfessionalProfileAsync(
+            proId,
+            cleanBio,
+            request.YearsExperience.Value,
+            availability,
+            categoryIds,
+            areaIds,
+            cleanPhone,
+            normalizedGender,
+            ct);
+
+        return Results.Ok(new
+        {
+            profileId = proId,
+            gender = normalizedGender,
+            availability,
+            yearsExperience = request.YearsExperience.Value,
+        });
     }
 
     private static async Task<IResult> SubmitOfferAsync(
@@ -55,6 +219,14 @@ public static class ProfessionalEndpoints
         if (fieldError is not null)
         {
             return fieldError;
+        }
+
+        string? proGender = await repo.GetUserGenderAsync(proId, ct);
+        if (!GenderRules.TryNormalize(proGender, out _))
+        {
+            return Results.BadRequest(new ApiErrorResponse(
+                "gender_required",
+                "Please select your gender in your profile before submitting an offer."));
         }
 
         var job = await repo.GetJobByIdAsync(jobId, ct);
@@ -277,6 +449,14 @@ public static class ProfessionalEndpoints
         if (!TryParseIdAndProfessional(id, "Job", ctx, out Guid jobId, out Guid proId, out IResult? idErr))
         {
             return idErr!;
+        }
+
+        string? proGender = await repo.GetUserGenderAsync(proId, ct);
+        if (!GenderRules.TryNormalize(proGender, out _))
+        {
+            return Results.BadRequest(new ApiErrorResponse(
+                "gender_required",
+                "Please select your gender in your profile before starting work."));
         }
 
         var job = await repo.GetAssignedProfessionalJobAsync(jobId, proId, ct);

@@ -154,7 +154,9 @@ export default function AdminProfilePage() {
     <div className="space-y-6">
       <PageHeader
         title="Profile"
+        titleKey="admin.profile.title"
         description="View your administrator profile and update your contact phone or password when needed."
+        descriptionKey="admin.profile.description"
       />
 
       {error && <InlineAlert tone="danger">{error}</InlineAlert>}

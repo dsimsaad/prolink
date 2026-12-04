@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
+import { normalizeGender } from "@/utils/gender";
 import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
 import type {
   AreaOption,
@@ -41,6 +42,10 @@ export async function fetchProfessionalProfileData(
 
   const [
     profileRes,
+    genderRes,
+    addressRes,
+    proAddrRes,
+    authUserRes,
     proProfileRes,
     contactRes,
     skillsRes,
@@ -55,6 +60,22 @@ export async function fetchProfessionalProfileData(
       .select("id, full_name, area_id")
       .eq("id", professionalId)
       .maybeSingle(),
+    supabase
+      .from("profiles")
+      .select("gender")
+      .eq("id", professionalId)
+      .maybeSingle(),
+    supabase
+      .from("profiles")
+      .select("address")
+      .eq("id", professionalId)
+      .maybeSingle(),
+    supabase
+      .from("professional_profiles")
+      .select("residential_address")
+      .eq("profile_id", professionalId)
+      .maybeSingle(),
+    supabase.auth.getUser(),
     supabase
       .from("professional_profiles")
       .select(
@@ -130,9 +151,33 @@ export async function fetchProfessionalProfileData(
   const availability: ProfessionalAvailability =
     rawAvail === "busy" || rawAvail === "offline" ? rawAvail : "available";
 
+  const resolvedGender =
+    (!genderRes.error ? normalizeGender(genderRes.data?.gender) : null) ??
+    normalizeGender(authUserRes.data?.user?.user_metadata?.gender);
+
+  const profileAddr =
+    !addressRes.error &&
+    typeof addressRes.data?.address === "string" &&
+    addressRes.data.address.trim()
+      ? addressRes.data.address.trim()
+      : "";
+  const proAddr =
+    !proAddrRes.error &&
+    typeof proAddrRes.data?.residential_address === "string" &&
+    proAddrRes.data.residential_address.trim()
+      ? proAddrRes.data.residential_address.trim()
+      : "";
+  const metaAddr =
+    typeof authUserRes.data?.user?.user_metadata?.address === "string"
+      ? authUserRes.data.user.user_metadata.address.trim()
+      : "";
+  const resolvedAddress = profileAddr || proAddr || metaAddr;
+
   const profile: ProfessionalProfileFullData = {
     profile_id: professionalId,
     full_name: String(profileRes.data?.full_name || "Professional"),
+    gender: resolvedGender,
+    address: resolvedAddress,
     email,
     avatar_url:
       !avatarRes.error && avatarRes.data?.avatar_url

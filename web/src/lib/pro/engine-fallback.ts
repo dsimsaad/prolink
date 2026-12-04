@@ -1,4 +1,5 @@
 import { createClient } from "@/utils/supabase/client";
+import { normalizeGender, type GenderValue } from "@/utils/gender";
 import type {
   CoveredAreaDto,
   ProfessionalDisputeJobResponse,
@@ -368,6 +369,22 @@ export async function fallbackSubmitProfessionalOffer(
     throw new Error("Please sign in to submit an offer.");
   }
 
+  const { data: genderRow, error: genderColErr } = await supabase
+    .from("profiles")
+    .select("gender")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const resolvedGender = !genderColErr
+    ? normalizeGender(genderRow?.gender) ?? normalizeGender(user.user_metadata?.gender)
+    : normalizeGender(user.user_metadata?.gender);
+
+  if (!resolvedGender) {
+    throw new Error(
+      "Please select your gender in your profile before submitting an offer."
+    );
+  }
+
   const { data: jobRow, error: jobErr } = await supabase
     .from("jobs")
     .select("id, customer_id, title, status")
@@ -582,6 +599,11 @@ function mapProJobRpcError(
       "Only approved, non-suspended professionals can perform this action."
     );
   }
+  if (msg.includes("gender_required")) {
+    return new Error(
+      "Please select your gender in your profile before starting work."
+    );
+  }
   if (msg.includes("already_marked_done")) {
     return new Error("You have already marked this job as done.");
   }
@@ -685,4 +707,55 @@ export async function fallbackDisputeProfessionalJob(
     status: (parsed.status ?? "Disputed") as JobStatus,
     updatedAt: String(parsed.updated_at ?? now),
   };
+}
+
+export async function fallbackUpdateUserGender(
+  gender: GenderValue
+): Promise<{ gender: GenderValue }> {
+  const normalized = normalizeGender(gender);
+  if (!normalized) {
+    throw new Error("Please select a valid gender option.");
+  }
+
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    throw new Error("Please sign in to update your gender.");
+  }
+
+  const { error: rpcError } = await supabase.rpc("update_my_gender", {
+    p_gender: normalized,
+  });
+
+  if (rpcError) {
+    const isMissingRpc =
+      rpcError.code === "PGRST202" ||
+      rpcError.code === "42883" ||
+      rpcError.message.includes("update_my_gender");
+    if (!isMissingRpc) {
+      throw new Error(rpcError.message || "Could not save your gender.");
+    }
+
+    const { error: colErr } = await supabase
+      .from("profiles")
+      .update({ gender: normalized })
+      .eq("id", user.id);
+
+    if (colErr && colErr.code !== "42703" && colErr.code !== "PGRST204") {
+      throw new Error(colErr.message || "Could not save your gender.");
+    }
+  }
+
+  const { error: metaErr } = await supabase.auth.updateUser({
+    data: { gender: normalized },
+  });
+
+  if (metaErr) {
+    throw new Error(metaErr.message || "Could not save your gender.");
+  }
+
+  return { gender: normalized };
 }

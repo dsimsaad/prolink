@@ -1,3 +1,4 @@
+import type { GenderValue } from "@/utils/gender";
 import type {
   AreaOption,
   CategoryOption,
@@ -143,6 +144,8 @@ export interface ProfessionalStatsData {
 export interface ProfessionalProfileFullData {
   profile_id: string;
   full_name: string;
+  gender: GenderValue | null;
+  address: string;
   email: string;
   avatar_url?: string | null;
   phone: string;

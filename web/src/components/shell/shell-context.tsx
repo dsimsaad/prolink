@@ -11,6 +11,14 @@ import {
 } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { ProfessionalState } from "@/utils/professional";
+import { normalizeGender, type GenderValue } from "@/utils/gender";
+import {
+  getMissingCustomerProfileFields,
+  isCustomerProfileComplete,
+  type CustomerCompletenessProfile,
+  type MissingCustomerProfileField,
+} from "@/utils/customer-profile";
+import { updateUserGender } from "@/lib/api/professional";
 import type { ProfessionalAvailability } from "@/lib/pro/types";
 import type { CustomerNotificationItem } from "@/lib/customer/types";
 import {
@@ -25,6 +33,7 @@ import {
 import type { PortalId } from "@/components/shell/portal-config";
 import { useToast } from "@/components/ui/toast";
 import { useJobCelebration } from "@/components/ui/job-completed-popup";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export interface PortalViewerContextValue {
   portal: PortalId;
@@ -34,6 +43,16 @@ export interface PortalViewerContextValue {
   role: "user" | "admin";
   professionalState: ProfessionalState;
   reviewNote: string | null;
+  gender: GenderValue | null;
+  setGenderState: (next: GenderValue | null) => void;
+  customerProfile: CustomerCompletenessProfile | null;
+  setCustomerProfileState: (next: CustomerCompletenessProfile | null) => void;
+  isCustomerProfileComplete: boolean;
+  missingCustomerFields: MissingCustomerProfileField[];
+  updateGender: (next: GenderValue) => Promise<boolean>;
+  savingGender: boolean;
+  genderModalOpen: boolean;
+  setGenderModalOpen: (next: boolean) => void;
   availability: ProfessionalAvailability;
   savingAvailability: boolean;
   setAvailabilityState: (next: ProfessionalAvailability) => void;
@@ -62,6 +81,16 @@ const PortalViewerContext = createContext<PortalViewerContextValue>({
   role: "user",
   professionalState: "none",
   reviewNote: null,
+  gender: null,
+  setGenderState: () => {},
+  customerProfile: null,
+  setCustomerProfileState: () => {},
+  isCustomerProfileComplete: false,
+  missingCustomerFields: ["gender", "phoneNumber", "address"],
+  updateGender: async () => false,
+  savingGender: false,
+  genderModalOpen: false,
+  setGenderModalOpen: () => {},
   availability: "available",
   savingAvailability: false,
   setAvailabilityState: () => {},
@@ -95,6 +124,12 @@ export function useCustomerViewer() {
     role: "user" as const,
     professionalState: ctx.professionalState,
     reviewNote: ctx.reviewNote,
+    gender: ctx.gender,
+    setGenderState: ctx.setGenderState,
+    customerProfile: ctx.customerProfile,
+    setCustomerProfileState: ctx.setCustomerProfileState,
+    isCustomerProfileComplete: ctx.isCustomerProfileComplete,
+    missingCustomerFields: ctx.missingCustomerFields,
     unreadNotifications: ctx.unreadNotifications,
     refreshHeaderCounts: ctx.refreshViewer,
   };
@@ -106,6 +141,10 @@ export function useProViewer() {
     professionalId: ctx.userId,
     professionalName: ctx.name,
     professionalEmail: ctx.email,
+    gender: ctx.gender,
+    setGenderState: ctx.setGenderState,
+    setCustomerProfileState: ctx.setCustomerProfileState,
+    openGenderModal: () => ctx.setGenderModalOpen(true),
     availability: ctx.availability,
     unreadNotifications: ctx.unreadNotifications,
     setAvailabilityState: ctx.setAvailabilityState,
@@ -131,6 +170,8 @@ export function PortalViewerProvider({
   role,
   professionalState = "none",
   reviewNote = null,
+  initialGender = null,
+  initialCustomerProfile = null,
   initialAvailability = "available",
   initialUnreadNotifications = 0,
   children,
@@ -142,15 +183,23 @@ export function PortalViewerProvider({
   role: "user" | "admin";
   professionalState?: ProfessionalState;
   reviewNote?: string | null;
+  initialGender?: GenderValue | null;
+  initialCustomerProfile?: CustomerCompletenessProfile | null;
   initialAvailability?: ProfessionalAvailability;
   initialUnreadNotifications?: number;
   children: ReactNode;
 }) {
   const router = useRouter();
   const { toast } = useToast();
+  const { t } = useLanguage();
   const celebrateJobCompleted = useJobCelebration();
 
   const [name, setName] = useState(initialName);
+  const [gender, setGender] = useState<GenderValue | null>(initialGender);
+  const [customerProfile, setCustomerProfile] =
+    useState<CustomerCompletenessProfile | null>(initialCustomerProfile);
+  const [savingGender, setSavingGender] = useState(false);
+  const [genderModalOpen, setGenderModalOpen] = useState(false);
   const [availability, setAvailability] =
     useState<ProfessionalAvailability>(initialAvailability);
   const [savingAvailability, setSavingAvailability] = useState(false);
@@ -258,12 +307,47 @@ export function PortalViewerProvider({
     const supabase = createClient();
 
     const loadHeaderData = async () => {
-      const [profileRes, unreadRes, recentRes, proRes] = await Promise.all([
+      const [
+        profileRes,
+        genderRes,
+        addressRes,
+        contactRes,
+        proAddressRes,
+        sessionRes,
+        unreadRes,
+        recentRes,
+        proRes,
+      ] = await Promise.all([
         supabase
           .from("profiles")
           .select("full_name")
           .eq("id", userId)
           .maybeSingle(),
+        supabase
+          .from("profiles")
+          .select("gender")
+          .eq("id", userId)
+          .maybeSingle(),
+        supabase
+          .from("profiles")
+          .select("address")
+          .eq("id", userId)
+          .maybeSingle(),
+        portal !== "admin"
+          ? supabase
+              .from("contact_details")
+              .select("phone")
+              .eq("profile_id", userId)
+              .maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+        portal !== "admin"
+          ? supabase
+              .from("professional_profiles")
+              .select("residential_address")
+              .eq("profile_id", userId)
+              .maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+        supabase.auth.getSession(),
         supabase
           .from("notifications")
           .select("id", { count: "exact", head: true })
@@ -288,6 +372,52 @@ export function PortalViewerProvider({
       if (profileRes.data?.full_name) {
         setName(String(profileRes.data.full_name));
       }
+
+      const meta =
+        (sessionRes.data.session?.user?.user_metadata as
+          | Record<string, unknown>
+          | undefined) ?? {};
+      const dbGender =
+        !genderRes.error && genderRes.data
+          ? normalizeGender(genderRes.data.gender)
+          : null;
+      const resolvedGender = dbGender ?? normalizeGender(meta.gender);
+      if (resolvedGender) {
+        setGender(resolvedGender);
+      }
+
+      if (portal !== "admin") {
+        const dbPhone =
+          !contactRes.error &&
+          contactRes.data &&
+          typeof contactRes.data.phone === "string"
+            ? contactRes.data.phone.trim()
+            : "";
+        const metaPhone =
+          typeof meta.phone === "string" ? meta.phone.trim() : "";
+
+        const dbProfileAddress =
+          !addressRes.error &&
+          addressRes.data &&
+          typeof addressRes.data.address === "string"
+            ? addressRes.data.address.trim()
+            : "";
+        const dbProAddress =
+          !proAddressRes.error &&
+          proAddressRes.data &&
+          typeof proAddressRes.data.residential_address === "string"
+            ? proAddressRes.data.residential_address.trim()
+            : "";
+        const metaAddress =
+          typeof meta.address === "string" ? meta.address.trim() : "";
+
+        setCustomerProfile({
+          gender: resolvedGender,
+          phoneNumber: dbPhone || metaPhone || null,
+          address: dbProfileAddress || dbProAddress || metaAddress || null,
+        });
+      }
+
       if (typeof unreadRes.count === "number") {
         setUnreadCount(unreadRes.count);
       }
@@ -358,6 +488,39 @@ export function PortalViewerProvider({
       void supabase.removeChannel(channel);
     };
   }, [portal, userId, refreshTick, celebrateJobCompleted]);
+
+  const updateGender = useCallback(
+    async (next: GenderValue): Promise<boolean> => {
+      if (savingGender) return false;
+      setSavingGender(true);
+      try {
+        const res = await updateUserGender(next);
+        setGender(res.gender);
+        setCustomerProfile((prev) =>
+          prev
+            ? { ...prev, gender: res.gender }
+            : { gender: res.gender, phoneNumber: null, address: null }
+        );
+        toast({
+          title: t("gender.savedToast"),
+          tone: "success",
+        });
+        router.refresh();
+        return true;
+      } catch (err) {
+        toast({
+          title: t("gender.saveFailed"),
+          description:
+            err instanceof Error ? err.message : undefined,
+          tone: "error",
+        });
+        return false;
+      } finally {
+        setSavingGender(false);
+      }
+    },
+    [savingGender, toast, router, t]
+  );
 
   const updateAvailability = useCallback(
     async (next: ProfessionalAvailability) => {
@@ -473,6 +636,16 @@ export function PortalViewerProvider({
         role,
         professionalState,
         reviewNote,
+        gender,
+        setGenderState: setGender,
+        customerProfile,
+        setCustomerProfileState: setCustomerProfile,
+        isCustomerProfileComplete: isCustomerProfileComplete(customerProfile),
+        missingCustomerFields: getMissingCustomerProfileFields(customerProfile),
+        updateGender,
+        savingGender,
+        genderModalOpen,
+        setGenderModalOpen,
         availability,
         savingAvailability,
         setAvailabilityState: setAvailability,

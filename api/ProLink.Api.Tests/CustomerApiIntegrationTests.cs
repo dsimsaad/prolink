@@ -402,4 +402,81 @@ public sealed class CustomerApiIntegrationTests
         var throttled = await client.GetAsync("/jobs/suggest-category?text=leaking%20sink%20pipe");
         Assert.Equal(HttpStatusCode.TooManyRequests, throttled.StatusCode);
     }
+
+    [Fact]
+    public async Task CustomerProfileCompletenessGate_BlocksIncompleteCustomerAccountsOnCreatePublishAndAccept()
+    {
+        var repo = new FakeAdminRepository();
+        await using var factory = CreateFactory(repo);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.NormalUserId.ToString());
+
+        var validJobPayload = new
+        {
+            title = "Repair kitchen sink faucet",
+            description = "The kitchen sink faucet is dripping continuously and needs a new cartridge.",
+            categoryId = 1,
+            areaId = 1,
+            urgency = "normal",
+            publish = true,
+        };
+
+        // 1. Customer-only account with null, empty, or placeholder gender is rejected with 400 PROFILE_INCOMPLETE
+        foreach (string? badGender in new[] { null, "", "   ", "Not specified", "None", "Other" })
+        {
+            repo.UserGenders[FakeAdminRepository.NormalUserId] = badGender;
+            var resp = await client.PostAsJsonAsync("/jobs", validJobPayload);
+            Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+            Assert.Equal("PROFILE_INCOMPLETE", doc.RootElement.GetProperty("code").GetString());
+            var missing = doc.RootElement.GetProperty("missingFields").EnumerateArray().Select(e => e.GetString()).ToArray();
+            Assert.Equal(new[] { "gender" }, missing);
+        }
+
+        // 2. Missing phoneNumber and address also rejected with exact missingFields list
+        repo.UserGenders[FakeAdminRepository.NormalUserId] = "female";
+        repo.UserPhones[FakeAdminRepository.NormalUserId] = "";
+        repo.UserAddresses[FakeAdminRepository.NormalUserId] = "Not set";
+        var missingTwoResp = await client.PostAsJsonAsync("/jobs", validJobPayload);
+        Assert.Equal(HttpStatusCode.BadRequest, missingTwoResp.StatusCode);
+        using var missingTwoDoc = JsonDocument.Parse(await missingTwoResp.Content.ReadAsStringAsync());
+        Assert.Equal("PROFILE_INCOMPLETE", missingTwoDoc.RootElement.GetProperty("code").GetString());
+        var missingTwo = missingTwoDoc.RootElement.GetProperty("missingFields").EnumerateArray().Select(e => e.GetString()).ToArray();
+        Assert.Equal(new[] { "phoneNumber", "address" }, missingTwo);
+
+        // 3. Complete profile allows creating a Draft job
+        repo.UserPhones[FakeAdminRepository.NormalUserId] = "03001234567";
+        repo.UserAddresses[FakeAdminRepository.NormalUserId] = "House 14-B, Street 6, Gulberg III, Lahore";
+        var createdDraftResp = await client.PostAsJsonAsync("/jobs", new
+        {
+            title = "Repair kitchen sink faucet",
+            description = "The kitchen sink faucet is dripping continuously and needs a new cartridge.",
+            categoryId = 1,
+            areaId = 1,
+            urgency = "normal",
+            publish = false,
+        });
+        Assert.Equal(HttpStatusCode.Created, createdDraftResp.StatusCode);
+        using var draftDoc = JsonDocument.Parse(await createdDraftResp.Content.ReadAsStringAsync());
+        Guid draftJobId = draftDoc.RootElement.GetProperty("id").GetGuid();
+
+        // 4. If gender is missing again, publishing draft or accepting offer is also blocked with PROFILE_INCOMPLETE
+        repo.UserGenders[FakeAdminRepository.NormalUserId] = null;
+        var publishBlockedResp = await client.PostAsync($"/jobs/{draftJobId}/publish", null);
+        Assert.Equal(HttpStatusCode.BadRequest, publishBlockedResp.StatusCode);
+        using var pubDoc = JsonDocument.Parse(await publishBlockedResp.Content.ReadAsStringAsync());
+        Assert.Equal("PROFILE_INCOMPLETE", pubDoc.RootElement.GetProperty("code").GetString());
+
+        // Seed an open job + pending offer and verify accept is also blocked when gender is missing
+        var offerId = Guid.NewGuid();
+        repo.CustomerJobs[draftJobId] = repo.CustomerJobs[draftJobId] with { Status = JobStateMachine.OffersReceived };
+        repo.JobOffers[draftJobId] = new List<JobOfferRecord>
+        {
+            new(offerId, draftJobId, FakeAdminRepository.Pro1Id, "pending", 2500m, 0m, 45),
+        };
+        var acceptBlockedResp = await client.PostAsync($"/jobs/{draftJobId}/offers/{offerId}/accept", null);
+        Assert.Equal(HttpStatusCode.BadRequest, acceptBlockedResp.StatusCode);
+        using var accDoc = JsonDocument.Parse(await acceptBlockedResp.Content.ReadAsStringAsync());
+        Assert.Equal("PROFILE_INCOMPLETE", accDoc.RootElement.GetProperty("code").GetString());
+    }
 }

@@ -10,6 +10,7 @@ import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatInboxTimestamp } from "@/lib/chat/format-time";
 import type { ChatConversationSummary } from "@/lib/chat/types";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 interface ConversationListProps {
   conversations: ChatConversationSummary[];
@@ -38,6 +39,7 @@ export function ConversationList({
   onRetry,
   onLoadMore,
 }: ConversationListProps) {
+  const { t, pick } = useLanguage();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "unread">("all");
 
@@ -67,33 +69,33 @@ export function ConversationList({
       <div className="shrink-0 space-y-3 border-b border-[var(--md-outline-variant)] px-4 py-3.5">
         <div className="relative">
           <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--md-on-surface-variant)]"
+            className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--md-on-surface-variant)]"
             aria-hidden="true"
           />
           <label htmlFor="chat-inbox-search" className="sr-only">
-            Search conversations
+            {t("chat.searchPlaceholder")}
           </label>
           <input
             id="chat-inbox-search"
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search conversations"
-            className="h-10 w-full rounded-full bg-[var(--md-surface-container-high)] pl-10 pr-9 text-sm text-[var(--md-on-surface)] placeholder:text-[var(--text-placeholder)] focus:outline-2 focus:outline-offset-2 focus:outline-[var(--md-primary)]"
+            placeholder={t("chat.searchPlaceholder")}
+            className="h-10 w-full rounded-full bg-[var(--md-surface-container-high)] ps-10 pe-9 text-sm text-[var(--md-on-surface)] placeholder:text-[var(--text-placeholder)] focus:outline-2 focus:outline-offset-2 focus:outline-[var(--md-primary)]"
           />
           {search && (
             <button
               type="button"
-              aria-label="Clear search"
+              aria-label={t("common.clear")}
               onClick={() => setSearch("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface)]"
+              className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface)]"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           )}
         </div>
 
-        <div className="flex items-center gap-2" role="group" aria-label="Filter conversations">
+        <div className="flex items-center gap-2" role="group" aria-label={t("common.filter")}>
           <button
             type="button"
             aria-pressed={filter === "all"}
@@ -105,7 +107,7 @@ export function ConversationList({
                 : "border border-[var(--md-outline-variant)] bg-[var(--md-surface)] text-[var(--md-on-surface-variant)]"
             )}
           >
-            All ({conversations.length})
+            {t("common.all")} ({conversations.length})
           </button>
           <button
             type="button"
@@ -118,7 +120,7 @@ export function ConversationList({
                 : "border border-[var(--md-outline-variant)] bg-[var(--md-surface)] text-[var(--md-on-surface-variant)]"
             )}
           >
-            Unread ({unreadConversationCount})
+            {pick("Unread", "غیر پڑھے")} ({unreadConversationCount})
           </button>
         </div>
       </div>
@@ -150,19 +152,22 @@ export function ConversationList({
           <EmptyState
             hideMascot
             icon={<MessageSquare className="h-6 w-6" />}
-            title="No conversations yet"
-            description="No conversations yet. A chat opens when an offer is accepted."
+            title={t("chat.noConversations")}
+            description={t("chat.noConversationsDesc")}
             action={
               <ButtonLink href={jobsHref} variant="secondary" size="sm">
-                My jobs
+                {t("shell.nav.myJobs")}
               </ButtonLink>
             }
           />
         ) : filtered.length === 0 ? (
           <EmptyState
             hideMascot
-            title="No matching conversations"
-            description="Try a different search or switch back to All."
+            title={pick("No matching conversations", "کوئی متعلقہ گفتگو نہیں ملی")}
+            description={pick(
+              "Try a different search or switch back to All.",
+              "کوئی اور لفظ تلاش کریں یا 'سب' پر واپس جائیں۔"
+            )}
           />
         ) : (
           <ul role="list" className="space-y-1">
@@ -173,11 +178,11 @@ export function ConversationList({
               const rawPreview = conv.last_message_preview;
               const previewText =
                 rawPreview === null
-                  ? "No messages yet"
+                  ? pick("No messages yet", "ابھی کوئی پیغام نہیں")
                   : rawPreview === ""
-                    ? "Message deleted"
+                    ? pick("Message deleted", "پیغام حذف کر دیا گیا")
                     : sentByMe
-                      ? `You: ${rawPreview}`
+                      ? `${pick("You", "آپ")}: ${rawPreview}`
                       : rawPreview;
 
               return (
@@ -187,7 +192,7 @@ export function ConversationList({
                     onClick={() => onSelect(conv.id)}
                     aria-current={selected ? "true" : undefined}
                     className={cn(
-                      "chat-state-layer flex min-h-[72px] w-full items-center gap-3 rounded-[16px] px-3 py-2.5 text-left",
+                      "chat-state-layer flex min-h-[72px] w-full items-center gap-3 rounded-[16px] px-3 py-2.5 text-start",
                       selected
                         ? "bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]"
                         : "bg-transparent text-[var(--md-on-surface)]"

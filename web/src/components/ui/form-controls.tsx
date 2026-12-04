@@ -55,7 +55,7 @@ export function FormField({
         >
           {label}
           {required && (
-            <span className="ml-0.5 text-[var(--danger)]" aria-hidden="true">
+            <span className="ms-0.5 text-[var(--danger)]" aria-hidden="true">
               *
             </span>
           )}
@@ -156,7 +156,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
         aria-invalid={hasError || undefined}
         className={cn(
           CONTROL_BASE,
-          "appearance-none cursor-pointer min-h-[44px] py-2.5 pr-10 font-normal",
+          "appearance-none cursor-pointer min-h-[44px] py-2.5 pe-10 font-normal",
           hasError
             ? "border-[#DC2626] bg-[#FFFBFB] focus:border-[#DC2626] focus:ring-[#DC2626]/12"
             : "border-[#CFE0D5]",
@@ -167,7 +167,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
         {children}
       </select>
       <ChevronDown
-        className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4E6357]"
+        className="pointer-events-none absolute end-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4E6357]"
         aria-hidden="true"
       />
     </div>
@@ -317,7 +317,9 @@ export function Toggle({
         <span
           className={cn(
             "inline-block h-4 w-4 rounded-full bg-[var(--surface)] transition-transform duration-150",
-            checked ? "translate-x-5" : "translate-x-1"
+            checked
+              ? "ltr:translate-x-5 rtl:-translate-x-5"
+              : "ltr:translate-x-1 rtl:-translate-x-1"
           )}
         />
       </button>

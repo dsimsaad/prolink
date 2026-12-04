@@ -240,7 +240,9 @@ export default function AdminJobsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Jobs"
+        titleKey="admin.jobs.title"
         description="Filter marketplace jobs by status, category, area, urgency, or date range."
+        descriptionKey="admin.jobs.description"
       />
 
       <DataTable

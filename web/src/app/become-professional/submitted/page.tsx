@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createClient } from "@/utils/supabase/server";
 import { getProfessionalState } from "@/utils/professional";
 import { Brand, Icon } from "@/components/prolink/brand";
+import { LanguageToggle } from "@/components/ui/language-toggle";
 
 function formatCnicInput(raw: string): string {
   const digits = raw.replace(/\D/g, "").slice(0, 13);
@@ -99,6 +100,14 @@ export default async function ApplicationSubmittedPage() {
   const pp = proInfo.professionalProfile;
 
   const fullName = proInfo.profile?.full_name || "Applicant";
+  const genderLabel =
+    proInfo.profile?.gender === "male"
+      ? "Male"
+      : proInfo.profile?.gender === "female"
+        ? "Female"
+        : proInfo.profile?.gender === "prefer_not_to_say"
+          ? "Prefer not to say"
+          : "";
   const fatherName = pp?.father_name || meta?.father_name || "";
   const cnicRaw = pp?.cnic || meta?.cnic || "";
   const cnic = cnicRaw ? formatCnicInput(cnicRaw) : "";
@@ -128,7 +137,8 @@ export default async function ApplicationSubmittedPage() {
           }}
         >
           <Brand href="/dashboard" />
-          <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <LanguageToggle size="compact" />
             <Link href="/dashboard" className="pro-back-link" style={{ marginBottom: 0 }}>
               ← Back to Dashboard
             </Link>
@@ -272,6 +282,14 @@ export default async function ApplicationSubmittedPage() {
                     Father&apos;s Name:
                   </span>
                   <strong style={{ color: "var(--ink)" }}>{fatherName}</strong>
+                </div>
+              )}
+              {genderLabel && (
+                <div>
+                  <span style={{ color: "var(--muted)", display: "block" }}>
+                    Gender:
+                  </span>
+                  <strong style={{ color: "var(--ink)" }}>{genderLabel}</strong>
                 </div>
               )}
               {cnic && (

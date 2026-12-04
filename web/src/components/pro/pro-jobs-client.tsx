@@ -13,6 +13,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { StatusChip } from "@/components/ui/status-chip";
 import { Tabs } from "@/components/ui/tabs";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 type JobTabKey = "active" | "completed" | "closed";
 
@@ -25,6 +26,7 @@ export function ProJobsClient({
   initialJobs: ProfessionalAssignedJobRow[];
   initialTab?: JobTabKey;
 }) {
+  const { t, pick, translateCategory } = useLanguage();
   const [activeTab, setActiveTab] = useState<JobTabKey>(initialTab);
   const [page, setPage] = useState(1);
 
@@ -48,13 +50,13 @@ export function ProJobsClient({
   );
 
   const tabItems = [
-    { key: "active" as JobTabKey, label: "Active", count: activeJobs.length },
+    { key: "active" as JobTabKey, label: t("status.active"), count: activeJobs.length },
     {
       key: "completed" as JobTabKey,
-      label: "Completed",
+      label: t("status.Completed"),
       count: completedJobs.length,
     },
-    { key: "closed" as JobTabKey, label: "Closed", count: closedJobs.length },
+    { key: "closed" as JobTabKey, label: pick("Closed", "بند شدہ"), count: closedJobs.length },
   ];
 
   const visibleJobs =
@@ -74,7 +76,7 @@ export function ProJobsClient({
   const columns: DataTableColumn<ProfessionalAssignedJobRow>[] = [
     {
       key: "title",
-      header: "Job",
+      header: pick("Job", "کام"),
       sortable: true,
       sortValue: (j) => j.title,
       render: (job) => (
@@ -86,9 +88,9 @@ export function ProJobsClient({
             {job.title}
           </Link>
           <p className="truncate text-xs text-[var(--text-muted)]">
-            {job.category_name} · {job.area_name}
+            {translateCategory(job.category_name)} · {job.area_name}
             {job.status === "In progress" && job.professional_marked_done_at
-              ? " · Waiting for customer to confirm"
+              ? ` · ${pick("Waiting for customer to confirm", "صارف کی تصدیق کا انتظار ہے")}`
               : ""}
           </p>
         </div>
@@ -96,14 +98,14 @@ export function ProJobsClient({
     },
     {
       key: "customer",
-      header: "Customer",
+      header: t("shell.role.Customer"),
       render: (job) => (
         <span className="text-[var(--text)]">{job.customer_name}</span>
       ),
     },
     {
       key: "quote",
-      header: "Agreed quote",
+      header: pick("Agreed quote", "طے شدہ قیمت"),
       align: "right",
       render: (job) => (
         <span className="whitespace-nowrap font-medium tabular-nums text-[var(--text)]">
@@ -115,12 +117,12 @@ export function ProJobsClient({
     },
     {
       key: "status",
-      header: "Status",
+      header: pick("Status", "حیثیت"),
       render: (job) => <StatusChip status={job.status} />,
     },
     {
       key: "updated",
-      header: "Updated",
+      header: pick("Updated", "اپڈیٹ"),
       sortable: true,
       sortValue: (j) => j.updated_at,
       render: (job) => (
@@ -135,7 +137,7 @@ export function ProJobsClient({
       align: "right",
       render: (job) => (
         <ButtonLink href={`/pro/jobs/${job.id}`} variant="secondary" size="sm">
-          Open job
+          {t("pro.attention.openJob")}
         </ButtonLink>
       ),
     },
@@ -146,7 +148,7 @@ export function ProJobsClient({
       <Tabs
         items={tabItems}
         value={activeTab}
-        ariaLabel="Filter assigned jobs by status"
+        ariaLabel={pick("Filter assigned jobs by status", "حیثیت کے مطابق کام فلٹر کریں")}
         onChange={(next) => {
           setActiveTab(next);
           setPage(1);
@@ -159,15 +161,26 @@ export function ProJobsClient({
         getRowKey={(j) => j.id}
         emptyState={{
           icon: <Briefcase className="h-6 w-6" />,
-          title: `No ${activeTab} jobs`,
+          title:
+            activeTab === "active"
+              ? pick("No active jobs", "کوئی فعال کام موجود نہیں")
+              : activeTab === "completed"
+                ? pick("No completed jobs", "کوئی مکمل کام موجود نہیں")
+                : pick("No closed jobs", "کوئی بند کام موجود نہیں"),
           description:
             activeTab === "active"
-              ? "When a customer accepts your offer, the assigned job appears here."
-              : "Jobs in this status will appear here.",
+              ? pick(
+                  "When a customer accepts your offer, the assigned job appears here.",
+                  "جب کوئی صارف آپ کی پیشکش منظور کرے گا تو تفویض شدہ کام یہاں نظر آئے گا۔"
+                )
+              : pick(
+                  "Jobs in this status will appear here.",
+                  "اس حیثیت کے کام یہاں نظر آئیں گے۔"
+                ),
           action:
             activeTab === "active" ? (
               <ButtonLink href="/pro/opportunities">
-                Browse opportunities
+                {t("pro.overview.browseOpportunities")}
               </ButtonLink>
             ) : undefined,
         }}

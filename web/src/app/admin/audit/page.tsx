@@ -125,7 +125,9 @@ export default function AdminAuditPage() {
     <div className="space-y-6">
       <PageHeader
         title="Audit log"
+        titleKey="admin.audit.title"
         description="Immutable log of administrative actions across the platform."
+        descriptionKey="admin.audit.description"
       />
 
       <Card className="space-y-4">

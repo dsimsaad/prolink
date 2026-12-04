@@ -31,13 +31,15 @@ import type {
   PopularPublicJob,
   ProfessionalSortBy,
 } from "@/lib/customer/types";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { useCustomerProfileGate } from "@/components/customer/use-customer-profile-gate";
 import { Card } from "@/components/ui/card";
 import { Pagination } from "@/components/ui/data-table";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Checkbox, Select } from "@/components/ui/form-controls";
 import { RatingDisplay } from "@/components/ui/rating-display";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 const PAGE_SIZE = 12;
 
@@ -141,6 +143,7 @@ function availabilityPill(avail: MarketplaceProfessional["availability"]) {
 }
 
 function ProfessionalShowcaseCard({ pro }: { pro: MarketplaceProfessional }) {
+  const { t, pick, translateStatus, translateCategory } = useLanguage();
   const primaryCategory = pro.category_names[0] ?? "Home Service";
   const theme = getTradeTheme(primaryCategory);
   const avail = availabilityPill(pro.availability);
@@ -153,7 +156,6 @@ function ProfessionalShowcaseCard({ pro }: { pro: MarketplaceProfessional }) {
       href={`/dashboard/professionals/${pro.profile_id}`}
       className="group flex h-full flex-col overflow-hidden rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)]/50 hover:shadow-[var(--shadow-popover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
     >
-      {/* Top image (Amazon / Fiverr style) */}
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--surface-muted)]">
         <Image
           src={coverSrc}
@@ -165,32 +167,31 @@ function ProfessionalShowcaseCard({ pro }: { pro: MarketplaceProfessional }) {
         />
 
         <span
-          className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${avail.classes}`}
+          className={`absolute start-3 top-3 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${avail.classes}`}
         >
           <span className={`h-1.5 w-1.5 rounded-full ${avail.dot}`} aria-hidden="true" />
-          <span>{avail.label}</span>
+          <span>{translateStatus(pro.availability)}</span>
         </span>
 
         {pro.verified && (
-          <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#FFFFFF]/95 px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6B3E]">
+          <span className="absolute end-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#FFFFFF]/95 px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6B3E]">
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Verified</span>
+            <span>{t("common.verified")}</span>
           </span>
         )}
       </div>
 
-      {/* Body */}
       <div className="flex flex-1 flex-col justify-between gap-3 p-4">
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span
               className={`inline-flex max-w-[70%] truncate rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${theme.badgeBg} ${theme.badgeText} ${theme.pillBorder}`}
             >
-              {primaryCategory}
+              {translateCategory(primaryCategory)}
             </span>
             <span className="inline-flex items-center gap-1 text-xs font-medium tabular-nums text-[var(--text-muted)]">
               <Briefcase className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{pro.years_experience}y exp</span>
+              <span>{t("customer.pros.yearsExp", { years: pro.years_experience })}</span>
             </span>
           </div>
 
@@ -200,9 +201,9 @@ function ProfessionalShowcaseCard({ pro }: { pro: MarketplaceProfessional }) {
 
           <p className="line-clamp-2 min-h-[2.5rem] text-[13px] leading-relaxed text-[var(--text-muted)]">
             {pro.bio ||
-              `${primaryCategory} specialist serving ${
-                pro.area_names.slice(0, 2).join(", ") || "Lahore"
-              }.`}
+              `${translateCategory(primaryCategory)} · ${
+                pro.area_names.slice(0, 2).join(", ") || t("common.city")
+              }`}
           </p>
 
           {pro.area_names.length > 0 && (
@@ -218,7 +219,6 @@ function ProfessionalShowcaseCard({ pro }: { pro: MarketplaceProfessional }) {
           )}
         </div>
 
-        {/* Footer: ratings & price/CTA */}
         <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
           <RatingDisplay
             ratingCount={pro.rating_count}
@@ -227,12 +227,12 @@ function ProfessionalShowcaseCard({ pro }: { pro: MarketplaceProfessional }) {
 
           {pro.starting_price !== null && pro.starting_price > 0 ? (
             <span className="text-xs font-semibold tabular-nums text-[var(--text)]">
-              From {formatPkr(pro.starting_price)}
+              {pick("From", "شروع از")} {formatPkr(pro.starting_price)}
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)]">
-              <span>View</span>
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t("common.view")}</span>
+              <ArrowUpRight className="rtl-flip h-3.5 w-3.5" aria-hidden="true" />
             </span>
           )}
         </div>
@@ -252,6 +252,7 @@ export function ProfessionalsDirectoryClient({
   areas: AreaOption[];
   popularJobs: PopularPublicJob[];
 }) {
+  const { navigateToPostJob } = useCustomerProfileGate();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedJobCategoryId, setSelectedJobCategoryId] = useState<number | null>(
     null
@@ -649,48 +650,49 @@ export function ProfessionalsDirectoryClient({
     }
   }
 
+  const { t, pick, translateCategory } = useLanguage();
   const sectionHeading = isSearching
-    ? "Search results"
+    ? pick("Search results", "تلاش کے نتائج")
     : selectedJobLabel
-      ? `${selectedJobLabel} professionals`
-      : "Popular professionals";
+      ? pick(
+          `${selectedJobLabel} professionals`,
+          `${translateCategory(selectedJobLabel)} کے ماہرین`
+        )
+      : pick("Popular professionals", "مقبول ماہرین");
 
   const hasAnyRefinement =
     isSearching || selectedJobCategoryId !== null || activeFilterCount > 0;
 
   return (
     <div className="min-w-0 space-y-8 pb-16">
-      {/* Colorful Modern Hero Search & Filter Box */}
       <section className="relative overflow-hidden rounded-[var(--radius-dialog)] bg-gradient-to-br from-[#0B5632] via-[#0F6B3E] to-[#0D7A6F] p-5 text-[#FFFFFF] sm:p-7">
         <div
           aria-hidden="true"
-          className="dash-orb-float pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-[#F59E0B]/20"
+          className="dash-orb-float pointer-events-none absolute -end-12 -top-12 h-48 w-48 rounded-full bg-[#F59E0B]/20"
         />
         <div
           aria-hidden="true"
-          className="dash-orb-float-slow pointer-events-none absolute -bottom-16 left-1/3 h-40 w-40 rounded-full bg-[#34D399]/15"
+          className="dash-orb-float-slow pointer-events-none absolute -bottom-16 start-1/3 h-40 w-40 rounded-full bg-[#34D399]/15"
         />
 
         <div className="relative space-y-5">
           <div className="space-y-1">
             <h1 className="text-2xl font-semibold tracking-tight text-[#FFFFFF] sm:text-3xl">
-              Find professionals
+              {t("customer.pros.title")}
             </h1>
             <p className="max-w-2xl text-sm text-[#E6F4EA]">
-              Search by trade or describe your problem, browse popular jobs, and
-              send a direct request to the professional you choose.
+              {t("customer.pros.description")}
             </p>
           </div>
 
-          {/* Search bar + Filter Modal trigger button */}
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
             <div className="relative flex-1">
               <Search
-                className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#55655B]"
+                className="pointer-events-none absolute start-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#55655B]"
                 aria-hidden="true"
               />
               <label htmlFor="pro-smart-search" className="sr-only">
-                Search professionals by skill, trade, or describe what you need
+                {t("customer.pros.searchPlaceholder")}
               </label>
               <input
                 id="pro-smart-search"
@@ -700,8 +702,8 @@ export function ProfessionalsDirectoryClient({
                   setSearchQuery(e.target.value);
                   setPage(1);
                 }}
-                placeholder='Try "plumber", "my kitchen sink is leaking", "AC not cooling", or a name...'
-                className="h-12 w-full rounded-full border border-[#FFFFFF]/40 bg-[#FFFFFF] pl-11 pr-11 text-sm text-[#17221B] placeholder:text-[#617268] shadow-[0_4px_16px_-4px_rgba(0,0,0,0.16)] transition-all duration-150 focus:border-[#F59E0B] focus:outline-none focus:ring-4 focus:ring-[#F59E0B]/25"
+                placeholder={t("customer.pros.searchPlaceholder")}
+                className="h-12 w-full rounded-full border border-[#FFFFFF]/40 bg-[#FFFFFF] ps-11 pe-11 text-sm text-[#17221B] placeholder:text-[#617268] shadow-[0_4px_16px_-4px_rgba(0,0,0,0.16)] transition-all duration-150 focus:border-[#F59E0B] focus:outline-none focus:ring-4 focus:ring-[#F59E0B]/25"
               />
               {searchQuery.trim().length > 0 && (
                 <button
@@ -711,8 +713,8 @@ export function ProfessionalsDirectoryClient({
                     setSmartMatchState(null);
                     setPage(1);
                   }}
-                  aria-label="Clear search"
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-[#55655B] hover:bg-[#EEF2EC] hover:text-[#17221B]"
+                  aria-label={t("common.clear")}
+                  className="absolute end-3.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-[#55655B] hover:bg-[#EEF2EC] hover:text-[#17221B]"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -726,7 +728,7 @@ export function ProfessionalsDirectoryClient({
               className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full border border-[#FFFFFF]/35 bg-[#FFFFFF]/15 px-5 text-sm font-medium text-[#FFFFFF] transition-colors duration-150 hover:bg-[#FFFFFF]/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFFFFF]"
             >
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              <span>Filters</span>
+              <span>{t("common.filters")}</span>
               {activeFilterCount > 0 && (
                 <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#F59E0B] px-1.5 text-xs font-semibold tabular-nums text-[#17221B]">
                   {activeFilterCount}
@@ -737,7 +739,6 @@ export function ProfessionalsDirectoryClient({
         </div>
       </section>
 
-      {/* Popular Jobs: Continuous Right-to-Left Glide with Pause-on-Hover & Manual Arrows */}
       {!isSearching && marqueeBoxes.length > 0 && (
         <section
           aria-labelledby="popular-jobs-heading"
@@ -749,11 +750,13 @@ export function ProfessionalsDirectoryClient({
                 id="popular-jobs-heading"
                 className="text-lg font-semibold text-[var(--text)]"
               >
-                Popular jobs
+                {pick("Popular jobs", "مقبول کام")}
               </h2>
               <p className="text-[13px] text-[var(--text-muted)]">
-                Hover to pause, use the arrows to browse, or click any job box
-                to filter professionals.
+                {pick(
+                  "Hover to pause, use the arrows to browse, or click any job box to filter professionals.",
+                  "ماہرین کو فلٹر کرنے کے لیے کسی بھی کارڈ پر کلک کریں۔"
+                )}
               </p>
             </div>
             {selectedJobCategoryId !== null && (
@@ -766,7 +769,7 @@ export function ProfessionalsDirectoryClient({
                   setPage(1);
                 }}
               >
-                Show all professionals
+                {pick("Show all professionals", "تمام ماہرین دکھائیں")}
               </Button>
             )}
           </div>
@@ -930,7 +933,9 @@ export function ProfessionalsDirectoryClient({
               title="No approved professionals listed yet"
               description="Post a job request so professionals can send you quotes as they join your area."
               action={
-                <ButtonLink href="/dashboard/jobs/new">Post a job</ButtonLink>
+                <Button onClick={navigateToPostJob}>
+                  {t("customer.overview.postJob")}
+                </Button>
               }
             />
           </Card>
@@ -945,7 +950,9 @@ export function ProfessionalsDirectoryClient({
                   <Button variant="secondary" onClick={resetAllFilters}>
                     Clear filters
                   </Button>
-                  <ButtonLink href="/dashboard/jobs/new">Post a job</ButtonLink>
+                  <Button onClick={navigateToPostJob}>
+                    {t("customer.overview.postJob")}
+                  </Button>
                 </div>
               }
             />
@@ -977,8 +984,11 @@ export function ProfessionalsDirectoryClient({
       <Dialog
         open={filterModalOpen}
         onClose={() => setFilterModalOpen(false)}
-        title="Filter & sort professionals"
-        description="Narrow down professionals by rating, experience, service area, price, and availability."
+        title={pick("Filter & sort professionals", "ماہرین کو فلٹر اور ترتیب دیں")}
+        description={pick(
+          "Narrow down professionals by rating, experience, service area, price, and availability.",
+          "ریٹنگ، تجربہ، سروس علاقے، قیمت اور دستیابی کے مطابق ماہرین تلاش کریں۔"
+        )}
         maxWidth="md"
       >
         <form onSubmit={applyModalFilters} className="space-y-4">
@@ -988,18 +998,18 @@ export function ProfessionalsDirectoryClient({
                 htmlFor="modal-rating"
                 className="block text-sm font-medium text-[var(--text)]"
               >
-                Minimum rating
+                {pick("Minimum rating", "کم از کم ریٹنگ")}
               </label>
               <Select
                 id="modal-rating"
                 value={draftMinRating}
                 onChange={(e) => setDraftMinRating(e.target.value)}
               >
-                <option value="0">Any rating</option>
-                <option value="4.5">4.5+ stars</option>
-                <option value="4">4.0+ stars</option>
-                <option value="3.5">3.5+ stars</option>
-                <option value="3">3.0+ stars</option>
+                <option value="0">{pick("Any rating", "کوئی بھی ریٹنگ")}</option>
+                <option value="4.5">4.5+ ★</option>
+                <option value="4">4.0+ ★</option>
+                <option value="3.5">3.5+ ★</option>
+                <option value="3">3.0+ ★</option>
               </Select>
             </div>
 
@@ -1008,18 +1018,18 @@ export function ProfessionalsDirectoryClient({
                 htmlFor="modal-exp"
                 className="block text-sm font-medium text-[var(--text)]"
               >
-                Experience
+                {pick("Experience", "تجربہ")}
               </label>
               <Select
                 id="modal-exp"
                 value={draftMinExp}
                 onChange={(e) => setDraftMinExp(e.target.value)}
               >
-                <option value="0">Any experience</option>
-                <option value="1">1+ years</option>
-                <option value="3">3+ years</option>
-                <option value="5">5+ years</option>
-                <option value="10">10+ years</option>
+                <option value="0">{pick("Any experience", "کوئی بھی تجربہ")}</option>
+                <option value="1">{pick("1+ years", "1+ سال")}</option>
+                <option value="3">{pick("3+ years", "3+ سال")}</option>
+                <option value="5">{pick("5+ years", "5+ سال")}</option>
+                <option value="10">{pick("10+ years", "10+ سال")}</option>
               </Select>
             </div>
 
@@ -1028,14 +1038,14 @@ export function ProfessionalsDirectoryClient({
                 htmlFor="modal-area"
                 className="block text-sm font-medium text-[var(--text)]"
               >
-                Service area
+                {pick("Service area", "سروس علاقہ")}
               </label>
               <Select
                 id="modal-area"
                 value={draftAreaId}
                 onChange={(e) => setDraftAreaId(e.target.value)}
               >
-                <option value="all">All areas</option>
+                <option value="all">{t("customer.pros.allAreas")}</option>
                 {areas.map((area) => (
                   <option key={area.id} value={String(area.id)}>
                     {area.name}
@@ -1049,7 +1059,7 @@ export function ProfessionalsDirectoryClient({
                 htmlFor="modal-price"
                 className="block text-sm font-medium text-[var(--text)]"
               >
-                Starting price range
+                {pick("Starting price range", "ابتدائی قیمت کی حد")}
               </label>
               <Select
                 id="modal-price"
@@ -1058,11 +1068,11 @@ export function ProfessionalsDirectoryClient({
                   setDraftPriceRange(e.target.value as PriceRangeFilter)
                 }
               >
-                <option value="all">Any price</option>
-                <option value="under_2k">Under PKR 2,000</option>
-                <option value="2k_5k">PKR 2,000 – 5,000</option>
-                <option value="5k_15k">PKR 5,000 – 15,000</option>
-                <option value="over_15k">Over PKR 15,000</option>
+                <option value="all">{pick("Any price", "کوئی بھی قیمت")}</option>
+                <option value="under_2k">{pick("Under PKR 2,000", "2,000 روپے سے کم")}</option>
+                <option value="2k_5k">{pick("PKR 2,000 – 5,000", "2,000 – 5,000 روپے")}</option>
+                <option value="5k_15k">{pick("PKR 5,000 – 15,000", "5,000 – 15,000 روپے")}</option>
+                <option value="over_15k">{pick("Over PKR 15,000", "15,000 روپے سے زیادہ")}</option>
               </Select>
             </div>
           </div>
@@ -1072,7 +1082,7 @@ export function ProfessionalsDirectoryClient({
               htmlFor="modal-sort"
               className="block text-sm font-medium text-[var(--text)]"
             >
-              Sort by
+              {t("customer.pros.sortBy")}
             </label>
             <Select
               id="modal-sort"
@@ -1081,46 +1091,46 @@ export function ProfessionalsDirectoryClient({
                 setDraftSortBy(e.target.value as ProfessionalSortBy)
               }
             >
-              <option value="popular">Most popular</option>
-              <option value="rating">Highest rated</option>
-              <option value="experience">Most experienced</option>
-              <option value="reviews">Most reviewed</option>
+              <option value="popular">{t("customer.pros.sortBestMatch")}</option>
+              <option value="rating">{t("customer.pros.sortTopRated")}</option>
+              <option value="experience">{t("customer.pros.sortExperience")}</option>
+              <option value="reviews">{pick("Most reviewed", "سب سے زیادہ ریویوز")}</option>
             </Select>
           </div>
 
           <Checkbox
-            label="Only show professionals available right now"
+            label={t("customer.pros.availableOnly")}
             checked={draftAvailableOnly}
             onChange={setDraftAvailableOnly}
           />
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4">
             <Button variant="ghost" onClick={resetAllFilters}>
-              Reset filters
+              {t("common.clearFilters")}
             </Button>
             <div className="flex items-center gap-2">
               <Button
                 variant="secondary"
                 onClick={() => setFilterModalOpen(false)}
               >
-                Cancel
+                {t("common.cancel")}
               </Button>
-              <Button type="submit">Apply filters</Button>
+              <Button type="submit">{t("common.apply")}</Button>
             </div>
           </div>
         </form>
       </Dialog>
 
-      {/* Floating Bottom-Right Post a Job Button */}
-      <div className="fixed bottom-20 right-5 z-20 sm:bottom-6 sm:right-6">
-        <ButtonLink
-          href="/dashboard/jobs/new"
+      {/* Floating Bottom-End Post a Job Button */}
+      <div className="fixed bottom-20 end-5 z-20 sm:bottom-6 sm:end-6">
+        <Button
+          onClick={navigateToPostJob}
           variant="primary"
           className="h-12 px-5 shadow-[0_14px_30px_-6px_rgba(11,86,50,0.45)] ring-2 ring-[#FFFFFF]/80 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-6px_rgba(11,86,50,0.55)]"
           icon={<Plus className="h-4 w-4" aria-hidden="true" />}
         >
-          Post a job
-        </ButtonLink>
+          {t("customer.overview.postJob")}
+        </Button>
       </div>
     </div>
   );

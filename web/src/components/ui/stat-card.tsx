@@ -94,19 +94,19 @@ const STAT_ACCENT_STYLES: Record<
 function resolveAccent(label: string, accent?: StatAccent): StatAccent {
   if (accent) return accent;
   const lower = label.toLowerCase();
-  if (/offer|pending|wait|review|dispute|report|queue|flag/.test(lower)) {
+  if (/offer|pending|wait|review|dispute|report|queue|flag|پیشکش|زیرِ التواء|زیرِ انتظار|تنازع|رپورٹ|ریویو/.test(lower)) {
     return "amber";
   }
-  if (/progress|message|user|response|average|rate/.test(lower)) {
+  if (/progress|message|user|response|average|rate|جاری|پیغام|صارف|شرح|اوسط/.test(lower)) {
     return "sky";
   }
-  if (/complete|verif|earn|revenue|rating|done|resolved/.test(lower)) {
+  if (/complete|verif|earn|revenue|rating|done|resolved|مکمل|تصدیق|آمدنی|ریٹنگ/.test(lower)) {
     return "teal";
   }
-  if (/pro|categor|network|area|skill/.test(lower)) {
+  if (/pro|categor|network|area|skill|کیٹیگری|نیٹ ورک|علاق|مہارت/.test(lower)) {
     return "violet";
   }
-  if (/cancel|suspend|reject|decline|error|fail/.test(lower)) {
+  if (/cancel|suspend|reject|decline|error|fail|منسوخ|معطل|مسترد/.test(lower)) {
     return "rose";
   }
   return "emerald";

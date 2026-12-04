@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import type { ProfessionalState } from "@/utils/professional";
+import type { GenderValue } from "@/utils/gender";
+import type { CustomerCompletenessProfile } from "@/utils/customer-profile";
 import type { ProfessionalAvailability } from "@/lib/pro/types";
 import { ToastProvider } from "@/components/ui/toast";
 import { JobCelebrationProvider } from "@/components/ui/job-completed-popup";
@@ -15,6 +17,8 @@ export interface AppShellProps {
   role: "user" | "admin";
   professionalState?: ProfessionalState;
   reviewNote?: string | null;
+  initialGender?: GenderValue | null;
+  initialCustomerProfile?: CustomerCompletenessProfile | null;
   initialAvailability?: ProfessionalAvailability;
   initialUnreadNotifications?: number;
   children: ReactNode;
@@ -28,6 +32,8 @@ export function AppShell({
   role,
   professionalState = "none",
   reviewNote = null,
+  initialGender = null,
+  initialCustomerProfile = null,
   initialAvailability = "available",
   initialUnreadNotifications = 0,
   children,
@@ -43,6 +49,8 @@ export function AppShell({
           role={role}
           professionalState={professionalState}
           reviewNote={reviewNote}
+          initialGender={initialGender}
+          initialCustomerProfile={initialCustomerProfile}
           initialAvailability={initialAvailability}
           initialUnreadNotifications={initialUnreadNotifications}
         >

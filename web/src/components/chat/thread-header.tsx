@@ -15,6 +15,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { IconButton } from "@/components/ui/button";
 import { ActionMenu, type MenuItem } from "@/components/ui/popover";
 import type { ChatConversationDetail } from "@/lib/chat/types";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 interface ThreadHeaderProps {
   detail: ChatConversationDetail;
@@ -43,6 +44,7 @@ export function ThreadHeader({
   onOpenReport,
   onOpenDiagnostics,
 }: ThreadHeaderProps) {
+  const { t, pick } = useLanguage();
   const jobHref =
     portal === "professional"
       ? `/pro/jobs/${detail.job_id}`
@@ -51,7 +53,7 @@ export function ThreadHeader({
   const menuItems: MenuItem[] = [
     {
       key: "report",
-      label: "Report conversation",
+      label: pick("Report conversation", "گفتگو رپورٹ کریں"),
       icon: <Flag className="h-4 w-4" aria-hidden="true" />,
       tone: "destructive",
       onClick: onOpenReport,
@@ -61,7 +63,7 @@ export function ThreadHeader({
   if (diagnosticsEnabled && onOpenDiagnostics) {
     menuItems.push({
       key: "network",
-      label: "Network",
+      label: pick("Network", "نیٹ ورک"),
       icon: <Activity className="h-4 w-4" aria-hidden="true" />,
       onClick: onOpenDiagnostics,
     });
@@ -71,12 +73,12 @@ export function ThreadHeader({
     <header className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-[var(--md-outline-variant)] bg-[var(--md-surface)] px-3 sm:px-4">
       <div className="flex min-w-0 items-center gap-2.5">
         <IconButton
-          label="Back to conversations"
+          label={t("common.back")}
           tooltip={false}
           onClick={onBack}
           className="lg:hidden"
         >
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+          <ArrowLeft className="rtl-flip h-5 w-5" aria-hidden="true" />
         </IconButton>
 
         <Avatar name={detail.other_user_name} size="md" />
@@ -92,7 +94,7 @@ export function ThreadHeader({
                   className="h-2 w-2 rounded-full bg-[var(--success)]"
                   aria-hidden="true"
                 />
-                <span>Active now</span>
+                <span>{t("chat.online")}</span>
               </span>
             )}
           </div>

@@ -255,4 +255,28 @@ public interface IAdminRepository
         string title,
         string message,
         CancellationToken ct = default);
+
+    Task<string?> GetUserGenderAsync(
+        Guid userId,
+        CancellationToken ct = default);
+
+    Task<CustomerProfileCompletenessRecord?> GetCustomerProfileCompletenessAsync(
+        Guid customerId,
+        CancellationToken ct = default);
+
+    Task<bool> UpdateUserGenderAsync(
+        Guid userId,
+        string gender,
+        CancellationToken ct = default);
+
+    Task UpdateProfessionalProfileAsync(
+        Guid professionalId,
+        string bio,
+        int yearsExperience,
+        string availability,
+        IReadOnlyList<long> categoryIds,
+        IReadOnlyList<long> areaIds,
+        string? phone,
+        string gender,
+        CancellationToken ct = default);
 }

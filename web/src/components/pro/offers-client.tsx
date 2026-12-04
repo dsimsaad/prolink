@@ -24,6 +24,8 @@ import type { MenuItem } from "@/components/ui/popover";
 import { StatusChip } from "@/components/ui/status-chip";
 import { Tabs } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
+import { useProViewer } from "@/components/shell/shell-context";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 const PAGE_SIZE = 20;
 
@@ -43,6 +45,8 @@ export function OffersClient({
 }) {
   const router = useRouter();
   const { toast } = useToast();
+  const { gender, openGenderModal } = useProViewer();
+  const { t, pick, translateCategory } = useLanguage();
   const [activeTab, setActiveTab] = useState<OfferStatus>(initialTab);
   const [page, setPage] = useState(1);
   const [wakingUp, setWakingUp] = useState(false);
@@ -59,14 +63,24 @@ export function OffersClient({
   const [withdrawingOffer, setWithdrawingOffer] =
     useState<ProfessionalOfferRow | null>(null);
 
+  const tabLabelMap: Record<OfferStatus, string> = useMemo(
+    () => ({
+      pending: t("status.pending"),
+      accepted: t("status.accepted"),
+      rejected: pick("Declined", "مسترد"),
+      withdrawn: t("status.withdrawn"),
+    }),
+    [t, pick]
+  );
+
   const tabItems = useMemo(
     () =>
-      TABS.map((t) => ({
-        key: t.key,
-        label: t.label,
-        count: initialOffers.filter((o) => o.status === t.key).length,
+      TABS.map((tab) => ({
+        key: tab.key,
+        label: tabLabelMap[tab.key],
+        count: initialOffers.filter((o) => o.status === tab.key).length,
       })),
-    [initialOffers]
+    [initialOffers, tabLabelMap]
   );
 
   const visibleOffers = useMemo(
@@ -177,7 +191,7 @@ export function OffersClient({
   const columns: DataTableColumn<ProfessionalOfferRow>[] = [
     {
       key: "job",
-      header: "Job",
+      header: pick("Job", "کام"),
       sortable: true,
       sortValue: (o) => o.job_title,
       render: (offer) => {
@@ -194,7 +208,7 @@ export function OffersClient({
               {offer.job_title}
             </Link>
             <p className="truncate text-xs text-[var(--text-muted)]">
-              {offer.category_name} · {offer.area_name}
+              {translateCategory(offer.category_name)} · {offer.area_name}
             </p>
           </div>
         );
@@ -202,12 +216,12 @@ export function OffersClient({
     },
     {
       key: "price",
-      header: "Quote",
+      header: pick("Quote", "کوٹیشن"),
       align: "right",
       sortable: true,
       sortValue: (o) => o.price,
       render: (offer) => (
-        <div className="space-y-0.5 text-right">
+        <div className="space-y-0.5 text-end">
           <span className="whitespace-nowrap font-medium tabular-nums text-[var(--text)]">
             {formatPkr(offer.price)}
           </span>
@@ -215,7 +229,7 @@ export function OffersClient({
             offer.counter_price !== null &&
             offer.counter_price !== undefined && (
               <p className="whitespace-nowrap text-[11px] font-medium tabular-nums text-[var(--primary)]">
-                Counter: {formatPkr(offer.counter_price)}
+                {pick("Counter:", "جوابی پیشکش:")} {formatPkr(offer.counter_price)}
               </p>
             )}
         </div>
@@ -223,17 +237,17 @@ export function OffersClient({
     },
     {
       key: "inspection",
-      header: "Inspection fee",
+      header: pick("Inspection fee", "معائنہ فیس"),
       align: "right",
       render: (offer) => (
         <span className="whitespace-nowrap tabular-nums text-[var(--text-muted)]">
-          {offer.inspection_fee > 0 ? formatPkr(offer.inspection_fee) : "None"}
+          {offer.inspection_fee > 0 ? formatPkr(offer.inspection_fee) : t("common.none")}
         </span>
       ),
     },
     {
       key: "eta",
-      header: "Arrival",
+      header: pick("Arrival", "آمد کا وقت"),
       render: (offer) => (
         <span className="whitespace-nowrap text-[var(--text-muted)]">
           {formatEtaMinutes(offer.eta_minutes)}
@@ -242,22 +256,22 @@ export function OffersClient({
     },
     {
       key: "jobStatus",
-      header: "Job status",
+      header: pick("Job status", "کام کی حیثیت"),
       render: (offer) => <StatusChip status={offer.job_status} />,
     },
     {
       key: "offerStatus",
-      header: "Offer status",
+      header: pick("Offer status", "پیشکش کی حیثیت"),
       render: (offer) => (
         <StatusChip
           status={offer.status}
-          label={offer.status === "rejected" ? "Declined" : undefined}
+          label={offer.status === "rejected" ? pick("Declined", "مسترد") : undefined}
         />
       ),
     },
     {
       key: "sent",
-      header: "Sent",
+      header: pick("Sent", "بھیجی گئی"),
       sortable: true,
       sortValue: (o) => o.created_at,
       render: (offer) => (
@@ -299,6 +313,11 @@ export function OffersClient({
             icon: <CheckCircle2 className="h-4 w-4" />,
             disabled: busyAction !== null,
             onClick: async () => {
+              if (!gender) {
+                setErrorMessage(t("gender.actionBlockedAccept"));
+                openGenderModal();
+                return;
+              }
               setBusyAction(`counter-accept-${offer.id}`);
               setErrorMessage(null);
               try {

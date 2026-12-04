@@ -1,7 +1,17 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
-import { getSignInDestination } from "@/utils/auth-destination";
+import {
+  getSignInDestination,
+  hasExplicitSignInDestination,
+} from "@/utils/auth-destination";
+import {
+  LANG_COOKIE_NAME,
+  MODE_COOKIE_NAME,
+  PREFERENCE_COOKIE_MAX_AGE,
+} from "@/lib/preferences/cookies";
+import { resolveDefaultPortalDestination } from "@/lib/preferences/server-mode";
+import { fetchUserAccountPreferences } from "@/lib/preferences/server-preferences";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -9,8 +19,10 @@ export async function GET(request: Request) {
   const cookieStore = await cookies();
   const cookieNext = cookieStore.get("prolink_oauth_next")?.value;
   const rawNext = searchParams.get("next") || cookieNext || null;
+  const rawRole = searchParams.get("role");
 
-  const next = getSignInDestination(rawNext, searchParams.get("role"));
+  const hasExplicit = hasExplicitSignInDestination(rawNext, rawRole);
+  const explicitDestination = getSignInDestination(rawNext, rawRole);
 
   const forwardedHost = request.headers.get("x-forwarded-host");
   const isLocalEnv = process.env.NODE_ENV === "development";
@@ -51,11 +63,39 @@ export async function GET(request: Request) {
           return suspendedRes;
         }
 
+        const { preferredLanguage, preferredMode } =
+          await fetchUserAccountPreferences(supabase, user);
+
+        const effectiveMode =
+          preferredMode ?? cookieStore.get(MODE_COOKIE_NAME)?.value;
+
         const destination =
-          profile?.role === "admin" ? "/admin" : next;
+          profile?.role === "admin"
+            ? "/admin"
+            : hasExplicit
+              ? explicitDestination
+              : await resolveDefaultPortalDestination(
+                  supabase,
+                  user.id,
+                  effectiveMode
+                );
 
         const res = NextResponse.redirect(buildTarget(destination));
         res.cookies.delete("prolink_oauth_next");
+        if (preferredLanguage) {
+          res.cookies.set(LANG_COOKIE_NAME, preferredLanguage, {
+            path: "/",
+            maxAge: PREFERENCE_COOKIE_MAX_AGE,
+            sameSite: "lax",
+          });
+        }
+        if (profile?.role !== "admin" && preferredMode) {
+          res.cookies.set(MODE_COOKIE_NAME, preferredMode, {
+            path: "/",
+            maxAge: PREFERENCE_COOKIE_MAX_AGE,
+            sameSite: "lax",
+          });
+        }
         return res;
       }
     }

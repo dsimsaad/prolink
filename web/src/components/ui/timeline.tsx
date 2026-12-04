@@ -20,7 +20,7 @@ export function Timeline({
   return (
     <ol
       className={cn(
-        "relative ml-2 space-y-4 border-l border-[var(--border)] pl-5",
+        "relative ms-2 space-y-4 border-s border-[var(--border)] ps-5",
         className
       )}
     >
@@ -29,7 +29,7 @@ export function Timeline({
           <span
             aria-hidden="true"
             className={cn(
-              "absolute -left-[25px] top-1.5 h-2 w-2 rounded-full",
+              "absolute -start-[25px] top-1.5 h-2 w-2 rounded-full",
               idx === 0 ? "bg-[var(--primary)]" : "bg-[var(--border-strong)]"
             )}
           />

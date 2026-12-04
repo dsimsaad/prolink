@@ -222,7 +222,9 @@ export default function AdminCategoriesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Categories"
+        titleKey="admin.categories.title"
         description="Create, rename, activate, and deactivate marketplace service categories."
+        descriptionKey="admin.categories.description"
         primaryAction={{
           label: "Create category",
           icon: <Plus className="h-4 w-4" aria-hidden="true" />,

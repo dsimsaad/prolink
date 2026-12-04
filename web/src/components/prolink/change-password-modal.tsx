@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { FormField, Input } from "@/components/ui/form-controls";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 interface ChangePasswordModalProps {
   isOpen: boolean;
@@ -19,6 +20,7 @@ export function ChangePasswordModal({
   onClose,
   userEmail,
 }: ChangePasswordModalProps) {
+  const { t, pick } = useLanguage();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -173,8 +175,11 @@ export function ChangePasswordModal({
     <Dialog
       open={isOpen}
       onClose={handleClose}
-      title="Change password"
-      description="Choose a new password for your ProLink account."
+      title={t("password.title")}
+      description={pick(
+        "Choose a new password for your ProLink account.",
+        "اپنے ProLink اکاؤنٹ کے لیے نیا پاس ورڈ منتخب کریں۔"
+      )}
     >
       <div className="space-y-4">
         {error && <InlineAlert tone="danger">{error}</InlineAlert>}
@@ -183,7 +188,7 @@ export function ChangePasswordModal({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <FormField
-            label="Current password"
+            label={t("password.current")}
             required
             rightSlot={
               <button
@@ -192,7 +197,9 @@ export function ChangePasswordModal({
                 disabled={forgotLoading}
                 className="text-xs font-medium text-[var(--primary)] hover:underline disabled:opacity-50"
               >
-                {forgotLoading ? "Sending link..." : "Forgot password"}
+                {forgotLoading
+                  ? pick("Sending link...", "لنک بھیجا جا رہا ہے...")
+                  : t("auth.forgotPassword")}
               </button>
             }
           >
@@ -206,19 +213,19 @@ export function ChangePasswordModal({
                   autoComplete="current-password"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="Enter current password"
+                  placeholder={pick("Enter current password", "موجودہ پاس ورڈ درج کریں")}
                   required
-                  className="pr-10"
+                  className="pe-10"
                 />
                 <button
                   type="button"
                   onClick={() => setShowCurrentPassword((v) => !v)}
                   aria-label={
                     showCurrentPassword
-                      ? "Hide current password"
-                      : "Show current password"
+                      ? t("auth.hidePassword")
+                      : t("auth.showPassword")
                   }
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[var(--text-muted)] transition-colors duration-150 hover:bg-[#EEF6F1] hover:text-[#0F6B3E]"
+                  className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[var(--text-muted)] transition-colors duration-150 hover:bg-[#EEF6F1] hover:text-[#0F6B3E]"
                 >
                   {showCurrentPassword ? (
                     <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -230,7 +237,11 @@ export function ChangePasswordModal({
             )}
           </FormField>
 
-          <FormField label="New password" required helperText="At least 8 characters.">
+          <FormField
+            label={t("password.new")}
+            required
+            helperText={pick("At least 8 characters.", "کم از کم 8 حروف۔")}
+          >
             {({ id, describedBy, hasError }) => (
               <div className="relative">
                 <Input
@@ -242,17 +253,19 @@ export function ChangePasswordModal({
                   minLength={8}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Enter new password"
+                  placeholder={pick("Enter new password", "نیا پاس ورڈ درج کریں")}
                   required
-                  className="pr-10"
+                  className="pe-10"
                 />
                 <button
                   type="button"
                   onClick={() => setShowNewPassword((v) => !v)}
                   aria-label={
-                    showNewPassword ? "Hide new password" : "Show new password"
+                    showNewPassword
+                      ? t("auth.hidePassword")
+                      : t("auth.showPassword")
                   }
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[var(--text-muted)] transition-colors duration-150 hover:bg-[#EEF6F1] hover:text-[#0F6B3E]"
+                  className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[var(--text-muted)] transition-colors duration-150 hover:bg-[#EEF6F1] hover:text-[#0F6B3E]"
                 >
                   {showNewPassword ? (
                     <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -264,7 +277,7 @@ export function ChangePasswordModal({
             )}
           </FormField>
 
-          <FormField label="Confirm new password" required>
+          <FormField label={t("password.confirm")} required>
             {({ id, describedBy, hasError }) => (
               <div className="relative">
                 <Input
@@ -276,19 +289,19 @@ export function ChangePasswordModal({
                   minLength={8}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Re-enter new password"
+                  placeholder={pick("Re-enter new password", "نیا پاس ورڈ دوبارہ درج کریں")}
                   required
-                  className="pr-10"
+                  className="pe-10"
                 />
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword((v) => !v)}
                   aria-label={
                     showConfirmPassword
-                      ? "Hide confirm password"
-                      : "Show confirm password"
+                      ? t("auth.hidePassword")
+                      : t("auth.showPassword")
                   }
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[var(--text-muted)] transition-colors duration-150 hover:bg-[#EEF6F1] hover:text-[#0F6B3E]"
+                  className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[var(--text-muted)] transition-colors duration-150 hover:bg-[#EEF6F1] hover:text-[#0F6B3E]"
                 >
                   {showConfirmPassword ? (
                     <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -302,10 +315,10 @@ export function ChangePasswordModal({
 
           <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-4">
             <Button variant="secondary" onClick={handleClose}>
-              {success ? "Close" : "Cancel"}
+              {success ? t("common.close") : t("common.cancel")}
             </Button>
             <Button type="submit" loading={submitting}>
-              {submitting ? "Updating..." : "Update password"}
+              {submitting ? t("password.updating") : t("password.update")}
             </Button>
           </div>
         </form>

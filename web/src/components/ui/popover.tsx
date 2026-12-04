@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -38,13 +39,14 @@ export function Popover({
   useEffect(() => {
     if (!open) return;
 
-    function handleMouseDown(e: MouseEvent) {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
-      ) {
-        onOpenChange(false);
+    function handlePointerDown(e: PointerEvent) {
+      const container = containerRef.current;
+      if (!container) return;
+      const path = typeof e.composedPath === "function" ? e.composedPath() : [];
+      if (path.includes(container) || container.contains(e.target as Node)) {
+        return;
       }
+      onOpenChange(false);
     }
     function handleKeyDown(e: globalThis.KeyboardEvent) {
       if (e.key === "Escape") {
@@ -52,10 +54,10 @@ export function Popover({
       }
     }
 
-    document.addEventListener("mousedown", handleMouseDown);
+    document.addEventListener("pointerdown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.removeEventListener("mousedown", handleMouseDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [open, onOpenChange]);
@@ -74,7 +76,7 @@ export function Popover({
           aria-label={ariaLabel}
           className={cn(
             "dash-popover-in absolute top-full z-50 mt-2 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-popover)]",
-            align === "right" ? "right-0" : "left-0",
+            align === "right" ? "end-0" : "start-0",
             widthClass
           )}
         >
@@ -119,35 +121,65 @@ export function ActionMenu({
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  useLayoutEffect(() => {
-    if (!open) return;
+  const updatePosition = useCallback(() => {
     const container = containerRef.current;
     const menu = menuRef.current;
     if (!container || !menu) return;
 
     const rect = container.getBoundingClientRect();
+    if (
+      (rect.width === 0 && rect.height === 0) ||
+      rect.bottom < 0 ||
+      rect.top > window.innerHeight
+    ) {
+      setOpen(false);
+      return;
+    }
+
     const menuHeight = menu.offsetHeight || 160;
+    const menuWidth = menu.offsetWidth || 224;
+    const isRtl = document.documentElement.dir === "rtl";
     const openUp =
       rect.bottom + 8 + menuHeight > window.innerHeight &&
       rect.top > menuHeight;
 
     menu.style.top = openUp ? "" : `${rect.bottom + 8}px`;
     menu.style.bottom = openUp ? `${window.innerHeight - rect.top + 8}px` : "";
-    menu.style.left = align === "left" ? `${Math.max(8, rect.left)}px` : "";
-    menu.style.right =
-      align === "right" ? `${Math.max(8, window.innerWidth - rect.right)}px` : "";
-  }, [open, align]);
+
+    // Logical alignment: align="right" means inline-end (right in LTR, left in RTL)
+    const alignPhysicalLeft = isRtl ? align === "right" : align === "left";
+    const desiredLeft = alignPhysicalLeft
+      ? rect.left
+      : rect.right - menuWidth;
+    const clampedLeft = Math.min(
+      Math.max(8, desiredLeft),
+      Math.max(8, window.innerWidth - menuWidth - 8)
+    );
+    menu.style.left = `${clampedLeft}px`;
+    menu.style.right = "";
+  }, [align]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    updatePosition();
+  }, [open, updatePosition]);
 
   useEffect(() => {
     if (!open) return;
 
-    function handleMouseDown(e: MouseEvent) {
+    function handlePointerDown(e: PointerEvent) {
       const target = e.target as Node;
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(target) &&
-        (!menuRef.current || !menuRef.current.contains(target))
-      ) {
+      const path = typeof e.composedPath === "function" ? e.composedPath() : [];
+      const container = containerRef.current;
+      const menu = menuRef.current;
+
+      const insideTrigger =
+        container !== null &&
+        (path.includes(container) || container.contains(target));
+      const insideMenu =
+        menu !== null && (path.includes(menu) || menu.contains(target));
+
+      if (!insideTrigger && !insideMenu) {
         setOpen(false);
       }
     }
@@ -156,21 +188,28 @@ export function ActionMenu({
         setOpen(false);
       }
     }
-    function handleScrollOrResize() {
-      setOpen(false);
+    function handleScroll(e: Event) {
+      const menu = menuRef.current;
+      if (menu && e.target instanceof Node && menu.contains(e.target)) {
+        return;
+      }
+      updatePosition();
+    }
+    function handleResize() {
+      updatePosition();
     }
 
-    document.addEventListener("mousedown", handleMouseDown);
+    document.addEventListener("pointerdown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("scroll", handleScrollOrResize, true);
-    window.addEventListener("resize", handleScrollOrResize);
+    window.addEventListener("scroll", handleScroll, true);
+    window.addEventListener("resize", handleResize);
     return () => {
-      document.removeEventListener("mousedown", handleMouseDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("scroll", handleScrollOrResize, true);
-      window.removeEventListener("resize", handleScrollOrResize);
+      window.removeEventListener("scroll", handleScroll, true);
+      window.removeEventListener("resize", handleResize);
     };
-  }, [open]);
+  }, [open, updatePosition]);
 
   function handleMenuKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     const focusables = Array.from(
@@ -201,7 +240,7 @@ export function ActionMenu({
       aria-label={ariaLabel}
       onKeyDown={handleMenuKeyDown}
       className={cn(
-        "dash-popover-in fixed z-50 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-[var(--shadow-popover)]",
+        "dash-popover-in fixed top-0 left-0 z-[70] rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-[var(--shadow-popover)]",
         widthClass
       )}
     >
@@ -214,7 +253,7 @@ export function ActionMenu({
       <div className="space-y-0.5">
         {items.map((item) => {
           const itemClass = cn(
-            "flex w-full min-h-[40px] sm:min-h-[36px] items-center gap-2.5 rounded-full px-3 py-1.5 text-left text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+            "flex w-full min-h-[40px] sm:min-h-[36px] items-center gap-2.5 rounded-full px-3 py-1.5 text-start text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
             item.disabled && "cursor-not-allowed opacity-50",
             item.tone === "destructive"
               ? "text-[var(--danger)] hover:bg-[var(--danger-soft)]"

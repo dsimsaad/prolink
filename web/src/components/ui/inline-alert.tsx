@@ -1,7 +1,10 @@
+"use client";
+
 import type { ReactNode } from "react";
 import { AlertCircle, AlertTriangle, CheckCircle2, Info } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { SleepingGecko } from "@/components/ui/gecko-mascot";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export type AlertTone = "info" | "warning" | "danger" | "success";
 
@@ -74,15 +77,14 @@ export function InlineAlert({
 }
 
 export function WakingServerAlert({ visible }: { visible: boolean }) {
+  const { t } = useLanguage();
   if (!visible) return null;
 
   return (
     <InlineAlert tone="warning" role="status">
       <span className="inline-flex items-center gap-2.5">
         <SleepingGecko size={40} />
-        <span>
-          The server may be waking up. This can take up to a minute.
-        </span>
+        <span>{t("common.serverWakingHint")}</span>
       </span>
     </InlineAlert>
   );

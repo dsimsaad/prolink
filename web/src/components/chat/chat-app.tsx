@@ -22,6 +22,7 @@ import { MessageList } from "@/components/chat/message-list";
 import { ReportDialog } from "@/components/chat/report-dialog";
 import { ThreadHeader } from "@/components/chat/thread-header";
 import { ThreadSearch } from "@/components/chat/thread-search";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 const DIAGNOSTICS_ENABLED = process.env.NEXT_PUBLIC_CHAT_DIAGNOSTICS === "1";
 
@@ -67,6 +68,7 @@ function ChatThreadPane({
   ) => void;
 }) {
   const { toast } = useToast();
+  const { t, pick } = useLanguage();
   const thread = useThread(conversationId, userId, {
     diagnosticsEnabled: DIAGNOSTICS_ENABLED,
     onConversationRead,
@@ -198,7 +200,12 @@ function ChatThreadPane({
             className="flex shrink-0 items-center justify-center gap-2 border-b border-[var(--md-outline-variant)] bg-[var(--danger-soft)] px-3 py-1.5 text-xs font-medium text-[var(--md-error)]"
           >
             <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>You are offline. Messages will send when you reconnect.</span>
+            <span>
+              {pick(
+                "You are offline. Messages will send when you reconnect.",
+                "آپ آف لائن ہیں۔ دوبارہ کنیکٹ ہونے پر پیغامات بھیج دیے جائیں گے۔"
+              )}
+            </span>
           </div>
         )}
 
@@ -211,7 +218,7 @@ function ChatThreadPane({
               className="chat-reconnect-dot h-2 w-2 rounded-full bg-[var(--warning)]"
               aria-hidden="true"
             />
-            <span>Reconnecting...</span>
+            <span>{pick("Reconnecting...", "دوبارہ رابطہ ہو رہا ہے...")}</span>
           </div>
         )}
 
@@ -282,7 +289,7 @@ function ChatThreadPane({
         <MessageComposer
           userId={userId}
           disabled={thread.isClosed}
-          disabledReason={`This conversation is closed (${detail.job_status}).`}
+          disabledReason={t("chat.lockedChat")}
           otherUserName={detail.other_user_name}
           replyTo={replyTo}
           editingMessage={editingMessage}
@@ -362,6 +369,7 @@ export function ChatApp({
 }: ChatAppProps) {
   const router = useRouter();
   const { setUnreadMessages } = usePortalViewer();
+  const { t } = useLanguage();
   const [selectedId, setSelectedId] = useState<string | null>(
     initialConversationId
   );
@@ -427,9 +435,9 @@ export function ChatApp({
     >
       {/* Left pane: Conversation List (360px on desktop, full width on <1024px when no thread selected) */}
       <section
-        aria-label="Conversations"
+        aria-label={t("chat.title")}
         className={cn(
-          "h-full min-h-0 shrink-0 border-r border-[var(--md-outline-variant)]",
+          "h-full min-h-0 shrink-0 border-e border-[var(--md-outline-variant)]",
           showThreadOnSmall
             ? "hidden lg:block lg:w-[360px]"
             : "w-full lg:w-[360px]"
@@ -473,8 +481,8 @@ export function ChatApp({
           <div className="flex h-full w-full items-center justify-center bg-[var(--md-surface-container)] p-6">
             <EmptyState
               icon={<MessageSquare className="h-6 w-6" />}
-              title="Select a conversation"
-              description="Choose an active job conversation from the list to message and coordinate details."
+              title={t("chat.selectConversation")}
+              description={t("chat.selectConversationDesc")}
             />
           </div>
         )}

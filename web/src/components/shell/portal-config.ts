@@ -1,3 +1,5 @@
+import type { TranslationKey } from "@/lib/i18n/en";
+
 export type PortalId = "customer" | "professional" | "admin";
 
 export type NavIconKey =
@@ -23,6 +25,7 @@ export type NavIconKey =
 
 export interface PortalNavItem {
   label: string;
+  labelKey: TranslationKey;
   href: string;
   icon: NavIconKey;
   exact?: boolean;
@@ -30,12 +33,14 @@ export interface PortalNavItem {
 
 export interface PortalNavGroup {
   label?: string;
+  labelKey?: TranslationKey;
   items: PortalNavItem[];
 }
 
 export interface PortalConfig {
   id: PortalId;
   roleLabel: "Admin" | "Customer" | "Professional";
+  roleLabelKey: TranslationKey;
   homeHref: string;
   profileHref: string;
   notificationsHref: string | null;
@@ -49,6 +54,7 @@ export const PORTAL_CONFIGS: Record<PortalId, PortalConfig> = {
   customer: {
     id: "customer",
     roleLabel: "Customer",
+    roleLabelKey: "shell.role.Customer",
     homeHref: "/dashboard",
     profileHref: "/dashboard/profile",
     notificationsHref: "/dashboard/notifications",
@@ -57,25 +63,26 @@ export const PORTAL_CONFIGS: Record<PortalId, PortalConfig> = {
     navGroups: [
       {
         items: [
-          { label: "Overview", href: "/dashboard", icon: "overview", exact: true },
-          { label: "Find professionals", href: "/dashboard/professionals", icon: "professionals" },
-          { label: "My jobs", href: "/dashboard/jobs", icon: "jobs" },
-          { label: "Messages", href: "/dashboard/messages", icon: "messages" },
-          { label: "Contact Us", href: "/dashboard/contact", icon: "contact" },
+          { label: "Overview", labelKey: "shell.nav.overview", href: "/dashboard", icon: "overview", exact: true },
+          { label: "Find professionals", labelKey: "shell.nav.findProfessionals", href: "/dashboard/professionals", icon: "professionals" },
+          { label: "My jobs", labelKey: "shell.nav.myJobs", href: "/dashboard/jobs", icon: "jobs" },
+          { label: "Messages", labelKey: "shell.nav.messages", href: "/dashboard/messages", icon: "messages" },
+          { label: "Contact Us", labelKey: "shell.nav.contactUs", href: "/dashboard/contact", icon: "contact" },
         ],
       },
     ],
     bottomTabs: [
-      { label: "Overview", href: "/dashboard", icon: "overview", exact: true },
-      { label: "Find pros", href: "/dashboard/professionals", icon: "professionals" },
-      { label: "My jobs", href: "/dashboard/jobs", icon: "jobs" },
-      { label: "Messages", href: "/dashboard/messages", icon: "messages" },
+      { label: "Overview", labelKey: "shell.nav.overview", href: "/dashboard", icon: "overview", exact: true },
+      { label: "Find pros", labelKey: "shell.nav.findPros", href: "/dashboard/professionals", icon: "professionals" },
+      { label: "My jobs", labelKey: "shell.nav.myJobs", href: "/dashboard/jobs", icon: "jobs" },
+      { label: "Messages", labelKey: "shell.nav.messages", href: "/dashboard/messages", icon: "messages" },
     ],
   },
 
   professional: {
     id: "professional",
     roleLabel: "Professional",
+    roleLabelKey: "shell.role.Professional",
     homeHref: "/pro",
     profileHref: "/pro/profile",
     notificationsHref: "/pro/notifications",
@@ -84,29 +91,30 @@ export const PORTAL_CONFIGS: Record<PortalId, PortalConfig> = {
     navGroups: [
       {
         items: [
-          { label: "Overview", href: "/pro", icon: "overview", exact: true },
-          { label: "Browse opportunities", href: "/pro/opportunities", icon: "opportunities" },
-          { label: "My offers", href: "/pro/offers", icon: "offers" },
-          { label: "My jobs", href: "/pro/jobs", icon: "jobs" },
-          { label: "Reviews", href: "/pro/reviews", icon: "reviews" },
-          { label: "Performance", href: "/pro/performance", icon: "performance" },
-          { label: "Insights", href: "/pro/insights", icon: "insights" },
-          { label: "Messages", href: "/pro/messages", icon: "messages" },
-          { label: "Contact Us", href: "/pro/contact", icon: "contact" },
+          { label: "Overview", labelKey: "shell.nav.overview", href: "/pro", icon: "overview", exact: true },
+          { label: "Browse opportunities", labelKey: "shell.nav.browseOpportunities", href: "/pro/opportunities", icon: "opportunities" },
+          { label: "My offers", labelKey: "shell.nav.myOffers", href: "/pro/offers", icon: "offers" },
+          { label: "My jobs", labelKey: "shell.nav.myJobs", href: "/pro/jobs", icon: "jobs" },
+          { label: "Reviews", labelKey: "shell.nav.reviews", href: "/pro/reviews", icon: "reviews" },
+          { label: "Performance", labelKey: "shell.nav.performance", href: "/pro/performance", icon: "performance" },
+          { label: "Insights", labelKey: "shell.nav.insights", href: "/pro/insights", icon: "insights" },
+          { label: "Messages", labelKey: "shell.nav.messages", href: "/pro/messages", icon: "messages" },
+          { label: "Contact Us", labelKey: "shell.nav.contactUs", href: "/pro/contact", icon: "contact" },
         ],
       },
     ],
     bottomTabs: [
-      { label: "Overview", href: "/pro", icon: "overview", exact: true },
-      { label: "Opportunities", href: "/pro/opportunities", icon: "opportunities" },
-      { label: "My offers", href: "/pro/offers", icon: "offers" },
-      { label: "My jobs", href: "/pro/jobs", icon: "jobs" },
+      { label: "Overview", labelKey: "shell.nav.overview", href: "/pro", icon: "overview", exact: true },
+      { label: "Opportunities", labelKey: "shell.nav.opportunities", href: "/pro/opportunities", icon: "opportunities" },
+      { label: "My offers", labelKey: "shell.nav.myOffers", href: "/pro/offers", icon: "offers" },
+      { label: "My jobs", labelKey: "shell.nav.myJobs", href: "/pro/jobs", icon: "jobs" },
     ],
   },
 
   admin: {
     id: "admin",
     roleLabel: "Admin",
+    roleLabelKey: "shell.role.Admin",
     homeHref: "/admin",
     profileHref: "/admin/profile",
     notificationsHref: null,
@@ -115,36 +123,39 @@ export const PORTAL_CONFIGS: Record<PortalId, PortalConfig> = {
     navGroups: [
       {
         label: "Work",
+        labelKey: "shell.group.work",
         items: [
-          { label: "Overview", href: "/admin", icon: "overview", exact: true },
-          { label: "Applications", href: "/admin/applications", icon: "applications" },
-          { label: "Disputes", href: "/admin/disputes", icon: "disputes" },
-          { label: "Reports", href: "/admin/reports", icon: "reports" },
+          { label: "Overview", labelKey: "shell.nav.overview", href: "/admin", icon: "overview", exact: true },
+          { label: "Applications", labelKey: "shell.nav.applications", href: "/admin/applications", icon: "applications" },
+          { label: "Disputes", labelKey: "shell.nav.disputes", href: "/admin/disputes", icon: "disputes" },
+          { label: "Reports", labelKey: "shell.nav.reports", href: "/admin/reports", icon: "reports" },
         ],
       },
       {
         label: "Manage",
+        labelKey: "shell.group.manage",
         items: [
-          { label: "Users", href: "/admin/users", icon: "users" },
-          { label: "Categories", href: "/admin/categories", icon: "categories" },
-          { label: "Jobs", href: "/admin/jobs", icon: "jobs" },
+          { label: "Users", labelKey: "shell.nav.users", href: "/admin/users", icon: "users" },
+          { label: "Categories", labelKey: "shell.nav.categories", href: "/admin/categories", icon: "categories" },
+          { label: "Jobs", labelKey: "shell.nav.jobs", href: "/admin/jobs", icon: "jobs" },
         ],
       },
       {
         label: "Insight",
+        labelKey: "shell.group.insight",
         items: [
-          { label: "Analytics", href: "/admin/analytics", icon: "analytics" },
-          { label: "Insights", href: "/admin/insights", icon: "insights" },
-          { label: "Audit log", href: "/admin/audit", icon: "audit" },
-          { label: "Network health", href: "/admin/network", icon: "network" },
+          { label: "Analytics", labelKey: "shell.nav.analytics", href: "/admin/analytics", icon: "analytics" },
+          { label: "Insights", labelKey: "shell.nav.insights", href: "/admin/insights", icon: "insights" },
+          { label: "Audit log", labelKey: "shell.nav.auditLog", href: "/admin/audit", icon: "audit" },
+          { label: "Network health", labelKey: "shell.nav.networkHealth", href: "/admin/network", icon: "network" },
         ],
       },
     ],
     bottomTabs: [
-      { label: "Overview", href: "/admin", icon: "overview", exact: true },
-      { label: "Applications", href: "/admin/applications", icon: "applications" },
-      { label: "Users", href: "/admin/users", icon: "users" },
-      { label: "Jobs", href: "/admin/jobs", icon: "jobs" },
+      { label: "Overview", labelKey: "shell.nav.overview", href: "/admin", icon: "overview", exact: true },
+      { label: "Applications", labelKey: "shell.nav.applications", href: "/admin/applications", icon: "applications" },
+      { label: "Users", labelKey: "shell.nav.users", href: "/admin/users", icon: "users" },
+      { label: "Jobs", labelKey: "shell.nav.jobs", href: "/admin/jobs", icon: "jobs" },
     ],
   },
 };

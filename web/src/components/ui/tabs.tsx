@@ -10,6 +10,7 @@ import {
   type MouseEvent,
 } from "react";
 import { cn } from "@/components/ui/cn";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export interface TabItem<T extends string> {
   key: T;
@@ -101,6 +102,7 @@ export interface SegmentedOption<T extends string> {
   label: string;
   href?: string;
   active?: boolean;
+  onClick?: () => void;
 }
 
 export function SegmentedControl<T extends string>({
@@ -117,6 +119,7 @@ export function SegmentedControl<T extends string>({
   className?: string;
 }) {
   const router = useRouter();
+  const { isRtl } = useLanguage();
   const [pendingKey, setPendingKey] = useState<T | null>(null);
   const timerRef = useRef<number | null>(null);
 
@@ -146,6 +149,7 @@ export function SegmentedControl<T extends string>({
     isActive: boolean
   ) {
     if (!opt.href) return;
+    opt.onClick?.();
     if (
       isActive ||
       e.metaKey ||
@@ -192,10 +196,10 @@ export function SegmentedControl<T extends string>({
     >
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-1 left-1 top-1 rounded-full bg-[var(--surface)] ring-1 ring-[var(--border)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+        className="pointer-events-none absolute bottom-1 start-1 top-1 rounded-full bg-[var(--surface)] ring-1 ring-[var(--border)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
         style={{
           width: `calc((100% - 8px) / ${options.length})`,
-          transform: `translateX(${activeIndex * 100}%)`,
+          transform: `translateX(${(isRtl ? -activeIndex : activeIndex) * 100}%)`,
         }}
       />
 

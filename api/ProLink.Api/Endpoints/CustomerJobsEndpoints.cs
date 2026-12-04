@@ -32,6 +32,23 @@ public static class CustomerJobsEndpoints
         group.MapGet("/suggest-category", SuggestCategoryAsync);
     }
 
+    private static async Task<IResult?> ValidateCustomerProfileCompletenessAsync(
+        Guid customerId,
+        IAdminRepository repo,
+        CancellationToken ct)
+    {
+        var profile = await repo.GetCustomerProfileCompletenessAsync(customerId, ct);
+        var missingFields = CustomerProfileCompletenessRules.GetMissingFields(profile);
+        if (missingFields.Count > 0)
+        {
+            return Results.BadRequest(new ProfileIncompleteErrorResponse(
+                "PROFILE_INCOMPLETE",
+                $"Please complete your profile before posting a job or hiring. Missing: {string.Join(", ", missingFields)}.",
+                missingFields));
+        }
+        return null;
+    }
+
     private static async Task<IResult> CreateJobAsync(
         CreateJobRequest? request,
         HttpContext ctx,
@@ -45,6 +62,12 @@ public static class CustomerJobsEndpoints
         if (!TryGetCustomerId(ctx, out Guid customerId))
         {
             return Results.Unauthorized();
+        }
+
+        var profileGateError = await ValidateCustomerProfileCompletenessAsync(customerId, repo, ct);
+        if (profileGateError is not null)
+        {
+            return profileGateError;
         }
 
         var (okLoc, locationWrite, resolvedAreaId, areaName, locErr) = await ResolveInputLocationAsync(
@@ -291,6 +314,12 @@ public static class CustomerJobsEndpoints
             return idError!;
         }
 
+        var profileGateError = await ValidateCustomerProfileCompletenessAsync(customerId, repo, ct);
+        if (profileGateError is not null)
+        {
+            return profileGateError;
+        }
+
         var job = await repo.GetCustomerJobAsync(jobId, customerId, ct);
         if (job is null)
         {
@@ -399,6 +428,12 @@ public static class CustomerJobsEndpoints
         if (!Guid.TryParse(offerId, out Guid parsedOfferId))
         {
             return Results.BadRequest(new ApiErrorResponse("invalid_id", "Offer ID must be a valid UUID."));
+        }
+
+        var profileGateError = await ValidateCustomerProfileCompletenessAsync(customerId, repo, ct);
+        if (profileGateError is not null)
+        {
+            return profileGateError;
         }
 
         var job = await repo.GetCustomerJobAsync(jobId, customerId, ct);

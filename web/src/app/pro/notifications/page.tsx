@@ -23,7 +23,9 @@ export default async function ProfessionalNotificationsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Notifications"
+        titleKey="pro.notifications.title"
         description="Alerts for matching customer jobs, accepted or declined offers, status updates, and reviews."
+        descriptionKey="pro.notifications.description"
       />
 
       <NotificationsClient

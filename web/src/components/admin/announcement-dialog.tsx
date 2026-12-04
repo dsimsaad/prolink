@@ -13,28 +13,7 @@ import {
 } from "@/components/ui/form-controls";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { useToast } from "@/components/ui/toast";
-
-const AUDIENCE_OPTIONS: {
-  value: AdminAnnouncementAudience;
-  label: string;
-  description: string;
-}[] = [
-  {
-    value: "customers",
-    label: "Customers",
-    description: "Active customer accounts (non-professional)",
-  },
-  {
-    value: "professionals",
-    label: "Professionals",
-    description: "Approved active professionals",
-  },
-  {
-    value: "both",
-    label: "Both (Customers & Professionals)",
-    description: "All active customers and professionals",
-  },
-];
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export function SendAnnouncementDialog({
   open,
@@ -46,6 +25,7 @@ export function SendAnnouncementDialog({
   onSent?: () => void;
 }) {
   const { toast } = useToast();
+  const { t, pick } = useLanguage();
   const [audience, setAudience] = useState<AdminAnnouncementAudience>("both");
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
@@ -111,13 +91,44 @@ export function SendAnnouncementDialog({
     }
   }
 
+  const audienceOptions: {
+    value: AdminAnnouncementAudience;
+    label: string;
+    description: string;
+  }[] = [
+    {
+      value: "customers",
+      label: t("admin.announcement.audienceCustomers"),
+      description: pick(
+        "Active customer accounts (non-professional)",
+        "فعال صارف اکاؤنٹس (غیر پروفیشنل)"
+      ),
+    },
+    {
+      value: "professionals",
+      label: t("admin.announcement.audiencePros"),
+      description: pick(
+        "Approved active professionals",
+        "منظور شدہ فعال پروفیشنلز"
+      ),
+    },
+    {
+      value: "both",
+      label: t("admin.announcement.audienceAll"),
+      description: pick(
+        "All active customers and professionals",
+        "تمام فعال صارفین اور پروفیشنلز"
+      ),
+    },
+  ];
+
   return (
     <Dialog
       open={open}
       onClose={handleClose}
       maxWidth="lg"
-      title="Send announcement"
-      description="Deliver an in-app notification to active Customers, Professionals, or Both."
+      title={t("admin.announcement.title")}
+      description={t("admin.announcement.subtitle")}
       footer={
         <>
           <Button
@@ -125,14 +136,14 @@ export function SendAnnouncementDialog({
             disabled={submitting}
             onClick={handleClose}
           >
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button
             type="submit"
             form="admin-announcement-form"
             loading={submitting}
           >
-            {submitting ? "Sending..." : "Send announcement"}
+            {submitting ? t("contact.sending") : t("admin.announcement.send")}
           </Button>
         </>
       }
@@ -144,19 +155,19 @@ export function SendAnnouncementDialog({
         noValidate
       >
         <RadioGroup
-          legend="Target audience"
+          legend={t("admin.announcement.audience")}
           name="announcementAudience"
           columns={1}
           required
           value={audience}
           onChange={setAudience}
-          options={AUDIENCE_OPTIONS}
+          options={audienceOptions}
         />
 
         <FormField
-          label="Title"
+          label={t("admin.announcement.subject")}
           required
-          helperText="Between 3 and 120 characters."
+          helperText={pick("Between 3 and 120 characters.", "3 سے 120 حروف کے درمیان۔")}
           rightSlot={
             <span className="text-xs tabular-nums text-[var(--text-muted)]">
               {title.trim().length} / 120
@@ -171,16 +182,19 @@ export function SendAnnouncementDialog({
               maxLength={120}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Scheduled maintenance tonight at 11 PM"
+              placeholder={pick(
+                "e.g. Scheduled maintenance tonight at 11 PM",
+                "مثلاً آج رات 11 بجے سسٹم اپڈیٹ"
+              )}
               required
             />
           )}
         </FormField>
 
         <FormField
-          label="Message"
+          label={t("admin.announcement.body")}
           required
-          helperText="Between 5 and 1000 characters."
+          helperText={pick("Between 5 and 1000 characters.", "5 سے 1000 حروف کے درمیان۔")}
           rightSlot={
             <span className="text-xs tabular-nums text-[var(--text-muted)]">
               {message.trim().length} / 1000
@@ -195,7 +209,10 @@ export function SendAnnouncementDialog({
               maxLength={1000}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="Write the announcement details that recipients will see in their notification feed."
+              placeholder={pick(
+                "Write the announcement details that recipients will see in their notification feed.",
+                "اعلان کی تفصیل لکھیں جو صارفین کو ان کے نوٹیفکیشنز میں نظر آئے گی۔"
+              )}
               required
             />
           )}

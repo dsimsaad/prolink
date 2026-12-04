@@ -19,64 +19,92 @@ import { Reveal } from "./reveal";
 import { SiteFooter } from "./site-footer";
 import { useNavigationAccount } from "./use-navigation-account";
 import { siteConfig } from "@/config/site";
-
-const steps = [
-  {
-    number: "01",
-    circleTone: "",
-    title: "Post your job request",
-    description: `Choose a trade category, describe what needs attention, and share your area in ${siteConfig.city}.`,
-  },
-  {
-    number: "02",
-    circleTone: "step-circle-secondary",
-    title: "Receive custom offers",
-    description:
-      "Professionals send transparent pricing, arrival times, and inspection fees.",
-  },
-  {
-    number: "03",
-    circleTone: "step-circle-accent",
-    title: "Compare & hire",
-    description: "Compare itemised quotes and accept the best match.",
-  },
-  {
-    number: "04",
-    circleTone: "",
-    title: "Track & complete job",
-    description:
-      "Coordinate directly with your hired professional until the job is done.",
-  },
-];
-
-const trustItems = [
-  {
-    title: "Reviewed before they offer services",
-    description:
-      "Professionals are reviewed by our team before they can offer services on ProLink.",
-    tileHue: "tile-hue-emerald",
-    IconComponent: UserCheck,
-  },
-  {
-    title: "Transparent Pricing",
-    description:
-      "Compare clear, upfront itemised quotes and inspection fees before work begins.",
-    tileHue: "tile-hue-amber",
-    IconComponent: ReceiptText,
-  },
-  {
-    title: "Private by default",
-    description:
-      "Your phone number is shared only after you accept an offer from the professional you choose.",
-    tileHue: "tile-hue-teal",
-    IconComponent: Lock,
-  },
-];
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export function LandingPage() {
   const account = useNavigationAccount();
   const { isLoggedIn, isAdmin, proState, reviewNote } = account;
+  const { t, pick, translateCategory } = useLanguage();
+  const city = t("common.city");
   const popularServices = siteConfig.categories.slice(0, 6);
+
+  const steps = [
+    {
+      number: "01",
+      circleTone: "",
+      title: pick("Post your job request", "اپنے کام کی درخواست پوسٹ کریں"),
+      description: pick(
+        `Choose a trade category, describe what needs attention, and share your area in ${siteConfig.city}.`,
+        `سروس کیٹیگری منتخب کریں، کام کی تفصیل لکھیں اور ${city} میں اپنا علاقہ بتائیں۔`
+      ),
+    },
+    {
+      number: "02",
+      circleTone: "step-circle-secondary",
+      title: pick("Receive custom offers", "تفصیلی پیشکشیں حاصل کریں"),
+      description: pick(
+        "Professionals send transparent pricing, arrival times, and inspection fees.",
+        "ماہرین واضح ریٹس، آمد کا وقت اور معائنے کی فیس کے ساتھ پیشکشیں بھیجتے ہیں۔"
+      ),
+    },
+    {
+      number: "03",
+      circleTone: "step-circle-accent",
+      title: pick("Compare & hire", "موازنہ کریں اور منتخب کریں"),
+      description: pick(
+        "Compare itemised quotes and accept the best match.",
+        "تفصیلی کوٹیشنز کا موازنہ کریں اور بہترین ماہر کی پیشکش منظور کریں۔"
+      ),
+    },
+    {
+      number: "04",
+      circleTone: "",
+      title: pick("Track & complete job", "کام ٹریک اور مکمل کریں"),
+      description: pick(
+        "Coordinate directly with your hired professional until the job is done.",
+        "کام مکمل ہونے تک اپنے منتخب کردہ ماہر کے ساتھ براہِ راست رابطے میں رہیں۔"
+      ),
+    },
+  ];
+
+  const trustItems = [
+    {
+      title: pick(
+        "Reviewed before they offer services",
+        "سروس دینے سے پہلے ٹیم کا جائزہ"
+      ),
+      description: pick(
+        "Professionals are reviewed by our team before they can offer services on ProLink.",
+        "ProLink پر خدمات پیش کرنے سے پہلے ہماری ٹیم ہر پروفیشنل کی درخواست کا جائزہ لیتی ہے۔"
+      ),
+      tileHue: "tile-hue-emerald",
+      IconComponent: UserCheck,
+    },
+    {
+      title: pick("Transparent Pricing", "شفاف اور واضح قیمتیں"),
+      description: pick(
+        "Compare clear, upfront itemised quotes and inspection fees before work begins.",
+        "کام شروع ہونے سے پہلے تفصیلی کوٹیشن اور معائنے کی فیس کا واضح موازنہ کریں۔"
+      ),
+      tileHue: "tile-hue-amber",
+      IconComponent: ReceiptText,
+    },
+    {
+      title: pick("Private by default", "آپ کا نمبر مکمل طور پر محفوظ"),
+      description: pick(
+        "Your phone number is shared only after you accept an offer from the professional you choose.",
+        "آپ کا فون نمبر صرف اس وقت شیئر ہوتا ہے جب آپ اپنی مرضی سے کسی پروفیشنل کی پیشکش منظور کرتے ہیں۔"
+      ),
+      tileHue: "tile-hue-teal",
+      IconComponent: Lock,
+    },
+  ];
+
+  const popularQueries = [
+    pick("AC not cooling", "اے سی کولنگ نہیں کر رہا"),
+    pick("Water tank leakage", "واٹر ٹینک لیکیج"),
+    pick("UPS breaker tripping", "یو پی ایس بریکر ٹرپ ہو رہا ہے"),
+  ];
 
   useEffect(() => {
     if (isLoggedIn) {
@@ -93,9 +121,8 @@ export function LandingPage() {
       <main id="main">
         {/* HERO SECTION */}
         <section className="hero">
-          {/* Subtle organic decorative SVG blob + dot grid (<= 12% of hero, never covers copy) */}
           <svg
-            className="hero-decor-blob -top-16 -right-16 h-64 w-64 text-[var(--mint-border)]"
+            className="hero-decor-blob -top-16 -end-16 h-64 w-64 text-[var(--mint-border)]"
             viewBox="0 0 240 240"
             fill="currentColor"
             aria-hidden="true"
@@ -103,7 +130,7 @@ export function LandingPage() {
             <path d="M189.4,48.6C215.2,76.3,227.5,119.2,211.8,154.9C196.1,190.6,152.4,219.1,109.2,218.8C66,218.5,23.3,189.4,10.2,149.7C-2.9,110,13.6,59.7,47.4,32.7C81.2,5.7,132.3,2,163.6,20.9C173.4,26.8,181.6,40.2,189.4,48.6Z" />
           </svg>
           <svg
-            className="hero-decor-blob bottom-6 left-4 hidden h-28 w-28 text-[var(--accent-border)] xl:block"
+            className="hero-decor-blob bottom-6 start-4 hidden h-28 w-28 text-[var(--accent-border)] xl:block"
             viewBox="0 0 120 120"
             fill="currentColor"
             aria-hidden="true"
@@ -117,11 +144,10 @@ export function LandingPage() {
 
           <div className="container hero-grid">
             <div className="hero-copy">
-
               <h1>
-                Find the{" "}
+                {pick("Find the ", "ہر کام کے لیے ")}
                 <span className="hero-highlight">
-                  right professional
+                  {pick("right professional", "درست اور قابلِ اعتماد ماہر")}
                   <svg
                     className="hero-highlight-svg"
                     viewBox="0 0 260 14"
@@ -137,31 +163,29 @@ export function LandingPage() {
                     />
                   </svg>
                 </span>{" "}
-                for every job.
+                {pick("for every job.", "آسانی سے تلاش کریں۔")}
               </h1>
 
               <p className="hero-description">
-                Describe what needs fixing at home and receive custom offers from
-                local electricians, plumbers, AC technicians and painters in{" "}
-                {siteConfig.city}.
+                {pick(
+                  `Describe what needs fixing at home and receive custom offers from local electricians, plumbers, AC technicians and painters in ${siteConfig.city}.`,
+                  `گھر میں جو کام کروانا ہے اس کی تفصیل لکھیں اور ${city} کے مقامی الیکٹریشن، پلمبر، اے سی ٹیکنیشن اور پینٹرز سے واضح پیشکشیں حاصل کریں۔`
+                )}
               </p>
 
               <div className="hero-actions">
                 <Link className="button" href="/dashboard/jobs/new">
-                  Post a Job <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  {t("landing.postAJob")}{" "}
+                  <ArrowRight className="rtl-flip h-4 w-4" aria-hidden="true" />
                 </Link>
                 <Link className="button outline" href="/services">
-                  Explore Services
+                  {pick("Explore Services", "خدمات دیکھیں")}
                 </Link>
               </div>
 
               <div className="popular">
-                <span>Popular:</span>
-                {[
-                  "AC not cooling",
-                  "Water tank leakage",
-                  "UPS breaker tripping",
-                ].map((item) => (
+                <span>{t("landing.popularLabel")}</span>
+                {popularQueries.map((item) => (
                   <a href="#services" key={item} className="popular-chip">
                     {item}
                   </a>
@@ -169,7 +193,7 @@ export function LandingPage() {
               </div>
             </div>
 
-            {/* Right Column: Home-Service Photo Frame + Floating Trade Chips */}
+            {/* Home-Service Photo Frame + Floating Trade Chips */}
             <div className="hero-stage">
               <div className="hero-offset-shape" aria-hidden="true" />
 
@@ -177,34 +201,37 @@ export function LandingPage() {
                 <span className="inline-grid h-6 w-6 place-items-center rounded-full tile-hue-sky">
                   <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
-                <span>Plumbing</span>
+                <span>{translateCategory("Plumbing")}</span>
               </div>
 
               <div className="hero-trade-chip hero-trade-chip-2">
                 <span className="inline-grid h-6 w-6 place-items-center rounded-full tile-hue-amber">
                   <Zap className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
-                <span>Electrical</span>
+                <span>{translateCategory("Electrical")}</span>
               </div>
 
               <div className="hero-trade-chip hero-trade-chip-3">
                 <span className="inline-grid h-6 w-6 place-items-center rounded-full tile-hue-emerald">
                   <Hammer className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
-                <span>Carpentry</span>
+                <span>{translateCategory("Carpentry")}</span>
               </div>
 
               <div className="hero-trade-chip hero-trade-chip-4">
                 <span className="inline-grid h-6 w-6 place-items-center rounded-full tile-hue-rose">
                   <PaintRoller className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
-                <span>Painting</span>
+                <span>{translateCategory("Painting")}</span>
               </div>
 
               <div className="hero-visual">
                 <Image
                   src="/images/home-hero.webp"
-                  alt="Electrician in a dark t-shirt using a cordless driver to wire an indoor circuit breaker distribution panel"
+                  alt={pick(
+                    "Electrician in a dark t-shirt using a cordless driver to wire an indoor circuit breaker distribution panel",
+                    "الیکٹریشن سرکٹ بریکر پینل کی وائرنگ درست کرتے ہوئے"
+                  )}
                   fill
                   preload
                   sizes="(max-width: 960px) 92vw, 42vw"
@@ -214,18 +241,28 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* POPULAR SERVICES (3x2 Desktop, 2x3 Tablet, 1x6 Mobile) */}
+        {/* POPULAR SERVICES */}
         <section id="services" className="section section-white">
           <div className="container">
             <Reveal>
               <div className="section-heading">
                 <div>
-                  <span className="eyebrow">Explore Services</span>
-                  <h2>Popular services in {siteConfig.city}</h2>
+                  <span className="eyebrow">
+                    {pick("Explore Services", "خدمات دریافت کریں")}
+                  </span>
+                  <h2>
+                    {pick(
+                      `Popular services in ${siteConfig.city}`,
+                      `${city} میں مقبول خدمات`
+                    )}
+                  </h2>
                 </div>
                 <Link className="text-link" href="/services">
-                  View all {siteConfig.categories.length} services{" "}
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  {pick(
+                    `View all ${siteConfig.categories.length} services`,
+                    `تمام ${siteConfig.categories.length} خدمات دیکھیں`
+                  )}{" "}
+                  <ArrowRight className="rtl-flip h-4 w-4" aria-hidden="true" />
                 </Link>
               </div>
             </Reveal>
@@ -238,13 +275,13 @@ export function LandingPage() {
                       <span className={`icon-tile tile-hue-${category.tileHue}`}>
                         <CategoryIcon iconKey={category.iconKey} className="h-5 w-5" />
                       </span>
-                      <h3>{category.name}</h3>
-                      <p>{category.shortDescription}</p>
+                      <h3>{translateCategory(category.name)}</h3>
+                      <p>{t("category.localProfessionals")}</p>
                     </div>
                     <span className="service-link">
-                      Explore service{" "}
+                      {pick("Explore service", "تفصیلات دیکھیں")}{" "}
                       <ArrowRight
-                        className="service-link-arrow h-4 w-4"
+                        className="service-link-arrow rtl-flip h-4 w-4"
                         aria-hidden="true"
                       />
                     </span>
@@ -255,7 +292,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Gentle Curved Section Divider (White -> Pale Cream) */}
+        {/* Gentle Curved Section Divider */}
         <div className="section-curve bg-[var(--surface-white)]" aria-hidden="true">
           <svg viewBox="0 0 1440 56" preserveAspectRatio="none">
             <path
@@ -269,10 +306,12 @@ export function LandingPage() {
         <section id="how-it-works" className="section section-cream">
           <div className="container">
             <Reveal>
-              <h2>How ProLink works</h2>
+              <h2>{t("landing.howEyebrow")}</h2>
               <p className="section-intro">
-                From posting a household repair to choosing an offer, in four
-                clear steps.
+                {pick(
+                  "From posting a household repair to choosing an offer, in four clear steps.",
+                  "گھریلو مرمت کا کام پوسٹ کرنے سے پیشکش منتخب کرنے تک، چار آسان مراحل میں۔"
+                )}
               </p>
             </Reveal>
 
@@ -294,7 +333,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Gentle Curved Section Divider (Pale Cream -> Pale Mint) */}
+        {/* Gentle Curved Section Divider */}
         <div className="section-curve bg-[var(--surface-cream)]" aria-hidden="true">
           <svg viewBox="0 0 1440 56" preserveAspectRatio="none">
             <path
@@ -308,7 +347,12 @@ export function LandingPage() {
         <section id="trust" className="section section-mint">
           <div className="container">
             <Reveal>
-              <h2>What to expect when you hire</h2>
+              <h2>
+                {pick(
+                  "What to expect when you hire",
+                  "خدمات حاصل کرتے وقت آپ کیا توقع رکھ سکتے ہیں"
+                )}
+              </h2>
             </Reveal>
 
             <div className="feature-grid">
@@ -327,15 +371,26 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* CLOSING CALL TO ACTION + UNTOUCHED BECOME PROFESSIONAL CTA BAND */}
+        {/* CLOSING CALL TO ACTION */}
         <div className="bg-[var(--surface-white)] pt-16 pb-2">
           <section className="closing-cta">
             <div>
-              <h2>Ready to get your job done?</h2>
-              <p>Connect with local professionals near you.</p>
+              <h2>
+                {pick(
+                  "Ready to get your job done?",
+                  "اپنا کام کروانے کے لیے تیار ہیں؟"
+                )}
+              </h2>
+              <p>
+                {pick(
+                  "Connect with local professionals near you.",
+                  "اپنے قریبی مقامی ماہرین سے رابطہ کریں۔"
+                )}
+              </p>
             </div>
             <Link href="/dashboard/jobs/new" className="button outline">
-              Post a job <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              {t("landing.postAJob")}{" "}
+              <ArrowRight className="rtl-flip h-4 w-4" aria-hidden="true" />
             </Link>
           </section>
 

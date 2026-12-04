@@ -23,6 +23,7 @@ import type {
 import { findNearestAreaPreview, type LatLngPoint } from "@/lib/geo/helpers";
 import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
+import { useCustomerProfileGate } from "@/components/customer/use-customer-profile-gate";
 import { PageHeader } from "@/components/shell/page-header";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -58,6 +59,7 @@ export function ProfessionalDetailClient({
 }) {
   const router = useRouter();
   const { toast } = useToast();
+  const { isComplete, requireCompleteProfile } = useCustomerProfileGate();
 
   const defaultCategoryId =
     professional.category_ids[0] ?? categories[0]?.id ?? "";
@@ -72,7 +74,7 @@ export function ProfessionalDetailClient({
       : null;
 
   const [requestOpen, setRequestOpen] = useState(
-    openRequestInitially && !professional.is_self
+    openRequestInitially && !professional.is_self && isComplete
   );
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -115,6 +117,11 @@ export function ProfessionalDetailClient({
   async function handleSubmitRequest(e: React.FormEvent) {
     e.preventDefault();
     setErrorMessage(null);
+
+    if (!requireCompleteProfile()) {
+      setRequestOpen(false);
+      return;
+    }
 
     const cleanTitle = title.trim();
     const cleanDescription = description.trim();
@@ -223,6 +230,7 @@ export function ProfessionalDetailClient({
             : {
                 label: "Send job request",
                 onClick: () => {
+                  if (!requireCompleteProfile()) return;
                   setErrorMessage(null);
                   setRequestOpen(true);
                 },
@@ -332,6 +340,7 @@ export function ProfessionalDetailClient({
                 <Button
                   className="w-full"
                   onClick={() => {
+                    if (!requireCompleteProfile()) return;
                     setErrorMessage(null);
                     setRequestOpen(true);
                   }}

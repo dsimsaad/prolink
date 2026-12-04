@@ -29,6 +29,10 @@ import {
 } from "@/lib/geo/helpers";
 import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
+import {
+  COMPLETE_PROFILE_HREF,
+  useCustomerProfileGate,
+} from "@/components/customer/use-customer-profile-gate";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardDivider, CardHeader } from "@/components/ui/card";
 import {
@@ -43,6 +47,7 @@ import { InlineAlert, WakingServerAlert } from "@/components/ui/inline-alert";
 import { KeyValueList } from "@/components/ui/key-value-list";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 interface JobFormProps {
   mode: "create" | "edit";
@@ -110,6 +115,9 @@ export function JobForm({
 }: JobFormProps) {
   const router = useRouter();
   const { toast } = useToast();
+  const { t, pick, translateCategory } = useLanguage();
+  const { isComplete, missingFieldsText, requireCompleteProfile } =
+    useCustomerProfileGate();
 
   const initialSeedAreaId =
     initialValues?.areaId ?? defaultAreaId ?? (areas[0]?.id ?? 0);
@@ -334,6 +342,13 @@ export function JobForm({
 
   async function handleSubmit(publish: boolean) {
     setErrorMsg(null);
+    if (!requireCompleteProfile()) {
+      setErrorMsg(
+        t("profileGate.blockedDesc").replace("{fields}", missingFieldsText)
+      );
+      return;
+    }
+
     const validationErr = validateClientSide();
     if (validationErr) {
       setErrorMsg(validationErr);
@@ -446,6 +461,20 @@ export function JobForm({
     >
       <WakingServerAlert visible={wakingUp} />
 
+      {!isComplete && (
+        <InlineAlert
+          tone="warning"
+          title={t("profileGate.blockedTitle")}
+          action={
+            <ButtonLink href={COMPLETE_PROFILE_HREF} size="sm" variant="primary">
+              {t("profileGate.cta")}
+            </ButtonLink>
+          }
+        >
+          {t("profileGate.blockedDesc").replace("{fields}", missingFieldsText)}
+        </InlineAlert>
+      )}
+
       {errorMsg && <InlineAlert tone="danger">{errorMsg}</InlineAlert>}
 
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
@@ -453,9 +482,9 @@ export function JobForm({
         <div className="space-y-6 lg:col-span-8">
           {/* Section 1: Job details */}
           <Card className="space-y-4">
-            <CardHeader title="Job details" />
+            <CardHeader title={pick("Job details", "کام کی تفصیلات")} />
 
-            <FormField label="Filter categories">
+            <FormField label={pick("Filter categories", "کیٹیگری تلاش کریں")}>
               {({ id, describedBy }) => (
                 <Input
                   id={id}
@@ -464,12 +493,15 @@ export function JobForm({
                   value={categorySearch}
                   onChange={(e) => handleCategorySearchChange(e.target.value)}
                   onKeyDown={handleCategorySearchKeyDown}
-                  placeholder="Search e.g. Plumbing, Electrical, AC"
+                  placeholder={pick(
+                    "Search e.g. Plumbing, Electrical, AC",
+                    "تلاش کریں مثلاً پلمبنگ، الیکٹریکل، اے سی"
+                  )}
                 />
               )}
             </FormField>
 
-            <FormField label="Service category" required>
+            <FormField label={t("customer.jobs.form.category")} required>
               {({ id, describedBy }) => (
                 <Select
                   ref={categorySelectRef}
@@ -480,11 +512,13 @@ export function JobForm({
                   required
                 >
                   {filteredCategories.length === 0 ? (
-                    <option value={categoryId}>{selectedCategoryName}</option>
+                    <option value={categoryId}>
+                      {translateCategory(selectedCategoryName)}
+                    </option>
                   ) : (
                     filteredCategories.map((cat) => (
                       <option key={cat.id} value={cat.id}>
-                        {cat.name}
+                        {translateCategory(cat.name)}
                       </option>
                     ))
                   )}
@@ -497,7 +531,8 @@ export function JobForm({
                 <span className="inline-flex items-center gap-2">
                   <Tag className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
                   <span>
-                    Suggested category: <strong>{activeSuggestion.name}</strong>
+                    {pick("Suggested category:", "تجویز کردہ کیٹیگری:")}{" "}
+                    <strong>{translateCategory(activeSuggestion.name)}</strong>
                   </span>
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -509,12 +544,12 @@ export function JobForm({
                       setSuggestedCat(null);
                     }}
                   >
-                    Apply
+                    {t("common.apply")}
                   </Button>
                   <button
                     type="button"
                     onClick={() => setDismissedSuggestion(true)}
-                    aria-label="Dismiss category suggestion"
+                    aria-label={t("common.dismiss")}
                     className="rounded-full p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface)] hover:text-[var(--text)]"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
@@ -524,9 +559,9 @@ export function JobForm({
             )}
 
             <FormField
-              label="Job title"
+              label={t("customer.jobs.form.title")}
               required
-              helperText="Between 5 and 120 characters."
+              helperText={pick("Between 5 and 120 characters.", "5 سے 120 حروف کے درمیان۔")}
               rightSlot={
                 <span className="text-xs tabular-nums text-[var(--text-muted)]">
                   {title.trim().length} / 120
@@ -541,16 +576,16 @@ export function JobForm({
                   maxLength={120}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Replace leaking kitchen sink P-trap and mixer tap"
+                  placeholder={t("customer.jobs.form.titlePlaceholder")}
                   required
                 />
               )}
             </FormField>
 
             <FormField
-              label="Problem description"
+              label={t("customer.jobs.form.description")}
               required
-              helperText="Between 20 and 2000 characters."
+              helperText={pick("Between 20 and 2000 characters.", "20 سے 2000 حروف کے درمیان۔")}
               rightSlot={
                 <span
                   className={`text-xs tabular-nums ${
@@ -571,7 +606,7 @@ export function JobForm({
                   maxLength={2000}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Describe what needs to be repaired or installed, whether parts are needed, and access notes"
+                  placeholder={t("customer.jobs.form.descriptionPlaceholder")}
                   required
                 />
               )}
@@ -580,7 +615,9 @@ export function JobForm({
 
           {/* Section 2: Map Location and urgency */}
           <Card className="space-y-4">
-            <CardHeader title="Location on map and urgency" />
+            <CardHeader
+              title={pick("Location on map and urgency", "نقشے پر مقام اور فوریت")}
+            />
 
             <DynamicMapPicker
               mode="pick"
@@ -590,7 +627,10 @@ export function JobForm({
               onLocationLabelChange={setResolvedAreaName}
               selectedLabel={resolvedAreaName}
               heightClassName="h-72"
-              instructionsText="Type your neighborhood in Lahore to verify coverage, click the map, or use GPS. Only you and your hired professional see the exact pin."
+              instructionsText={pick(
+                "Type your neighborhood in Lahore to verify coverage, click the map, or use GPS. Only you and your hired professional see the exact pin.",
+                "لاہور میں اپنا علاقہ تلاش کریں، نقشے پر کلک کریں یا جی پی ایس استعمال کریں۔ درست مقام صرف آپ اور منتخب ماہر کو نظر آئے گا۔"
+              )}
             />
 
             {pin && (
@@ -602,13 +642,16 @@ export function JobForm({
                   />
                   <StatusChip
                     status="Open"
-                    label={`Location: ${selectedAreaName}`}
+                    label={`${pick("Location:", "مقام:")} ${selectedAreaName}`}
                   />
                 </div>
 
                 <FormField
-                  label="Address note (optional)"
-                  helperText="Only visible to you and your hired professional."
+                  label={pick("Address note (optional)", "پتے کی اضافی تفصیل (اختیاری)")}
+                  helperText={pick(
+                    "Only visible to you and your hired professional.",
+                    "صرف آپ اور آپ کے منتخب کردہ ماہر کو نظر آئے گا۔"
+                  )}
                   rightSlot={
                     <span className="text-xs tabular-nums text-[var(--text-muted)]">
                       {stripControlChars(addressNote).trim().length} / 200
@@ -623,7 +666,10 @@ export function JobForm({
                       maxLength={200}
                       value={addressNote}
                       onChange={(e) => setAddressNote(e.target.value)}
-                      placeholder="House number, floor, gate, or nearby landmark"
+                      placeholder={pick(
+                        "House number, floor, gate, or nearby landmark",
+                        "مکان نمبر، منزل، گیٹ یا قریبی مشہور جگہ"
+                      )}
                     />
                   )}
                 </FormField>
@@ -633,7 +679,7 @@ export function JobForm({
             <CardDivider />
 
             <RadioGroup
-              legend="Urgency"
+              legend={t("customer.jobs.form.urgency")}
               name="urgency"
               required
               value={urgency}
@@ -641,13 +687,16 @@ export function JobForm({
               options={[
                 {
                   value: "normal",
-                  label: "Normal",
-                  description: "Standard scheduling",
+                  label: t("customer.jobs.form.normal"),
+                  description: pick("Standard scheduling", "معمول کا وقت"),
                 },
                 {
                   value: "urgent",
-                  label: "Urgent",
-                  description: "Prioritized in matching alerts",
+                  label: t("customer.jobs.form.urgent"),
+                  description: pick(
+                    "Prioritized in matching alerts",
+                    "ماہرین کو ترجیحی بنیاد پر اطلاع"
+                  ),
                 },
               ]}
             />
@@ -655,10 +704,15 @@ export function JobForm({
 
           {/* Section 3: Budget */}
           <Card className="space-y-4">
-            <CardHeader title="Estimated budget in PKR (optional)" />
+            <CardHeader
+              title={pick(
+                "Estimated budget in PKR (optional)",
+                "اندازاً بجٹ روپے میں (اختیاری)"
+              )}
+            />
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label="Minimum budget (PKR)">
+              <FormField label={t("customer.jobs.form.budgetMin")}>
                 {({ id, describedBy }) => (
                   <Input
                     id={id}
@@ -668,12 +722,12 @@ export function JobForm({
                     step={100}
                     value={budgetMinRaw}
                     onChange={(e) => setBudgetMinRaw(e.target.value)}
-                    placeholder="e.g. 1500"
+                    placeholder="1500"
                   />
                 )}
               </FormField>
 
-              <FormField label="Maximum budget (PKR)">
+              <FormField label={t("customer.jobs.form.budgetMax")}>
                 {({ id, describedBy }) => (
                   <Input
                     id={id}
@@ -683,15 +737,17 @@ export function JobForm({
                     step={100}
                     value={budgetMaxRaw}
                     onChange={(e) => setBudgetMaxRaw(e.target.value)}
-                    placeholder="e.g. 3500"
+                    placeholder="3500"
                   />
                 )}
               </FormField>
             </div>
 
             <InlineAlert tone="info">
-              Prices are agreed directly with the professional. ProLink does not
-              process payments.
+              {pick(
+                "Prices are agreed directly with the professional. ProLink does not process payments.",
+                "قیمتیں براہِ راست پروفیشنل کے ساتھ طے کی جاتی ہیں۔ ProLink آن لائن ادائیگی وصول نہیں کرتا۔"
+              )}
             </InlineAlert>
           </Card>
 
@@ -706,7 +762,7 @@ export function JobForm({
                 }
                 variant="ghost"
               >
-                Cancel
+                {t("common.cancel")}
               </ButtonLink>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -717,7 +773,9 @@ export function JobForm({
                     disabled={submittingAction !== null && submittingAction !== "draft"}
                     onClick={() => void handleSubmit(false)}
                   >
-                    {submittingAction === "draft" ? "Saving..." : "Save changes"}
+                    {submittingAction === "draft"
+                      ? t("common.saving")
+                      : t("common.saveChanges")}
                   </Button>
                 ) : (
                   <>
@@ -728,10 +786,8 @@ export function JobForm({
                       onClick={() => void handleSubmit(false)}
                     >
                       {submittingAction === "draft"
-                        ? "Saving..."
-                        : mode === "edit"
-                          ? "Save draft"
-                          : "Save as draft"}
+                        ? t("common.saving")
+                        : t("customer.jobs.form.saveDraft")}
                     </Button>
 
                     <Button
@@ -740,10 +796,10 @@ export function JobForm({
                       disabled={submittingAction !== null && submittingAction !== "publish"}
                     >
                       {submittingAction === "publish"
-                        ? "Publishing..."
+                        ? pick("Publishing...", "شائع ہو رہا ہے...")
                         : mode === "edit"
-                          ? "Publish job"
-                          : "Post job"}
+                          ? t("customer.jobs.form.publishJob")
+                          : t("customer.overview.postJob")}
                     </Button>
                   </>
                 )}
@@ -755,17 +811,23 @@ export function JobForm({
         {/* Summary card beside form on desktop */}
         <aside className="lg:sticky lg:top-6 lg:col-span-4">
           <Card className="space-y-4">
-            <CardHeader title="Summary" />
+            <CardHeader title={pick("Summary", "خلاصہ")} />
             <KeyValueList
               items={[
-                { label: "Category", value: selectedCategoryName },
-                { label: "Location", value: selectedAreaName },
                 {
-                  label: "Urgency",
-                  value: urgency === "urgent" ? "Urgent" : "Normal",
+                  label: pick("Category", "کیٹیگری"),
+                  value: translateCategory(selectedCategoryName),
+                },
+                { label: pick("Location", "مقام"), value: selectedAreaName },
+                {
+                  label: t("customer.jobs.form.urgency"),
+                  value:
+                    urgency === "urgent"
+                      ? t("customer.jobs.form.urgent")
+                      : t("customer.jobs.form.normal"),
                 },
                 {
-                  label: "Budget",
+                  label: pick("Budget", "بجٹ"),
                   value: (
                     <span className="tabular-nums">
                       {formatBudgetRange(parsedBudget.min, parsedBudget.max)}
@@ -773,8 +835,10 @@ export function JobForm({
                   ),
                 },
                 {
-                  label: "Map pin",
-                  value: pin ? "Placed on map" : "Not selected yet",
+                  label: pick("Map pin", "نقشے کا مقام"),
+                  value: pin
+                    ? pick("Placed on map", "نقشے پر منتخب شدہ")
+                    : pick("Not selected yet", "ابھی منتخب نہیں ہوا"),
                 },
               ]}
             />

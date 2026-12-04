@@ -118,7 +118,9 @@ export default function AdminDisputesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Disputes"
+        titleKey="admin.disputes.title"
         description="Inspect disputed jobs, review participant transcripts, and record binding outcomes."
+        descriptionKey="admin.disputes.description"
       />
 
       <DataTable

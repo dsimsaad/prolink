@@ -39,7 +39,9 @@ export default async function ProfessionalOffersPage({
     <div className="space-y-6">
       <PageHeader
         title="My offers"
+        titleKey="pro.offers.title"
         description="Edit or withdraw pending offers before a customer makes a decision."
+        descriptionKey="pro.offers.description"
       />
 
       <OffersClient initialOffers={offers} initialTab={validTab} />

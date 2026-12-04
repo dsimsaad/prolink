@@ -6,6 +6,11 @@ import { HomeNavbar } from "./home-navbar";
 import { NavigationAccountProvider } from "./use-navigation-account";
 import { TopProgressBar } from "./top-progress-bar";
 import { ScrollToTop } from "./scroll-to-top";
+import {
+  LanguageProvider,
+  useLanguage,
+  type Language,
+} from "@/lib/i18n/LanguageContext";
 
 function DashboardBackTrap({ pathname }: { pathname: string | null }) {
   useEffect(() => {
@@ -53,7 +58,22 @@ function DashboardBackTrap({ pathname }: { pathname: string | null }) {
   return null;
 }
 
-export function SiteShell({ children }: { children: React.ReactNode }) {
+function SkipToContentLink() {
+  const { t } = useLanguage();
+  return (
+    <a className="skip-link" href="#page-content">
+      {t("common.skipToContent")}
+    </a>
+  );
+}
+
+export function SiteShell({
+  initialLang = "en",
+  children,
+}: {
+  initialLang?: Language;
+  children: React.ReactNode;
+}) {
   const pathname = usePathname();
 
   // The marketing navbar belongs strictly to the landing page and public marketing pages
@@ -71,17 +91,17 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
     pathname === "/contact-us";
 
   return (
-    <NavigationAccountProvider>
-      <TopProgressBar />
-      <DashboardBackTrap pathname={pathname} />
-      <a className="skip-link" href="#page-content">
-        Skip to content
-      </a>
-      {isPublicPage && <HomeNavbar />}
-      <div id="page-content" tabIndex={-1}>
-        {children}
-      </div>
-      {isPublicPage && <ScrollToTop />}
-    </NavigationAccountProvider>
+    <LanguageProvider initialLang={initialLang}>
+      <NavigationAccountProvider>
+        <TopProgressBar />
+        <DashboardBackTrap pathname={pathname} />
+        <SkipToContentLink />
+        {isPublicPage && <HomeNavbar />}
+        <div id="page-content" tabIndex={-1}>
+          {children}
+        </div>
+        {isPublicPage && <ScrollToTop />}
+      </NavigationAccountProvider>
+    </LanguageProvider>
   );
 }

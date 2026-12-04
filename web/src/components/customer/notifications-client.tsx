@@ -16,6 +16,7 @@ import { Pagination } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { NotificationRow } from "@/components/ui/notification-row";
 import { useToast } from "@/components/ui/toast";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 const PAGE_SIZE = 20;
 
@@ -33,6 +34,7 @@ export function NotificationsClient({
   const router = useRouter();
   const portalViewer = usePortalViewer();
   const { toast } = useToast();
+  const { t, pick } = useLanguage();
   const activeUserId = viewerId || portalViewer.userId;
   const notifyHeader = onUnreadChange || portalViewer.refreshViewer;
   const [rawItems, setRawItems] =
@@ -175,10 +177,13 @@ export function NotificationsClient({
       <Card className="flex flex-wrap items-center justify-between gap-3 py-3.5">
         <span className="text-sm font-medium text-[var(--text-muted)]">
           {unreadCount === 0
-            ? "All notifications read"
-            : `${unreadCount} unread ${
-                unreadCount === 1 ? "notification" : "notifications"
-              }`}
+            ? pick("All notifications read", "تمام نوٹیفکیشنز پڑھے جا چکے ہیں")
+            : pick(
+                `${unreadCount} unread ${
+                  unreadCount === 1 ? "notification" : "notifications"
+                }`,
+                `${unreadCount} غیر پڑھے نوٹیفکیشنز`
+              )}
         </span>
 
         <Button
@@ -189,7 +194,7 @@ export function NotificationsClient({
           onClick={() => void markAllAsRead()}
           icon={<CheckCheck className="h-4 w-4" aria-hidden="true" />}
         >
-          Mark all as read
+          {t("shell.markAllRead")}
         </Button>
       </Card>
 
@@ -197,8 +202,8 @@ export function NotificationsClient({
         {pageItems.length === 0 ? (
           <EmptyState
             icon={<Bell className="h-6 w-6" />}
-            title="No notifications yet"
-            description="Alerts appear here when offers arrive or when the status of a job changes."
+            title={t("customer.notifications.emptyTitle")}
+            description={t("customer.notifications.emptyDesc")}
           />
         ) : (
           <>
@@ -220,7 +225,7 @@ export function NotificationsClient({
                 pageSize={PAGE_SIZE}
                 totalCount={items.length}
                 onPageChange={setPage}
-                itemLabel="notifications"
+                itemLabel={pick("notifications", "نوٹیفکیشنز")}
               />
             )}
           </>

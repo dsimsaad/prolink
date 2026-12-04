@@ -45,6 +45,8 @@ import { StatusChip, UrgentMarker } from "@/components/ui/status-chip";
 import { Timeline } from "@/components/ui/timeline";
 import { useToast } from "@/components/ui/toast";
 import { useJobCelebration } from "@/components/ui/job-completed-popup";
+import { useProViewer } from "@/components/shell/shell-context";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 interface ProJobDetailClientProps {
   job: ProfessionalAssignedJobRow;
@@ -68,6 +70,9 @@ export function ProJobDetailClient({
   const router = useRouter();
   const { toast } = useToast();
   const celebrateJobCompleted = useJobCelebration();
+  const { gender, openGenderModal } = useProViewer();
+  const { t } = useLanguage();
+  const missingGender = !gender;
   const [showMap, setShowMap] = useState(false);
 
   const [wakingUp, setWakingUp] = useState(false);
@@ -122,6 +127,11 @@ export function ProJobDetailClient({
 
   async function handleStartWork() {
     setErrorMessage(null);
+    if (missingGender) {
+      setErrorMessage(t("gender.actionBlockedStart"));
+      openGenderModal();
+      return;
+    }
     setBusyAction("start");
     try {
       await startProfessionalJob(job.id, { onWakingUp: setWakingUp });
@@ -256,6 +266,20 @@ export function ProJobDetailClient({
       <WakingServerAlert visible={wakingUp} />
 
       {errorMessage && <InlineAlert tone="danger">{errorMessage}</InlineAlert>}
+
+      {canStartWork && missingGender && (
+        <InlineAlert
+          tone="warning"
+          title={t("gender.actionBlockedTitle")}
+          action={
+            <Button size="sm" onClick={openGenderModal}>
+              {t("gender.gateCta")}
+            </Button>
+          }
+        >
+          {t("gender.actionBlockedStart")}
+        </InlineAlert>
+      )}
 
       {isWaitingCustomerConfirm && (
         <InlineAlert tone="info" title="Waiting for the customer to confirm">

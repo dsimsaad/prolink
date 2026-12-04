@@ -7,6 +7,8 @@ import {
   SESSION_IDLE_MAX_AGE_MS,
   SESSION_IDLE_MAX_AGE_SECONDS,
 } from "@/utils/supabase/session-config";
+import { MODE_COOKIE_NAME } from "@/lib/preferences/cookies";
+import { resolveDefaultPortalDestination } from "@/lib/preferences/server-mode";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseKey =
@@ -140,7 +142,11 @@ export async function proxy(request: NextRequest) {
         // Standard logged-in user hitting the root landing page
         if (pathname === "/") {
           const url = request.nextUrl.clone();
-          url.pathname = "/dashboard";
+          url.pathname = await resolveDefaultPortalDestination(
+            supabase,
+            user.id,
+            request.cookies.get(MODE_COOKIE_NAME)?.value
+          );
           const res = NextResponse.redirect(url);
           res.cookies.set(LAST_ACTIVE_COOKIE_NAME, String(Date.now()), {
             httpOnly: true,

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ActionMenu, type MenuItem } from "@/components/ui/popover";
 import { SkeletonTableRows } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export function useDebouncedValue<T>(value: T, delayMs = 300): T {
   const [debounced, setDebounced] = useState<T>(value);
@@ -26,7 +27,7 @@ export function Pagination({
   pageSize,
   totalCount,
   onPageChange,
-  itemLabel = "results",
+  itemLabel,
   className,
 }: {
   page: number;
@@ -36,6 +37,8 @@ export function Pagination({
   itemLabel?: string;
   className?: string;
 }) {
+  const { pick } = useLanguage();
+  const resolvedLabel = itemLabel ?? pick("results", "نتائج");
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   const startItem = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
   const endItem = Math.min(totalCount, page * pageSize);
@@ -48,11 +51,13 @@ export function Pagination({
       )}
     >
       <span className="tabular-nums">
-        Showing <strong className="font-medium text-[var(--text)]">{startItem}</strong>
+        {pick("Showing", "دکھائے جا رہے ہیں")}{" "}
+        <strong className="font-medium text-[var(--text)]">{startItem}</strong>
         {"–"}
-        <strong className="font-medium text-[var(--text)]">{endItem}</strong> of{" "}
+        <strong className="font-medium text-[var(--text)]">{endItem}</strong>{" "}
+        {pick("of", "از")}{" "}
         <strong className="font-medium text-[var(--text)]">{totalCount}</strong>{" "}
-        {itemLabel}
+        {resolvedLabel}
       </span>
 
       <div className="flex items-center gap-2">
@@ -62,10 +67,10 @@ export function Pagination({
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
         >
-          Previous
+          {pick("Previous", "پچھلا")}
         </Button>
         <span className="px-2 text-[13px] font-medium tabular-nums text-[var(--text)]">
-          Page {page} of {totalPages}
+          {pick(`Page ${page} of ${totalPages}`, `صفحہ ${page} از ${totalPages}`)}
         </span>
         <Button
           variant="secondary"
@@ -73,7 +78,7 @@ export function Pagination({
           disabled={page >= totalPages}
           onClick={() => onPageChange(page + 1)}
         >
-          Next
+          {pick("Next", "اگلا")}
         </Button>
       </div>
     </div>
@@ -138,6 +143,7 @@ export function DataTable<T>({
   };
   className?: string;
 }) {
+  const { pick } = useLanguage();
   const [sortState, setSortState] = useState<{
     key: string;
     dir: "asc" | "desc";
@@ -199,11 +205,14 @@ export function DataTable<T>({
         hasActiveFilters && onClearFilters ? (
           <EmptyState
             icon={emptyState.icon}
-            title="No matching results"
-            description="No items match the current search or filters."
+            title={pick("No matching results", "کوئی متعلقہ نتیجہ نہیں ملا")}
+            description={pick(
+              "No items match the current search or filters.",
+              "موجودہ تلاش یا فلٹرز سے کوئی آئٹم مطابقت نہیں رکھتا۔"
+            )}
             action={
               <Button variant="secondary" size="sm" onClick={onClearFilters}>
-                Clear filters
+                {pick("Clear filters", "فلٹرز صاف کریں")}
               </Button>
             }
           />
@@ -256,8 +265,8 @@ export function DataTable<T>({
               renderMobileCard ? "hidden sm:block" : "block"
             )}
           >
-            <table className="w-full border-collapse text-left text-sm">
-              <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-gradient-to-r from-[#F2F8F4] to-[#EFF7F6]">
+            <table className="w-full border-collapse text-start text-sm">
+              <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-gradient-to-r rtl:bg-gradient-to-l from-[#F2F8F4] to-[#EFF7F6]">
                 <tr>
                   {columns.map((col) => {
                     const isSorted = sortState?.key === col.key;
@@ -276,7 +285,7 @@ export function DataTable<T>({
                         aria-sort={ariaSort}
                         className={cn(
                           "px-4 py-2.5 text-[13px] font-medium text-[var(--text-muted)] whitespace-nowrap",
-                          col.align === "right" ? "text-right" : "text-left",
+                          col.align === "right" ? "text-end" : "text-start",
                           col.className
                         )}
                       >
@@ -315,9 +324,9 @@ export function DataTable<T>({
                   {hasActionsCol && (
                     <th
                       scope="col"
-                      className="w-12 px-4 py-2.5 text-right text-[13px] font-medium text-[var(--text-muted)]"
+                      className="w-12 px-4 py-2.5 text-end text-[13px] font-medium text-[var(--text-muted)]"
                     >
-                      <span className="sr-only">Actions</span>
+                      <span className="sr-only">{pick("Actions", "کارروائیاں")}</span>
                     </th>
                   )}
                 </tr>
@@ -356,8 +365,8 @@ export function DataTable<T>({
                           className={cn(
                             "px-4 py-2.5 text-sm text-[var(--text)]",
                             col.align === "right"
-                              ? "text-right tabular-nums"
-                              : "text-left",
+                              ? "text-end tabular-nums"
+                              : "text-start",
                             col.className
                           )}
                         >
@@ -365,15 +374,15 @@ export function DataTable<T>({
                         </td>
                       ))}
                       {hasActionsCol && (
-                        <td className="px-4 py-2.5 text-right">
+                        <td className="px-4 py-2.5 text-end">
                           {actions.length > 0 && (
                             <ActionMenu
-                              ariaLabel="Row actions"
+                              ariaLabel={pick("Row actions", "قطار کی کارروائیاں")}
                               items={actions}
                               trigger={(props) => (
                                 <button
                                   type="button"
-                                  aria-label="Open row actions"
+                                  aria-label={pick("Open row actions", "کارروائیاں کھولیں")}
                                   {...props}
                                   className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
                                 >

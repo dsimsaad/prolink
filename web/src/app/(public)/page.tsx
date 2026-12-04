@@ -2,6 +2,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { LandingPage } from "@/components/prolink/landing-page";
+import { MODE_COOKIE_NAME } from "@/lib/preferences/cookies";
+import { resolveDefaultPortalDestination } from "@/lib/preferences/server-mode";
 
 export default async function Home() {
   const cookieStore = await cookies();
@@ -28,7 +30,13 @@ export default async function Home() {
     if (profile?.role === "admin") {
       redirect("/admin");
     }
-    redirect("/dashboard");
+
+    const defaultDestination = await resolveDefaultPortalDestination(
+      supabase,
+      user.id,
+      cookieStore.get(MODE_COOKIE_NAME)?.value
+    );
+    redirect(defaultDestination);
   }
 
   return <LandingPage />;

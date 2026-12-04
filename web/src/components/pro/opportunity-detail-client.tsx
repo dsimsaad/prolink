@@ -28,6 +28,8 @@ import { InlineAlert, WakingServerAlert } from "@/components/ui/inline-alert";
 import { KeyValueList } from "@/components/ui/key-value-list";
 import { StatusChip, UrgentMarker } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
+import { useProViewer } from "@/components/shell/shell-context";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 interface OpportunityDetailClientProps {
   opportunity: OpportunityJobRow;
@@ -44,6 +46,9 @@ export function OpportunityDetailClient({
 }: OpportunityDetailClientProps) {
   const router = useRouter();
   const { toast } = useToast();
+  const { gender, openGenderModal } = useProViewer();
+  const { t } = useLanguage();
+  const missingGender = !gender;
   const existingOffer = opportunity.my_offer;
   const [showMap, setShowMap] = useState(false);
 
@@ -128,6 +133,12 @@ export function OpportunityDetailClient({
   async function handleSubmitNewOffer(e: React.FormEvent) {
     e.preventDefault();
     setErrorMessage(null);
+
+    if (missingGender) {
+      setErrorMessage(t("gender.actionBlockedBid"));
+      openGenderModal();
+      return;
+    }
 
     const valid = validateOfferInputs();
     if (!valid) return;
@@ -346,6 +357,11 @@ export function OpportunityDetailClient({
                             loading={busyAction === "counter-accept"}
                             disabled={busyAction !== null}
                             onClick={async () => {
+                              if (missingGender) {
+                                setErrorMessage(t("gender.actionBlockedAccept"));
+                                openGenderModal();
+                                return;
+                              }
                               setBusyAction("counter-accept");
                               setErrorMessage(null);
                               try {
@@ -451,6 +467,20 @@ export function OpportunityDetailClient({
                   title={isEditingOffer ? "Edit pending offer" : "Send an offer"}
                   description="Phone numbers stay private until the customer accepts your offer."
                 />
+
+                {missingGender && !isEditingOffer && (
+                  <InlineAlert
+                    tone="warning"
+                    title={t("gender.actionBlockedTitle")}
+                    action={
+                      <Button size="sm" onClick={openGenderModal}>
+                        {t("gender.gateCta")}
+                      </Button>
+                    }
+                  >
+                    {t("gender.actionBlockedBid")}
+                  </InlineAlert>
+                )}
 
                 {!hasMatchingCategory &&
                   !isEditingOffer &&

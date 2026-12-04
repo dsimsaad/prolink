@@ -219,7 +219,9 @@ export default function AdminReportsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Reports"
+        titleKey="admin.reports.title"
         description="Investigate user-submitted reports regarding users or jobs and record moderation decisions."
+        descriptionKey="admin.reports.description"
       />
 
       <Tabs

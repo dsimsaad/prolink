@@ -7,6 +7,7 @@ import { ChevronDown, Clock, Mail, MapPin, ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { ContactForm } from "@/components/prolink/contact-form";
 import { siteConfig } from "@/config/site";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 interface CuratedFaqItem {
   id: string;
@@ -84,7 +85,9 @@ export function PortalContactView({
 }: {
   portal: "customer" | "professional";
 }) {
+  const { t, pick } = useLanguage();
   const [openId, setOpenId] = useState<string | null>(null);
+  const city = t("common.city");
   const faqs = portal === "professional" ? PROFESSIONAL_FAQS : CUSTOMER_FAQS;
 
   const toggleItem = (id: string) => {
@@ -94,28 +97,33 @@ export function PortalContactView({
   return (
     <div className="portal-contact-shell space-y-8">
       <PageHeader
-        title={`Contact ${siteConfig.name} Support`}
-        description={`Have a question about posting a job, your account, or professional applications? Send our team in ${siteConfig.city} a direct inquiry.`}
+        title={pick(`Contact ${siteConfig.name} Support`, `${siteConfig.name} سپورٹ سے رابطہ کریں`)}
+        description={pick(
+          `Have a question about posting a job, your account, or professional applications? Send our team in ${siteConfig.city} a direct inquiry.`,
+          `کام پوسٹ کرنے، اپنے اکاؤنٹ یا پروفیشنل درخواست کے بارے میں کوئی سوال ہے؟ ${city} میں ہماری ٹیم کو براہِ راست پیغام بھیجیں۔`
+        )}
       />
 
       <section
-        aria-label="Contact form and support information"
+        aria-label={pick("Contact form and support information", "رابطہ فارم اور سپورٹ کی معلومات")}
         className="contact-layout-grid"
       >
         <div className="contact-form-column">
           <ContactForm />
         </div>
 
-        <aside className="contact-info-stack" aria-label="Support Information">
+        <aside className="contact-info-stack" aria-label={pick("Support Information", "سپورٹ کی معلومات")}>
           <div className="contact-card contact-card-highlight">
             <span className="icon-tile tile-hue-emerald">
               <Mail className="h-5 w-5" aria-hidden="true" />
             </span>
             <div className="contact-card-content">
-              <h3>Direct Support Email</h3>
+              <h3>{pick("Direct Support Email", "براہِ راست سپورٹ ای میل")}</h3>
               <p>
-                Send questions about jobs, account assistance, or dispute
-                reviews.
+                {pick(
+                  "Send questions about jobs, account assistance, or dispute reviews.",
+                  "کاموں، اکاؤنٹ میں مدد یا تنازعات کے جائزے کے لیے سوالات بھیجیں۔"
+                )}
               </p>
               <a
                 href={`mailto:${siteConfig.supportEmail}`}
@@ -124,7 +132,10 @@ export function PortalContactView({
                 {siteConfig.supportEmail}
               </a>
               <div className="contact-sub-text">
-                Inquiries are answered via email by our desk
+                {pick(
+                  "Inquiries are answered via email by our desk",
+                  "ہماری سپورٹ ٹیم ای میل کے ذریعے جواب دیتی ہے"
+                )}
               </div>
             </div>
           </div>
@@ -134,10 +145,18 @@ export function PortalContactView({
               <Clock className="h-5 w-5" aria-hidden="true" />
             </span>
             <div className="contact-card-content">
-              <h3>Response Hours</h3>
-              <p>Monday through Saturday: 9:00 AM – 8:00 PM PKT</p>
+              <h3>{pick("Response Hours", "جواب کے اوقات")}</h3>
+              <p>
+                {pick(
+                  "Monday through Saturday: 9:00 AM – 8:00 PM PKT",
+                  "پیر تا ہفتہ: صبح 9:00 بجے سے رات 8:00 بجے تک (پاکستانی وقت)"
+                )}
+              </p>
               <div className="contact-note-accent">
-                Inquiries sent outside hours are answered next morning
+                {pick(
+                  "Inquiries sent outside hours are answered next morning",
+                  "اوقاتِ کار کے بعد بھیجے گئے پیغامات کا جواب اگلی صبح دیا جاتا ہے"
+                )}
               </div>
             </div>
           </div>
@@ -147,11 +166,11 @@ export function PortalContactView({
               <MapPin className="h-5 w-5" aria-hidden="true" />
             </span>
             <div className="contact-card-content">
-              <h3>Project Hub</h3>
+              <h3>{pick("Project Hub", "پروجیکٹ مرکز")}</h3>
               <p>
-                {siteConfig.name} Operations Hub
+                {pick(`${siteConfig.name} Operations Hub`, `${siteConfig.name} آپریشنز ہب`)}
                 <br />
-                {siteConfig.city}, Pakistan
+                {pick(`${siteConfig.city}, Pakistan`, `${city}، پاکستان`)}
               </p>
             </div>
           </div>
@@ -161,10 +180,12 @@ export function PortalContactView({
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
             </span>
             <div className="contact-card-content">
-              <h3>Spam Protection</h3>
+              <h3>{pick("Spam Protection", "اسپام سے تحفظ")}</h3>
               <p>
-                Daily inquiries are limited to 3 per client to protect our
-                support inbox and ensure timely responses.
+                {pick(
+                  "Daily inquiries are limited to 3 per client to protect our support inbox and ensure timely responses.",
+                  "بروقت جواب یقینی بنانے اور اسپام سے بچاؤ کے لیے روزانہ زیادہ سے زیادہ 3 پیغامات کی حد مقرر ہے۔"
+                )}
               </p>
             </div>
           </div>
@@ -180,11 +201,13 @@ export function PortalContactView({
             id="portal-contact-faqs-heading"
             className="portal-contact-faqs-title"
           >
-            Frequently Asked Questions
+            {t("faqs.eyebrow")}
           </h2>
           <p className="portal-contact-faqs-intro">
-            Quick answers from our main FAQ guide about jobs, itemised quotes,
-            privacy, and accounts in {siteConfig.city}.
+            {pick(
+              `Quick answers from our main FAQ guide about jobs, itemised quotes, privacy, and accounts in ${siteConfig.city}.`,
+              `${city} میں کاموں، تفصیلی پیشکشوں، پرائیویسی اور اکاؤنٹس سے متعلق عام سوالات کے مختصر جوابات۔`
+            )}
           </p>
         </div>
 

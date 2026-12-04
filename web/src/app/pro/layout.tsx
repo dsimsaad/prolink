@@ -84,6 +84,7 @@ export default async function ProfessionalLayout({
       role="user"
       professionalState={proInfo.state}
       reviewNote={proInfo.reviewNote}
+      initialGender={proInfo.profile?.gender ?? null}
       initialAvailability={initialAvailability}
       initialUnreadNotifications={unreadCount ?? 0}
     >
