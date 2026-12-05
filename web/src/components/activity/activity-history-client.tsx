@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import {
   AlertTriangle,
-  ArrowRight,
   ArrowRightLeft,
   ArrowUpRight,
   BadgeCheck,
@@ -14,14 +13,11 @@ import {
   Download,
   FileText,
   History,
-  MapPin,
-  MessageSquareQuote,
   Repeat,
   RotateCcw,
   Search,
   ShieldCheck,
   Star,
-  User,
   X,
   XCircle,
 } from "lucide-react";
@@ -114,53 +110,78 @@ const FILTER_LABEL_KEYS: Record<ActivityFilterKey, TranslationKey> = {
   reviews: "activity.filter.reviews",
 };
 
+const UUID_PATTERN =
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+const BOILERPLATE_NOTE_PATTERNS: RegExp[] = [
+  /^accepted offer/i,
+  /^offer accepted/i,
+  /^job (posted|published|created|saved as draft|started|completed|cancelled|marked)/i,
+  /^direct (job )?request/i,
+  /^customer (confirmed|posted|published|cancelled|accepted)/i,
+  /^professional (started|marked|accepted|declined|submitted)/i,
+  /^work (started|marked|completed)/i,
+  /^cancelled by (customer|professional|admin|system)\.?$/i,
+  /^status changed/i,
+];
+
+function getUsefulActivityNote(item: ActivityHistoryItem): string | null {
+  const raw = item.note?.trim();
+  if (!raw) return null;
+  if (UUID_PATTERN.test(raw)) return null;
+  if (BOILERPLATE_NOTE_PATTERNS.some((pattern) => pattern.test(raw))) {
+    return null;
+  }
+  return raw;
+}
+
 function getActivityVisual(item: ActivityHistoryItem): {
   icon: typeof Briefcase;
   nodeClass: string;
-  noteClass: string;
+  noteBorderClass: string;
 } {
   switch (item.kind) {
     case "job_completed":
       return {
         icon: CheckCircle2,
         nodeClass: "bg-[#D1FAE5] text-[#065F46] ring-[#A7F3D0]",
-        noteClass: "border-[#A7F3D0] bg-[#ECFDF5]/60 text-[#065F46]",
+        noteBorderClass: "border-[#6EE7B7] text-[#065F46]",
       };
     case "job_cancelled":
       return {
         icon: XCircle,
         nodeClass: "bg-[#FFE4E6] text-[#9F1239] ring-[#FECDD3]",
-        noteClass: "border-[#FECDD3] bg-[#FFF1F2]/75 text-[#881337]",
+        noteBorderClass: "border-[#FDA4AF] text-[#881337]",
       };
     case "job_disputed":
       return {
         icon: AlertTriangle,
         nodeClass: "bg-[var(--danger-soft)] text-[var(--danger)] ring-[#FCA5A5]",
-        noteClass: "border-[#FECACA] bg-[#FEF2F2]/80 text-[#991B1B]",
+        noteBorderClass: "border-[#FCA5A5] text-[#991B1B]",
       };
     case "dispute_resolved":
       return {
         icon: ShieldCheck,
         nodeClass: "bg-[#CCFBF1] text-[#115E59] ring-[#99F6E4]",
-        noteClass: "border-[#99F6E4] bg-[#F0FDFA]/75 text-[#115E59]",
+        noteBorderClass: "border-[#5EEAD4] text-[#115E59]",
       };
     case "job_created":
       return {
         icon: Briefcase,
         nodeClass: "bg-[#E6F4EA] text-[#0F6B3E] ring-[#B7E4C7]",
-        noteClass: "border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]",
+        noteBorderClass: "border-[var(--border-strong)] text-[var(--text-muted)]",
       };
     case "offer_accepted":
       return {
         icon: BadgeCheck,
         nodeClass: "bg-[#D1FAE5] text-[#065F46] ring-[#A7F3D0]",
-        noteClass: "border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]",
+        noteBorderClass: "border-[#6EE7B7] text-[var(--text-muted)]",
       };
     case "counter_offer":
       return {
         icon: Repeat,
         nodeClass: "bg-[#FEF3C7] text-[#92400E] ring-[#FDE68A]",
-        noteClass: "border-[#FDE68A] bg-[#FFFBEB]/80 text-[#92400E]",
+        noteBorderClass: "border-[#FCD34D] text-[#92400E]",
       };
     case "offer_submitted":
     case "offer_received":
@@ -169,20 +190,20 @@ function getActivityVisual(item: ActivityHistoryItem): {
       return {
         icon: FileText,
         nodeClass: "bg-[#FEF3C7] text-[#92400E] ring-[#FDE68A]",
-        noteClass: "border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]",
+        noteBorderClass: "border-[var(--border-strong)] text-[var(--text-muted)]",
       };
     case "review_submitted":
     case "review_received":
       return {
         icon: Star,
         nodeClass: "bg-[#EDE9FE] text-[#5B21B6] ring-[#DDD6FE]",
-        noteClass: "border-[#DDD6FE] bg-[#F5F3FF]/75 text-[#4C1D95]",
+        noteBorderClass: "border-[#C4B5FD] text-[#4C1D95]",
       };
     default:
       return {
         icon: ArrowRightLeft,
         nodeClass: "bg-[#E0F2FE] text-[#075985] ring-[#BAE6FD]",
-        noteClass: "border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]",
+        noteBorderClass: "border-[var(--border-strong)] text-[var(--text-muted)]",
       };
   }
 }
@@ -556,20 +577,20 @@ export function ActivityHistoryClient({
           />
         </Card>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-5">
           {groupedPageItems.map((group) => (
             <section
               key={group.key}
               aria-labelledby={`activity-group-${group.key}`}
-              className="space-y-3"
+              className="space-y-2.5"
             >
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 <h2
                   id={`activity-group-${group.key}`}
-                  className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1 text-xs font-semibold tracking-wide text-[var(--text)] shadow-xs"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-0.5 text-xs font-semibold tracking-wide text-[var(--text)] shadow-2xs"
                 >
                   <span
-                    className="h-2 w-2 rounded-full bg-[var(--primary)]"
+                    className="h-1.5 w-1.5 rounded-full bg-[var(--primary)]"
                     aria-hidden="true"
                   />
                   <span>{group.label}</span>
@@ -583,13 +604,18 @@ export function ActivityHistoryClient({
                 />
               </div>
 
-              <Card padding="none" className="p-4 sm:p-5">
-                <ol className="relative ms-4 space-y-5 border-s-2 border-[var(--border)] ps-6">
+              <Card padding="none" className="p-3 sm:p-4">
+                <ol className="relative ms-3 space-y-2.5 border-s-2 border-[var(--border)] ps-5">
                   {group.items.map((item) => {
                     const visual = getActivityVisual(item);
                     const Icon = visual.icon;
                     const eventTitle = resolveEventLabel(item);
-                    const actorLabel = resolveActorLabel(item);
+                    const usefulNote = getUsefulActivityNote(item);
+                    const showActor =
+                      item.actorRole !== "you" && item.actorRole !== "system";
+                    const compactActor = showActor
+                      ? item.actorName || resolveActorLabel(item)
+                      : null;
 
                     return (
                       <li key={item.id} className="relative">
@@ -597,121 +623,93 @@ export function ActivityHistoryClient({
                         <span
                           aria-hidden="true"
                           className={cn(
-                            "absolute -start-[39px] top-0.5 flex h-7 w-7 items-center justify-center rounded-full ring-4 ring-[var(--surface)]",
+                            "absolute -start-[33px] top-2.5 flex h-6 w-6 items-center justify-center rounded-full ring-4 ring-[var(--surface)]",
                             visual.nodeClass
                           )}
                         >
-                          <Icon className="h-3.5 w-3.5" strokeWidth={2} />
+                          <Icon className="h-3 w-3" strokeWidth={2} />
                         </span>
 
-                        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 transition-colors duration-150 hover:border-[#B7E4C7] hover:bg-[#FAFDFB] sm:p-4">
-                          {/* Top row: Action title + Timestamp */}
-                          <div className="flex flex-wrap items-start justify-between gap-2">
-                            <div className="min-w-0 space-y-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-sm font-semibold text-[var(--text)]">
-                                  {eventTitle}
+                        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 transition-colors duration-150 hover:border-[#B7E4C7] hover:bg-[#FAFDFB]">
+                          {/* Row 1: Action title, key badges, status chip + Timestamp */}
+                          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                              <span className="text-[13px] font-semibold text-[var(--text)]">
+                                {eventTitle}
+                              </span>
+                              {item.toStatus && (
+                                <StatusChip status={item.toStatus} />
+                              )}
+                              {item.rating !== null && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#92400E] tabular-nums">
+                                  <Star
+                                    className="h-3 w-3 fill-[#F59E0B] text-[#F59E0B]"
+                                    aria-hidden="true"
+                                  />
+                                  <span>{item.rating}/5</span>
                                 </span>
-                                {item.rating !== null && (
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-xs font-semibold text-[#92400E] tabular-nums">
-                                    <Star
-                                      className="h-3 w-3 fill-[#F59E0B] text-[#F59E0B]"
-                                      aria-hidden="true"
-                                    />
-                                    <span>{item.rating}/5</span>
-                                  </span>
-                                )}
-                                {item.amountPkr !== null && (
-                                  <span className="inline-flex items-center rounded-full bg-[#E6F4EA] px-2.5 py-0.5 text-xs font-semibold text-[#0F6B3E] tabular-nums">
-                                    {formatPkr(item.amountPkr)}
-                                    {item.inspectionFeePkr
-                                      ? ` (+${formatPkr(item.inspectionFeePkr)} ${t("activity.meta.inspection")})`
-                                      : ""}
-                                  </span>
-                                )}
-                              </div>
-
-                              <Link
-                                href={item.jobHref}
-                                className="group/link inline-flex items-center gap-1 text-sm font-medium text-[var(--primary)] hover:underline"
-                              >
-                                <span className="line-clamp-1">{item.jobTitle}</span>
-                                <ArrowUpRight
-                                  className="rtl-flip h-3.5 w-3.5 shrink-0 transition-transform duration-150 group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5"
-                                  aria-hidden="true"
-                                />
-                              </Link>
+                              )}
+                              {item.amountPkr !== null && (
+                                <span className="inline-flex items-center rounded-full bg-[#E6F4EA] px-2 py-0.5 text-[11px] font-semibold text-[#0F6B3E] tabular-nums">
+                                  {formatPkr(item.amountPkr)}
+                                </span>
+                              )}
                             </div>
 
                             <time
                               dateTime={item.occurredAt}
-                              className="shrink-0 text-xs font-medium tabular-nums text-[var(--text-muted)]"
+                              className="shrink-0 text-[11px] font-medium tabular-nums text-[var(--text-muted)]"
                             >
                               {formatKarachiDateTime(item.occurredAt)}
                             </time>
                           </div>
 
-                          {/* Exact Status Transition Row */}
-                          {(item.fromStatus || item.toStatus) && (
-                            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                              {item.fromStatus && (
-                                <>
-                                  <StatusChip status={item.fromStatus} />
-                                  <ArrowRight
-                                    className="rtl-flip h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]"
-                                    aria-hidden="true"
-                                  />
-                                </>
-                              )}
-                              {item.toStatus && (
-                                <StatusChip status={item.toStatus} />
-                              )}
-                            </div>
-                          )}
-
-                          {/* Optional Note / Reason Callout */}
-                          {item.note && (
-                            <div
-                              className={cn(
-                                "mt-3 flex items-start gap-2 rounded-xl border px-3 py-2 text-[13px] leading-relaxed",
-                                visual.noteClass
-                              )}
+                          {/* Row 2: Job title link + concise inline context */}
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)]">
+                            <Link
+                              href={item.jobHref}
+                              className="group/link inline-flex max-w-full items-center gap-1 font-medium text-[var(--primary)] hover:underline"
                             >
-                              <MessageSquareQuote
-                                className="mt-0.5 h-4 w-4 shrink-0 opacity-80"
+                              <span className="truncate">{item.jobTitle}</span>
+                              <ArrowUpRight
+                                className="rtl-flip h-3 w-3 shrink-0 transition-transform duration-150 group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5"
                                 aria-hidden="true"
                               />
-                              <p className="min-w-0 break-words">{item.note}</p>
-                            </div>
-                          )}
-
-                          {/* Metadata footer */}
-                          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--text-muted)]">
-                            <span className="inline-flex items-center gap-1">
-                              <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                              <span>{actorLabel}</span>
-                            </span>
+                            </Link>
 
                             {item.categoryName && (
-                              <span className="inline-flex items-center gap-1">
-                                <Briefcase
-                                  className="h-3.5 w-3.5 shrink-0"
-                                  aria-hidden="true"
-                                />
+                              <>
+                                <span aria-hidden="true">·</span>
                                 <span>{translateCategory(item.categoryName)}</span>
-                              </span>
+                              </>
                             )}
 
                             {item.areaName && (
-                              <span className="inline-flex items-center gap-1">
-                                <MapPin
-                                  className="h-3.5 w-3.5 shrink-0"
-                                  aria-hidden="true"
-                                />
+                              <>
+                                <span aria-hidden="true">·</span>
                                 <span>{item.areaName}</span>
-                              </span>
+                              </>
+                            )}
+
+                            {compactActor && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span>{compactActor}</span>
+                              </>
                             )}
                           </div>
+
+                          {/* Optional Row 3: Meaningful user-written note only */}
+                          {usefulNote && (
+                            <p
+                              className={cn(
+                                "mt-1.5 line-clamp-2 border-s-2 ps-2.5 text-xs leading-relaxed",
+                                visual.noteBorderClass
+                              )}
+                            >
+                              {usefulNote}
+                            </p>
+                          )}
                         </div>
                       </li>
                     );

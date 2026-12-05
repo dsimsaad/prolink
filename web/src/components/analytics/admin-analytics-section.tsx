@@ -1,10 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import {
   AlertTriangle,
-  ArrowUpRight,
   Banknote,
   Briefcase,
   CheckCircle2,
@@ -159,48 +157,23 @@ export function AdminAnalyticsSection({
 
   return (
     <section aria-label="Platform analytics" className="space-y-6">
-      <AnalyticsSectionHeader
-        title={
-          variant === "analytics"
-            ? pick("Marketplace KPIs & growth trends", "مارکیٹ پلیس KPIs اور ترقی کے رجحانات")
-            : pick("Platform analytics", "پلیٹ فارم تجزیات")
-        }
-        subtitle={pick(
-          `Marketplace GMV, job fill efficiency, user acquisition, and category balance (${rangeSubtitle}).`,
-          "مارکیٹ پلیس کل حجم، کاموں کی تکمیل، نئے صارفین اور کیٹیگری کارکردگی۔"
-        )}
-        action={
-          <div className="flex flex-wrap items-center gap-3">
-            {variant === "overview" && (
-              <div className="hidden items-center gap-2.5 text-xs font-medium sm:flex">
-                <Link
-                  href="/admin/analytics"
-                  className="inline-flex items-center gap-1 text-[var(--primary)] hover:underline"
-                >
-                  {pick("Full analytics", "مکمل تجزیات")}
-                  <ArrowUpRight className="rtl-flip h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
-                <span aria-hidden="true" className="text-[var(--border-strong)]">
-                  ·
-                </span>
-                <Link
-                  href="/admin/insights"
-                  className="inline-flex items-center gap-1 text-[var(--primary)] hover:underline"
-                >
-                  {pick("Insights", "بصیرت")}
-                  <ArrowUpRight className="rtl-flip h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
-              </div>
-            )}
+      {variant === "analytics" && (
+        <AnalyticsSectionHeader
+          title={pick("Marketplace KPIs & growth trends", "مارکیٹ پلیس KPIs اور ترقی کے رجحانات")}
+          subtitle={pick(
+            `Marketplace GMV, job fill efficiency, user acquisition, and category balance (${rangeSubtitle}).`,
+            "مارکیٹ پلیس کل حجم، کاموں کی تکمیل، نئے صارفین اور کیٹیگری کارکردگی۔"
+          )}
+          action={
             <AnalyticsSegmentedFilter
               ariaLabel={pick("Analytics date range", "دورانیہ منتخب کریں")}
               options={RANGE_OPTIONS}
               value={range}
               onChange={handleRangeChange}
             />
-          </div>
-        }
-      />
+          }
+        />
+      )}
 
       {error && (
         <ErrorState
@@ -213,12 +186,13 @@ export function AdminAnalyticsSection({
       {/* Initial loading skeleton */}
       {loading && !data ? (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <SkeletonCard />
-            <SkeletonCard />
-            <SkeletonCard />
-            <SkeletonCard />
-          </div>
+          {variant === "analytics" && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <SkeletonCard />
+              <SkeletonCard />
+              <SkeletonCard />
+            </div>
+          )}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <div className="h-[340px] animate-pulse rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] lg:col-span-12" />
             <div className="h-[340px] animate-pulse rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] lg:col-span-7" />
@@ -233,135 +207,127 @@ export function AdminAnalyticsSection({
               loading ? "opacity-65" : "opacity-100"
             )}
           >
-            {/* Modern KPI Cards matching StatCard design language */}
-            <div
-              className={
-                variant === "analytics"
-                  ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
-                  : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
-              }
-            >
-              <AnalyticsKpiCard
-                label={pick("Total GMV (PKR)", "کل حجم (روپے)")}
-                value={formatPkrExact(data.totalGmvPkr)}
-                subtitle={
-                  data.completedJobsCount > 0
-                    ? pick(
-                        `${formatNumberPk(data.completedJobsCount)} completed · Avg ${formatPkrExact(
-                          data.avgJobValuePkr
-                        )}`,
-                        `${formatNumberPk(data.completedJobsCount)} مکمل · اوسط ${formatPkrExact(
-                          data.avgJobValuePkr
-                        )}`
-                      )
-                    : pick(`0 completed jobs (${rangeSubtitle})`, "0 مکمل کام")
-                }
-                icon={<Banknote className="h-5 w-5" />}
-                accent="emerald"
-              />
+            {/* Modern KPI Cards (shown only on the dedicated Analytics page) */}
+            {variant === "analytics" && (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <AnalyticsKpiCard
+                  label={pick("Total GMV (PKR)", "کل حجم (روپے)")}
+                  value={formatPkrExact(data.totalGmvPkr)}
+                  subtitle={
+                    data.completedJobsCount > 0
+                      ? pick(
+                          `${formatNumberPk(data.completedJobsCount)} completed · Avg ${formatPkrExact(
+                            data.avgJobValuePkr
+                          )}`,
+                          `${formatNumberPk(data.completedJobsCount)} مکمل · اوسط ${formatPkrExact(
+                            data.avgJobValuePkr
+                          )}`
+                        )
+                      : pick(`0 completed jobs (${rangeSubtitle})`, "0 مکمل کام")
+                  }
+                  icon={<Banknote className="h-5 w-5" />}
+                  accent="emerald"
+                />
 
-              <AnalyticsKpiCard
-                label={pick("Job fill rate", "کام تفویض شرح")}
-                value={`${data.jobFillRatePct}%`}
-                subtitle={pick(
-                  `${formatNumberPk(
-                    data.filledJobsCount
-                  )} of ${formatNumberPk(data.postedJobsCount)} posted filled · ${
-                    data.completionRatePct
-                  }% completed`,
-                  `${formatNumberPk(data.postedJobsCount)} میں سے ${formatNumberPk(
-                    data.filledJobsCount
-                  )} تفویض · ${data.completionRatePct}% مکمل`
-                )}
-                icon={<CheckCircle2 className="h-5 w-5" />}
-                accent="teal"
-              />
+                <AnalyticsKpiCard
+                  label={pick("Job fill rate", "کام تفویض شرح")}
+                  value={`${data.jobFillRatePct}%`}
+                  subtitle={pick(
+                    `${formatNumberPk(
+                      data.filledJobsCount
+                    )} of ${formatNumberPk(data.postedJobsCount)} posted filled · ${
+                      data.completionRatePct
+                    }% completed`,
+                    `${formatNumberPk(data.postedJobsCount)} میں سے ${formatNumberPk(
+                      data.filledJobsCount
+                    )} تفویض · ${data.completionRatePct}% مکمل`
+                  )}
+                  icon={<CheckCircle2 className="h-5 w-5" />}
+                  accent="teal"
+                />
 
-              <AnalyticsKpiCard
-                label={pick("Marketplace users", "پلیٹ فارم صارفین")}
-                value={
-                  <span className="inline-flex flex-wrap items-baseline gap-1.5">
-                    <span>{formatNumberPk(data.verifiedProsCount)}</span>
-                    <span className="text-xs font-medium text-[var(--text-muted)]">
-                      {pick("Pros", "ماہرین")}
+                <AnalyticsKpiCard
+                  label={pick("Marketplace users", "پلیٹ فارم صارفین")}
+                  value={
+                    <span className="inline-flex flex-wrap items-baseline gap-1.5">
+                      <span>{formatNumberPk(data.verifiedProsCount)}</span>
+                      <span className="text-xs font-medium text-[var(--text-muted)]">
+                        {pick("Pros", "ماہرین")}
+                      </span>
+                      <span className="text-[var(--border-strong)]">/</span>
+                      <span>{formatNumberPk(data.activeCustomersCount)}</span>
+                      <span className="text-xs font-medium text-[var(--text-muted)]">
+                        {pick("Cust.", "صارفین")}
+                      </span>
                     </span>
-                    <span className="text-[var(--border-strong)]">/</span>
-                    <span>{formatNumberPk(data.activeCustomersCount)}</span>
-                    <span className="text-xs font-medium text-[var(--text-muted)]">
-                      {pick("Cust.", "صارفین")}
-                    </span>
-                  </span>
-                }
-                subtitle={pick(
-                  `+${formatNumberPk(
-                    data.newUsersInRange
-                  )} signups (${data.newCustomersInRange} cust · ${
-                    data.newProsInRange
-                  } pros)`,
-                  `+${formatNumberPk(data.newUsersInRange)} نئے اکاؤنٹس`
-                )}
-                icon={<Users className="h-5 w-5" />}
-                accent="sky"
-                href="/admin/users"
-              />
+                  }
+                  subtitle={pick(
+                    `+${formatNumberPk(
+                      data.newUsersInRange
+                    )} signups (${data.newCustomersInRange} cust · ${
+                      data.newProsInRange
+                    } pros)`,
+                    `+${formatNumberPk(data.newUsersInRange)} نئے اکاؤنٹس`
+                  )}
+                  icon={<Users className="h-5 w-5" />}
+                  accent="sky"
+                  href="/admin/users"
+                />
 
-              <AnalyticsKpiCard
-                label={pick("Pending actions", "زیرِ التواء معاملات")}
-                value={formatNumberPk(data.pendingActionsCount)}
-                subtitle={
-                  data.pendingActionsCount === 0
-                    ? pick("All moderation queues clear", "کوئی زیرِ التواء معاملہ نہیں")
-                    : pick(
-                        `${data.pendingVerificationsCount} applications · ${
-                          data.disputedJobsCount + data.openReportsCount
-                        } disputes/reports`,
-                        `${data.pendingVerificationsCount} درخواستیں · ${
-                          data.disputedJobsCount + data.openReportsCount
-                        } تنازعات/رپورٹس`
-                      )
-                }
-                icon={<AlertTriangle className="h-5 w-5" />}
-                accent={data.pendingActionsCount > 0 ? "amber" : "emerald"}
-                href={
-                  data.pendingVerificationsCount > 0
-                    ? "/admin/applications"
-                    : "/admin/disputes"
-                }
-                badge={
-                  data.pendingActionsCount > 0 ? (
-                    <span className="inline-flex items-center rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#92400E]">
-                      {pick("Needs review", "جائزہ درکار")}
-                    </span>
-                  ) : null
-                }
-              />
+                <AnalyticsKpiCard
+                  label={pick("Pending actions", "زیرِ التواء معاملات")}
+                  value={formatNumberPk(data.pendingActionsCount)}
+                  subtitle={
+                    data.pendingActionsCount === 0
+                      ? pick("All moderation queues clear", "کوئی زیرِ التواء معاملہ نہیں")
+                      : pick(
+                          `${data.pendingVerificationsCount} applications · ${
+                            data.disputedJobsCount + data.openReportsCount
+                          } disputes/reports`,
+                          `${data.pendingVerificationsCount} درخواستیں · ${
+                            data.disputedJobsCount + data.openReportsCount
+                          } تنازعات/رپورٹس`
+                        )
+                  }
+                  icon={<AlertTriangle className="h-5 w-5" />}
+                  accent={data.pendingActionsCount > 0 ? "amber" : "emerald"}
+                  href={
+                    data.pendingVerificationsCount > 0
+                      ? "/admin/applications"
+                      : "/admin/disputes"
+                  }
+                  badge={
+                    data.pendingActionsCount > 0 ? (
+                      <span className="inline-flex items-center rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#92400E]">
+                        {pick("Needs review", "جائزہ درکار")}
+                      </span>
+                    ) : null
+                  }
+                />
 
-              {variant === "analytics" && (
-                <>
-                  <AnalyticsKpiCard
-                    label="Pro engagement"
-                    value={formatNumberPk(data.activeQuotingProsCount)}
-                    subtitle={`Active quoting pros · Avg ${data.avgOffersPerJob} offers / posted job`}
-                    icon={<UserCheck className="h-5 w-5" />}
-                    accent="violet"
-                  />
+                <AnalyticsKpiCard
+                  label="Pro engagement"
+                  value={formatNumberPk(data.activeQuotingProsCount)}
+                  subtitle={`Active quoting pros · Avg ${data.avgOffersPerJob} offers / posted job`}
+                  icon={<UserCheck className="h-5 w-5" />}
+                  accent="violet"
+                />
 
-                  <AnalyticsKpiCard
-                    label="Avg. completed job value"
-                    value={
-                      data.completedJobsCount > 0
-                        ? formatPkrExact(data.avgJobValuePkr)
-                        : "—"
-                    }
-                    subtitle={`Across ${formatNumberPk(
-                      data.completedJobsCount
-                    )} completed jobs (${rangeSubtitle})`}
-                    icon={<Briefcase className="h-5 w-5" />}
-                    accent="emerald"
-                  />
-                </>
-              )}
-            </div>
+                <AnalyticsKpiCard
+                  label="Avg. completed job value"
+                  value={
+                    data.completedJobsCount > 0
+                      ? formatPkrExact(data.avgJobValuePkr)
+                      : "—"
+                  }
+                  subtitle={`Across ${formatNumberPk(
+                    data.completedJobsCount
+                  )} completed jobs (${rangeSubtitle})`}
+                  icon={<Briefcase className="h-5 w-5" />}
+                  accent="emerald"
+                />
+              </div>
+            )}
 
             {/* Charts Grid */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -376,12 +342,20 @@ export function AdminAnalyticsSection({
                   }
                   className="lg:col-span-12"
                   headerRight={
-                    <AnalyticsLegend
-                      items={[
-                        { label: "New jobs", color: ANALYTICS_COLORS.primary },
-                        { label: "New users", color: ANALYTICS_COLORS.teal },
-                      ]}
-                    />
+                    <div className="flex flex-wrap items-center gap-3">
+                      <AnalyticsLegend
+                        items={[
+                          { label: "New jobs", color: ANALYTICS_COLORS.primary },
+                          { label: "New users", color: ANALYTICS_COLORS.teal },
+                        ]}
+                      />
+                      <AnalyticsSegmentedFilter
+                        ariaLabel={pick("Analytics date range", "دورانیہ منتخب کریں")}
+                        options={RANGE_OPTIONS}
+                        value={range}
+                        onChange={handleRangeChange}
+                      />
+                    </div>
                   }
                 >
                   {!hasGrowthData ? (

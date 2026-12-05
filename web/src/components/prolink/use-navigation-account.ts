@@ -69,10 +69,8 @@ export function NavigationAccountProvider({ children }: { children: ReactNode })
 
   const handleSignOut = async () => {
     clearOAuthDestination();
-    const { error } = await createClient().auth.signOut();
-    if (error) return;
     setAccount(signedOut);
-    window.location.replace('/');
+    window.location.replace('/auth/sign-out');
   };
 
   return createElement(AccountContext.Provider, { value: { ...account, handleSignOut, refreshAccount: () => setRefreshVersion(version => version + 1) } }, children);

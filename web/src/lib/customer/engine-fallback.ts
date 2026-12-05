@@ -567,7 +567,7 @@ export async function fallbackAcceptJobOffer(
     from_status: "Open",
     to_status: "Assigned",
     actor_id: user.id,
-    note: `Accepted offer from professional ${offer.professional_id}.`,
+    note: "Offer accepted.",
   });
 
   // Ensure conversation exists

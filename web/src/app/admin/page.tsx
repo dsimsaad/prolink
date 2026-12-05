@@ -240,57 +240,38 @@ export default function AdminOverviewPage() {
         )
       )}
 
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className="h-4 w-1 shrink-0 rounded-full bg-gradient-to-b from-[#0F6B3E] to-[#0D9488]"
-              />
-              <h2 className="text-base font-semibold text-[var(--text)]">
-                {t("admin.queue.title")}
-              </h2>
+      <DataTable
+        dense
+        columns={queueColumns}
+        rows={queueItems.slice(0, 8)}
+        getRowKey={(item) => item.key}
+        loading={loading && queueItems.length === 0}
+        error={queueError}
+        onRetry={() => void loadData()}
+        showWakingHint
+        emptyState={{
+          icon: <CheckCircle2 className="h-6 w-6" />,
+          title: t("admin.queue.emptyTitle"),
+          description: t("admin.queue.emptyDesc"),
+        }}
+        renderMobileCard={(item) => (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <StatusChip status={item.kind} />
+              <span className="text-xs tabular-nums text-[var(--text-muted)]">
+                {new Date(item.createdAt).toLocaleDateString()}
+              </span>
             </div>
-            <p className="mt-0.5 text-[13px] text-[var(--text-muted)]">
-              {t("admin.queue.desc")}
-            </p>
+            <Link
+              href={item.link}
+              className="block text-sm font-medium text-[var(--text)] hover:text-[var(--primary)]"
+            >
+              {item.title}
+            </Link>
+            <p className="text-xs text-[var(--text-muted)]">{item.subtitle}</p>
           </div>
-        </div>
-
-        <DataTable
-          dense
-          columns={queueColumns}
-          rows={queueItems.slice(0, 8)}
-          getRowKey={(item) => item.key}
-          loading={loading && queueItems.length === 0}
-          error={queueError}
-          onRetry={() => void loadData()}
-          showWakingHint
-          emptyState={{
-            icon: <CheckCircle2 className="h-6 w-6" />,
-            title: t("admin.queue.emptyTitle"),
-            description: t("admin.queue.emptyDesc"),
-          }}
-          renderMobileCard={(item) => (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <StatusChip status={item.kind} />
-                <span className="text-xs tabular-nums text-[var(--text-muted)]">
-                  {new Date(item.createdAt).toLocaleDateString()}
-                </span>
-              </div>
-              <Link
-                href={item.link}
-                className="block text-sm font-medium text-[var(--text)] hover:text-[var(--primary)]"
-              >
-                {item.title}
-              </Link>
-              <p className="text-xs text-[var(--text-muted)]">{item.subtitle}</p>
-            </div>
-          )}
-        />
-      </div>
+        )}
+      />
 
       <AdminAnalyticsSection />
 

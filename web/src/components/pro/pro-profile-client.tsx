@@ -2,8 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowRight,
   Briefcase,
   Camera,
   CheckCircle2,
@@ -70,6 +72,7 @@ import {
 } from "@/components/ui/form-controls";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { KeyValueList } from "@/components/ui/key-value-list";
+import { LevelBadge } from "@/components/ui/level-badge";
 import { RatingDisplay } from "@/components/ui/rating-display";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
@@ -736,6 +739,27 @@ export function ProProfileClient({
                       </div>
                     </div>
                   </div>
+
+                  <Link
+                    href="/pro/level"
+                    className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)]/60 px-3.5 py-2.5 text-sm transition-colors hover:border-[var(--primary)]/40 hover:bg-[#F4FAF6]"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-[var(--text-muted)]">
+                        {t("levels.proLevel")}
+                      </span>
+                      <LevelBadge
+                        xp={initialProfile.xp}
+                        level={initialProfile.level}
+                        showTier
+                        size="sm"
+                      />
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)]">
+                      <span>{t("levels.seeLevel")}</span>
+                      <ArrowRight className="rtl-flip h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                  </Link>
                 </div>
               </Card>
 

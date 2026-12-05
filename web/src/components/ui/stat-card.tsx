@@ -195,24 +195,15 @@ export function StatCard({
         >
           <span
             className={cn(
-              "absolute inset-1 rounded-full transition-transform duration-300 group-hover:scale-105",
+              "absolute inset-1 rounded-full",
               theme.mascotGlow
             )}
           />
-          <div className="relative z-10 transition-transform duration-300 group-hover:-translate-y-1">
+          <div className="relative z-10">
             {mascotSprite ? (
-              <GeckoSprite
-                mode={mascotSprite}
-                size={74}
-                showShadow={false}
-                showDust={mascotSprite === "run"}
-              />
+              <GeckoSprite mode={mascotSprite} size={70} />
             ) : (
-              <GeckoMascot
-                pose={mascotPose!}
-                animation="breathe"
-                size={70}
-              />
+              <GeckoMascot pose={mascotPose!} size={70} />
             )}
           </div>
         </div>

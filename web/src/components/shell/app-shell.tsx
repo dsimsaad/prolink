@@ -5,6 +5,7 @@ import type { CustomerCompletenessProfile } from "@/utils/customer-profile";
 import type { ProfessionalAvailability } from "@/lib/pro/types";
 import { ToastProvider } from "@/components/ui/toast";
 import { JobCelebrationProvider } from "@/components/ui/job-completed-popup";
+import { XpStarProvider } from "@/components/ui/xp-star-popup";
 import type { PortalId } from "@/components/shell/portal-config";
 import { PortalViewerProvider } from "@/components/shell/shell-context";
 import { AppShellFrame } from "@/components/shell/app-shell-frame";
@@ -20,6 +21,8 @@ export interface AppShellProps {
   initialGender?: GenderValue | null;
   initialCustomerProfile?: CustomerCompletenessProfile | null;
   initialAvailability?: ProfessionalAvailability;
+  initialXp?: number;
+  initialLevel?: number;
   initialUnreadNotifications?: number;
   children: ReactNode;
 }
@@ -35,27 +38,33 @@ export function AppShell({
   initialGender = null,
   initialCustomerProfile = null,
   initialAvailability = "available",
+  initialXp = 0,
+  initialLevel = 1,
   initialUnreadNotifications = 0,
   children,
 }: AppShellProps) {
   return (
     <ToastProvider>
       <JobCelebrationProvider>
-        <PortalViewerProvider
-          portal={portal}
-          userId={userId}
-          initialName={userName}
-          email={userEmail}
-          role={role}
-          professionalState={professionalState}
-          reviewNote={reviewNote}
-          initialGender={initialGender}
-          initialCustomerProfile={initialCustomerProfile}
-          initialAvailability={initialAvailability}
-          initialUnreadNotifications={initialUnreadNotifications}
-        >
-          <AppShellFrame portal={portal}>{children}</AppShellFrame>
-        </PortalViewerProvider>
+        <XpStarProvider>
+          <PortalViewerProvider
+            portal={portal}
+            userId={userId}
+            initialName={userName}
+            email={userEmail}
+            role={role}
+            professionalState={professionalState}
+            reviewNote={reviewNote}
+            initialGender={initialGender}
+            initialCustomerProfile={initialCustomerProfile}
+            initialAvailability={initialAvailability}
+            initialXp={initialXp}
+            initialLevel={initialLevel}
+            initialUnreadNotifications={initialUnreadNotifications}
+          >
+            <AppShellFrame portal={portal}>{children}</AppShellFrame>
+          </PortalViewerProvider>
+        </XpStarProvider>
       </JobCelebrationProvider>
     </ToastProvider>
   );

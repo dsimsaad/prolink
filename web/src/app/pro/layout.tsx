@@ -5,6 +5,10 @@ import { createClient } from "@/utils/supabase/server";
 import { getProfessionalState } from "@/utils/professional";
 import { AppShell } from "@/components/shell/app-shell";
 import type { ProfessionalAvailability } from "@/lib/pro/types";
+import {
+  calculateLevelFromXp,
+  estimateXpFromHistory,
+} from "@/lib/levels/xp";
 import { siteConfig } from "@/config/site";
 
 export const metadata = {
@@ -29,7 +33,14 @@ export default async function ProfessionalLayout({
     redirect("/sign-in?next=/pro");
   }
 
-  const [{ data: profileRow }, proInfo, unreadRes] = await Promise.all([
+  const [
+    { data: profileRow },
+    proInfo,
+    unreadRes,
+    proXpRes,
+    completedJobsRes,
+    reviewsRes,
+  ] = await Promise.all([
     supabase
       .from("profiles")
       .select("id, full_name, role, is_suspended, suspended_reason")
@@ -41,6 +52,20 @@ export default async function ProfessionalLayout({
       .select("id", { count: "exact", head: true })
       .eq("user_id", user.id)
       .is("read_at", null),
+    supabase
+      .from("professional_profiles")
+      .select("xp, level")
+      .eq("profile_id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("jobs")
+      .select("id", { count: "exact", head: true })
+      .eq("assigned_professional_id", user.id)
+      .eq("status", "Completed"),
+    supabase
+      .from("reviews")
+      .select("rating")
+      .eq("professional_id", user.id),
   ]);
 
   if (profileRow?.role === "admin" || proInfo.profile?.role === "admin") {
@@ -75,6 +100,18 @@ export default async function ProfessionalLayout({
     user.email ||
     "Professional";
 
+  const initialXp =
+    !proXpRes.error && proXpRes.data
+      ? Math.max(0, Number(proXpRes.data.xp ?? 0))
+      : estimateXpFromHistory({
+          completedJobsCount: completedJobsRes.count ?? 0,
+          reviewRatings: (reviewsRes.data ?? []).map((r) => Number(r.rating ?? 0)),
+        });
+  const initialLevel =
+    !proXpRes.error && proXpRes.data
+      ? Math.max(1, Number(proXpRes.data.level ?? calculateLevelFromXp(initialXp)))
+      : calculateLevelFromXp(initialXp);
+
   return (
     <AppShell
       portal="professional"
@@ -86,6 +123,8 @@ export default async function ProfessionalLayout({
       reviewNote={proInfo.reviewNote}
       initialGender={proInfo.profile?.gender ?? null}
       initialAvailability={initialAvailability}
+      initialXp={initialXp}
+      initialLevel={initialLevel}
       initialUnreadNotifications={unreadCount ?? 0}
     >
       {children}

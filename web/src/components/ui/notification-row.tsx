@@ -276,16 +276,24 @@ export function formatNotificationContent(
         href: mode === "professional" ? proJobHref : customerJobHref,
         ctaLabel: isUr ? "کام کھولیں" : "Open job",
       };
-    case "review_received":
+    case "review_received": {
+      const xpDeltaVal =
+        typeof payload.xp_delta === "number" && payload.xp_delta !== 0
+          ? payload.xp_delta
+          : null;
+      const xpSuffix =
+        xpDeltaVal !== null
+          ? ` (${xpDeltaVal > 0 ? `+${xpDeltaVal}` : xpDeltaVal} XP)`
+          : "";
       return {
         title: isUr ? "صارف کا نیا ریویو موصول ہوا" : "New customer review received",
         body: isUr
           ? ratingVal !== null
-            ? `آپ کو "${jobTitle}" پر ${ratingVal} اسٹار ریویو ملا ہے۔`
-            : `صارف نے "${jobTitle}" پر ریویو دیا ہے۔`
+            ? `آپ کو "${jobTitle}" پر ${ratingVal} اسٹار ریویو ملا ہے۔${xpSuffix}`
+            : `صارف نے "${jobTitle}" پر ریویو دیا ہے۔${xpSuffix}`
           : ratingVal !== null
-            ? `You received a ${ratingVal}-star review for "${jobTitle}".`
-            : `A customer left a review for "${jobTitle}".`,
+            ? `You received a ${ratingVal}-star review for "${jobTitle}".${xpSuffix}`
+            : `A customer left a review for "${jobTitle}".${xpSuffix}`,
         href: mode === "professional" ? "/pro/reviews" : customerJobHref,
         ctaLabel:
           mode === "professional"
@@ -296,6 +304,7 @@ export function formatNotificationContent(
               ? "کام کھولیں"
               : "Open job",
       };
+    }
     case "professional_application_reviewed":
     case "application_reviewed": {
       const appTitle =

@@ -59,6 +59,9 @@ export function SiteFooter() {
               <Link href="/contact" className="footer-link">
                 {t("nav.contactUs")}
               </Link>
+              <Link href="/privacy-policy" className="footer-link">
+                {t("footer.privacyPolicy")}
+              </Link>
               <Link href="/sign-in" className="footer-link">
                 {t("nav.signIn")}
               </Link>

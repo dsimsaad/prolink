@@ -34,6 +34,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Checkbox, Input, Select } from "@/components/ui/form-controls";
+import { LevelBadge } from "@/components/ui/level-badge";
 import { RatingDisplay } from "@/components/ui/rating-display";
 import { StatCard } from "@/components/ui/stat-card";
 import { useToast } from "@/components/ui/toast";
@@ -429,6 +430,13 @@ export function FavoritesClient({
                       <span>{t("common.verified")}</span>
                     </span>
                   )}
+
+                  <LevelBadge
+                    xp={pro.xp}
+                    level={pro.level}
+                    size="xs"
+                    className="pointer-events-none absolute bottom-3 end-3 bg-[#FFFFFF]/95 backdrop-blur-xs"
+                  />
                 </div>
 
                 <div className="flex flex-1 flex-col justify-between gap-3 p-4">

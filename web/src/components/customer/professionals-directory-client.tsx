@@ -43,6 +43,7 @@ import { Pagination } from "@/components/ui/data-table";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Checkbox, Select } from "@/components/ui/form-controls";
+import { LevelBadge } from "@/components/ui/level-badge";
 import { RatingDisplay } from "@/components/ui/rating-display";
 import { useToast } from "@/components/ui/toast";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
@@ -230,6 +231,13 @@ function ProfessionalShowcaseCard({
             <span>{t("common.verified")}</span>
           </span>
         )}
+
+        <LevelBadge
+          xp={pro.xp}
+          level={pro.level}
+          size="xs"
+          className="absolute bottom-3 end-3 bg-[#FFFFFF]/95 backdrop-blur-xs"
+        />
       </div>
 
       <div className="flex flex-1 flex-col justify-between gap-3 p-4">
@@ -381,6 +389,7 @@ export function ProfessionalsDirectoryClient({
   const [minExperience, setMinExperience] = useState<string>("0");
   const [priceRange, setPriceRange] = useState<PriceRangeFilter>("all");
   const [availableOnly, setAvailableOnly] = useState(false);
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [sortBy, setSortBy] = useState<ProfessionalSortBy>("popular");
 
   // Modal open + draft values
@@ -391,6 +400,7 @@ export function ProfessionalsDirectoryClient({
   const [draftPriceRange, setDraftPriceRange] =
     useState<PriceRangeFilter>("all");
   const [draftAvailableOnly, setDraftAvailableOnly] = useState(false);
+  const [draftFavoritesOnly, setDraftFavoritesOnly] = useState(false);
   const [draftSortBy, setDraftSortBy] =
     useState<ProfessionalSortBy>("popular");
 
@@ -536,6 +546,14 @@ export function ProfessionalsDirectoryClient({
   const isMarqueePausedRef = useRef(false);
   const manualScrollUntilRef = useRef(0);
 
+  const favoriteCount = useMemo(
+    () =>
+      professionals.filter(
+        (pro) => !pro.is_self && Boolean(savedAtMap[pro.profile_id])
+      ).length,
+    [professionals, savedAtMap]
+  );
+
   const activeFilterCount = useMemo(() => {
     let count = 0;
     if (selectedAreaId !== "all") count += 1;
@@ -543,6 +561,7 @@ export function ProfessionalsDirectoryClient({
     if (minExperience !== "0") count += 1;
     if (priceRange !== "all") count += 1;
     if (availableOnly) count += 1;
+    if (favoritesOnly) count += 1;
     if (sortBy !== "popular") count += 1;
     return count;
   }, [
@@ -551,6 +570,7 @@ export function ProfessionalsDirectoryClient({
     minExperience,
     priceRange,
     availableOnly,
+    favoritesOnly,
     sortBy,
   ]);
 
@@ -560,6 +580,7 @@ export function ProfessionalsDirectoryClient({
     setDraftMinExp(minExperience);
     setDraftPriceRange(priceRange);
     setDraftAvailableOnly(availableOnly);
+    setDraftFavoritesOnly(favoritesOnly);
     setDraftSortBy(sortBy);
     setFilterModalOpen(true);
   }
@@ -571,6 +592,7 @@ export function ProfessionalsDirectoryClient({
     setMinExperience(draftMinExp);
     setPriceRange(draftPriceRange);
     setAvailableOnly(draftAvailableOnly);
+    setFavoritesOnly(draftFavoritesOnly);
     setSortBy(draftSortBy);
     setPage(1);
     setFilterModalOpen(false);
@@ -585,12 +607,14 @@ export function ProfessionalsDirectoryClient({
     setMinExperience("0");
     setPriceRange("all");
     setAvailableOnly(false);
+    setFavoritesOnly(false);
     setSortBy("popular");
     setDraftAreaId("all");
     setDraftMinRating("0");
     setDraftMinExp("0");
     setDraftPriceRange("all");
     setDraftAvailableOnly(false);
+    setDraftFavoritesOnly(false);
     setDraftSortBy("popular");
     setSmartMatchState(null);
     setPage(1);
@@ -719,6 +743,10 @@ export function ProfessionalsDirectoryClient({
         return false;
       }
 
+      if (favoritesOnly && (pro.is_self || !savedAtMap[pro.profile_id])) {
+        return false;
+      }
+
       if (searchIdSet && !searchIdSet.has(pro.profile_id)) {
         return false;
       }
@@ -735,6 +763,8 @@ export function ProfessionalsDirectoryClient({
     minExperience,
     priceRange,
     availableOnly,
+    favoritesOnly,
+    savedAtMap,
     effectiveSearchResult,
     sortBy,
   ]);
@@ -773,7 +803,9 @@ export function ProfessionalsDirectoryClient({
           `${selectedJobLabel} professionals`,
           `${translateCategory(selectedJobLabel)} کے ماہرین`
         )
-      : pick("Popular professionals", "مقبول ماہرین");
+      : favoritesOnly
+        ? t("favorites.title")
+        : pick("Popular professionals", "مقبول ماہرین");
 
   const hasAnyRefinement =
     isSearching || selectedJobCategoryId !== null || activeFilterCount > 0;
@@ -800,7 +832,7 @@ export function ProfessionalsDirectoryClient({
             </p>
           </div>
 
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
             <div className="relative flex-1">
               <Search
                 className="pointer-events-none absolute start-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#55655B]"
@@ -836,25 +868,65 @@ export function ProfessionalsDirectoryClient({
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={openFiltersModal}
-              style={{ color: "#FFFFFF" }}
-              className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full border border-[#FFFFFF]/35 bg-[#FFFFFF]/15 px-5 text-sm font-medium text-[#FFFFFF] transition-colors duration-150 hover:bg-[#FFFFFF]/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFFFFF]"
-            >
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              <span>{t("common.filters")}</span>
-              {activeFilterCount > 0 && (
-                <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#F59E0B] px-1.5 text-xs font-semibold tabular-nums text-[#17221B]">
-                  {activeFilterCount}
-                </span>
-              )}
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5 md:shrink-0 md:flex-nowrap">
+              <button
+                type="button"
+                aria-pressed={favoritesOnly}
+                onClick={() => {
+                  setFavoritesOnly((prev) => {
+                    const next = !prev;
+                    setDraftFavoritesOnly(next);
+                    return next;
+                  });
+                  setPage(1);
+                }}
+                style={{ color: favoritesOnly ? "#17221B" : "#FFFFFF" }}
+                className={`inline-flex h-12 flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-5 text-sm font-medium transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFFFFF] md:flex-initial ${
+                  favoritesOnly
+                    ? "border-[#FFFFFF] bg-[#FFFFFF] text-[#17221B] shadow-[0_4px_16px_-4px_rgba(0,0,0,0.2)] hover:bg-[#FFF5F6]"
+                    : "border-[#FFFFFF]/35 bg-[#FFFFFF]/15 text-[#FFFFFF] hover:bg-[#FFFFFF]/25"
+                }`}
+              >
+                <Heart
+                  className={`h-4 w-4 transition-colors duration-150 ${
+                    favoritesOnly ? "fill-[#E11D48] text-[#E11D48]" : ""
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>{pick("Favourites", "پسندیدہ")}</span>
+                {favoriteCount > 0 && (
+                  <span
+                    className={`inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums ${
+                      favoritesOnly
+                        ? "bg-[#FFE4E6] text-[#BE123C]"
+                        : "bg-[#FFFFFF]/25 text-[#FFFFFF]"
+                    }`}
+                  >
+                    {favoriteCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={openFiltersModal}
+                style={{ color: "#FFFFFF" }}
+                className="inline-flex h-12 flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[#FFFFFF]/35 bg-[#FFFFFF]/15 px-5 text-sm font-medium text-[#FFFFFF] transition-colors duration-150 hover:bg-[#FFFFFF]/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFFFFF] md:flex-initial"
+              >
+                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                <span>{t("common.filters")}</span>
+                {activeFilterCount > 0 && (
+                  <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#F59E0B] px-1.5 text-xs font-semibold tabular-nums text-[#17221B]">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       </section>
 
-      {!isSearching && marqueeBoxes.length > 0 && (
+      {!isSearching && !favoritesOnly && marqueeBoxes.length > 0 && (
         <section
           aria-labelledby="popular-jobs-heading"
           className="min-w-0 space-y-3 overflow-hidden"
@@ -1107,8 +1179,8 @@ export function ProfessionalsDirectoryClient({
         onClose={() => setFilterModalOpen(false)}
         title={pick("Filter & sort professionals", "ماہرین کو فلٹر اور ترتیب دیں")}
         description={pick(
-          "Narrow down professionals by rating, experience, service area, price, and availability.",
-          "ریٹنگ، تجربہ، سروس علاقے، قیمت اور دستیابی کے مطابق ماہرین تلاش کریں۔"
+          "Narrow down professionals by rating, experience, service area, price, availability, and favorites.",
+          "ریٹنگ، تجربہ، سروس علاقے، قیمت، دستیابی اور پسندیدہ کے مطابق ماہرین تلاش کریں۔"
         )}
         maxWidth="md"
       >
@@ -1219,11 +1291,18 @@ export function ProfessionalsDirectoryClient({
             </Select>
           </div>
 
-          <Checkbox
-            label={t("customer.pros.availableOnly")}
-            checked={draftAvailableOnly}
-            onChange={setDraftAvailableOnly}
-          />
+          <div className="flex flex-col gap-2.5 pt-1">
+            <Checkbox
+              label={t("customer.pros.availableOnly")}
+              checked={draftAvailableOnly}
+              onChange={setDraftAvailableOnly}
+            />
+            <Checkbox
+              label={t("customer.pros.favoritesOnly")}
+              checked={draftFavoritesOnly}
+              onChange={setDraftFavoritesOnly}
+            />
+          </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4">
             <Button variant="ghost" onClick={resetAllFilters}>

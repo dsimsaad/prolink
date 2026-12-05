@@ -1,6 +1,10 @@
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
+import {
+  calculateLevelFromXp,
+  estimateXpFromHistory,
+} from "@/lib/levels/xp";
 import type {
   AreaOption,
   CategoryOption,
@@ -64,6 +68,7 @@ export async function fetchMarketplaceDiscovery(viewerId: string): Promise<{
     statsRes,
     popularJobsRes,
     avatarRes,
+    xpRes,
   ] = await Promise.all([
     supabase
       .from("professional_profiles")
@@ -95,7 +100,22 @@ export async function fetchMarketplaceDiscovery(viewerId: string): Promise<{
       .from("professional_profiles")
       .select("profile_id, avatar_url")
       .eq("status", "approved"),
+    supabase
+      .from("professional_profiles")
+      .select("profile_id, xp, level")
+      .eq("status", "approved"),
   ]);
+
+  const xpMap = new Map<string, { xp: number; level: number }>();
+  if (!xpRes.error && Array.isArray(xpRes.data)) {
+    for (const row of xpRes.data) {
+      if (row.profile_id) {
+        const xpVal = Math.max(0, Number(row.xp ?? 0));
+        const lvlVal = Math.max(1, Number(row.level ?? calculateLevelFromXp(xpVal)));
+        xpMap.set(String(row.profile_id), { xp: xpVal, level: lvlVal });
+      }
+    }
+  }
 
   const avatarMap = new Map<string, string>();
   if (!avatarRes.error && Array.isArray(avatarRes.data)) {
@@ -183,12 +203,17 @@ export async function fetchMarketplaceDiscovery(viewerId: string): Promise<{
     areasByPro.set(pid, list);
   }
 
-  const reviewAggByPro = new Map<string, { count: number; sum: number }>();
+  const reviewAggByPro = new Map<
+    string,
+    { count: number; sum: number; ratings: number[] }
+  >();
   for (const r of reviewsRes.data ?? []) {
     const pid = String(r.professional_id);
-    const cur = reviewAggByPro.get(pid) ?? { count: 0, sum: 0 };
+    const ratingVal = Number(r.rating ?? 0);
+    const cur = reviewAggByPro.get(pid) ?? { count: 0, sum: 0, ratings: [] };
     cur.count += 1;
-    cur.sum += Number(r.rating ?? 0);
+    cur.sum += ratingVal;
+    cur.ratings.push(ratingVal);
     reviewAggByPro.set(pid, cur);
   }
 
@@ -240,6 +265,16 @@ export async function fetchMarketplaceDiscovery(viewerId: string): Promise<{
     const verified = Boolean(row.verified);
     const stats = statsByPro.get(pid);
     const completedJobsCount = stats?.completedJobs ?? 0;
+    const dbXpEntry = xpMap.get(pid);
+    const resolvedXp = dbXpEntry
+      ? dbXpEntry.xp
+      : estimateXpFromHistory({
+          completedJobsCount,
+          reviewRatings: reviewAggByPro.get(pid)?.ratings,
+        });
+    const resolvedLevel = dbXpEntry
+      ? dbXpEntry.level
+      : calculateLevelFromXp(resolvedXp);
 
     professionals.push({
       profile_id: pid,
@@ -262,6 +297,8 @@ export async function fetchMarketplaceDiscovery(viewerId: string): Promise<{
         .map((id) => areaNameMap.get(id))
         .filter((name): name is string => Boolean(name)),
       completed_jobs_count: completedJobsCount,
+      xp: resolvedXp,
+      level: resolvedLevel,
       starting_price: stats?.startingPrice ?? null,
       popularity_score: computePopularityScore({
         ratingCount,
@@ -347,6 +384,7 @@ export async function fetchMarketplaceProfessionalDetail(
     areasRes,
     statsRes,
     avatarRes,
+    xpRes,
   ] = await Promise.all([
     supabase
       .from("professional_profiles")
@@ -388,6 +426,12 @@ export async function fetchMarketplaceProfessionalDetail(
     supabase
       .from("professional_profiles")
       .select("avatar_url")
+      .eq("profile_id", professionalId)
+      .eq("status", "approved")
+      .maybeSingle(),
+    supabase
+      .from("professional_profiles")
+      .select("xp, level")
       .eq("profile_id", professionalId)
       .eq("status", "approved")
       .maybeSingle(),
@@ -502,6 +546,17 @@ export async function fetchMarketplaceProfessionalDetail(
   const yearsExperience = Number(proRes.data.years_experience ?? 0);
   const availability = normalizeAvailability(proRes.data.availability);
   const verified = Boolean(proRes.data.verified);
+  const resolvedXp =
+    !xpRes.error && xpRes.data
+      ? Math.max(0, Number(xpRes.data.xp ?? 0))
+      : estimateXpFromHistory({
+          completedJobsCount,
+          reviewRatings: reviews.map((r) => r.rating),
+        });
+  const resolvedLevel =
+    !xpRes.error && xpRes.data
+      ? Math.max(1, Number(xpRes.data.level ?? calculateLevelFromXp(resolvedXp)))
+      : calculateLevelFromXp(resolvedXp);
 
   return {
     professional: {
@@ -528,6 +583,8 @@ export async function fetchMarketplaceProfessionalDetail(
         .map((id) => areaNameMap.get(id))
         .filter((n): n is string => Boolean(n)),
       completed_jobs_count: completedJobsCount,
+      xp: resolvedXp,
+      level: resolvedLevel,
       starting_price: startingPrice,
       popularity_score: computePopularityScore({
         ratingCount,

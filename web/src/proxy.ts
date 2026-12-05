@@ -32,6 +32,11 @@ function clearAllAuthCookies(request: NextRequest, response: NextResponse) {
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
+  // Allow server-side sign-out route to clear cookies and redirect to "/" directly
+  if (pathname === "/auth/sign-out") {
+    return NextResponse.next();
+  }
+
   const authCookies = request.cookies
     .getAll()
     .filter(
@@ -174,7 +179,9 @@ export async function proxy(request: NextRequest) {
     pathname === "/contact" ||
     pathname === "/contact-us" ||
     pathname === "/faqs" ||
-    pathname === "/faq"
+    pathname === "/faq" ||
+    pathname === "/privacy-policy" ||
+    pathname === "/privacy"
   ) {
     return NextResponse.next();
   }

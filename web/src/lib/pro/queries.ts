@@ -2,6 +2,12 @@ import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { normalizeGender } from "@/utils/gender";
 import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
+import {
+  calculateLevelFromXp,
+  estimateXpFromHistory,
+  type ProfessionalXpEvent,
+  type XpEventType,
+} from "@/lib/levels/xp";
 import type {
   AreaOption,
   CategoryOption,
@@ -54,6 +60,10 @@ export async function fetchProfessionalProfileData(
     catsRes,
     areasRes,
     avatarRes,
+    xpRes,
+    xpEventsRes,
+    completedJobsCountRes,
+    proReviewsRes,
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -115,6 +125,28 @@ export async function fetchProfessionalProfileData(
       .select("avatar_url")
       .eq("profile_id", professionalId)
       .maybeSingle(),
+    supabase
+      .from("professional_profiles")
+      .select("xp, level")
+      .eq("profile_id", professionalId)
+      .maybeSingle(),
+    supabase
+      .from("professional_xp_events")
+      .select(
+        "id, professional_id, event_type, xp_delta, xp_after, level_before, level_after, job_id, review_id, rating, job_title, seen_at, created_at"
+      )
+      .eq("professional_id", professionalId)
+      .order("created_at", { ascending: false })
+      .limit(8),
+    supabase
+      .from("jobs")
+      .select("id", { count: "exact", head: true })
+      .eq("assigned_professional_id", professionalId)
+      .eq("status", "Completed"),
+    supabase
+      .from("reviews")
+      .select("rating")
+      .eq("professional_id", professionalId),
   ]);
 
   const categories: CategoryOption[] = (catsRes.data ?? []).map((row) => ({
@@ -173,6 +205,41 @@ export async function fetchProfessionalProfileData(
       : "";
   const resolvedAddress = profileAddr || proAddr || metaAddr;
 
+  const fallbackXp = estimateXpFromHistory({
+    completedJobsCount: completedJobsCountRes.count ?? 0,
+    reviewRatings: (proReviewsRes.data ?? []).map((r) => Number(r.rating ?? 0)),
+  });
+  const resolvedXp =
+    !xpRes.error && xpRes.data
+      ? Math.max(0, Number(xpRes.data.xp ?? 0))
+      : fallbackXp;
+  const resolvedLevel =
+    !xpRes.error && xpRes.data
+      ? Math.max(1, Number(xpRes.data.level ?? calculateLevelFromXp(resolvedXp)))
+      : calculateLevelFromXp(resolvedXp);
+
+  const recentXpEvents: ProfessionalXpEvent[] =
+    !xpEventsRes.error && Array.isArray(xpEventsRes.data)
+      ? xpEventsRes.data.map((ev) => ({
+          id: String(ev.id),
+          professional_id: String(ev.professional_id),
+          event_type: String(ev.event_type) as XpEventType,
+          xp_delta: Number(ev.xp_delta ?? 0),
+          xp_after: Number(ev.xp_after ?? 0),
+          level_before: Number(ev.level_before ?? 1),
+          level_after: Number(ev.level_after ?? 1),
+          job_id: ev.job_id ? String(ev.job_id) : null,
+          review_id: ev.review_id ? String(ev.review_id) : null,
+          rating:
+            ev.rating !== null && ev.rating !== undefined
+              ? Number(ev.rating)
+              : null,
+          job_title: ev.job_title ? String(ev.job_title) : null,
+          seen_at: ev.seen_at ? String(ev.seen_at) : null,
+          created_at: String(ev.created_at),
+        }))
+      : [];
+
   const profile: ProfessionalProfileFullData = {
     profile_id: professionalId,
     full_name: String(profileRes.data?.full_name || "Professional"),
@@ -192,6 +259,9 @@ export async function fetchProfessionalProfileData(
     reviewed_at: pp?.reviewed_at ? String(pp.reviewed_at) : null,
     rating_count: Number(pp?.rating_count ?? 0),
     avg_rating_bayes: Number(pp?.avg_rating_bayes ?? 0),
+    xp: resolvedXp,
+    level: resolvedLevel,
+    recent_xp_events: recentXpEvents,
     category_ids: (skillsRes.data ?? []).map((s) => Number(s.category_id)),
     area_ids: (proAreasRes.data ?? []).map((a) => Number(a.area_id)),
     default_area_id:

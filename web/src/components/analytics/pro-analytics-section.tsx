@@ -1,9 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import {
-  ArrowUpRight,
   Banknote,
   Briefcase,
   CheckCircle2,
@@ -35,7 +33,6 @@ import {
   AnalyticsEmptyChart,
   AnalyticsKpiCard,
   AnalyticsLegend,
-  AnalyticsSectionHeader,
   AnalyticsSegmentedFilter,
   AnalyticsTooltip,
   formatNumberPk,
@@ -105,163 +102,124 @@ export function ProAnalyticsSection({
       aria-label="Professional performance analytics"
       className="space-y-6"
     >
-      {variant === "overview" && (
-        <AnalyticsSectionHeader
-          title={pick("Performance & earnings", "کارکردگی اور آمدنی")}
-          subtitle={pick(
-            "Completed job earnings, service category mix, monthly activity, and quote conversion.",
-            "مکمل شدہ کاموں کی آمدنی، خدمات کی تقسیم، ماہانہ سرگرمی اور پیشکش منظوری کی شرح۔"
-          )}
-          action={
-            <div className="flex flex-wrap items-center gap-3 text-sm font-medium">
-              <Link
-                href="/pro/performance"
-                className="inline-flex items-center gap-1 text-[var(--primary)] hover:underline"
-              >
-                {pick("Full analytics", "مکمل تجزیات")}
-                <ArrowUpRight className="rtl-flip h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-              <span aria-hidden="true" className="text-[var(--border-strong)]">
-                ·
+      {/* KPI Strip (shown only on the dedicated Performance page) */}
+      {variant === "full" && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <AnalyticsKpiCard
+            label={pick("Total earnings", "کل آمدنی")}
+            value={formatPkrExact(data.totalEarningsPkr)}
+            subtitle={
+              data.completedJobs === 0
+                ? pick("From completed jobs", "مکمل شدہ کاموں سے")
+                : pick(
+                    `${data.completedJobs} completed ${
+                      data.completedJobs === 1 ? "job" : "jobs"
+                    } · Avg ${formatPkrExact(data.avgEarningsPerJobPkr)}`,
+                    `${data.completedJobs} مکمل کام · اوسط ${formatPkrExact(
+                      data.avgEarningsPerJobPkr
+                    )}`
+                  )
+            }
+            icon={<Wallet className="h-5 w-5" />}
+            accent="emerald"
+          />
+
+          <AnalyticsKpiCard
+            label={pick("Offer win rate", "پیشکش منظوری کی شرح")}
+            value={`${data.offerWinRatePct}%`}
+            subtitle={pick(
+              `${formatNumberPk(data.offersAccepted)} of ${formatNumberPk(
+                data.offersSent
+              )} quotes accepted`,
+              `${formatNumberPk(data.offersSent)} میں سے ${formatNumberPk(
+                data.offersAccepted
+              )} پیشکشیں منظور`
+            )}
+            icon={<Percent className="h-5 w-5" />}
+            accent="teal"
+          />
+
+          <AnalyticsKpiCard
+            label={pick("Pending earnings", "متوقع آمدنی")}
+            value={formatPkrExact(data.pendingEarningsPkr)}
+            subtitle={
+              data.activeJobs === 0
+                ? pick("No active jobs right now", "فی الحال کوئی فعال کام نہیں")
+                : pick(
+                    `Across ${data.activeJobs} active ${
+                      data.activeJobs === 1 ? "job" : "jobs"
+                    }`,
+                    `${data.activeJobs} فعال کاموں سے`
+                  )
+            }
+            icon={<Clock className="h-5 w-5" />}
+            accent="sky"
+          />
+
+          <AnalyticsKpiCard
+            label={pick("Average rating", "اوسط ریٹنگ")}
+            value={
+              <span className="inline-flex items-center gap-1.5">
+                <span>
+                  {data.averageRating !== null
+                    ? data.averageRating.toFixed(1)
+                    : "—"}
+                </span>
+                <Star
+                  className="h-5 w-5 fill-[#D97706] text-[#D97706]"
+                  aria-hidden="true"
+                />
               </span>
-              <Link
-                href="/pro/insights"
-                className="inline-flex items-center gap-1 text-[var(--primary)] hover:underline"
-              >
-                {pick("Market insights", "مارکیٹ بصیرت")}
-                <ArrowUpRight className="rtl-flip h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            </div>
-          }
-        />
+            }
+            subtitle={
+              data.reviewCount === 0
+                ? pick("No customer reviews yet", "ابھی کوئی صارف ریویو نہیں")
+                : pick(
+                    `${formatNumberPk(data.reviewCount)} verified ${
+                      data.reviewCount === 1 ? "review" : "reviews"
+                    }`,
+                    `${formatNumberPk(data.reviewCount)} تصدیق شدہ ریویوز`
+                  )
+            }
+            icon={<Star className="h-5 w-5" />}
+            accent="amber"
+          />
+
+          <AnalyticsKpiCard
+            label="Avg. earnings per job"
+            value={formatPkrExact(data.avgEarningsPerJobPkr)}
+            subtitle={
+              topEarningCategory
+                ? `Top trade: ${topEarningCategory.categoryName}`
+                : "Based on completed jobs"
+            }
+            icon={<Banknote className="h-5 w-5" />}
+            accent="violet"
+          />
+
+          <AnalyticsKpiCard
+            label="Completion rate"
+            value={
+              data.completedJobs + data.cancelledJobs + data.disputedJobs > 0
+                ? `${data.completionRatePct}%`
+                : "—"
+            }
+            subtitle={
+              data.cancelledJobs + data.disputedJobs > 0
+                ? `${data.completedJobs} completed · ${data.cancelledJobs} cancelled${
+                    data.disputedJobs > 0
+                      ? ` · ${data.disputedJobs} disputed`
+                      : ""
+                  }`
+                : data.completedJobs > 0
+                  ? `${data.completedJobs} completed · 0 cancellations`
+                  : "No finished jobs yet"
+            }
+            icon={<CheckCircle2 className="h-5 w-5" />}
+            accent={data.cancellationRatePct >= 25 ? "rose" : "emerald"}
+          />
+        </div>
       )}
-
-      {/* KPI Strip */}
-      <div
-        className={
-          variant === "full"
-            ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
-            : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
-        }
-      >
-        <AnalyticsKpiCard
-          label={pick("Total earnings", "کل آمدنی")}
-          value={formatPkrExact(data.totalEarningsPkr)}
-          subtitle={
-            data.completedJobs === 0
-              ? pick("From completed jobs", "مکمل شدہ کاموں سے")
-              : pick(
-                  `${data.completedJobs} completed ${
-                    data.completedJobs === 1 ? "job" : "jobs"
-                  } · Avg ${formatPkrExact(data.avgEarningsPerJobPkr)}`,
-                  `${data.completedJobs} مکمل کام · اوسط ${formatPkrExact(
-                    data.avgEarningsPerJobPkr
-                  )}`
-                )
-          }
-          icon={<Wallet className="h-5 w-5" />}
-          accent="emerald"
-        />
-
-        <AnalyticsKpiCard
-          label={pick("Offer win rate", "پیشکش منظوری کی شرح")}
-          value={`${data.offerWinRatePct}%`}
-          subtitle={pick(
-            `${formatNumberPk(data.offersAccepted)} of ${formatNumberPk(
-              data.offersSent
-            )} quotes accepted`,
-            `${formatNumberPk(data.offersSent)} میں سے ${formatNumberPk(
-              data.offersAccepted
-            )} پیشکشیں منظور`
-          )}
-          icon={<Percent className="h-5 w-5" />}
-          accent="teal"
-        />
-
-        <AnalyticsKpiCard
-          label={pick("Pending earnings", "متوقع آمدنی")}
-          value={formatPkrExact(data.pendingEarningsPkr)}
-          subtitle={
-            data.activeJobs === 0
-              ? pick("No active jobs right now", "فی الحال کوئی فعال کام نہیں")
-              : pick(
-                  `Across ${data.activeJobs} active ${
-                    data.activeJobs === 1 ? "job" : "jobs"
-                  }`,
-                  `${data.activeJobs} فعال کاموں سے`
-                )
-          }
-          icon={<Clock className="h-5 w-5" />}
-          accent="sky"
-        />
-
-        <AnalyticsKpiCard
-          label={pick("Average rating", "اوسط ریٹنگ")}
-          value={
-            <span className="inline-flex items-center gap-1.5">
-              <span>
-                {data.averageRating !== null
-                  ? data.averageRating.toFixed(1)
-                  : "—"}
-              </span>
-              <Star
-                className="h-5 w-5 fill-[#D97706] text-[#D97706]"
-                aria-hidden="true"
-              />
-            </span>
-          }
-          subtitle={
-            data.reviewCount === 0
-              ? pick("No customer reviews yet", "ابھی کوئی صارف ریویو نہیں")
-              : pick(
-                  `${formatNumberPk(data.reviewCount)} verified ${
-                    data.reviewCount === 1 ? "review" : "reviews"
-                  }`,
-                  `${formatNumberPk(data.reviewCount)} تصدیق شدہ ریویوز`
-                )
-          }
-          icon={<Star className="h-5 w-5" />}
-          accent="amber"
-        />
-
-        {variant === "full" && (
-          <>
-            <AnalyticsKpiCard
-              label="Avg. earnings per job"
-              value={formatPkrExact(data.avgEarningsPerJobPkr)}
-              subtitle={
-                topEarningCategory
-                  ? `Top trade: ${topEarningCategory.categoryName}`
-                  : "Based on completed jobs"
-              }
-              icon={<Banknote className="h-5 w-5" />}
-              accent="violet"
-            />
-
-            <AnalyticsKpiCard
-              label="Completion rate"
-              value={
-                data.completedJobs + data.cancelledJobs + data.disputedJobs > 0
-                  ? `${data.completionRatePct}%`
-                  : "—"
-              }
-              subtitle={
-                data.cancelledJobs + data.disputedJobs > 0
-                  ? `${data.completedJobs} completed · ${data.cancelledJobs} cancelled${
-                      data.disputedJobs > 0
-                        ? ` · ${data.disputedJobs} disputed`
-                        : ""
-                    }`
-                  : data.completedJobs > 0
-                    ? `${data.completedJobs} completed · 0 cancellations`
-                    : "No finished jobs yet"
-              }
-              icon={<CheckCircle2 className="h-5 w-5" />}
-              accent={data.cancellationRatePct >= 25 ? "rose" : "emerald"}
-            />
-          </>
-        )}
-      </div>
 
       {/* Row 1: Monthly Activity & Earnings Trend (Full-width in 'full', 7+5 with Service Distribution in 'overview') */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">

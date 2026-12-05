@@ -44,6 +44,7 @@ import {
 } from "@/components/ui/form-controls";
 import { InlineAlert, WakingServerAlert } from "@/components/ui/inline-alert";
 import { KeyValueList } from "@/components/ui/key-value-list";
+import { LevelBadge } from "@/components/ui/level-badge";
 import { RatingDisplay } from "@/components/ui/rating-display";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
@@ -287,6 +288,12 @@ export function ProfessionalDetailClient({
             {professional.verified && (
               <StatusChip status="approved" label="Verified" />
             )}
+            <LevelBadge
+              xp={professional.xp}
+              level={professional.level}
+              showTier
+              size="md"
+            />
           </div>
         }
         secondaryAction={
@@ -354,9 +361,16 @@ export function ProfessionalDetailClient({
             <div className="flex items-center gap-3">
               <Avatar name={professional.full_name} size="lg" />
               <div className="min-w-0">
-                <p className="truncate text-base font-semibold text-[var(--text)]">
-                  {professional.full_name}
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="truncate text-base font-semibold text-[var(--text)]">
+                    {professional.full_name}
+                  </p>
+                  <LevelBadge
+                    xp={professional.xp}
+                    level={professional.level}
+                    size="xs"
+                  />
+                </div>
                 <div className="mt-1">
                   <RatingDisplay
                     ratingCount={professional.rating_count}
@@ -370,6 +384,17 @@ export function ProfessionalDetailClient({
 
             <KeyValueList
               items={[
+                {
+                  label: t("levels.proLevel"),
+                  value: (
+                    <LevelBadge
+                      xp={professional.xp}
+                      level={professional.level}
+                      showTier
+                      size="sm"
+                    />
+                  ),
+                },
                 {
                   label: "Availability",
                   value: <StatusChip status={professional.availability} />,

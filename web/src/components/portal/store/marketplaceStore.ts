@@ -1,4 +1,3 @@
-import { createClient } from '@/utils/supabase/client';
 import { useEffect,useState } from 'react';
 import { api } from '../services/api';
 import { User,UserRole } from '../types';
@@ -69,10 +68,8 @@ export const marketplaceStore = {
 
   async setRole(role: UserRole) {
     if (role !== 'guest') return;
-    const { error } = await createClient().auth.signOut();
-    if (error) { marketplaceStore.addToast('Sign out failed', error.message, 'error'); return; }
     state = { ...state, currentUser: null, currentRole: 'guest' };
-    window.location.replace('/');
+    window.location.replace('/auth/sign-out');
     notify();
   },
 

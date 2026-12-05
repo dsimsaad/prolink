@@ -88,7 +88,9 @@ export function SiteShell({
     pathname === "/faqs" ||
     pathname === "/faq" ||
     pathname === "/contact" ||
-    pathname === "/contact-us";
+    pathname === "/contact-us" ||
+    pathname === "/privacy-policy" ||
+    pathname === "/privacy";
 
   return (
     <LanguageProvider initialLang={initialLang}>

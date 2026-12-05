@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Award,
   Bell,
   Briefcase,
   CheckCheck,
@@ -11,9 +12,9 @@ import {
   LogOut,
   Menu,
   Shield,
+  Star,
   User,
 } from "lucide-react";
-import { createClient } from "@/utils/supabase/client";
 import { siteConfig } from "@/config/site";
 import { getCtaConfig } from "@/components/prolink/become-professional-cta";
 import type { ProfessionalAvailability } from "@/lib/pro/types";
@@ -32,6 +33,7 @@ import { useLanguage } from "@/lib/i18n/LanguageContext";
 import type { TranslationKey } from "@/lib/i18n/en";
 import { writeModeCookie } from "@/lib/preferences/cookies";
 import { persistAccountMode } from "@/lib/preferences/account-preferences";
+import { clearOAuthDestination } from "@/utils/oauth-navigation";
 
 const AVAILABILITY_META: Record<
   ProfessionalAvailability,
@@ -69,6 +71,7 @@ export function TopBar({ config }: { config: PortalConfig }) {
     availability,
     savingAvailability,
     updateAvailability,
+    level,
     unreadNotifications,
     recentNotifications,
     markingAllNotificationsRead,
@@ -85,10 +88,9 @@ export function TopBar({ config }: { config: PortalConfig }) {
   const sectionLabel = sectionLabelKey ? t(sectionLabelKey) : "";
   const isHome = pathname === config.homeHref;
 
-  async function handleSignOut() {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    window.location.replace("/");
+  function handleSignOut() {
+    clearOAuthDestination();
+    window.location.replace("/auth/sign-out");
   }
 
   const userMenuItems: MenuItem[] = [
@@ -99,6 +101,15 @@ export function TopBar({ config }: { config: PortalConfig }) {
       icon: <User className="h-4 w-4" />,
     },
   ];
+
+  if (portal === "professional") {
+    userMenuItems.push({
+      key: "level",
+      label: t("levels.seeLevel"),
+      href: "/pro/level",
+      icon: <Award className="h-4 w-4" />,
+    });
+  }
 
   if (portal !== "admin" && professionalState !== "approved") {
     const cta = getCtaConfig(professionalState, "menu-item", lang);
@@ -212,8 +223,28 @@ export function TopBar({ config }: { config: PortalConfig }) {
         )}
       </div>
 
-      {/* End: availability (pro), EN|اردو toggle (immediately before bell), notifications bell, user menu */}
+      {/* End: level pill (pro), availability (pro), EN|اردو toggle (immediately before bell), notifications bell, user menu */}
       <div className="flex items-center gap-2 sm:gap-3">
+        {portal === "professional" && (
+          <Link
+            href="/pro/level"
+            aria-label={t("levels.seeLevel")}
+            title={t("levels.seeLevel")}
+            className={cn(
+              "inline-flex min-h-[40px] sm:min-h-0 sm:h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+              pathname === "/pro/level"
+                ? "border-[#F59E0B] bg-[#FEF3C7] text-[#92400E]"
+                : "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E] hover:border-[#F59E0B] hover:bg-[#FEF3C7]"
+            )}
+          >
+            <Star
+              className="h-3.5 w-3.5 shrink-0 fill-[#F59E0B] text-[#D97706]"
+              aria-hidden="true"
+            />
+            <span>{t("levels.short", { level })}</span>
+          </Link>
+        )}
+
         {portal === "professional" && (
           <ActionMenu
             ariaLabel={t("shell.availability")}

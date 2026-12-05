@@ -150,6 +150,8 @@ export interface MarketplaceProfessional {
   area_ids: number[];
   area_names: string[];
   completed_jobs_count: number;
+  xp: number;
+  level: number;
   starting_price: number | null;
   popularity_score: number;
   updated_at: string;

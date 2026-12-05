@@ -32,7 +32,15 @@ import {
 } from "@/lib/chat/realtime";
 import type { PortalId } from "@/components/shell/portal-config";
 import { useToast } from "@/components/ui/toast";
-import { useJobCelebration } from "@/components/ui/job-completed-popup";
+import { useXpStarAnimation } from "@/components/ui/xp-star-popup";
+import {
+  calculateLevelFromXp,
+  getReviewXpEventType,
+  getXpDeltaForReview,
+  XP_REWARDS,
+  type XpEventType,
+} from "@/lib/levels/xp";
+import { recordProfessionalLoginDayClient } from "@/lib/levels/challenges-client";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export interface PortalViewerContextValue {
@@ -57,6 +65,8 @@ export interface PortalViewerContextValue {
   savingAvailability: boolean;
   setAvailabilityState: (next: ProfessionalAvailability) => void;
   updateAvailability: (next: ProfessionalAvailability) => Promise<void>;
+  xp: number;
+  level: number;
   unreadNotifications: number;
   unreadMessages: number;
   setUnreadMessages: (next: number) => void;
@@ -95,6 +105,8 @@ const PortalViewerContext = createContext<PortalViewerContextValue>({
   savingAvailability: false,
   setAvailabilityState: () => {},
   updateAvailability: async () => {},
+  xp: 0,
+  level: 1,
   unreadNotifications: 0,
   unreadMessages: 0,
   setUnreadMessages: () => {},
@@ -146,6 +158,8 @@ export function useProViewer() {
     setCustomerProfileState: ctx.setCustomerProfileState,
     openGenderModal: () => ctx.setGenderModalOpen(true),
     availability: ctx.availability,
+    xp: ctx.xp,
+    level: ctx.level,
     unreadNotifications: ctx.unreadNotifications,
     setAvailabilityState: ctx.setAvailabilityState,
     refreshHeaderCounts: ctx.refreshViewer,
@@ -173,6 +187,8 @@ export function PortalViewerProvider({
   initialGender = null,
   initialCustomerProfile = null,
   initialAvailability = "available",
+  initialXp = 0,
+  initialLevel = 1,
   initialUnreadNotifications = 0,
   children,
 }: {
@@ -186,15 +202,19 @@ export function PortalViewerProvider({
   initialGender?: GenderValue | null;
   initialCustomerProfile?: CustomerCompletenessProfile | null;
   initialAvailability?: ProfessionalAvailability;
+  initialXp?: number;
+  initialLevel?: number;
   initialUnreadNotifications?: number;
   children: ReactNode;
 }) {
   const router = useRouter();
   const { toast } = useToast();
   const { t } = useLanguage();
-  const celebrateJobCompleted = useJobCelebration();
+  const triggerXpAnimation = useXpStarAnimation();
 
   const [name, setName] = useState(initialName);
+  const [xp, setXp] = useState(initialXp);
+  const [level, setLevel] = useState(initialLevel);
   const [gender, setGender] = useState<GenderValue | null>(initialGender);
   const [customerProfile, setCustomerProfile] =
     useState<CustomerCompletenessProfile | null>(initialCustomerProfile);
@@ -473,9 +493,43 @@ export function PortalViewerProvider({
             row.payload && typeof row.payload === "object" ? row.payload : {};
           if (row.type === "job_status_changed" && p.status === "Completed") {
             const jobId = typeof p.job_id === "string" ? p.job_id : String(row.id ?? "");
-            const jobTitle = typeof p.title === "string" ? p.title : undefined;
+            const jobTitle = typeof p.title === "string" ? p.title : null;
             if (jobId) {
-              celebrateJobCompleted({ jobId, jobTitle, role: "professional" });
+              triggerXpAnimation({
+                eventKey: `job_completed:${jobId}`,
+                eventType: "job_completed",
+                xpDelta: XP_REWARDS.JOB_COMPLETED,
+                jobTitle,
+              });
+              router.refresh();
+            }
+          } else if (row.type === "review_received") {
+            const ratingVal =
+              typeof p.rating === "number"
+                ? p.rating
+                : typeof p.rating === "string" && p.rating.trim() !== ""
+                  ? Number(p.rating)
+                  : NaN;
+            if (Number.isFinite(ratingVal)) {
+              const eventType = getReviewXpEventType(ratingVal);
+              const xpDelta = getXpDeltaForReview(ratingVal);
+              const reviewKey =
+                typeof p.review_id === "string" && p.review_id
+                  ? `review:${p.review_id}`
+                  : typeof p.job_id === "string" && p.job_id
+                    ? `review_job:${p.job_id}`
+                    : `review_notif:${String(row.id ?? "")}`;
+              const jobTitle = typeof p.title === "string" ? p.title : null;
+              if (eventType && xpDelta !== 0) {
+                triggerXpAnimation({
+                  eventKey: reviewKey,
+                  eventType,
+                  xpDelta,
+                  rating: ratingVal,
+                  jobTitle,
+                });
+                router.refresh();
+              }
             }
           }
         }
@@ -487,7 +541,138 @@ export function PortalViewerProvider({
       clearTimeout(timer);
       void supabase.removeChannel(channel);
     };
-  }, [portal, userId, refreshTick, celebrateJobCompleted]);
+  }, [portal, userId, refreshTick, triggerXpAnimation, router]);
+
+  // Professional XP & Level live listener + unseen celebration queue
+  useEffect(() => {
+    if (!userId || portal !== "professional") return;
+    let active = true;
+    const supabase = createClient();
+
+    const markEventSeen = (eventId: string) => {
+      void supabase
+        .from("professional_xp_events")
+        .update({ seen_at: new Date().toISOString() })
+        .eq("id", eventId)
+        .eq("professional_id", userId);
+    };
+
+    const dispatchXpEventRow = (row: Record<string, unknown>) => {
+      const eventId = typeof row.id === "string" ? row.id : "";
+      const rawType = String(row.event_type ?? "");
+      if (
+        rawType !== "job_completed" &&
+        rawType !== "review_good" &&
+        rawType !== "review_bad" &&
+        rawType !== "challenge_completed"
+      ) {
+        return;
+      }
+      const eventType = rawType as XpEventType;
+      const xpDelta = Number(row.xp_delta ?? 0);
+      const xpAfter = Number(row.xp_after ?? 0);
+      const levelBefore = Number(row.level_before ?? 1);
+      const levelAfter = Number(row.level_after ?? calculateLevelFromXp(xpAfter));
+      const rating =
+        row.rating !== null && row.rating !== undefined ? Number(row.rating) : null;
+      const jobTitle = typeof row.job_title === "string" ? row.job_title : null;
+      const jobId = typeof row.job_id === "string" ? row.job_id : null;
+      const reviewId = typeof row.review_id === "string" ? row.review_id : null;
+
+      if (Number.isFinite(xpAfter)) {
+        setXp(Math.max(0, xpAfter));
+        setLevel(Math.max(1, levelAfter));
+      }
+
+      if (xpDelta === 0) return;
+
+      const eventKey =
+        eventType === "job_completed" && jobId
+          ? `job_completed:${jobId}`
+          : reviewId
+            ? `review:${reviewId}`
+            : jobId && (eventType === "review_good" || eventType === "review_bad")
+              ? `review_job:${jobId}`
+              : eventId || `${eventType}:${Date.now()}`;
+
+      triggerXpAnimation({
+        eventKey,
+        eventType,
+        xpDelta,
+        xpAfter: Number.isFinite(xpAfter) ? xpAfter : undefined,
+        levelBefore: Number.isFinite(levelBefore) ? levelBefore : undefined,
+        levelAfter: Number.isFinite(levelAfter) ? levelAfter : undefined,
+        rating,
+        jobTitle,
+        onShown: eventId ? () => markEventSeen(eventId) : undefined,
+      });
+    };
+
+    const loadXpStateAndUnseen = async () => {
+      const [proXpRes, unseenRes] = await Promise.all([
+        supabase
+          .from("professional_profiles")
+          .select("xp, level")
+          .eq("profile_id", userId)
+          .maybeSingle(),
+        supabase
+          .from("professional_xp_events")
+          .select(
+            "id, event_type, xp_delta, xp_after, level_before, level_after, job_id, review_id, rating, job_title, created_at"
+          )
+          .eq("professional_id", userId)
+          .is("seen_at", null)
+          .order("created_at", { ascending: true })
+          .limit(5),
+      ]);
+
+      if (!active) return;
+
+      if (!proXpRes.error && proXpRes.data) {
+        const nextXp = Number(proXpRes.data.xp ?? 0);
+        const nextLevel = Number(
+          proXpRes.data.level ?? calculateLevelFromXp(nextXp)
+        );
+        if (Number.isFinite(nextXp)) setXp(Math.max(0, nextXp));
+        if (Number.isFinite(nextLevel)) setLevel(Math.max(1, nextLevel));
+      }
+
+      if (!unseenRes.error && Array.isArray(unseenRes.data)) {
+        for (const ev of unseenRes.data) {
+          dispatchXpEventRow(ev as Record<string, unknown>);
+        }
+      }
+    };
+
+    const timer = window.setTimeout(() => {
+      void loadXpStateAndUnseen();
+      void recordProfessionalLoginDayClient(userId);
+    }, 150);
+
+    const xpChannel = supabase
+      .channel(`pro-xp-events-${userId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "professional_xp_events",
+          filter: `professional_id=eq.${userId}`,
+        },
+        (change) => {
+          if (!active || !change.new) return;
+          dispatchXpEventRow(change.new as Record<string, unknown>);
+          router.refresh();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      void supabase.removeChannel(xpChannel);
+    };
+  }, [portal, userId, refreshTick, triggerXpAnimation, router]);
 
   const updateGender = useCallback(
     async (next: GenderValue): Promise<boolean> => {
@@ -650,6 +835,8 @@ export function PortalViewerProvider({
         savingAvailability,
         setAvailabilityState: setAvailability,
         updateAvailability,
+        xp,
+        level,
         unreadNotifications: unreadCount,
         unreadMessages,
         setUnreadMessages,

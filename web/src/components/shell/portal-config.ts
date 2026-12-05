@@ -22,8 +22,7 @@ export type NavIconKey =
   | "audit"
   | "network"
   | "contact"
-  | "activity"
-  | "favorites";
+  | "activity";
 
 export interface PortalNavItem {
   label: string;
@@ -67,7 +66,6 @@ export const PORTAL_CONFIGS: Record<PortalId, PortalConfig> = {
         items: [
           { label: "Overview", labelKey: "shell.nav.overview", href: "/dashboard", icon: "overview", exact: true },
           { label: "Find professionals", labelKey: "shell.nav.findProfessionals", href: "/dashboard/professionals", icon: "professionals" },
-          { label: "Favorite professionals", labelKey: "shell.nav.favoriteProfessionals", href: "/dashboard/favorites", icon: "favorites" },
           { label: "My jobs", labelKey: "shell.nav.myJobs", href: "/dashboard/jobs", icon: "jobs" },
           { label: "Messages", labelKey: "shell.nav.messages", href: "/dashboard/messages", icon: "messages" },
           { label: "Activity history", labelKey: "shell.nav.activityHistory", href: "/dashboard/activity", icon: "activity" },

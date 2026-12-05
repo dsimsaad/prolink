@@ -3669,3 +3669,139 @@ input[type="range"]::-moz-range-thumb {
     transform: scale(1) translateY(0);
   }
 }
+
+/* Center-screen Professional XP Star Animation */
+.prolink-xp-backdrop {
+  animation: prolink-xp-fade-in 200ms ease-out both;
+}
+
+.prolink-xp-card {
+  animation: prolink-celeb-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.prolink-xp-card-shake {
+  animation: prolink-xp-shake 480ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.prolink-xp-star-burst {
+  animation: prolink-xp-star-pop 620ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.prolink-xp-star-drop {
+  animation: prolink-xp-star-down 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.prolink-xp-rays {
+  animation: prolink-xp-spin 12s linear infinite;
+}
+
+.prolink-xp-glow {
+  animation: prolink-xp-pulse 1.8s ease-in-out infinite;
+}
+
+.prolink-xp-timer {
+  transform-origin: left center;
+  animation: prolink-xp-shrink 4400ms linear forwards;
+}
+
+@keyframes prolink-xp-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes prolink-xp-star-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.25) rotate(-28deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.12) rotate(8deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes prolink-xp-star-down {
+  0% {
+    opacity: 0;
+    transform: scale(0.75) translateY(-14px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes prolink-xp-shake {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  25% {
+    opacity: 1;
+    transform: translateX(-6px) scale(1);
+  }
+  45% {
+    transform: translateX(5px);
+  }
+  65% {
+    transform: translateX(-3px);
+  }
+  82% {
+    transform: translateX(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes prolink-xp-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes prolink-xp-pulse {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes prolink-xp-shrink {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prolink-xp-backdrop,
+  .prolink-xp-card,
+  .prolink-xp-card-shake,
+  .prolink-xp-star-burst,
+  .prolink-xp-star-drop,
+  .prolink-xp-rays,
+  .prolink-xp-glow,
+  .prolink-xp-timer {
+    animation: none !important;
+  }
+}

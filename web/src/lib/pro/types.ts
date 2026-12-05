@@ -1,4 +1,5 @@
 import type { GenderValue } from "@/utils/gender";
+import type { ProfessionalXpEvent } from "@/lib/levels/xp";
 import type {
   AreaOption,
   CategoryOption,
@@ -157,6 +158,9 @@ export interface ProfessionalProfileFullData {
   reviewed_at: string | null;
   rating_count: number;
   avg_rating_bayes: number;
+  xp: number;
+  level: number;
+  recent_xp_events?: ProfessionalXpEvent[];
   category_ids: number[];
   area_ids: number[];
   default_area_id?: number | null;
