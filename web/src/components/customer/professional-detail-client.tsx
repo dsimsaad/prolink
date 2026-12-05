@@ -1,17 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   Briefcase,
   CheckCircle2,
+  Heart,
   MapPin,
   MessageSquareText,
   Send,
   ShieldCheck,
 } from "lucide-react";
 import { createCustomerJob } from "@/lib/api/customer";
+import {
+  resolveInitialFavorites,
+  toggleFavoriteProfessional,
+} from "@/lib/customer/favorites-client";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { formatKarachiDate, formatPkr } from "@/lib/customer/format";
 import { getDefaultProfessionalImage } from "@/lib/customer/marketplace-images";
 import type {
@@ -47,19 +53,78 @@ function todayIsoDate(): string {
 }
 
 export function ProfessionalDetailClient({
+  userId,
   professional,
   categories,
   areas,
   openRequestInitially = false,
+  initialIsFavorite = false,
+  favoritesDbReady = false,
 }: {
+  userId: string;
   professional: MarketplaceProfessionalDetail;
   categories: CategoryOption[];
   areas: AreaOption[];
   openRequestInitially?: boolean;
+  initialIsFavorite?: boolean;
+  favoritesDbReady?: boolean;
 }) {
   const router = useRouter();
   const { toast } = useToast();
+  const { t } = useLanguage();
   const { isComplete, requireCompleteProfile } = useCustomerProfileGate();
+
+  const [isFavorite, setIsFavorite] = useState(initialIsFavorite);
+  const [favoriteBusy, setFavoriteBusy] = useState(false);
+
+  useEffect(() => {
+    if (professional.is_self) return;
+    const initialMap = initialIsFavorite
+      ? { [professional.profile_id]: new Date().toISOString() }
+      : {};
+    const resolved = resolveInitialFavorites(
+      userId,
+      initialMap,
+      favoritesDbReady
+    );
+    const timer = setTimeout(() => {
+      setIsFavorite(Boolean(resolved[professional.profile_id]));
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [userId, professional.profile_id, professional.is_self, initialIsFavorite, favoritesDbReady]);
+
+  async function handleToggleFavorite() {
+    if (favoriteBusy || professional.is_self) return;
+    const prev = isFavorite;
+    setFavoriteBusy(true);
+    setIsFavorite(!prev);
+    try {
+      const result = await toggleFavoriteProfessional({
+        userId,
+        professionalId: professional.profile_id,
+        isCurrentlyFavorite: prev,
+      });
+      toast({
+        tone: result.isFavorite ? "success" : "info",
+        title: result.isFavorite
+          ? t("favorites.toast.savedTitle")
+          : t("favorites.toast.removedTitle"),
+        description: result.isFavorite
+          ? t("favorites.toast.savedDesc", { name: professional.full_name })
+          : t("favorites.toast.removedDesc", { name: professional.full_name }),
+      });
+    } catch (err) {
+      setIsFavorite(prev);
+      toast({
+        tone: "error",
+        title: t("favorites.toast.errorTitle"),
+        description:
+          err instanceof Error ? err.message : t("favorites.toast.errorDesc"),
+      });
+    } finally {
+      setFavoriteBusy(false);
+    }
+  }
 
   const defaultCategoryId =
     professional.category_ids[0] ?? categories[0]?.id ?? "";
@@ -223,6 +288,25 @@ export function ProfessionalDetailClient({
               <StatusChip status="approved" label="Verified" />
             )}
           </div>
+        }
+        secondaryAction={
+          professional.is_self
+            ? undefined
+            : {
+                label: isFavorite
+                  ? t("favorites.action.saved")
+                  : t("favorites.action.save"),
+                onClick: () => void handleToggleFavorite(),
+                loading: favoriteBusy,
+                icon: (
+                  <Heart
+                    className={`h-4 w-4 ${
+                      isFavorite ? "fill-[#E11D48] text-[#E11D48]" : ""
+                    }`}
+                    aria-hidden="true"
+                  />
+                ),
+              }
         }
         primaryAction={
           professional.is_self

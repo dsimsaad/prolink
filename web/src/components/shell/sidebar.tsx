@@ -12,6 +12,8 @@ import {
   Compass,
   FileText,
   FolderTree,
+  Heart,
+  History,
   LayoutDashboard,
   LineChart,
   Mail,
@@ -86,6 +88,10 @@ export function NavIcon({
       return <Radio {...props} />;
     case "contact":
       return <Mail {...props} />;
+    case "activity":
+      return <History {...props} />;
+    case "favorites":
+      return <Heart {...props} />;
   }
 }
 

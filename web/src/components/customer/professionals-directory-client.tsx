@@ -8,6 +8,7 @@ import {
   Briefcase,
   ChevronLeft,
   ChevronRight,
+  Heart,
   MapPin,
   Plus,
   Search,
@@ -24,6 +25,10 @@ import {
   getTradeTheme,
 } from "@/lib/customer/marketplace-images";
 import { rankProfessionalsLocally } from "@/lib/customer/professional-search";
+import {
+  resolveInitialFavorites,
+  toggleFavoriteProfessional,
+} from "@/lib/customer/favorites-client";
 import type {
   AreaOption,
   CategoryOption,
@@ -39,6 +44,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Checkbox, Select } from "@/components/ui/form-controls";
 import { RatingDisplay } from "@/components/ui/rating-display";
+import { useToast } from "@/components/ui/toast";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 const PAGE_SIZE = 12;
@@ -142,7 +148,17 @@ function availabilityPill(avail: MarketplaceProfessional["availability"]) {
   };
 }
 
-function ProfessionalShowcaseCard({ pro }: { pro: MarketplaceProfessional }) {
+function ProfessionalShowcaseCard({
+  pro,
+  isFavorite,
+  busyFavorite,
+  onToggleFavorite,
+}: {
+  pro: MarketplaceProfessional;
+  isFavorite: boolean;
+  busyFavorite: boolean;
+  onToggleFavorite: (pro: MarketplaceProfessional) => void;
+}) {
   const { t, pick, translateStatus, translateCategory } = useLanguage();
   const primaryCategory = pro.category_names[0] ?? "Home Service";
   const theme = getTradeTheme(primaryCategory);
@@ -173,8 +189,43 @@ function ProfessionalShowcaseCard({ pro }: { pro: MarketplaceProfessional }) {
           <span>{translateStatus(pro.availability)}</span>
         </span>
 
+        {!pro.is_self && (
+          <button
+            type="button"
+            disabled={busyFavorite}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onToggleFavorite(pro);
+            }}
+            aria-pressed={isFavorite}
+            aria-label={
+              isFavorite
+                ? t("favorites.action.removeAria", { name: pro.full_name })
+                : t("favorites.action.saveAria", { name: pro.full_name })
+            }
+            title={
+              isFavorite
+                ? t("favorites.action.remove")
+                : t("favorites.action.save")
+            }
+            className={`absolute end-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full shadow-xs transition-all duration-150 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:opacity-50 ${
+              isFavorite
+                ? "bg-[#FFFFFF]/95 text-[#E11D48] ring-1 ring-[#FECDD3]"
+                : "bg-[#FFFFFF]/90 text-[var(--text-muted)] hover:bg-[#FFFFFF] hover:text-[#E11D48]"
+            }`}
+          >
+            <Heart
+              className={`h-4 w-4 ${
+                isFavorite ? "fill-[#E11D48] text-[#E11D48]" : ""
+              }`}
+              aria-hidden="true"
+            />
+          </button>
+        )}
+
         {pro.verified && (
-          <span className="absolute end-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#FFFFFF]/95 px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6B3E]">
+          <span className="absolute bottom-3 start-3 inline-flex items-center gap-1 rounded-full bg-[#FFFFFF]/95 px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6B3E]">
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{t("common.verified")}</span>
           </span>
@@ -242,17 +293,82 @@ function ProfessionalShowcaseCard({ pro }: { pro: MarketplaceProfessional }) {
 }
 
 export function ProfessionalsDirectoryClient({
+  userId,
   professionals,
   categories,
   areas,
   popularJobs,
+  initialSavedAtMap = {},
+  favoritesDbReady = false,
 }: {
+  userId: string;
   professionals: MarketplaceProfessional[];
   categories: CategoryOption[];
   areas: AreaOption[];
   popularJobs: PopularPublicJob[];
+  initialSavedAtMap?: Record<string, string>;
+  favoritesDbReady?: boolean;
 }) {
   const { navigateToPostJob } = useCustomerProfileGate();
+  const { toast } = useToast();
+  const { t, pick, translateCategory } = useLanguage();
+  const [savedAtMap, setSavedAtMap] =
+    useState<Record<string, string>>(initialSavedAtMap);
+  const [busyFavoriteId, setBusyFavoriteId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const resolved = resolveInitialFavorites(
+      userId,
+      initialSavedAtMap,
+      favoritesDbReady
+    );
+    const timer = setTimeout(() => {
+      setSavedAtMap(resolved);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [userId, initialSavedAtMap, favoritesDbReady]);
+
+  async function handleToggleFavorite(pro: MarketplaceProfessional) {
+    if (busyFavoriteId || pro.is_self) return;
+    const currentlyFavorite = Boolean(savedAtMap[pro.profile_id]);
+    setBusyFavoriteId(pro.profile_id);
+    const previous = savedAtMap;
+
+    const optimistic = { ...savedAtMap };
+    if (currentlyFavorite) {
+      delete optimistic[pro.profile_id];
+    } else {
+      optimistic[pro.profile_id] = new Date().toISOString();
+    }
+    setSavedAtMap(optimistic);
+
+    try {
+      const result = await toggleFavoriteProfessional({
+        userId,
+        professionalId: pro.profile_id,
+        isCurrentlyFavorite: currentlyFavorite,
+      });
+      toast({
+        tone: result.isFavorite ? "success" : "info",
+        title: result.isFavorite
+          ? t("favorites.toast.savedTitle")
+          : t("favorites.toast.removedTitle"),
+        description: result.isFavorite
+          ? t("favorites.toast.savedDesc", { name: pro.full_name })
+          : t("favorites.toast.removedDesc", { name: pro.full_name }),
+      });
+    } catch (err) {
+      setSavedAtMap(previous);
+      toast({
+        tone: "error",
+        title: t("favorites.toast.errorTitle"),
+        description:
+          err instanceof Error ? err.message : t("favorites.toast.errorDesc"),
+      });
+    } finally {
+      setBusyFavoriteId(null);
+    }
+  }
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedJobCategoryId, setSelectedJobCategoryId] = useState<number | null>(
     null
@@ -650,7 +766,6 @@ export function ProfessionalsDirectoryClient({
     }
   }
 
-  const { t, pick, translateCategory } = useLanguage();
   const sectionHeading = isSearching
     ? pick("Search results", "تلاش کے نتائج")
     : selectedJobLabel
@@ -961,7 +1076,13 @@ export function ProfessionalsDirectoryClient({
           <div className="space-y-5">
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {pagedProfessionals.map((pro) => (
-                <ProfessionalShowcaseCard key={pro.profile_id} pro={pro} />
+                <ProfessionalShowcaseCard
+                  key={pro.profile_id}
+                  pro={pro}
+                  isFavorite={Boolean(savedAtMap[pro.profile_id])}
+                  busyFavorite={busyFavoriteId === pro.profile_id}
+                  onToggleFavorite={(target) => void handleToggleFavorite(target)}
+                />
               ))}
             </div>
 

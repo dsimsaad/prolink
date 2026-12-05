@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Users } from "lucide-react";
 import { createClient } from "@/utils/supabase/server";
 import { fetchMarketplaceProfessionalDetail } from "@/lib/customer/professionals";
+import { fetchCustomerFavoritesState } from "@/lib/customer/favorites";
 import { ProfessionalDetailClient } from "@/components/customer/professional-detail-client";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -32,8 +33,11 @@ export default async function ProfessionalProfilePage({
     );
   }
 
-  const { professional, categories, areas } =
-    await fetchMarketplaceProfessionalDetail(id, user.id);
+  const [{ professional, categories, areas }, favoritesState] =
+    await Promise.all([
+      fetchMarketplaceProfessionalDetail(id, user.id),
+      fetchCustomerFavoritesState(user.id),
+    ]);
 
   if (!professional) {
     return (
@@ -54,10 +58,13 @@ export default async function ProfessionalProfilePage({
 
   return (
     <ProfessionalDetailClient
+      userId={user.id}
       professional={professional}
       categories={categories}
       areas={areas}
       openRequestInitially={resolvedSearchParams.request === "1"}
+      initialIsFavorite={Boolean(favoritesState.savedAtMap[professional.profile_id])}
+      favoritesDbReady={favoritesState.dbReady}
     />
   );
 }
