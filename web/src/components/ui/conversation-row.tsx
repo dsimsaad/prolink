@@ -19,7 +19,7 @@ export function ConversationRow({
   meta?: string;
 }) {
   return (
-    <li className="-mx-3 flex flex-col justify-between gap-3 rounded-[var(--radius-surface)] px-3 py-3.5 transition-colors duration-150 hover:bg-[#F4FAF6] sm:flex-row sm:items-center">
+    <li className="-mx-3 flex flex-col justify-between gap-3 rounded-[var(--radius-surface)] px-3 py-3.5 transition-colors duration-150 hover:bg-[var(--surface-tint)] sm:flex-row sm:items-center">
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <Link

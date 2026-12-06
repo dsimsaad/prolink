@@ -151,6 +151,10 @@
   box-shadow: var(--shadow-card-hover);
 }
 
+.portal-faqs-accordion-card.open {
+  border-color: var(--secondary-border);
+}
+
 .portal-faqs-question-trigger {
   width: 100%;
   min-width: 0;
@@ -172,7 +176,7 @@
 }
 
 .portal-faqs-question-trigger:hover {
-  color: var(--forest);
+  color: var(--brand);
 }
 
 .portal-faqs-chevron-icon {
@@ -187,7 +191,7 @@
 
 .portal-faqs-accordion-card.open .portal-faqs-chevron-icon {
   transform: rotate(180deg);
-  color: var(--forest);
+  color: var(--secondary);
 }
 
 .portal-faqs-answer-content {

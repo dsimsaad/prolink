@@ -99,21 +99,21 @@ function availabilityPill(avail: ProfessionalAvailability) {
   if (avail === "available") {
     return {
       label: "Available",
-      classes: "bg-[#DCFCE7] text-[#166534] border-[#86EFAC]",
-      dot: "bg-[#16A34A]",
+      classes: "bg-[var(--success-soft)] text-[var(--success)] border-[var(--success-border)]",
+      dot: "bg-[var(--success)]",
     };
   }
   if (avail === "busy") {
     return {
       label: "Busy",
-      classes: "bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]",
-      dot: "bg-[#D97706]",
+      classes: "bg-[var(--warning-soft)] text-[var(--warning)] border-[var(--accent-border)]",
+      dot: "bg-[var(--accent-ink)]",
     };
   }
   return {
     label: "Offline",
-    classes: "bg-[#F3F4F6] text-[#4B5563] border-[#D1D5DB]",
-    dot: "bg-[#6B7280]",
+    classes: "bg-[var(--surface-muted)] text-[var(--muted)] border-[var(--border)]",
+    dot: "bg-[var(--muted)]",
   };
 }
 
@@ -705,7 +705,7 @@ export function ProProfileClient({
                     className="object-cover"
                   />
                   <div
-                    className={`absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r ${primaryTradeTheme.accentBar}`}
+                    className={`absolute inset-x-0 top-0 h-1.5 ${primaryTradeTheme.accentBar}`}
                   />
                   <span
                     className={`absolute left-3.5 top-3.5 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${availInfo.classes}`}
@@ -720,7 +720,7 @@ export function ProProfileClient({
 
                 <div className="space-y-4 p-5">
                   <div className="flex items-center gap-3.5">
-                    <div className="shrink-0 rounded-full ring-4 ring-[#E6F4EA]">
+                    <div className="shrink-0 rounded-full ring-4 ring-[var(--brand-soft)]">
                       <Avatar name={initialProfile.full_name} size="lg" />
                     </div>
                     <div className="min-w-0">
@@ -742,7 +742,7 @@ export function ProProfileClient({
 
                   <Link
                     href="/pro/level"
-                    className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)]/60 px-3.5 py-2.5 text-sm transition-colors hover:border-[var(--primary)]/40 hover:bg-[#F4FAF6]"
+                    className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)]/60 px-3.5 py-2.5 text-sm transition-colors hover:border-[var(--primary)]/40 hover:bg-[var(--surface-tint)]"
                   >
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-medium text-[var(--text-muted)]">
@@ -854,7 +854,7 @@ export function ProProfileClient({
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="flex items-center gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-3.5">
                     <span
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E7F7EE] text-[#0F6B3E]"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand)]"
                       aria-hidden="true"
                     >
                       <Briefcase className="h-5 w-5" />
@@ -872,7 +872,7 @@ export function ProProfileClient({
 
                   <div className="flex items-center gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-3.5">
                     <span
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E2F7F5] text-[#0E645E]"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-deep)]"
                       aria-hidden="true"
                     >
                       <CheckCircle2 className="h-5 w-5" />
@@ -889,7 +889,7 @@ export function ProProfileClient({
 
                   <div className="flex items-center gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-3.5">
                     <span
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E6F4FE] text-[#0B5C8F]"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--tile-sky-bg)] text-[var(--tile-sky-fg)]"
                       aria-hidden="true"
                     >
                       <Tag className="h-5 w-5" />
@@ -906,7 +906,7 @@ export function ProProfileClient({
 
                   <div className="flex items-center gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-3.5">
                     <span
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FEF3DB] text-[#B45309]"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]"
                       aria-hidden="true"
                     >
                       <MapPin className="h-5 w-5" />

@@ -8,7 +8,7 @@ export const DynamicMapPicker = dynamic<MapPickerProps>(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-72 items-center justify-center rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] text-xs font-medium text-[#4E6357]">
+      <div className="flex h-72 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-tint)] text-xs font-medium text-[var(--muted)]">
         Loading map...
       </div>
     ),

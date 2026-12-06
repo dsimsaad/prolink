@@ -131,21 +131,21 @@ function availabilityPill(avail: MarketplaceProfessional["availability"]) {
   if (avail === "available") {
     return {
       label: "Available",
-      classes: "bg-[#DCFCE7] text-[#166534] border-[#86EFAC]",
-      dot: "bg-[#16A34A]",
+      classes: "bg-[var(--success-soft)] text-[var(--success)] border-[var(--success-border)]",
+      dot: "bg-[var(--success)]",
     };
   }
   if (avail === "busy") {
     return {
       label: "Busy",
-      classes: "bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]",
-      dot: "bg-[#D97706]",
+      classes: "bg-[var(--warning-soft)] text-[var(--warning)] border-[var(--accent-border)]",
+      dot: "bg-[var(--accent-ink)]",
     };
   }
   return {
     label: "Offline",
-    classes: "bg-[#F3F4F6] text-[#4B5563] border-[#D1D5DB]",
-    dot: "bg-[#6B7280]",
+    classes: "bg-[var(--surface-muted)] text-[var(--muted)] border-[var(--border)]",
+    dot: "bg-[var(--muted)]",
   };
 }
 
@@ -212,13 +212,13 @@ function ProfessionalShowcaseCard({
             }
             className={`absolute end-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full shadow-xs transition-all duration-150 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:opacity-50 ${
               isFavorite
-                ? "bg-[#FFFFFF]/95 text-[#E11D48] ring-1 ring-[#FECDD3]"
-                : "bg-[#FFFFFF]/90 text-[var(--text-muted)] hover:bg-[#FFFFFF] hover:text-[#E11D48]"
+                ? "bg-[var(--surface-white)]/95 text-[var(--danger)] ring-1 ring-[var(--danger-border)]"
+                : "bg-[var(--surface-white)]/90 text-[var(--text-muted)] hover:bg-[var(--surface-white)] hover:text-[var(--danger)]"
             }`}
           >
             <Heart
               className={`h-4 w-4 ${
-                isFavorite ? "fill-[#E11D48] text-[#E11D48]" : ""
+                isFavorite ? "fill-[var(--danger)] text-[var(--danger)]" : ""
               }`}
               aria-hidden="true"
             />
@@ -226,7 +226,7 @@ function ProfessionalShowcaseCard({
         )}
 
         {pro.verified && (
-          <span className="absolute bottom-3 start-3 inline-flex items-center gap-1 rounded-full bg-[#FFFFFF]/95 px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6B3E]">
+          <span className="absolute bottom-3 start-3 inline-flex items-center gap-1 rounded-full bg-[var(--surface-white)]/95 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand)]">
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{t("common.verified")}</span>
           </span>
@@ -236,7 +236,7 @@ function ProfessionalShowcaseCard({
           xp={pro.xp}
           level={pro.level}
           size="xs"
-          className="absolute bottom-3 end-3 bg-[#FFFFFF]/95 backdrop-blur-xs"
+          className="absolute bottom-3 end-3 bg-[var(--surface-white)]/95 backdrop-blur-xs"
         />
       </div>
 
@@ -812,116 +812,121 @@ export function ProfessionalsDirectoryClient({
 
   return (
     <div className="min-w-0 space-y-8 pb-16">
-      <section className="relative overflow-hidden rounded-[var(--radius-dialog)] bg-gradient-to-br from-[#0B5632] via-[#0F6B3E] to-[#0D7A6F] p-5 text-[#FFFFFF] sm:p-7">
-        <div
-          aria-hidden="true"
-          className="dash-orb-float pointer-events-none absolute -end-12 -top-12 h-48 w-48 rounded-full bg-[#F59E0B]/20"
-        />
-        <div
-          aria-hidden="true"
-          className="dash-orb-float-slow pointer-events-none absolute -bottom-16 start-1/3 h-40 w-40 rounded-full bg-[#34D399]/15"
-        />
+      <section className="space-y-5 border-b border-[var(--border)] pb-6">
+        <div className="space-y-1.5">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)] sm:text-[28px]">
+            {t("customer.pros.title")}
+          </h1>
+          <div className="flex items-center gap-1.5 pt-0.5" aria-hidden="true">
+            <span className="h-1 w-8 rounded-full bg-[var(--brand)]" />
+            <span className="h-1 w-4 rounded-full bg-[var(--secondary)]" />
+            <span className="h-1 w-1.5 rounded-full bg-[var(--accent)]" />
+          </div>
+          <p className="max-w-2xl pt-1 text-sm text-[var(--text-muted)]">
+            {t("customer.pros.description")}
+          </p>
+        </div>
 
-        <div className="relative space-y-5">
-          <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight text-[#FFFFFF] sm:text-3xl">
-              {t("customer.pros.title")}
-            </h1>
-            <p className="max-w-2xl text-sm text-[#E6F4EA]">
-              {t("customer.pros.description")}
-            </p>
+        <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
+          <div className="relative flex-1">
+            <Search
+              className="pointer-events-none absolute start-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+              aria-hidden="true"
+            />
+            <label htmlFor="pro-smart-search" className="sr-only">
+              {t("customer.pros.searchPlaceholder")}
+            </label>
+            <input
+              id="pro-smart-search"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              placeholder={t("customer.pros.searchPlaceholder")}
+              className="h-12 w-full rounded-full border border-[var(--border-strong)] bg-[var(--surface)] ps-11 pe-11 text-sm text-[var(--text)] placeholder:text-[var(--text-placeholder)] transition-all duration-150 focus:border-[var(--brand)] focus:outline-none focus:ring-4 focus:ring-[var(--brand)]/15"
+            />
+            {searchQuery.trim().length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  setSmartMatchState(null);
+                  setPage(1);
+                }}
+                aria-label={t("common.clear")}
+                className="absolute end-3.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
           </div>
 
-          <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
-            <div className="relative flex-1">
-              <Search
-                className="pointer-events-none absolute start-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#55655B]"
+          <div className="flex flex-wrap items-center gap-2.5 md:shrink-0 md:flex-nowrap">
+            <button
+              type="button"
+              aria-pressed={favoritesOnly}
+              onClick={() => {
+                setFavoritesOnly((prev) => {
+                  const next = !prev;
+                  setDraftFavoritesOnly(next);
+                  return next;
+                });
+                setPage(1);
+              }}
+              className={`inline-flex h-12 flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] md:flex-initial ${
+                favoritesOnly
+                  ? "border-[var(--secondary)] bg-[var(--secondary-soft)] text-[var(--secondary-ink)]"
+                  : "border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--secondary)] hover:bg-[var(--secondary-soft)] hover:text-[var(--secondary-ink)]"
+              }`}
+            >
+              <Heart
+                className={`h-4 w-4 transition-colors duration-150 ${
+                  favoritesOnly
+                    ? "fill-[var(--secondary)] text-[var(--secondary)]"
+                    : "text-[var(--secondary)]"
+                }`}
                 aria-hidden="true"
               />
-              <label htmlFor="pro-smart-search" className="sr-only">
-                {t("customer.pros.searchPlaceholder")}
-              </label>
-              <input
-                id="pro-smart-search"
-                type="search"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setPage(1);
-                }}
-                placeholder={t("customer.pros.searchPlaceholder")}
-                className="h-12 w-full rounded-full border border-[#FFFFFF]/40 bg-[#FFFFFF] ps-11 pe-11 text-sm text-[#17221B] placeholder:text-[#617268] shadow-[0_4px_16px_-4px_rgba(0,0,0,0.16)] transition-all duration-150 focus:border-[#F59E0B] focus:outline-none focus:ring-4 focus:ring-[#F59E0B]/25"
-              />
-              {searchQuery.trim().length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery("");
-                    setSmartMatchState(null);
-                    setPage(1);
-                  }}
-                  aria-label={t("common.clear")}
-                  className="absolute end-3.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-[#55655B] hover:bg-[#EEF2EC] hover:text-[#17221B]"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5 md:shrink-0 md:flex-nowrap">
-              <button
-                type="button"
-                aria-pressed={favoritesOnly}
-                onClick={() => {
-                  setFavoritesOnly((prev) => {
-                    const next = !prev;
-                    setDraftFavoritesOnly(next);
-                    return next;
-                  });
-                  setPage(1);
-                }}
-                style={{ color: favoritesOnly ? "#17221B" : "#FFFFFF" }}
-                className={`inline-flex h-12 flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-5 text-sm font-medium transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFFFFF] md:flex-initial ${
-                  favoritesOnly
-                    ? "border-[#FFFFFF] bg-[#FFFFFF] text-[#17221B] shadow-[0_4px_16px_-4px_rgba(0,0,0,0.2)] hover:bg-[#FFF5F6]"
-                    : "border-[#FFFFFF]/35 bg-[#FFFFFF]/15 text-[#FFFFFF] hover:bg-[#FFFFFF]/25"
-                }`}
-              >
-                <Heart
-                  className={`h-4 w-4 transition-colors duration-150 ${
-                    favoritesOnly ? "fill-[#E11D48] text-[#E11D48]" : ""
+              <span>{pick("Favourites", "پسندیدہ")}</span>
+              {favoriteCount > 0 && (
+                <span
+                  className={`inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums ${
+                    favoritesOnly
+                      ? "bg-[var(--secondary)] text-[var(--ink)]"
+                      : "bg-[var(--secondary-soft)] text-[var(--secondary-ink)]"
                   }`}
-                  aria-hidden="true"
-                />
-                <span>{pick("Favourites", "پسندیدہ")}</span>
-                {favoriteCount > 0 && (
-                  <span
-                    className={`inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums ${
-                      favoritesOnly
-                        ? "bg-[#FFE4E6] text-[#BE123C]"
-                        : "bg-[#FFFFFF]/25 text-[#FFFFFF]"
-                    }`}
-                  >
-                    {favoriteCount}
-                  </span>
-                )}
-              </button>
+                >
+                  {favoriteCount}
+                </span>
+              )}
+            </button>
 
-              <button
-                type="button"
-                onClick={openFiltersModal}
-                style={{ color: "#FFFFFF" }}
-                className="inline-flex h-12 flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[#FFFFFF]/35 bg-[#FFFFFF]/15 px-5 text-sm font-medium text-[#FFFFFF] transition-colors duration-150 hover:bg-[#FFFFFF]/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFFFFF] md:flex-initial"
-              >
-                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-                <span>{t("common.filters")}</span>
-                {activeFilterCount > 0 && (
-                  <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#F59E0B] px-1.5 text-xs font-semibold tabular-nums text-[#17221B]">
-                    {activeFilterCount}
-                  </span>
-                )}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={openFiltersModal}
+              className={`group inline-flex h-12 flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--secondary)] md:flex-initial ${
+                activeFilterCount > 0
+                  ? "border-[var(--secondary)] bg-[var(--secondary-soft)] text-[var(--secondary-ink)]"
+                  : "border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--secondary)] hover:bg-[var(--secondary-soft)] hover:text-[var(--secondary-ink)]"
+              }`}
+            >
+              <SlidersHorizontal
+                className={`h-4 w-4 transition-colors duration-150 ${
+                  activeFilterCount > 0
+                    ? "text-[var(--secondary)]"
+                    : "text-[var(--text-muted)] group-hover:text-[var(--secondary)]"
+                }`}
+                aria-hidden="true"
+              />
+              <span>{t("common.filters")}</span>
+              {activeFilterCount > 0 && (
+                <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--secondary)] px-1.5 text-xs font-semibold tabular-nums text-[var(--ink)]">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
           </div>
         </div>
       </section>
@@ -1120,7 +1125,7 @@ export function ProfessionalsDirectoryClient({
               title="No approved professionals listed yet"
               description="Post a job request so professionals can send you quotes as they join your area."
               action={
-                <Button onClick={navigateToPostJob}>
+                <Button variant="coral" onClick={navigateToPostJob}>
                   {t("customer.overview.postJob")}
                 </Button>
               }
@@ -1137,7 +1142,7 @@ export function ProfessionalsDirectoryClient({
                   <Button variant="secondary" onClick={resetAllFilters}>
                     Clear filters
                   </Button>
-                  <Button onClick={navigateToPostJob}>
+                  <Button variant="coral" onClick={navigateToPostJob}>
                     {t("customer.overview.postJob")}
                   </Button>
                 </div>
@@ -1325,8 +1330,8 @@ export function ProfessionalsDirectoryClient({
       <div className="fixed bottom-20 end-5 z-20 sm:bottom-6 sm:end-6">
         <Button
           onClick={navigateToPostJob}
-          variant="primary"
-          className="h-12 px-5 shadow-[0_14px_30px_-6px_rgba(11,86,50,0.45)] ring-2 ring-[#FFFFFF]/80 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-6px_rgba(11,86,50,0.55)]"
+          variant="coral"
+          className="h-12 px-5 shadow-[0_14px_30px_-6px_color-mix(in_srgb,_var(--secondary)_45%,_transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-6px_color-mix(in_srgb,_var(--secondary)_55%,_transparent)]"
           icon={<Plus className="h-4 w-4" aria-hidden="true" />}
         >
           {t("customer.overview.postJob")}

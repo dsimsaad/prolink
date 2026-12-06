@@ -167,11 +167,11 @@ export default function AdminProfilePage() {
           <Card padding="none" className="overflow-hidden">
             <div
               aria-hidden="true"
-              className="h-2 w-full bg-gradient-to-r from-[#0B5632] via-[#0F6B3E] to-[#0D7A6F]"
+              className="h-2 w-full bg-[var(--brand)]"
             />
             <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
               <div className="flex min-w-0 items-center gap-4">
-                <div className="shrink-0 rounded-full ring-4 ring-[#E6F4EA]">
+                <div className="shrink-0 rounded-full ring-4 ring-[var(--brand-soft)]">
                   <Avatar name={fullName} size="lg" />
                 </div>
                 <div className="min-w-0 space-y-1">
@@ -187,7 +187,7 @@ export default function AdminProfilePage() {
                 </div>
               </div>
 
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C5E6D0] bg-[#E7F7EE] px-3 py-1 text-xs font-semibold text-[#0F6B3E]">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-3 py-1 text-xs font-semibold text-[var(--brand)]">
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Platform Operations</span>
               </span>
@@ -205,7 +205,7 @@ export default function AdminProfilePage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="flex items-start gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-4">
                   <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E7F7EE] text-[#0F6B3E]"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand)]"
                     aria-hidden="true"
                   >
                     <User className="h-5 w-5" />
@@ -222,7 +222,7 @@ export default function AdminProfilePage() {
 
                 <div className="flex items-start gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-4">
                   <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E6F4FE] text-[#0B5C8F]"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--tile-sky-bg)] text-[var(--tile-sky-fg)]"
                     aria-hidden="true"
                   >
                     <Mail className="h-5 w-5" />
@@ -239,7 +239,7 @@ export default function AdminProfilePage() {
 
                 <div className="flex items-start gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-4">
                   <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FEF3DB] text-[#B45309]"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]"
                     aria-hidden="true"
                   >
                     <Phone className="h-5 w-5" />
@@ -256,7 +256,7 @@ export default function AdminProfilePage() {
 
                 <div className="flex items-start gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-4">
                   <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F1ECFE] text-[#5B35A5]"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-deep)]"
                     aria-hidden="true"
                   >
                     <Calendar className="h-5 w-5" />

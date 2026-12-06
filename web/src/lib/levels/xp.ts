@@ -106,11 +106,11 @@ export function getLevelTier(level: number): LevelTier {
       key: "master",
       labelEn: "Master Pro",
       labelUr: "ماسٹر ماہر",
-      badgeBg: "bg-gradient-to-r from-[#FEF3C7] via-[#FDE68A] to-[#FEF3C7]",
-      badgeText: "text-[#92400E]",
-      badgeBorder: "border-[#F59E0B]",
-      starFill: "#D97706",
-      barGradient: "from-[#D97706] via-[#F59E0B] to-[#FBBF24]",
+      badgeBg: "bg-[var(--accent-soft)]",
+      badgeText: "text-[var(--accent-badge-fg)]",
+      badgeBorder: "border-[var(--accent-border)]",
+      starFill: "var(--accent)",
+      barGradient: "bg-[var(--accent)]",
     };
   }
   if (level >= 11) {
@@ -118,11 +118,11 @@ export function getLevelTier(level: number): LevelTier {
       key: "expert",
       labelEn: "Expert Pro",
       labelUr: "ماہرِ اعلیٰ",
-      badgeBg: "bg-[#F3E8FF]",
-      badgeText: "text-[#6B21A8]",
-      badgeBorder: "border-[#D8B4FE]",
-      starFill: "#9333EA",
-      barGradient: "from-[#7E22CE] to-[#A855F7]",
+      badgeBg: "bg-[var(--tile-coral-bg)]",
+      badgeText: "text-[var(--tile-coral-fg)]",
+      badgeBorder: "border-[var(--secondary-border)]",
+      starFill: "var(--secondary)",
+      barGradient: "bg-[var(--secondary)]",
     };
   }
   if (level >= 8) {
@@ -130,11 +130,11 @@ export function getLevelTier(level: number): LevelTier {
       key: "trusted",
       labelEn: "Trusted Pro",
       labelUr: "قابلِ اعتماد ماہر",
-      badgeBg: "bg-[#FEF3C7]",
-      badgeText: "text-[#92400E]",
-      badgeBorder: "border-[#FCD34D]",
-      starFill: "#D97706",
-      barGradient: "from-[#D97706] to-[#F59E0B]",
+      badgeBg: "bg-[var(--tile-saffron-bg)]",
+      badgeText: "text-[var(--tile-saffron-fg)]",
+      badgeBorder: "border-[var(--accent-border)]",
+      starFill: "var(--accent-dash)",
+      barGradient: "bg-[var(--accent-dash)]",
     };
   }
   if (level >= 5) {
@@ -142,11 +142,11 @@ export function getLevelTier(level: number): LevelTier {
       key: "skilled",
       labelEn: "Skilled Pro",
       labelUr: "ہنرمند ماہر",
-      badgeBg: "bg-[#DCFCE7]",
-      badgeText: "text-[#166534]",
-      badgeBorder: "border-[#86EFAC]",
-      starFill: "#0F6B3E",
-      barGradient: "from-[#0B5632] to-[#16A34A]",
+      badgeBg: "bg-[var(--tile-sage-bg)]",
+      badgeText: "text-[var(--tile-sage-fg)]",
+      badgeBorder: "border-[var(--success-border)]",
+      starFill: "var(--success)",
+      barGradient: "bg-[var(--success)]",
     };
   }
   if (level >= 3) {
@@ -154,22 +154,22 @@ export function getLevelTier(level: number): LevelTier {
       key: "rising",
       labelEn: "Rising Pro",
       labelUr: "ابھرتا ہوا ماہر",
-      badgeBg: "bg-[#E0F2FE]",
-      badgeText: "text-[#075985]",
-      badgeBorder: "border-[#7DD3FC]",
-      starFill: "#0284C7",
-      barGradient: "from-[#0284C7] to-[#38BDF8]",
+      badgeBg: "bg-[var(--tile-sky-bg)]",
+      badgeText: "text-[var(--tile-sky-fg)]",
+      badgeBorder: "border-[var(--brand-soft-border)]",
+      starFill: "var(--brand-highlight)",
+      barGradient: "bg-[var(--brand-highlight)]",
     };
   }
   return {
     key: "newcomer",
     labelEn: "Newcomer",
     labelUr: "نیا ماہر",
-    badgeBg: "bg-[#E6F4EA]",
-    badgeText: "text-[#0F6B3E]",
-    badgeBorder: "border-[#A7F3D0]",
-    starFill: "#0F6B3E",
-    barGradient: "from-[#0F6B3E] to-[#34D399]",
+    badgeBg: "bg-[var(--brand-soft)]",
+    badgeText: "text-[var(--brand)]",
+    badgeBorder: "border-[var(--brand-soft-border)]",
+    starFill: "var(--brand)",
+    barGradient: "bg-[var(--brand)]",
   };
 }
 

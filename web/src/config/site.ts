@@ -1,10 +1,9 @@
 export type TileHue =
-  | "emerald"
-  | "amber"
+  | "cobalt"
+  | "saffron"
+  | "coral"
   | "sky"
-  | "rose"
-  | "teal"
-  | "violet";
+  | "sage";
 
 export type CategoryIconKey =
   | "wrench"
@@ -58,7 +57,7 @@ export const siteConfig = {
       image: "/images/trades/plumbing.webp",
       imageAlt:
         "Hands in work gloves fitting a threaded metal pipe onto a white residential radiator with blue plumbing wrenches nearby",
-      tileHue: "sky",
+      tileHue: "cobalt",
       iconKey: "wrench",
     },
     {
@@ -78,7 +77,7 @@ export const siteConfig = {
       image: "/images/trades/electrical.webp",
       imageAlt:
         "Close-up of hands using an insulated screwdriver to mount two recessed wall electrical sockets into a white interior wall",
-      tileHue: "amber",
+      tileHue: "saffron",
       iconKey: "zap",
     },
     {
@@ -98,7 +97,7 @@ export const siteConfig = {
       image: "/images/trades/painting.webp",
       imageAlt:
         "Painter rolling fresh white paint along an upper interior wall above a masked window frame",
-      tileHue: "rose",
+      tileHue: "coral",
       iconKey: "paint-roller",
     },
     {
@@ -118,7 +117,7 @@ export const siteConfig = {
       image: "/images/trades/carpentry.webp",
       imageAlt:
         "Carpenter in a dark workshop apron shaping a solid timber board on a workbench with a wooden mallet and gouge chisel",
-      tileHue: "emerald",
+      tileHue: "sky",
       iconKey: "hammer",
     },
     {
@@ -138,7 +137,7 @@ export const siteConfig = {
       image: "/images/trades/ac-repair-and-installation.webp",
       imageAlt:
         "White wall-mounted split air conditioner unit installed near the ceiling of a clean residential room",
-      tileHue: "teal",
+      tileHue: "sage",
       iconKey: "wind",
     },
     {
@@ -158,7 +157,7 @@ export const siteConfig = {
       image: "/images/trades/masonry.webp",
       imageAlt:
         "Close-up of a mason setting a red clay brick onto fresh mortar along a string line using a steel trowel",
-      tileHue: "violet",
+      tileHue: "cobalt",
       iconKey: "brick-wall",
     },
     {
@@ -178,7 +177,7 @@ export const siteConfig = {
       image: "/images/trades/home-cleaning.webp",
       imageAlt:
         "Person wearing protective household gloves spraying surface cleaner onto a microfiber cloth beside a kitchen stove",
-      tileHue: "sky",
+      tileHue: "saffron",
       iconKey: "sparkles",
     },
     {
@@ -198,7 +197,7 @@ export const siteConfig = {
       image: "/images/trades/appliance-repair.webp",
       imageAlt:
         "Close-up of a technician's hands using a screwdriver to service the internal pump and hose assembly of a home appliance",
-      tileHue: "amber",
+      tileHue: "coral",
       iconKey: "settings",
     },
   ] satisfies TradeCategory[],

@@ -153,10 +153,10 @@ export default async function ApplicationSubmittedPage() {
             aria-hidden="true"
             className="mx-auto mb-4 w-16 h-16 rounded-full flex items-center justify-center"
             style={{
-              background: "var(--mint)",
-              color: "var(--forest)",
+              background: "var(--brand-soft)",
+              color: "var(--brand)",
               border: "2px solid var(--success-border)",
-              boxShadow: "0 8px 20px rgba(15, 107, 62, 0.14)",
+              boxShadow: "0 8px 20px color-mix(in srgb, var(--brand) 14%, transparent)",
             }}
           >
             <Icon name="check" className="w-8 h-8" />
@@ -199,8 +199,8 @@ export default async function ApplicationSubmittedPage() {
               alignItems: "center",
               gap: "10px",
               background: "var(--tint)",
-              border: "1px solid var(--forest-border)",
-              color: "var(--forest)",
+              border: "1px solid var(--brand-soft-border)",
+              color: "var(--brand)",
               borderRadius: "10px",
               padding: "12px 18px",
               fontSize: "14px",

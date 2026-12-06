@@ -21,16 +21,16 @@ export function Brand({
         style={{ textDecoration: "none" }}
       >
         <Image
-          src="/images/logo-white.png"
-          alt="ProLink white wordmark logo"
-          width={150}
-          height={42}
-          className="h-8 md:h-9 w-auto object-contain"
+          src="/images/logo-white.png?v=6"
+          alt="ProLink logo"
+          width={168}
+          height={64}
+          unoptimized
+          className="h-9 md:h-10 w-auto object-contain"
           style={{
             height: "auto",
             width: "auto",
-            maxHeight: "40px",
-            filter: "brightness(0) invert(1)",
+            maxHeight: "44px",
           }}
         />
       </Link>
@@ -45,13 +45,14 @@ export function Brand({
       style={{ textDecoration: "none" }}
     >
       <Image
-        src="/images/logo.png"
-        alt="ProLink wordmark logo"
-        width={144}
-        height={40}
+        src="/images/logo.png?v=6"
+        alt="ProLink logo"
+        width={168}
+        height={64}
         preload={priority}
-        className="h-8 md:h-9 w-auto object-contain"
-        style={{ height: "auto", width: "auto", maxHeight: "38px" }}
+        unoptimized
+        className="h-9 md:h-10 w-auto object-contain"
+        style={{ height: "auto", width: "auto", maxHeight: "44px" }}
       />
     </Link>
   );

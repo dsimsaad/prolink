@@ -181,7 +181,7 @@ export function DataTable<T>({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] shadow-[0_6px_22px_-10px_rgba(12,42,27,0.08)]",
+        "overflow-hidden rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] shadow-[0_6px_22px_-10px_color-mix(in_srgb,_var(--ink)_8%,_transparent)]",
         className
       )}
     >
@@ -249,7 +249,7 @@ export function DataTable<T>({
                   }
                   className={cn(
                     "p-4",
-                    onRowClick && "cursor-pointer hover:bg-[#F4FAF6]"
+                    onRowClick && "cursor-pointer hover:bg-[var(--surface-tint)]"
                   )}
                 >
                   {renderMobileCard(row)}
@@ -266,7 +266,7 @@ export function DataTable<T>({
             )}
           >
             <table className="w-full border-collapse text-start text-sm">
-              <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-gradient-to-r rtl:bg-gradient-to-l from-[#F2F8F4] to-[#EFF7F6]">
+              <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface-muted)]">
                 <tr>
                   {columns.map((col) => {
                     const isSorted = sortState?.key === col.key;
@@ -355,7 +355,7 @@ export function DataTable<T>({
                       }
                       className={cn(
                         rowHeightClass,
-                        "transition-colors duration-150 hover:bg-[#F4FAF6]",
+                        "transition-colors duration-150 hover:bg-[var(--surface-tint)]",
                         onRowClick && "cursor-pointer"
                       )}
                     >

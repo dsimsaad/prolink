@@ -24,7 +24,7 @@ export function PrivacyPolicyClient() {
   const highlights = [
     {
       icon: Lock,
-      tileHue: "tile-hue-emerald",
+      tileHue: "tile-hue-cobalt",
       title: pick("Private phone numbers", "فون نمبر مکمل طور پر محفوظ"),
       description: pick(
         "Your contact number stays hidden until you accept an offer from a professional.",
@@ -33,7 +33,7 @@ export function PrivacyPolicyClient() {
     },
     {
       icon: MapPin,
-      tileHue: "tile-hue-amber",
+      tileHue: "tile-hue-saffron",
       title: pick("Controlled location sharing", "مقام کی محفوظ شراکت"),
       description: pick(
         "Open job listings only show your general area; exact address details stay protected.",
@@ -42,7 +42,7 @@ export function PrivacyPolicyClient() {
     },
     {
       icon: Cookie,
-      tileHue: "tile-hue-teal",
+      tileHue: "tile-hue-sage",
       title: pick("No ad tracking", "کوئی اشتہاری ٹریکنگ نہیں"),
       description: pick(
         "We only use essential cookies for sign-in sessions, language, and workspace mode.",
@@ -185,10 +185,10 @@ export function PrivacyPolicyClient() {
     <div className="min-h-screen bg-[var(--bg)]">
       <main id="main">
         {/* Hero Banner */}
-        <section className="relative overflow-hidden border-b border-[var(--border)] bg-gradient-to-br from-[#EDF7F0] via-[#F6FBF7] to-[#FFFDF7] py-14 sm:py-20">
+        <section className="relative overflow-hidden border-b border-[var(--border)] bg-[var(--surface-tint)] pt-28 pb-14 sm:pt-36 sm:pb-20">
           <div className="container">
             <div className="mx-auto max-w-3xl text-center">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B7E4C7] bg-[#FFFFFF]/90 px-3.5 py-1 text-xs font-semibold text-[#0F6B3E] shadow-2xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--brand-soft-border)] bg-[var(--surface-white)]/90 px-3.5 py-1 text-xs font-semibold text-[var(--brand)] shadow-2xs">
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{pick("Privacy & Trust", "رازداری اور اعتماد")}</span>
               </span>
@@ -216,7 +216,7 @@ export function PrivacyPolicyClient() {
                 return (
                   <div
                     key={item.title}
-                    className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[0_8px_24px_-14px_rgba(12,42,27,0.1)]"
+                    className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[0_8px_24px_-14px_color-mix(in_srgb,_var(--ink)_10%,_transparent)]"
                   >
                     <span
                       className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${item.tileHue}`}
@@ -247,11 +247,11 @@ export function PrivacyPolicyClient() {
                   <article
                     key={section.id}
                     id={section.id}
-                    className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[0_4px_18px_-12px_rgba(12,42,27,0.08)] sm:p-6"
+                    className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[0_4px_18px_-12px_color-mix(in_srgb,_var(--ink)_8%,_transparent)] sm:p-6"
                   >
                     <div className="flex items-center gap-3">
                       <span
-                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E6F4EA] text-[#0F6B3E]"
+                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]"
                         aria-hidden="true"
                       >
                         <Icon className="h-4 w-4" />
@@ -266,7 +266,7 @@ export function PrivacyPolicyClient() {
                         <li key={idx} className="flex items-start gap-2.5">
                           <span
                             aria-hidden="true"
-                            className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0F6B3E]"
+                            className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brand)]"
                           />
                           <span>{point}</span>
                         </li>
@@ -277,10 +277,10 @@ export function PrivacyPolicyClient() {
               })}
 
               {/* Questions CTA */}
-              <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#B7E4C7] bg-gradient-to-r from-[#ECFDF5] to-[#F4FAF6] p-5 sm:flex-row sm:items-center sm:p-6">
+              <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] p-5 sm:flex-row sm:items-center sm:p-6">
                 <div className="space-y-1">
                   <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--text)]">
-                    <Mail className="h-4 w-4 text-[#0F6B3E]" aria-hidden="true" />
+                    <Mail className="h-4 w-4 text-[var(--brand)]" aria-hidden="true" />
                     <span>
                       {pick("Questions about your privacy?", "اپنی رازداری کے بارے میں کوئی سوال ہے؟")}
                     </span>
@@ -294,7 +294,7 @@ export function PrivacyPolicyClient() {
                 </div>
                 <Link
                   href="/contact"
-                  className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#0F6B3E] px-5 py-2.5 text-sm font-semibold !text-white transition-colors hover:bg-[#0B5632]"
+                  className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[var(--brand)] px-5 py-2.5 text-sm font-semibold !text-white transition-colors hover:bg-[var(--brand-hover)]"
                 >
                   <span>{t("nav.contactUs")}</span>
                   <ArrowRight className="rtl-flip h-4 w-4" aria-hidden="true" />

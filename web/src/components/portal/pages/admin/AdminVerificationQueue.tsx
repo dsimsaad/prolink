@@ -53,25 +53,25 @@ export const AdminVerificationQueue: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#E8A317]" />
-            <span className="text-xs font-semibold text-[#0F6B3E] uppercase tracking-wider">
+            <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)]" />
+            <span className="text-xs font-semibold text-[var(--brand)] uppercase tracking-wider">
               Identity Verification Desk
             </span>
           </div>
-          <h1 className="text-2xl font-bold text-[#0C2A1B] mt-1">
+          <h1 className="text-2xl font-bold text-[var(--ink)] mt-1">
             Artisan Verification Queue ({pendingCount} Pending)
           </h1>
-          <p className="text-xs text-[#6A7B70]">
+          <p className="text-xs text-[var(--muted)]">
             Audit National Identity Cards (CNIC), biometric selfies, and certifications before granting the ProLink Verified Badge.
           </p>
         </div>
       </div>
 
       {/* Queue Table */}
-      <div className="bg-white border border-[#DCE8E0] rounded-[10px] overflow-hidden">
+      <div className="bg-white border border-[var(--border)] rounded-[10px] overflow-hidden">
         <table className="w-full text-left text-xs border-collapse">
           <thead>
-            <tr className="border-b border-[#DCE8E0] bg-[#F4FAF6] text-[#6A7B70] font-semibold">
+            <tr className="border-b border-[var(--border)] bg-[var(--surface-tint)] text-[var(--muted)] font-semibold">
               <th className="py-3 px-4">Applicant</th>
               <th className="py-3 px-4">Category & Experience</th>
               <th className="py-3 px-4">CNIC Number</th>
@@ -80,27 +80,27 @@ export const AdminVerificationQueue: React.FC = () => {
               <th className="py-3 px-4 text-right">Review Action</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#DCE8E0]">
+          <tbody className="divide-y divide-[var(--border)]">
             {requests.map((req) => (
               <tr
                 key={req.id}
                 onClick={() => setSelectedReq(req)}
-                className="hover:bg-[#F4FAF6] transition-colors cursor-pointer group"
+                className="hover:bg-[var(--surface-tint)] transition-colors cursor-pointer group"
               >
                 <td className="py-3 px-4">
-                  <div className="font-bold text-[#0C2A1B] group-hover:text-[#0F6B3E]">
+                  <div className="font-bold text-[var(--ink)] group-hover:text-[var(--brand)]">
                     {req.proName}
                   </div>
-                  <div className="text-[10px] text-[#6A7B70]">{req.proPhone}</div>
+                  <div className="text-[10px] text-[var(--muted)]">{req.proPhone}</div>
                 </td>
                 <td className="py-3 px-4">
-                  <span className="font-semibold text-[#0F6B3E]">{req.category}</span>
-                  <span className="text-[11px] text-[#6A7B70] block">{req.experienceYears} years in field</span>
+                  <span className="font-semibold text-[var(--brand)]">{req.category}</span>
+                  <span className="text-[11px] text-[var(--muted)] block">{req.experienceYears} years in field</span>
                 </td>
-                <td className="py-3 px-4 font-mono font-medium text-[#0C2A1B]">
+                <td className="py-3 px-4 font-mono font-medium text-[var(--ink)]">
                   {req.cnicNumber}
                 </td>
-                <td className="py-3 px-4 text-[#6A7B70]">
+                <td className="py-3 px-4 text-[var(--muted)]">
                   {new Date(req.submittedAt).toLocaleDateString()}
                 </td>
                 <td className="py-3 px-4">
@@ -129,36 +129,36 @@ export const AdminVerificationQueue: React.FC = () => {
       {/* Verification Document Viewer Modal / Drawer */}
       {selectedReq && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-[12px] border border-[#DCE8E0] shadow-2xl max-w-2xl w-full p-6 space-y-5 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-start justify-between pb-3 border-b border-[#DCE8E0]">
+          <div className="bg-white rounded-[12px] border border-[var(--border)] shadow-2xl max-w-2xl w-full p-6 space-y-5 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between pb-3 border-b border-[var(--border)]">
               <div>
-                <span className="text-xs font-bold text-[#0F6B3E] uppercase tracking-wider">
+                <span className="text-xs font-bold text-[var(--brand)] uppercase tracking-wider">
                   Verification Dossier #{selectedReq.id}
                 </span>
-                <h3 className="text-lg font-bold text-[#0C2A1B] mt-0.5">
+                <h3 className="text-lg font-bold text-[var(--ink)] mt-0.5">
                   Audit: {selectedReq.proName}
                 </h3>
-                <p className="text-xs text-[#6A7B70]">
+                <p className="text-xs text-[var(--muted)]">
                   {selectedReq.category} · {selectedReq.experienceYears} Years Experience
                 </p>
               </div>
-              <button onClick={() => setSelectedReq(null)} className="text-[#6A7B70] hover:text-[#0C2A1B]">
+              <button onClick={() => setSelectedReq(null)} className="text-[var(--muted)] hover:text-[var(--ink)]">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Document Viewer Previews */}
             <div className="space-y-3">
-              <span className="text-xs font-bold text-[#0C2A1B] block">
+              <span className="text-xs font-bold text-[var(--ink)] block">
                 Submitted Government Identification Documents
               </span>
 
               <div className="grid grid-cols-2 gap-4">
-                <div className="border border-[#DCE8E0] rounded-[8px] overflow-hidden space-y-1.5 p-2 bg-[#F4FAF6]">
-                  <span className="text-[11px] font-semibold text-[#0C2A1B] block">
+                <div className="border border-[var(--border)] rounded-[8px] overflow-hidden space-y-1.5 p-2 bg-[var(--surface-tint)]">
+                  <span className="text-[11px] font-semibold text-[var(--ink)] block">
                     National ID Card (CNIC Front)
                   </span>
-                  <div className="h-44 rounded-[6px] overflow-hidden border border-[#DCE8E0] bg-white">
+                  <div className="h-44 rounded-[6px] overflow-hidden border border-[var(--border)] bg-white">
                     <Image unoptimized width={800} height={600}
                       src={selectedReq.cnicFrontImage}
                       alt="CNIC Front"
@@ -166,16 +166,16 @@ export const AdminVerificationQueue: React.FC = () => {
                       className="w-full h-full object-cover"
                     />
                   </div>
-                  <div className="text-[10px] font-mono text-[#6A7B70] text-center pt-1">
+                  <div className="text-[10px] font-mono text-[var(--muted)] text-center pt-1">
                     CNIC: {selectedReq.cnicNumber}
                   </div>
                 </div>
 
-                <div className="border border-[#DCE8E0] rounded-[8px] overflow-hidden space-y-1.5 p-2 bg-[#F4FAF6]">
-                  <span className="text-[11px] font-semibold text-[#0C2A1B] block">
+                <div className="border border-[var(--border)] rounded-[8px] overflow-hidden space-y-1.5 p-2 bg-[var(--surface-tint)]">
+                  <span className="text-[11px] font-semibold text-[var(--ink)] block">
                     Biometric Selfie Match
                   </span>
-                  <div className="h-44 rounded-[6px] overflow-hidden border border-[#DCE8E0] bg-white">
+                  <div className="h-44 rounded-[6px] overflow-hidden border border-[var(--border)] bg-white">
                     <Image unoptimized width={800} height={600}
                       src={selectedReq.selfieImage}
                       alt="Selfie Match"
@@ -183,7 +183,7 @@ export const AdminVerificationQueue: React.FC = () => {
                       className="w-full h-full object-cover"
                     />
                   </div>
-                  <div className="text-[10px] text-[#2FAE60] text-center font-semibold pt-1">
+                  <div className="text-[10px] text-[var(--brand-highlight)] text-center font-semibold pt-1">
                     Face Match: 98.4% Confidence
                   </div>
                 </div>
@@ -192,16 +192,16 @@ export const AdminVerificationQueue: React.FC = () => {
 
             {/* Decision Notes */}
             {selectedReq.status === 'pending' ? (
-              <div className="space-y-4 pt-3 border-t border-[#DCE8E0]">
+              <div className="space-y-4 pt-3 border-t border-[var(--border)]">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-[#0C2A1B]">
+                  <label className="block text-xs font-semibold text-[var(--ink)]">
                     Audit Notes & Validation Log
                   </label>
                   <input
                     type="text"
                     value={adminNote}
                     onChange={(e) => setAdminNote(e.target.value)}
-                    className="w-full h-9 px-3 text-xs bg-white border border-[#DCE8E0] rounded-[6px]"
+                    className="w-full h-9 px-3 text-xs bg-white border border-[var(--border)] rounded-[6px]"
                   />
                 </div>
 
@@ -228,7 +228,7 @@ export const AdminVerificationQueue: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <div className="p-3 bg-[#F4FAF6] border border-[#DCE8E0] rounded-[8px] text-xs text-[#0C2A1B]">
+              <div className="p-3 bg-[var(--surface-tint)] border border-[var(--border)] rounded-[8px] text-xs text-[var(--ink)]">
                 This application has already been processed with status: <strong>{selectedReq.status.toUpperCase()}</strong>.
               </div>
             )}

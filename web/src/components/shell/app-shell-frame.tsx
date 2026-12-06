@@ -135,9 +135,9 @@ export function AppShellFrame({
           id="dashboard-main"
           tabIndex={-1}
           className={cn(
-            "relative z-0 flex-1 focus:outline-none",
+            "relative z-0 min-h-0 flex-1 focus:outline-none",
             isMessagesWorkspace
-              ? "h-[calc(100dvh-4rem)] overflow-hidden pb-16 sm:pb-0"
+              ? "overflow-hidden pb-16 pt-2 sm:pb-0"
               : "overflow-y-auto pb-20 sm:pb-0"
           )}
         >
@@ -215,11 +215,12 @@ export function AppShellFrame({
         onClose={() => setMobileDrawerOpen(false)}
         title={
           <Image
-            src="/images/logo.png"
+            src="/images/logo.png?v=6"
             alt="ProLink"
-            width={116}
-            height={32}
-            className="h-7 w-auto object-contain"
+            width={168}
+            height={64}
+            unoptimized
+            className="h-11 w-auto object-contain"
           />
         }
       >

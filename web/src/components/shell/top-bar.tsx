@@ -6,6 +6,7 @@ import {
   Award,
   Bell,
   Briefcase,
+  CalendarDays,
   CheckCheck,
   ChevronDown,
   Headphones,
@@ -26,7 +27,7 @@ import { LanguageToggle } from "@/components/ui/language-toggle";
 import { ActionMenu, Popover, type MenuItem } from "@/components/ui/popover";
 import { SegmentedControl } from "@/components/ui/tabs";
 import { NotificationRow } from "@/components/ui/notification-row";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { isNavItemActive, type PortalConfig } from "@/components/shell/portal-config";
 import { usePortalViewer } from "@/components/shell/shell-context";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
@@ -34,6 +35,19 @@ import type { TranslationKey } from "@/lib/i18n/en";
 import { writeModeCookie } from "@/lib/preferences/cookies";
 import { persistAccountMode } from "@/lib/preferences/account-preferences";
 import { clearOAuthDestination } from "@/utils/oauth-navigation";
+
+function subscribeToMinute(onStoreChange: () => void) {
+  const id = window.setInterval(onStoreChange, 60_000);
+  return () => window.clearInterval(id);
+}
+
+function getMinuteSnapshot(): number {
+  return Math.floor(Date.now() / 60_000);
+}
+
+function getServerMinuteSnapshot(): number | null {
+  return null;
+}
 
 const AVAILABILITY_META: Record<
   ProfessionalAvailability,
@@ -83,6 +97,34 @@ export function TopBar({ config }: { config: PortalConfig }) {
   const showHireWorkSwitch =
     portal === "professional" ||
     (portal === "customer" && professionalState === "approved");
+
+  const minuteTick = useSyncExternalStore(
+    subscribeToMinute,
+    getMinuteSnapshot,
+    getServerMinuteSnapshot
+  );
+
+  let dayDatePill: {
+    isoDate: string;
+    weekdayLabel: string;
+    dateLabel: string;
+  } | null = null;
+
+  if (!showHireWorkSwitch && minuteTick !== null) {
+    const now = new Date(minuteTick * 60_000);
+    const locale = lang === "ur" ? "ur-PK" : "en-US";
+    dayDatePill = {
+      isoDate: now.toISOString().slice(0, 10),
+      weekdayLabel: new Intl.DateTimeFormat(locale, { weekday: "long" }).format(
+        now
+      ),
+      dateLabel: new Intl.DateTimeFormat(locale, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      }).format(now),
+    };
+  }
 
   const sectionLabelKey = getSectionLabelKey(config, pathname);
   const sectionLabel = sectionLabelKey ? t(sectionLabelKey) : "";
@@ -167,7 +209,13 @@ export function TopBar({ config }: { config: PortalConfig }) {
   }));
 
   return (
-    <header className="relative z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)]/90 px-4 shadow-[0_1px_12px_-4px_rgba(12,42,27,0.06)] backdrop-blur-md sm:px-6 lg:px-8">
+    <div className="sticky top-0 z-30 shrink-0 px-3 pt-3 sm:px-6 lg:px-8">
+      <header
+        className={cn(
+          "mx-auto flex h-14 w-full items-center justify-between gap-3 rounded-full border border-[var(--border)] bg-[var(--surface)]/95 px-3 shadow-[var(--shadow-card)] backdrop-blur-md sm:h-[60px] sm:px-5",
+          config.maxWidthClass
+        )}
+      >
       {/* Start: mobile menu button, Hire|Work switch, and section label */}
       <div className="flex min-w-0 items-center gap-3">
         <IconButton
@@ -208,6 +256,27 @@ export function TopBar({ config }: { config: PortalConfig }) {
           />
         )}
 
+        {!showHireWorkSwitch && dayDatePill && (
+          <time
+            dateTime={dayDatePill.isoDate}
+            className="hidden sm:inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface-muted)]/70 px-3.5 py-1.5 text-[13px] leading-none whitespace-nowrap"
+          >
+            <CalendarDays
+              className="h-3.5 w-3.5 shrink-0 text-[var(--secondary)]"
+              aria-hidden="true"
+            />
+            <span className="font-semibold text-[var(--text)]">
+              {dayDatePill.weekdayLabel}
+            </span>
+            <span aria-hidden="true" className="text-[var(--text-muted)]">
+              ·
+            </span>
+            <span className="font-medium tabular-nums text-[var(--text-muted)]">
+              {dayDatePill.dateLabel}
+            </span>
+          </time>
+        )}
+
         {!showHireWorkSwitch && sectionLabel && (
           <div className="flex items-center gap-2 text-sm sm:hidden">
             <span className="truncate font-semibold text-[var(--text)]">
@@ -217,7 +286,7 @@ export function TopBar({ config }: { config: PortalConfig }) {
         )}
 
         {portal === "admin" && !isHome && sectionLabel && (
-          <span className="hidden truncate text-sm font-medium text-[var(--text-muted)] sm:inline">
+          <span className="hidden truncate text-sm font-medium text-[var(--text-muted)] md:inline">
             {sectionLabel}
           </span>
         )}
@@ -233,12 +302,12 @@ export function TopBar({ config }: { config: PortalConfig }) {
             className={cn(
               "inline-flex min-h-[40px] sm:min-h-0 sm:h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
               pathname === "/pro/level"
-                ? "border-[#F59E0B] bg-[#FEF3C7] text-[#92400E]"
-                : "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E] hover:border-[#F59E0B] hover:bg-[#FEF3C7]"
+                ? "border-[var(--accent)] bg-[var(--warning-soft)] text-[var(--warning)]"
+                : "border-[var(--accent-border)] bg-[var(--surface-cream)] text-[var(--warning)] hover:border-[var(--accent)] hover:bg-[var(--warning-soft)]"
             )}
           >
             <Star
-              className="h-3.5 w-3.5 shrink-0 fill-[#F59E0B] text-[#D97706]"
+              className="h-3.5 w-3.5 shrink-0 fill-[var(--accent)] text-[var(--accent-ink)]"
               aria-hidden="true"
             />
             <span>{t("levels.short", { level })}</span>
@@ -398,6 +467,7 @@ export function TopBar({ config }: { config: PortalConfig }) {
           )}
         />
       </div>
-    </header>
+      </header>
+    </div>
   );
 }

@@ -59,9 +59,14 @@ function StarSparkleCanvas({ isGain, isLevelUp }: { isGain: boolean; isLevelUp: 
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const palette = isLevelUp
-      ? ["#F59E0B", "#FBBF24", "#FDE047", "#10B981", "#0F6B3E", "#FFFFFF"]
-      : ["#F59E0B", "#FBBF24", "#FDE047", "#34D399", "#FFFFFF"];
+    const styles = getComputedStyle(document.documentElement);
+    const tokenNames = isLevelUp
+      ? ["--brand", "--brand-highlight", "--accent", "--secondary", "--brand-soft", "--accent-soft"]
+      : ["--brand", "--brand-highlight", "--accent", "--secondary", "--accent-soft"];
+    const palette = tokenNames
+      .map((token) => styles.getPropertyValue(token).trim())
+      .filter(Boolean);
+    if (palette.length === 0) return;
     const count = isLevelUp ? 72 : 44;
 
     function resize() {
@@ -269,14 +274,14 @@ export function XpStarProvider({ children }: { children: ReactNode }) {
             role="status"
             aria-live="polite"
             onClick={() => setActive(null)}
-            className="prolink-xp-backdrop fixed inset-0 z-[70] flex items-center justify-center bg-[#091A12]/40 p-4 backdrop-blur-[3px]"
+            className="prolink-xp-backdrop fixed inset-0 z-[70] flex items-center justify-center bg-[var(--ink)]/40 p-4"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className={`relative flex w-full max-w-sm flex-col items-center rounded-3xl border px-6 pb-6 pt-8 text-center shadow-[0_28px_64px_-16px_rgba(9,26,18,0.45)] ${
+              className={`relative flex w-full max-w-sm flex-col items-center rounded-3xl border bg-[var(--surface)] px-6 pb-6 pt-8 text-center shadow-[var(--shadow-popover)] ${
                 isGain
-                  ? "prolink-xp-card border-[#FCD34D]/80 bg-gradient-to-b from-[#FFFDF5] via-[#FFFFFF] to-[#F4FBF7]"
-                  : "prolink-xp-card-shake border-[#FECDD3] bg-gradient-to-b from-[#FFF5F6] via-[#FFFFFF] to-[#FFFBFB]"
+                  ? "prolink-xp-card border-[var(--accent-border)]"
+                  : "prolink-xp-card-shake border-[var(--danger-border)]"
               }`}
             >
               <button
@@ -289,7 +294,7 @@ export function XpStarProvider({ children }: { children: ReactNode }) {
               </button>
 
               {isLevelUp && active.levelAfter && (
-                <span className="prolink-celeb-badge mb-2 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#D97706] via-[#F59E0B] to-[#D97706] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[#FFFFFF] shadow-sm">
+                <span className="prolink-celeb-badge mb-2 inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--ink)] shadow-sm">
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t("levels.anim.levelUpBadge", { level: active.levelAfter })}</span>
                 </span>
@@ -301,7 +306,7 @@ export function XpStarProvider({ children }: { children: ReactNode }) {
                 <div
                   aria-hidden="true"
                   className={`prolink-xp-glow absolute inset-3 rounded-full blur-2xl ${
-                    isGain ? "bg-[#F59E0B]/45" : "bg-[#E11D48]/25"
+                    isGain ? "bg-[var(--accent)]/35" : "bg-[var(--danger)]/20"
                   }`}
                 />
 
@@ -310,7 +315,7 @@ export function XpStarProvider({ children }: { children: ReactNode }) {
                   <svg
                     aria-hidden="true"
                     viewBox="0 0 200 200"
-                    className="prolink-xp-rays absolute inset-0 h-full w-full text-[#F59E0B]/30"
+                    className="prolink-xp-rays absolute inset-0 h-full w-full text-[var(--accent)]/30"
                   >
                     {Array.from({ length: 12 }).map((_, i) => (
                       <polygon
@@ -331,25 +336,13 @@ export function XpStarProvider({ children }: { children: ReactNode }) {
                 >
                   <svg
                     viewBox="0 0 120 120"
-                    className="h-full w-full drop-shadow-[0_12px_20px_rgba(217,119,6,0.35)]"
+                    className="h-full w-full"
                     aria-hidden="true"
                   >
-                    <defs>
-                      <linearGradient id="xpStarGainGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#FDE047" />
-                        <stop offset="50%" stopColor="#F59E0B" />
-                        <stop offset="100%" stopColor="#D97706" />
-                      </linearGradient>
-                      <linearGradient id="xpStarLossGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#FDA4AF" />
-                        <stop offset="55%" stopColor="#F43F5E" />
-                        <stop offset="100%" stopColor="#BE123C" />
-                      </linearGradient>
-                    </defs>
                     <path
                       d="M60 6 L75.2 38.6 L111 43.2 L84.8 68 L91.4 103.6 L60 86.3 L28.6 103.6 L35.2 68 L9 43.2 L44.8 38.6 Z"
-                      fill={isGain ? "url(#xpStarGainGrad)" : "url(#xpStarLossGrad)"}
-                      stroke={isGain ? "#FFFBEB" : "#FFE4E6"}
+                      fill={isGain ? "var(--accent)" : "var(--danger)"}
+                      stroke={isGain ? "var(--accent-soft)" : "var(--danger-soft)"}
                       strokeWidth="3.5"
                       strokeLinejoin="round"
                     />
@@ -358,7 +351,9 @@ export function XpStarProvider({ children }: { children: ReactNode }) {
                   {/* XP Number centered on the star */}
                   <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pt-1.5">
                     <span
-                      className="text-xl font-extrabold leading-none tracking-tight text-[#FFFFFF] drop-shadow-[0_2px_4px_rgba(0,0,0,0.35)] tabular-nums"
+                      className={`text-xl font-extrabold leading-none tracking-tight tabular-nums ${
+                        isGain ? "text-[var(--ink)]" : "text-[var(--on-primary)]"
+                      }`}
                     >
                       {formattedDelta}
                     </span>
@@ -370,7 +365,7 @@ export function XpStarProvider({ children }: { children: ReactNode }) {
               <div className="mt-1 space-y-1">
                 <h2 className="flex items-center justify-center gap-1.5 text-lg font-bold tracking-tight text-[var(--text)]">
                   {!isGain && (
-                    <TrendingDown className="h-4 w-4 text-[#E11D48]" aria-hidden="true" />
+                    <TrendingDown className="h-4 w-4 text-[var(--danger)]" aria-hidden="true" />
                   )}
                   <span>{reasonTitle}</span>
                 </h2>
@@ -396,7 +391,7 @@ export function XpStarProvider({ children }: { children: ReactNode }) {
                   </div>
                   <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]">
                     <div
-                      className={`h-full rounded-full bg-gradient-to-r transition-all duration-700 ${levelInfo.tier.barGradient}`}
+                      className={`h-full rounded-full transition-all duration-700 ${levelInfo.tier.barGradient}`}
                       style={{ width: `${Math.max(4, levelInfo.progressPercent)}%` }}
                     />
                   </div>
@@ -408,7 +403,7 @@ export function XpStarProvider({ children }: { children: ReactNode }) {
                 <div
                   key={active.eventKey}
                   className={`prolink-xp-timer h-full rounded-full ${
-                    isGain ? "bg-[#F59E0B]" : "bg-[#F43F5E]"
+                    isGain ? "bg-[var(--accent)]" : "bg-[var(--danger)]"
                   }`}
                 />
               </div>

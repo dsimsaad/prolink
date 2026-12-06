@@ -27,28 +27,33 @@ function createPinIcon(className: string): L.DivIcon {
   });
 }
 
+function readCssToken(name: string): string {
+  if (typeof window === "undefined") return "";
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
 function buildMarkerPopupElement(
   item: MapOpportunityMarker,
   onNavigate?: (href: string) => void
 ): HTMLElement {
   const root = document.createElement("div");
-  root.className = "space-y-1.5 text-xs text-[#0C2A1B] min-w-[180px]";
+  root.className = "space-y-1.5 text-xs text-[var(--ink)] min-w-[180px]";
 
   const meta = document.createElement("div");
-  meta.className = "flex items-center gap-1.5 text-[11px] font-semibold text-[#34453B]";
+  meta.className = "flex items-center gap-1.5 text-[11px] font-semibold text-[var(--body)]";
   meta.textContent =
     item.urgency === "urgent"
       ? `${item.categoryName} · Urgent`
       : item.categoryName;
 
   const title = document.createElement("p");
-  title.className = "font-bold text-[#0C2A1B] leading-snug";
+  title.className = "font-bold text-[var(--ink)] leading-snug";
   title.textContent = item.title;
 
   const link = document.createElement("a");
   link.href = item.href;
   link.className =
-    "inline-block pt-0.5 font-semibold text-[#0F6B3E] underline";
+    "inline-block pt-0.5 font-semibold text-[var(--brand)] underline";
   link.textContent = "View opportunity";
   if (onNavigate) {
     link.addEventListener("click", (ev) => {
@@ -65,12 +70,14 @@ function addApproximateCircle(
   group: L.LayerGroup,
   circle: LatLngPoint & { label?: string }
 ): void {
+  const accent = readCssToken("--accent") || "var(--accent)";
+  const accentInk = readCssToken("--accent-ink") || "var(--accent-ink)";
   const ring = L.circle([circle.lat, circle.lng], {
     radius: 1000,
-    color: "#0F6B3E",
+    color: accentInk,
     weight: 2,
-    fillColor: "#2FAE60",
-    fillOpacity: 0.16,
+    fillColor: accent,
+    fillOpacity: 0.18,
   });
   ring.bindTooltip(circle.label ?? "Approximate location", {
     direction: "top",
@@ -82,13 +89,15 @@ function addCoverageCircles(
   group: L.LayerGroup,
   circles: MapCoverageCircle[]
 ): void {
+  const brand = readCssToken("--brand") || "var(--brand)";
+  const brandSoft = readCssToken("--brand-soft") || "var(--brand-soft)";
   for (const area of circles) {
     const ring = L.circle([area.lat, area.lng], {
       radius: 900,
-      color: "#0D9488",
+      color: brand,
       weight: 1.5,
-      fillColor: "#0D9488",
-      fillOpacity: 0.18,
+      fillColor: brandSoft,
+      fillOpacity: 0.45,
     });
     ring.bindTooltip(`${area.name}, ${area.minutes} min`, { direction: "top" });
     ring.addTo(group);
@@ -96,6 +105,10 @@ function addCoverageCircles(
 }
 
 function addDemandCircles(group: L.LayerGroup, items: MapDemandCircle[]): void {
+  const brand = readCssToken("--brand") || "var(--brand)";
+  const muted = readCssToken("--muted") || "var(--muted)";
+  const borderStrong = readCssToken("--border-strong") || "var(--border-strong)";
+
   let maxCount = 1;
   for (const item of items) {
     if (item.jobCount > maxCount) {
@@ -108,10 +121,10 @@ function addDemandCircles(group: L.LayerGroup, items: MapDemandCircle[]): void {
     const radius = item.jobCount > 0 ? 450 + Math.round(ratio * 1100) : 250;
     const ring = L.circle([item.lat, item.lng], {
       radius,
-      color: item.jobCount > 0 ? "#0F6B3E" : "#6A7B70",
+      color: item.jobCount > 0 ? brand : muted,
       weight: item.jobCount > 0 ? 2 : 1,
-      fillColor: item.jobCount > 0 ? "#2FAE60" : "#94A3B8",
-      fillOpacity: item.jobCount > 0 ? 0.28 : 0.12,
+      fillColor: item.jobCount > 0 ? brand : borderStrong,
+      fillOpacity: item.jobCount > 0 ? 0.24 : 0.12,
     });
     const label = `${item.name}: ${item.jobCount} ${item.jobCount === 1 ? "job" : "jobs"}`;
     ring.bindTooltip(label, { direction: "top" });

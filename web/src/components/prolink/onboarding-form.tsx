@@ -118,7 +118,7 @@ export function OnboardingForm({
                   borderRadius: "10px",
                   border:
                     selectedRole === "customer"
-                      ? "2px solid var(--forest)"
+                      ? "2px solid var(--brand)"
                       : "1px solid var(--border)",
                   backgroundColor:
                     selectedRole === "customer" ? "var(--tint)" : "white",
@@ -135,7 +135,7 @@ export function OnboardingForm({
                     onChange={() => setSelectedRole("customer")}
                     style={{
                       marginTop: "4px",
-                      accentColor: "var(--forest)",
+                      accentColor: "var(--brand)",
                     }}
                   />
                   <div>
@@ -176,7 +176,7 @@ export function OnboardingForm({
                   borderRadius: "10px",
                   border:
                     selectedRole === "professional"
-                      ? "2px solid var(--forest)"
+                      ? "2px solid var(--brand)"
                       : "1px solid var(--border)",
                   backgroundColor:
                     selectedRole === "professional" ? "var(--tint)" : "white",
@@ -193,7 +193,7 @@ export function OnboardingForm({
                     onChange={() => setSelectedRole("professional")}
                     style={{
                       marginTop: "4px",
-                      accentColor: "var(--forest)",
+                      accentColor: "var(--brand)",
                     }}
                   />
                   <div>
@@ -231,7 +231,7 @@ export function OnboardingForm({
             <div className="prolink-form-field" style={{ marginTop: "20px" }}>
               <label htmlFor="onboardingGender">
                 {t("gender.label")}{" "}
-                <span style={{ color: "#dc2626" }} aria-hidden="true">
+                <span style={{ color: "var(--danger)" }} aria-hidden="true">
                   *
                 </span>
               </label>
@@ -285,7 +285,7 @@ export function OnboardingForm({
           </div>
         </div>
         <footer className="auth-footer">
-          <ShieldCheck className="h-4 w-4 text-[var(--forest)]" aria-hidden="true" />
+          <ShieldCheck className="h-4 w-4 text-[var(--brand)]" aria-hidden="true" />
           <span>{siteConfig.name} · {siteConfig.city} Pilot</span>
           <Link href="/">Back to home</Link>
         </footer>

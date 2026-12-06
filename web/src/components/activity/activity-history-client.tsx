@@ -144,44 +144,44 @@ function getActivityVisual(item: ActivityHistoryItem): {
     case "job_completed":
       return {
         icon: CheckCircle2,
-        nodeClass: "bg-[#D1FAE5] text-[#065F46] ring-[#A7F3D0]",
-        noteBorderClass: "border-[#6EE7B7] text-[#065F46]",
+        nodeClass: "bg-[var(--success-soft)] text-[var(--brand-deep)] ring-[var(--brand-soft-border)]",
+        noteBorderClass: "border-[var(--brand-highlight)] text-[var(--brand-deep)]",
       };
     case "job_cancelled":
       return {
         icon: XCircle,
-        nodeClass: "bg-[#FFE4E6] text-[#9F1239] ring-[#FECDD3]",
-        noteBorderClass: "border-[#FDA4AF] text-[#881337]",
+        nodeClass: "bg-[var(--danger-soft)] text-[var(--danger-fg-hover)] ring-[var(--danger-border)]",
+        noteBorderClass: "border-[var(--danger-border)] text-[var(--danger-fg-hover)]",
       };
     case "job_disputed":
       return {
         icon: AlertTriangle,
-        nodeClass: "bg-[var(--danger-soft)] text-[var(--danger)] ring-[#FCA5A5]",
-        noteBorderClass: "border-[#FCA5A5] text-[#991B1B]",
+        nodeClass: "bg-[var(--danger-soft)] text-[var(--danger)] ring-[var(--danger-border)]",
+        noteBorderClass: "border-[var(--danger-border)] text-[var(--danger-fg-hover)]",
       };
     case "dispute_resolved":
       return {
         icon: ShieldCheck,
-        nodeClass: "bg-[#CCFBF1] text-[#115E59] ring-[#99F6E4]",
-        noteBorderClass: "border-[#5EEAD4] text-[#115E59]",
+        nodeClass: "bg-[var(--brand-soft)] text-[var(--brand-deep)] ring-[var(--brand-soft-border)]",
+        noteBorderClass: "border-[var(--brand-highlight)] text-[var(--brand-deep)]",
       };
     case "job_created":
       return {
         icon: Briefcase,
-        nodeClass: "bg-[#E6F4EA] text-[#0F6B3E] ring-[#B7E4C7]",
+        nodeClass: "bg-[var(--brand-soft)] text-[var(--brand)] ring-[var(--brand-soft-border)]",
         noteBorderClass: "border-[var(--border-strong)] text-[var(--text-muted)]",
       };
     case "offer_accepted":
       return {
         icon: BadgeCheck,
-        nodeClass: "bg-[#D1FAE5] text-[#065F46] ring-[#A7F3D0]",
-        noteBorderClass: "border-[#6EE7B7] text-[var(--text-muted)]",
+        nodeClass: "bg-[var(--success-soft)] text-[var(--brand-deep)] ring-[var(--brand-soft-border)]",
+        noteBorderClass: "border-[var(--brand-highlight)] text-[var(--text-muted)]",
       };
     case "counter_offer":
       return {
         icon: Repeat,
-        nodeClass: "bg-[#FEF3C7] text-[#92400E] ring-[#FDE68A]",
-        noteBorderClass: "border-[#FCD34D] text-[#92400E]",
+        nodeClass: "bg-[var(--warning-soft)] text-[var(--warning)] ring-[var(--accent-border)]",
+        noteBorderClass: "border-[var(--accent-border)] text-[var(--warning)]",
       };
     case "offer_submitted":
     case "offer_received":
@@ -189,20 +189,20 @@ function getActivityVisual(item: ActivityHistoryItem): {
     case "offer_withdrawn":
       return {
         icon: FileText,
-        nodeClass: "bg-[#FEF3C7] text-[#92400E] ring-[#FDE68A]",
+        nodeClass: "bg-[var(--warning-soft)] text-[var(--warning)] ring-[var(--accent-border)]",
         noteBorderClass: "border-[var(--border-strong)] text-[var(--text-muted)]",
       };
     case "review_submitted":
     case "review_received":
       return {
         icon: Star,
-        nodeClass: "bg-[#EDE9FE] text-[#5B21B6] ring-[#DDD6FE]",
-        noteBorderClass: "border-[#C4B5FD] text-[#4C1D95]",
+        nodeClass: "bg-[var(--brand-soft)] text-[var(--brand-deep)] ring-[var(--brand-soft-border)]",
+        noteBorderClass: "border-[var(--brand-soft-border)] text-[var(--brand-deep)]",
       };
     default:
       return {
         icon: ArrowRightLeft,
-        nodeClass: "bg-[#E0F2FE] text-[#075985] ring-[#BAE6FD]",
+        nodeClass: "bg-[var(--tile-sky-bg)] text-[var(--tile-sky-fg)] ring-[var(--brand-soft-border)]",
         noteBorderClass: "border-[var(--border-strong)] text-[var(--text-muted)]",
       };
   }
@@ -444,6 +444,7 @@ export function ActivityHistoryClient({
         <Tabs
           items={tabItems}
           value={activeFilter}
+          accent="coral"
           onChange={(next) => {
             setActiveFilter(next);
             setPage(1);
@@ -630,7 +631,7 @@ export function ActivityHistoryClient({
                           <Icon className="h-3 w-3" strokeWidth={2} />
                         </span>
 
-                        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 transition-colors duration-150 hover:border-[#B7E4C7] hover:bg-[#FAFDFB]">
+                        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 transition-colors duration-150 hover:border-[var(--secondary-border)] hover:bg-[var(--surface-blush)]/45">
                           {/* Row 1: Action title, key badges, status chip + Timestamp */}
                           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -641,16 +642,16 @@ export function ActivityHistoryClient({
                                 <StatusChip status={item.toStatus} />
                               )}
                               {item.rating !== null && (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#92400E] tabular-nums">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--warning-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--warning)] tabular-nums">
                                   <Star
-                                    className="h-3 w-3 fill-[#F59E0B] text-[#F59E0B]"
+                                    className="h-3 w-3 fill-[var(--accent)] text-[var(--accent)]"
                                     aria-hidden="true"
                                   />
                                   <span>{item.rating}/5</span>
                                 </span>
                               )}
                               {item.amountPkr !== null && (
-                                <span className="inline-flex items-center rounded-full bg-[#E6F4EA] px-2 py-0.5 text-[11px] font-semibold text-[#0F6B3E] tabular-nums">
+                                <span className="inline-flex items-center rounded-full bg-[var(--brand-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--brand)] tabular-nums">
                                   {formatPkr(item.amountPkr)}
                                 </span>
                               )}
@@ -668,7 +669,7 @@ export function ActivityHistoryClient({
                           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)]">
                             <Link
                               href={item.jobHref}
-                              className="group/link inline-flex max-w-full items-center gap-1 font-medium text-[var(--primary)] hover:underline"
+                              className="group/link inline-flex max-w-full items-center gap-1 font-medium text-[var(--primary)] transition-colors hover:underline hover:decoration-[var(--secondary)] focus-visible:outline-[var(--secondary)]"
                             >
                               <span className="truncate">{item.jobTitle}</span>
                               <ArrowUpRight

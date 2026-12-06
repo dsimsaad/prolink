@@ -31,63 +31,63 @@ const STAT_ACCENT_STYLES: Record<
 > = {
   emerald: {
     cardBg: "bg-[var(--surface)]",
-    cardBorder: "border-[#A7F3D0]",
-    valueText: "text-[#065F46]",
-    labelText: "text-[#047857]",
-    iconBg: "bg-[#D1FAE5]",
-    iconText: "text-[#065F46]",
-    hoverBorder: "hover:border-[#34D399]",
-    mascotGlow: "bg-[#ECFDF5]",
-  },
-  amber: {
-    cardBg: "bg-[var(--surface)]",
-    cardBorder: "border-[#FDE68A]",
-    valueText: "text-[#92400E]",
-    labelText: "text-[#B45309]",
-    iconBg: "bg-[#FEF3C7]",
-    iconText: "text-[#92400E]",
-    hoverBorder: "hover:border-[#FBBF24]",
-    mascotGlow: "bg-[#FFFBEB]",
+    cardBorder: "border-[var(--brand-soft-border)]",
+    valueText: "text-[var(--brand-deep)]",
+    labelText: "text-[var(--brand)]",
+    iconBg: "bg-[var(--brand-soft)]",
+    iconText: "text-[var(--brand)]",
+    hoverBorder: "hover:border-[var(--brand-highlight)]",
+    mascotGlow: "bg-[var(--surface-tint)]",
   },
   sky: {
     cardBg: "bg-[var(--surface)]",
-    cardBorder: "border-[#BAE6FD]",
-    valueText: "text-[#075985]",
-    labelText: "text-[#0369A1]",
-    iconBg: "bg-[#E0F2FE]",
-    iconText: "text-[#075985]",
-    hoverBorder: "hover:border-[#38BDF8]",
-    mascotGlow: "bg-[#F0F9FF]",
+    cardBorder: "border-[var(--secondary-border)]",
+    valueText: "text-[var(--secondary-ink)]",
+    labelText: "text-[var(--secondary-ink)]",
+    iconBg: "bg-[var(--secondary-soft)]",
+    iconText: "text-[var(--secondary-ink)]",
+    hoverBorder: "hover:border-[var(--secondary)]",
+    mascotGlow: "bg-[var(--surface-blush)]",
+  },
+  amber: {
+    cardBg: "bg-[var(--surface)]",
+    cardBorder: "border-[var(--accent-border)]",
+    valueText: "text-[var(--accent-badge-fg)]",
+    labelText: "text-[var(--accent-ink)]",
+    iconBg: "bg-[var(--accent-soft)]",
+    iconText: "text-[var(--accent-badge-fg)]",
+    hoverBorder: "hover:border-[var(--accent)]",
+    mascotGlow: "bg-[var(--surface-cream)]",
   },
   teal: {
     cardBg: "bg-[var(--surface)]",
-    cardBorder: "border-[#99F6E4]",
-    valueText: "text-[#115E59]",
-    labelText: "text-[#0F766E]",
-    iconBg: "bg-[#CCFBF1]",
-    iconText: "text-[#115E59]",
-    hoverBorder: "hover:border-[#2DD4BF]",
-    mascotGlow: "bg-[#F0FDFA]",
+    cardBorder: "border-[var(--success-border)]",
+    valueText: "text-[var(--tile-sage-fg)]",
+    labelText: "text-[var(--success)]",
+    iconBg: "bg-[var(--tile-sage-bg)]",
+    iconText: "text-[var(--tile-sage-fg)]",
+    hoverBorder: "hover:border-[var(--success)]",
+    mascotGlow: "bg-[var(--success-soft)]",
   },
   violet: {
     cardBg: "bg-[var(--surface)]",
-    cardBorder: "border-[#DDD6FE]",
-    valueText: "text-[#5B21B6]",
-    labelText: "text-[#6D28D9]",
-    iconBg: "bg-[#EDE9FE]",
-    iconText: "text-[#5B21B6]",
-    hoverBorder: "hover:border-[#A78BFA]",
-    mascotGlow: "bg-[#F5F3FF]",
+    cardBorder: "border-[var(--brand-soft-border)]",
+    valueText: "text-[var(--tile-sky-fg)]",
+    labelText: "text-[var(--tile-sky-fg)]",
+    iconBg: "bg-[var(--tile-sky-bg)]",
+    iconText: "text-[var(--tile-sky-fg)]",
+    hoverBorder: "hover:border-[var(--tile-sky-fg)]",
+    mascotGlow: "bg-[var(--tile-sky-bg)]",
   },
   rose: {
     cardBg: "bg-[var(--surface)]",
-    cardBorder: "border-[#FECDD3]",
-    valueText: "text-[#9F1239]",
-    labelText: "text-[#BE123C]",
-    iconBg: "bg-[#FFE4E6]",
-    iconText: "text-[#9F1239]",
-    hoverBorder: "hover:border-[#FB7185]",
-    mascotGlow: "bg-[#FFF1F2]",
+    cardBorder: "border-[var(--danger-border)]",
+    valueText: "text-[var(--danger-fg-hover)]",
+    labelText: "text-[var(--danger)]",
+    iconBg: "bg-[var(--danger-soft)]",
+    iconText: "text-[var(--danger)]",
+    hoverBorder: "hover:border-[var(--danger)]",
+    mascotGlow: "bg-[var(--danger-soft)]",
   },
 };
 
@@ -159,9 +159,9 @@ export function StatCard({
               className={cn(
                 "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
                 delta.direction === "up"
-                  ? "bg-[#DCFCE7] text-[#166534]"
+                  ? "bg-[var(--success-soft)] text-[var(--success)]"
                   : delta.direction === "down"
-                    ? "bg-[#FEE2E2] text-[#B91C1C]"
+                    ? "bg-[var(--danger-soft)] text-[var(--danger)]"
                     : "bg-[var(--surface-muted)] text-[var(--text-muted)]"
               )}
             >
@@ -178,7 +178,7 @@ export function StatCard({
       {!hasMascot && icon && (
         <span
           className={cn(
-            "flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-transform duration-200 group-hover:scale-110",
+            "flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors duration-200",
             theme.iconBg,
             theme.iconText
           )}
@@ -212,7 +212,7 @@ export function StatCard({
   );
 
   const baseClass = cn(
-    "group relative block overflow-hidden rounded-[var(--radius-surface)] border shadow-[0_6px_20px_-8px_rgba(12,42,27,0.08)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[var(--shadow-card-hover)]",
+    "group relative block overflow-hidden rounded-[var(--radius-surface)] border shadow-[0_6px_20px_-8px_color-mix(in_srgb,_var(--ink)_8%,_transparent)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[var(--shadow-card-hover)]",
     theme.cardBg,
     theme.cardBorder,
     theme.hoverBorder,

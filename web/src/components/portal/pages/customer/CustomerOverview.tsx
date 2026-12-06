@@ -104,10 +104,10 @@ export const CustomerOverview: React.FC = () => {
   ];
 
   const categoryBreakdown = [
-    { label: 'Electrical', value: 34500, color: '#0F6B3E' },
-    { label: 'Plumbing', value: 24000, color: '#2FAE60' },
-    { label: 'Cleaning', value: 22000, color: '#6BCB77' },
-    { label: 'Carpentry', value: 14000, color: '#CDE9D6' }
+    { label: 'Electrical', value: 34500, color: 'var(--brand)' },
+    { label: 'Plumbing', value: 24000, color: 'var(--brand-highlight)' },
+    { label: 'Cleaning', value: 22000, color: 'var(--brand-highlight)' },
+    { label: 'Carpentry', value: 14000, color: 'var(--brand-soft-border)' }
   ];
 
   // Filtered Job History Table
@@ -135,18 +135,18 @@ export const CustomerOverview: React.FC = () => {
   return (
     <div className="space-y-8">
       {/* 1. Header with greeting and subtle line-pattern background */}
-      <div className="bg-[#F4FAF6] border border-[#DCE8E0] rounded-[12px] p-6 lg:p-8 bg-grid-subtle flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="bg-[var(--surface-tint)] border border-[var(--border)] rounded-[12px] p-6 lg:p-8 bg-grid-subtle flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#2FAE60]" />
-            <span className="text-xs font-semibold text-[#0F6B3E] uppercase tracking-wider">
+            <span className="w-2 h-2 rounded-full bg-[var(--brand-highlight)]" />
+            <span className="text-xs font-semibold text-[var(--brand)] uppercase tracking-wider">
               Customer Operations Dashboard
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0C2A1B] tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)] tracking-tight">
             Welcome back, {customer.name}
           </h1>
-          <p className="text-xs sm:text-sm text-[#6A7B70]">
+          <p className="text-xs sm:text-sm text-[var(--muted)]">
             You have <strong>1 job currently in progress</strong> and <strong>3 new offers</strong> awaiting your review in Sector F-7.
           </p>
         </div>
@@ -185,21 +185,21 @@ export const CustomerOverview: React.FC = () => {
 
       {/* 2. Action-Needed Banner */}
       {waitingJob && (
-        <div className="p-4 sm:p-5 bg-[#fef9ee] border border-[#fde68a] rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+        <div className="p-4 sm:p-5 bg-[var(--surface-cream)] border border-[var(--accent-border)] rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
           <div className="flex items-start sm:items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-[#fef3c7] flex items-center justify-center text-[#b45309] shrink-0 mt-0.5 sm:mt-0">
+            <div className="w-9 h-9 rounded-full bg-[var(--warning-soft)] flex items-center justify-center text-[var(--accent-ink)] shrink-0 mt-0.5 sm:mt-0">
               <AlertCircle className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-[#92400e]">
+                <span className="text-xs font-bold text-[var(--warning)]">
                   Action Needed: Offers Awaiting Selection
                 </span>
-                <span className="text-[10px] bg-[#fde68a] text-[#78350f] px-1.5 py-0.2 rounded font-mono">
+                <span className="text-[10px] bg-[var(--accent-border)] text-[var(--accent-badge-fg)] px-1.5 py-0.2 rounded font-mono">
                   Job #{waitingJob.id}
                 </span>
               </div>
-              <p className="text-xs text-[#78350f] mt-0.5">
+              <p className="text-xs text-[var(--accent-badge-fg)] mt-0.5">
                 &quot;{waitingJob.title}&quot; has 3 local proposals starting from PKR 3,600. Inspect offers before pro availability expires.
               </p>
             </div>
@@ -209,7 +209,7 @@ export const CustomerOverview: React.FC = () => {
             variant="primary"
             size="sm"
             onClick={() => marketplaceStore.navigate(`/user/jobs/${waitingJob.id}`)}
-            className="bg-[#b45309] hover:bg-[#92400e] text-white shrink-0 font-bold self-start sm:self-auto text-xs"
+            className="bg-[var(--accent-ink)] hover:bg-[var(--warning)] text-white shrink-0 font-bold self-start sm:self-auto text-xs"
           >
             Review & Accept Offers →
           </Button>
@@ -224,17 +224,17 @@ export const CustomerOverview: React.FC = () => {
       />
 
       {/* 4. Active Job Tracker (Live GPS route & ETA) */}
-      <div className="bg-white border border-[#DCE8E0] rounded-2xl shadow-xs p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DCE8E0]">
+      <div className="bg-white border border-[var(--border)] rounded-2xl shadow-xs p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
           <div>
             <div className="flex items-center gap-2">
               <StatusChip status="in_progress" />
-              <span className="text-xs text-[#0F6B3E] font-semibold">Active Technician Dispatch</span>
+              <span className="text-xs text-[var(--brand)] font-semibold">Active Technician Dispatch</span>
             </div>
-            <h3 className="text-base sm:text-lg font-bold text-[#0C2A1B] mt-1">
+            <h3 className="text-base sm:text-lg font-bold text-[var(--ink)] mt-1">
               {activeTrackerJob.title}
             </h3>
-            <span className="text-xs text-[#6A7B70]">
+            <span className="text-xs text-[var(--muted)]">
               📍 Destination: {activeTrackerJob.address || 'Sector F-7/2, Islamabad'}
             </span>
           </div>
@@ -246,7 +246,7 @@ export const CustomerOverview: React.FC = () => {
               onClick={() => marketplaceStore.addToast('Calling Professional...', 'Connecting to +92 300 5544112 via secure gateway.', 'info')}
               className="text-xs font-semibold"
             >
-              <Phone className="w-3.5 h-3.5 mr-1 text-[#0F6B3E]" />
+              <Phone className="w-3.5 h-3.5 mr-1 text-[var(--brand)]" />
               Call Pro
             </Button>
             <Button
@@ -274,7 +274,7 @@ export const CustomerOverview: React.FC = () => {
 
           <div className="lg:col-span-5 space-y-4">
             {/* Pro Card */}
-            <div className="p-4 bg-[#F4FAF6] border border-[#DCE8E0] rounded-xl space-y-3">
+            <div className="p-4 bg-[var(--surface-tint)] border border-[var(--border)] rounded-xl space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <Avatar
@@ -285,26 +285,26 @@ export const CustomerOverview: React.FC = () => {
                     isOnline={true}
                   />
                   <div>
-                    <h4 className="text-xs font-bold text-[#0C2A1B]">
+                    <h4 className="text-xs font-bold text-[var(--ink)]">
                       {activeTrackerJob.hiredProName || 'Tariq Mehmood'}
                     </h4>
-                    <p className="text-[11px] text-[#0F6B3E] font-medium">Master Electrician · Top Rated</p>
+                    <p className="text-[11px] text-[var(--brand)] font-medium">Master Electrician · Top Rated</p>
                     <RatingStars rating={4.94} totalReviews={182} size="sm" />
                   </div>
                 </div>
                 <div className="text-right">
-                  <span className="text-xs font-bold text-[#0F6B3E] tabular-nums">PKR 4,400</span>
-                  <span className="text-[10px] text-[#6A7B70] block">Agreed Quote</span>
+                  <span className="text-xs font-bold text-[var(--brand)] tabular-nums">PKR 4,400</span>
+                  <span className="text-[10px] text-[var(--muted)] block">Agreed Quote</span>
                 </div>
               </div>
 
               {/* Status Note */}
-              <div className="p-2.5 bg-white border border-[#DCE8E0] rounded-lg text-xs text-[#34453B] space-y-1">
-                <div className="flex items-center gap-1.5 font-semibold text-[#0C2A1B]">
-                  <Clock className="w-3.5 h-3.5 text-[#0F6B3E]" />
+              <div className="p-2.5 bg-white border border-[var(--border)] rounded-lg text-xs text-[var(--body)] space-y-1">
+                <div className="flex items-center gap-1.5 font-semibold text-[var(--ink)]">
+                  <Clock className="w-3.5 h-3.5 text-[var(--brand)]" />
                   <span>En Route · ETA 18 minutes</span>
                 </div>
-                <p className="text-[11px] text-[#6A7B70] leading-snug">
+                <p className="text-[11px] text-[var(--muted)] leading-snug">
                   &quot;Arriving via Jinnah Avenue. Tool kit and replacement Schneider 40A breakers ready.&quot;
                 </p>
               </div>
@@ -312,20 +312,20 @@ export const CustomerOverview: React.FC = () => {
 
             {/* Stepper Steps */}
             <div className="space-y-1.5 text-xs">
-              <div className="flex items-center gap-2 text-[#0F6B3E] font-semibold">
-                <CheckCircle2 className="w-4 h-4 text-[#2FAE60]" />
+              <div className="flex items-center gap-2 text-[var(--brand)] font-semibold">
+                <CheckCircle2 className="w-4 h-4 text-[var(--brand-highlight)]" />
                 <span>Job confirmed &amp; professional assigned</span>
               </div>
-              <div className="flex items-center gap-2 text-[#0F6B3E] font-semibold">
-                <CheckCircle2 className="w-4 h-4 text-[#2FAE60]" />
+              <div className="flex items-center gap-2 text-[var(--brand)] font-semibold">
+                <CheckCircle2 className="w-4 h-4 text-[var(--brand-highlight)]" />
                 <span>Technician dispatched on GPS</span>
               </div>
-              <div className="flex items-center gap-2 text-[#6A7B70]">
-                <span className="w-4 h-4 rounded-full border border-[#DCE8E0] flex items-center justify-center text-[10px]">3</span>
+              <div className="flex items-center gap-2 text-[var(--muted)]">
+                <span className="w-4 h-4 rounded-full border border-[var(--border)] flex items-center justify-center text-[10px]">3</span>
                 <span>Work execution & safety inspection</span>
               </div>
-              <div className="flex items-center gap-2 text-[#6A7B70]">
-                <span className="w-4 h-4 rounded-full border border-[#DCE8E0] flex items-center justify-center text-[10px]">4</span>
+              <div className="flex items-center gap-2 text-[var(--muted)]">
+                <span className="w-4 h-4 rounded-full border border-[var(--border)] flex items-center justify-center text-[10px]">4</span>
                 <span>Client review & direct payment</span>
               </div>
             </div>
@@ -334,13 +334,13 @@ export const CustomerOverview: React.FC = () => {
       </div>
 
       {/* 5. Offers Inbox (Latest offers with compare action) */}
-      <div className="bg-white border border-[#DCE8E0] rounded-2xl shadow-xs p-5 sm:p-6 space-y-4">
+      <div className="bg-white border border-[var(--border)] rounded-2xl shadow-xs p-5 sm:p-6 space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-base font-bold text-[#0C2A1B]">
+            <h3 className="text-base font-bold text-[var(--ink)]">
               Latest Offers Inbox ({offersForWaitingJob.length})
             </h3>
-            <p className="text-xs text-[#6A7B70]">
+            <p className="text-xs text-[var(--muted)]">
               Review incoming quotes for your active request: &quot;{waitingJob?.title}&quot;
             </p>
           </div>
@@ -362,7 +362,7 @@ export const CustomerOverview: React.FC = () => {
           </Button>
         </div>
 
-        <div className="divide-y divide-[#DCE8E0]">
+        <div className="divide-y divide-[var(--border)]">
           {offersForWaitingJob.map((off) => {
             const isComparing = compareOfferIds.includes(off.id);
 
@@ -375,19 +375,19 @@ export const CustomerOverview: React.FC = () => {
                   <Avatar src={off.proAvatar} name={off.proName} size="md" isVerified={true} />
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <h4 className="text-xs font-bold text-[#0C2A1B]">{off.proName}</h4>
+                      <h4 className="text-xs font-bold text-[var(--ink)]">{off.proName}</h4>
                       <RatingStars rating={off.proRating} totalReviews={off.proReviewCount} size="sm" />
                       {off.isBestMatch && (
-                        <span className="px-2 py-0.2 bg-[#0F6B3E] !text-white text-white text-[10px] font-bold rounded-full flex items-center gap-1">
+                        <span className="px-2 py-0.2 bg-[var(--brand)] !text-white text-white text-[10px] font-bold rounded-full flex items-center gap-1">
                           <Award className="w-3 h-3 !text-white text-white" />
                           <span className="!text-white text-white">BEST MATCH</span>
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-[#34453B] line-clamp-2 max-w-xl">
+                    <p className="text-xs text-[var(--body)] line-clamp-2 max-w-xl">
                       &quot;{off.message}&quot;
                     </p>
-                    <div className="flex items-center gap-3 text-[11px] text-[#6A7B70] pt-0.5">
+                    <div className="flex items-center gap-3 text-[11px] text-[var(--muted)] pt-0.5">
                       <span>Arrival: <strong>{off.arrivalTimeEstimate}</strong></span>
                       <span>·</span>
                       <span>Visit fee: <strong>{off.inspectionFeePKR === 0 ? 'FREE' : `PKR ${off.inspectionFeePKR}`}</strong></span>
@@ -397,10 +397,10 @@ export const CustomerOverview: React.FC = () => {
 
                 <div className="flex items-center gap-3 shrink-0 self-end md:self-auto">
                   <div className="text-right">
-                    <span className="text-base font-extrabold text-[#0F6B3E] tabular-nums">
+                    <span className="text-base font-extrabold text-[var(--brand)] tabular-nums">
                       PKR {off.totalEstimatePKR.toLocaleString()}
                     </span>
-                    <span className="text-[10px] text-[#6A7B70] block">Estimated Total</span>
+                    <span className="text-[10px] text-[var(--muted)] block">Estimated Total</span>
                   </div>
 
                   <button
@@ -408,8 +408,8 @@ export const CustomerOverview: React.FC = () => {
                     onClick={() => marketplaceStore.toggleCompareOffer(off.id)}
                     className={`h-9 px-3.5 text-xs font-semibold rounded-xl border transition-colors cursor-pointer ${
                       isComparing
-                        ? 'bg-[#0F6B3E] !text-white text-white border-[#0F6B3E] shadow-2xs'
-                        : 'bg-white text-[#0C2A1B] border-[#DCE8E0] hover:bg-[#F4FAF6]'
+                        ? 'bg-[var(--brand)] !text-white text-white border-[var(--brand)] shadow-2xs'
+                        : 'bg-white text-[var(--ink)] border-[var(--border)] hover:bg-[var(--surface-tint)]'
                     }`}
                   >
                     {isComparing ? '✓ Comparing' : '+ Compare'}
@@ -450,11 +450,11 @@ export const CustomerOverview: React.FC = () => {
       </div>
 
       {/* 7. Job History Table with Search, Filter & CSV Export */}
-      <div className="bg-white border border-[#DCE8E0] rounded-2xl shadow-xs overflow-hidden space-y-4 p-5 sm:p-6">
+      <div className="bg-white border border-[var(--border)] rounded-2xl shadow-xs overflow-hidden space-y-4 p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h3 className="text-base font-bold text-[#0C2A1B]">Job Activity Ledger</h3>
-            <p className="text-xs text-[#6A7B70]">All service requests logged for this property account</p>
+            <h3 className="text-base font-bold text-[var(--ink)]">Job Activity Ledger</h3>
+            <p className="text-xs text-[var(--muted)]">All service requests logged for this property account</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -464,15 +464,15 @@ export const CustomerOverview: React.FC = () => {
                 value={tableSearch}
                 onChange={(e) => setTableSearch(e.target.value)}
                 placeholder="Search jobs..."
-                className="h-9 pl-8 pr-3 text-xs bg-[#F4FAF6] border border-[#DCE8E0] rounded-xl w-44 focus:outline-none focus:ring-1 focus:ring-[#0F6B3E]"
+                className="h-9 pl-8 pr-3 text-xs bg-[var(--surface-tint)] border border-[var(--border)] rounded-xl w-44 focus:outline-none focus:ring-1 focus:ring-[var(--brand)]"
               />
-              <Search className="w-3.5 h-3.5 text-[#6A7B70] absolute left-2.5 top-3 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-[var(--muted)] absolute left-2.5 top-3 pointer-events-none" />
             </div>
 
             <select
               value={tableFilter}
               onChange={(e) => setTableFilter(e.target.value)}
-              className="h-9 px-3 text-xs bg-[#F4FAF6] border border-[#DCE8E0] rounded-xl text-[#0C2A1B] cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#0F6B3E]"
+              className="h-9 px-3 text-xs bg-[var(--surface-tint)] border border-[var(--border)] rounded-xl text-[var(--ink)] cursor-pointer focus:outline-none focus:ring-1 focus:ring-[var(--brand)]"
             >
               <option value="all">All Statuses</option>
               <option value="open">Open</option>
@@ -497,7 +497,7 @@ export const CustomerOverview: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-[#DCE8E0] bg-[#F4FAF6] text-[#6A7B70] font-semibold">
+              <tr className="border-b border-[var(--border)] bg-[var(--surface-tint)] text-[var(--muted)] font-semibold">
                 <th className="py-2.5 px-3">Job ID</th>
                 <th className="py-2.5 px-3">Job Title & Category</th>
                 <th className="py-2.5 px-3">Status</th>
@@ -506,37 +506,37 @@ export const CustomerOverview: React.FC = () => {
                 <th className="py-2.5 px-3 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#DCE8E0]">
+            <tbody className="divide-y divide-[var(--border)]">
               {filteredJobs.slice(0, 6).map((job) => (
                 <tr
                   key={job.id}
                   onClick={() => marketplaceStore.navigate(`/user/jobs/${job.id}`)}
-                  className="hover:bg-[#F4FAF6] transition-colors cursor-pointer group"
+                  className="hover:bg-[var(--surface-tint)] transition-colors cursor-pointer group"
                 >
-                  <td className="py-3 px-3 font-mono text-[#6A7B70]">#{job.id}</td>
+                  <td className="py-3 px-3 font-mono text-[var(--muted)]">#{job.id}</td>
                   <td className="py-3 px-3">
-                    <div className="font-semibold text-[#0C2A1B] group-hover:text-[#0F6B3E] transition-colors">
+                    <div className="font-semibold text-[var(--ink)] group-hover:text-[var(--brand)] transition-colors">
                       {job.title}
                     </div>
-                    <div className="text-[11px] text-[#6A7B70]">
+                    <div className="text-[11px] text-[var(--muted)]">
                       {job.category} · {job.city}
                     </div>
                   </td>
                   <td className="py-3 px-3">
                     <StatusChip status={job.status} />
                   </td>
-                  <td className="py-3 px-3 text-[#34453B]">
+                  <td className="py-3 px-3 text-[var(--body)]">
                     {job.hiredProName ? (
-                      <span className="font-semibold text-[#0F6B3E]">{job.hiredProName}</span>
+                      <span className="font-semibold text-[var(--brand)]">{job.hiredProName}</span>
                     ) : (
-                      <span className="text-[#A3B1A8]">{job.offersCount} offers waiting</span>
+                      <span className="text-[var(--border-strong)]">{job.offersCount} offers waiting</span>
                     )}
                   </td>
-                  <td className="py-3 px-3 text-right tabular-nums font-medium text-[#0C2A1B]">
+                  <td className="py-3 px-3 text-right tabular-nums font-medium text-[var(--ink)]">
                     PKR {job.budgetMin.toLocaleString()} - {job.budgetMax.toLocaleString()}
                   </td>
                   <td className="py-3 px-3 text-right">
-                    <ChevronRight className="w-4 h-4 text-[#A3B1A8] group-hover:text-[#0F6B3E] inline-block" />
+                    <ChevronRight className="w-4 h-4 text-[var(--border-strong)] group-hover:text-[var(--brand)] inline-block" />
                   </td>
                 </tr>
               ))}

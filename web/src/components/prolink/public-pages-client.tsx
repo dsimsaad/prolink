@@ -31,7 +31,7 @@ export function AboutPageView() {
         "Focused on neighbourhood-to-neighbourhood home maintenance in our active pilot hub.",
         "ہمارے فعال شہر میں علاقہ بہ علاقہ گھریلو مرمت و خدمات پر توجہ مرکوز ہے۔"
       ),
-      tileHue: "tile-hue-emerald",
+      tileHue: "tile-hue-cobalt",
       IconComponent: MapPin,
     },
     {
@@ -40,7 +40,7 @@ export function AboutPageView() {
         "Review itemised quotes, inspection fees, and estimated arrival times before choosing.",
         "انتخاب سے پہلے تفصیلی ریٹس، معائنہ فیس اور آمد کا اندازاً وقت دیکھیں۔"
       ),
-      tileHue: "tile-hue-amber",
+      tileHue: "tile-hue-saffron",
       IconComponent: SlidersHorizontal,
     },
     {
@@ -52,7 +52,7 @@ export function AboutPageView() {
         "Your contact number is revealed only to the professional whose offer you accept.",
         "آپ کا رابطہ نمبر صرف اسی پروفیشنل کو دکھایا جاتا ہے جس کی پیشکش آپ منظور کریں۔"
       ),
-      tileHue: "tile-hue-teal",
+      tileHue: "tile-hue-sage",
       IconComponent: Lock,
     },
   ];
@@ -64,7 +64,7 @@ export function AboutPageView() {
         "Professionals submit an application and are reviewed by our team before they can send offers to homeowners on ProLink.",
         "پروفیشنلز درخواست جمع کراتے ہیں اور ہماری ٹیم کے جائزے کے بعد ہی ProLink پر پیشکشیں بھیج سکتے ہیں۔"
       ),
-      tileHue: "tile-hue-emerald",
+      tileHue: "tile-hue-cobalt",
       IconComponent: UserCheck,
     },
     {
@@ -73,7 +73,7 @@ export function AboutPageView() {
         "Clear, upfront itemised quotes and inspection fees help remove guesswork from hiring local technicians and tradespeople.",
         "واضح اور تفصیلی کوٹیشنز اور معائنہ فیس سے اندازوں اور غیر واضح قیمتوں کا خاتمہ ہوتا ہے۔"
       ),
-      tileHue: "tile-hue-amber",
+      tileHue: "tile-hue-saffron",
       IconComponent: ReceiptText,
     },
     {
@@ -223,7 +223,7 @@ export function FeaturesPageView() {
         `Select a trade category, describe what needs fixing, mark urgent repairs when needed, and pick your area in ${siteConfig.city}.`,
         `سروس کیٹیگری منتخب کریں، کام کی تفصیل لکھیں، ضرورت پڑنے پر فوری نشان زد کریں اور ${city} میں اپنا علاقہ منتخب کریں۔`
       ),
-      tileHue: "tile-hue-emerald",
+      tileHue: "tile-hue-cobalt",
       IconComponent: FileText,
     },
     {
@@ -233,7 +233,7 @@ export function FeaturesPageView() {
         "Professionals apply with their trade categories, coverage areas, and experience and are reviewed by our team before offering services.",
         "ماہرین اپنی کیٹیگریز، سروس علاقے اور تجربے کے ساتھ درخواست دیتے ہیں اور ہماری ٹیم کے جائزے کے بعد خدمات پیش کرتے ہیں۔"
       ),
-      tileHue: "tile-hue-teal",
+      tileHue: "tile-hue-sage",
       IconComponent: UserCheck,
     },
     {
@@ -243,7 +243,7 @@ export function FeaturesPageView() {
         "Compare upfront quotes showing estimated service cost, arrival window, and any inspection fee before work begins.",
         "کام شروع ہونے سے پہلے اندازاً قیمت، آمد کا وقت اور معائنہ فیس پر مشتمل واضح پیشکشوں کا موازنہ کریں۔"
       ),
-      tileHue: "tile-hue-amber",
+      tileHue: "tile-hue-saffron",
       IconComponent: ReceiptText,
     },
     {
@@ -263,7 +263,7 @@ export function FeaturesPageView() {
         "Your phone number stays hidden while you review offers and is shared only with the professional whose offer you accept.",
         "پیشکشوں کا جائزہ لیتے وقت آپ کا فون نمبر پوشیدہ رہتا ہے اور صرف منتخب ماہر کے ساتھ شیئر ہوتا ہے۔"
       ),
-      tileHue: "tile-hue-rose",
+      tileHue: "tile-hue-coral",
       IconComponent: Lock,
     },
     {
@@ -273,7 +273,7 @@ export function FeaturesPageView() {
         "Use a single ProLink account to post household jobs as a customer or apply to offer your own trade services locally.",
         "ایک ہی ProLink اکاؤنٹ سے بطور صارف کام پوسٹ کریں یا بطور پروفیشنل اپنی مقامی خدمات پیش کریں۔"
       ),
-      tileHue: "tile-hue-violet",
+      tileHue: "tile-hue-cobalt",
       IconComponent: Layers,
     },
   ];
@@ -396,7 +396,7 @@ export function ContactPageView() {
               aria-label={pick("Support Information", "سپورٹ کی معلومات")}
             >
               <div className="contact-card contact-card-highlight">
-                <span className="icon-tile tile-hue-emerald">
+                <span className="icon-tile tile-hue-coral">
                   <Mail className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div className="contact-card-content">
@@ -444,7 +444,7 @@ export function ContactPageView() {
               </div>
 
               <div className="contact-card">
-                <span className="icon-tile tile-hue-teal">
+                <span className="icon-tile tile-hue-sage">
                   <MapPin className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div className="contact-card-content">
@@ -458,7 +458,7 @@ export function ContactPageView() {
               </div>
 
               <div className="contact-card">
-                <span className="icon-tile tile-hue-amber">
+                <span className="icon-tile tile-hue-saffron">
                   <ShieldCheck className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div className="contact-card-content">

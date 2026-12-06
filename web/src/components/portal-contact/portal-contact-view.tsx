@@ -114,7 +114,7 @@ export function PortalContactView({
 
         <aside className="contact-info-stack" aria-label={pick("Support Information", "سپورٹ کی معلومات")}>
           <div className="contact-card contact-card-highlight">
-            <span className="icon-tile tile-hue-emerald">
+            <span className="icon-tile tile-hue-coral">
               <Mail className="h-5 w-5" aria-hidden="true" />
             </span>
             <div className="contact-card-content">
@@ -162,7 +162,7 @@ export function PortalContactView({
           </div>
 
           <div className="contact-card">
-            <span className="icon-tile tile-hue-teal">
+            <span className="icon-tile tile-hue-sage">
               <MapPin className="h-5 w-5" aria-hidden="true" />
             </span>
             <div className="contact-card-content">
@@ -176,7 +176,7 @@ export function PortalContactView({
           </div>
 
           <div className="contact-card">
-            <span className="icon-tile tile-hue-amber">
+            <span className="icon-tile tile-hue-saffron">
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
             </span>
             <div className="contact-card-content">

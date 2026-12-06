@@ -83,7 +83,7 @@ export function ProJobsClient({
         <div className="min-w-0 max-w-md space-y-0.5">
           <Link
             href={`/pro/jobs/${job.id}`}
-            className="font-medium text-[var(--text)] hover:text-[var(--primary)] hover:underline"
+            className="font-medium text-[var(--text)] transition-colors hover:text-[var(--primary)] hover:underline hover:decoration-[var(--secondary)] focus-visible:outline-[var(--secondary)]"
           >
             {job.title}
           </Link>
@@ -148,6 +148,7 @@ export function ProJobsClient({
       <Tabs
         items={tabItems}
         value={activeTab}
+        accent="coral"
         ariaLabel={pick("Filter assigned jobs by status", "حیثیت کے مطابق کام فلٹر کریں")}
         onChange={(next) => {
           setActiveTab(next);
@@ -198,7 +199,7 @@ export function ProJobsClient({
             <div>
               <Link
                 href={`/pro/jobs/${job.id}`}
-                className="text-sm font-semibold text-[var(--text)] hover:text-[var(--primary)]"
+                className="text-sm font-semibold text-[var(--text)] transition-colors hover:text-[var(--primary)] hover:underline hover:decoration-[var(--secondary)] focus-visible:outline-[var(--secondary)]"
               >
                 {job.title}
               </Link>

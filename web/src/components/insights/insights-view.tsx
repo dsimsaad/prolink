@@ -75,40 +75,40 @@ const TIMEFRAME_LABELS: Record<InsightsTimeframe, string> = {
 
 const INSIGHT_CARD_ACCENTS = {
   emerald: {
-    border: "border-[#A7F3D0]",
-    tagBg: "bg-[#D1FAE5]",
-    tagText: "text-[#065F46]",
-    metricText: "text-[#065F46]",
+    border: "border-[var(--brand-soft-border)]",
+    tagBg: "bg-[var(--success-soft)]",
+    tagText: "text-[var(--brand-deep)]",
+    metricText: "text-[var(--brand-deep)]",
   },
   teal: {
-    border: "border-[#99F6E4]",
-    tagBg: "bg-[#CCFBF1]",
-    tagText: "text-[#115E59]",
-    metricText: "text-[#115E59]",
+    border: "border-[var(--brand-soft-border)]",
+    tagBg: "bg-[var(--brand-soft)]",
+    tagText: "text-[var(--brand-deep)]",
+    metricText: "text-[var(--brand-deep)]",
   },
   sky: {
-    border: "border-[#BAE6FD]",
-    tagBg: "bg-[#E0F2FE]",
-    tagText: "text-[#075985]",
-    metricText: "text-[#075985]",
+    border: "border-[var(--brand-soft-border)]",
+    tagBg: "bg-[var(--tile-sky-bg)]",
+    tagText: "text-[var(--tile-sky-fg)]",
+    metricText: "text-[var(--tile-sky-fg)]",
   },
   amber: {
-    border: "border-[#FDE68A]",
-    tagBg: "bg-[#FEF3C7]",
-    tagText: "text-[#92400E]",
-    metricText: "text-[#92400E]",
+    border: "border-[var(--accent-border)]",
+    tagBg: "bg-[var(--warning-soft)]",
+    tagText: "text-[var(--warning)]",
+    metricText: "text-[var(--warning)]",
   },
   violet: {
-    border: "border-[#DDD6FE]",
-    tagBg: "bg-[#EDE9FE]",
-    tagText: "text-[#5B21B6]",
-    metricText: "text-[#5B21B6]",
+    border: "border-[var(--brand-soft-border)]",
+    tagBg: "bg-[var(--brand-soft)]",
+    tagText: "text-[var(--brand-deep)]",
+    metricText: "text-[var(--brand-deep)]",
   },
   rose: {
-    border: "border-[#FECDD3]",
-    tagBg: "bg-[#FFE4E6]",
-    tagText: "text-[#9F1239]",
-    metricText: "text-[#9F1239]",
+    border: "border-[var(--danger-border)]",
+    tagBg: "bg-[var(--danger-soft)]",
+    tagText: "text-[var(--danger-fg-hover)]",
+    metricText: "text-[var(--danger-fg-hover)]",
   },
 } as const;
 
@@ -129,14 +129,14 @@ function TrendBadge({
   }
   if (direction === "rising") {
     return (
-      <span className="inline-flex items-center gap-0.5 rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#166534]">
+      <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--success-soft)] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--success)]">
         <ArrowUpRight className="h-3 w-3" aria-hidden="true" />+{growthPct}%
       </span>
     );
   }
   if (direction === "declining") {
     return (
-      <span className="inline-flex items-center gap-0.5 rounded-full bg-[#FEE2E2] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#B91C1C]">
+      <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--danger-soft)] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--danger)]">
         <ArrowDownRight className="h-3 w-3" aria-hidden="true" />
         {growthPct}%
       </span>
@@ -152,10 +152,10 @@ function TrendBadge({
 function CompetitionBadge({ level }: { level: CompetitionLevel }) {
   const cls =
     level === "Low"
-      ? "bg-[#DCFCE7] text-[#166534]"
+      ? "bg-[var(--success-soft)] text-[var(--success)]"
       : level === "Balanced"
-        ? "bg-[#E0F2FE] text-[#075985]"
-        : "bg-[#FEF3C7] text-[#92400E]";
+        ? "bg-[var(--tile-sky-bg)] text-[var(--tile-sky-fg)]"
+        : "bg-[var(--warning-soft)] text-[var(--warning)]";
   return (
     <span
       className={cn(
@@ -171,9 +171,9 @@ function CompetitionBadge({ level }: { level: CompetitionLevel }) {
 function DemandTierBadge({ tier }: { tier: DemandTier }) {
   const cls =
     tier === "High"
-      ? "bg-[#D1FAE5] text-[#065F46]"
+      ? "bg-[var(--success-soft)] text-[var(--brand-deep)]"
       : tier === "Moderate"
-        ? "bg-[#E0F2FE] text-[#075985]"
+        ? "bg-[var(--tile-sky-bg)] text-[var(--tile-sky-fg)]"
         : "bg-[var(--surface-muted)] text-[var(--text-muted)]";
   return (
     <span
@@ -338,7 +338,7 @@ export function InsightsView({
       )}
 
       {/* Filter Bar */}
-      <div className="flex flex-col justify-between gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[0_6px_22px_-10px_rgba(12,42,27,0.06)] sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[0_6px_22px_-10px_color-mix(in_srgb,_var(--ink)_6%,_transparent)] sm:flex-row sm:items-center">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <label
@@ -539,7 +539,7 @@ export function InsightsView({
 
       {/* Pro-mode clarity banner: relative trends vs personal performance */}
       {!isAdmin && (
-        <div className="flex flex-col justify-between gap-3 rounded-[var(--radius-surface)] border border-[#99F6E4] bg-[var(--surface)] px-5 py-3.5 shadow-[0_6px_20px_-10px_rgba(12,42,27,0.06)] sm:flex-row sm:items-center">
+        <div className="flex flex-col justify-between gap-3 rounded-[var(--radius-surface)] border border-[var(--brand-soft-border)] bg-[var(--surface)] px-5 py-3.5 shadow-[0_6px_20px_-10px_color-mix(in_srgb,_var(--ink)_6%,_transparent)] sm:flex-row sm:items-center">
           <p className="text-[13px] leading-relaxed text-[var(--text-muted)]">
             <span className="font-semibold text-[var(--text)]">
               Relative market intelligence:
@@ -593,7 +593,7 @@ export function InsightsView({
                 <article
                   key={rec.id}
                   className={cn(
-                    "flex flex-col justify-between gap-3 rounded-[var(--radius-surface)] border bg-[var(--surface)] p-5 shadow-[0_6px_20px_-10px_rgba(12,42,27,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_-10px_rgba(15,107,62,0.12)]",
+                    "flex flex-col justify-between gap-3 rounded-[var(--radius-surface)] border bg-[var(--surface)] p-5 shadow-[0_6px_20px_-10px_color-mix(in_srgb,_var(--ink)_8%,_transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_-10px_color-mix(in_srgb,_var(--brand)_12%,_transparent)]",
                     style.border
                   )}
                 >
@@ -839,7 +839,7 @@ export function InsightsView({
                       tickFormatter={(v) => truncateLabel(String(v), 18)}
                       tick={{
                         fontSize: 12,
-                        fill: "#17221B",
+                        fill: "var(--text)",
                         fontWeight: 500,
                       }}
                       axisLine={false}
@@ -1078,7 +1078,7 @@ export function InsightsView({
                       tickFormatter={(v) => truncateLabel(String(v), 18)}
                       tick={{
                         fontSize: 12,
-                        fill: "#17221B",
+                        fill: "var(--text)",
                         fontWeight: 500,
                       }}
                       axisLine={false}
@@ -1471,7 +1471,7 @@ export function InsightsView({
           title="Future demand, seasonal cycles & market opportunities"
           subtitle="Directional forecasts derived from historical demand patterns paired with supply-demand balance."
           action={
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-3 py-1 text-xs font-medium text-[#92400E]">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--surface-cream)] px-3 py-1 text-xs font-medium text-[var(--warning)]">
               <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               Forecasts are directional estimates, not guaranteed outcomes
             </span>
@@ -1874,7 +1874,7 @@ export function InsightsView({
                                     className={cn(
                                       "font-semibold",
                                       cat.demandToSupplyRatio >= 2
-                                        ? "text-[#B45309]"
+                                        ? "text-[var(--accent-ink)]"
                                         : "text-[var(--text)]"
                                     )}
                                   >

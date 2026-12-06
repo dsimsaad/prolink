@@ -88,9 +88,68 @@ export function PageHeader({
   }
 
   return (
-    <div className={cn("space-y-4", className)}>
+    <header
+      className={cn(
+        "flex flex-col gap-4 border-b border-[var(--border)] pb-5 sm:flex-row sm:items-end sm:justify-between",
+        className
+      )}
+    >
+      <div className="min-w-0 space-y-1.5">
+        {breadcrumbs && breadcrumbs.length > 0 && (
+          <nav
+            aria-label="Breadcrumb"
+            className="flex flex-wrap items-center gap-1 text-[13px] text-[var(--text-muted)]"
+          >
+            {breadcrumbs.map((crumb, idx) => (
+              <span
+                key={`${crumb.label}-${idx}`}
+                className="inline-flex items-center gap-1"
+              >
+                {idx > 0 && (
+                  <ChevronRight
+                    className="rtl-flip h-3.5 w-3.5 shrink-0 text-[var(--border-strong)]"
+                    aria-hidden="true"
+                  />
+                )}
+                {crumb.href ? (
+                  <Link
+                    href={crumb.href}
+                    className="text-[var(--text-muted)] transition-colors hover:text-[var(--brand)] hover:underline"
+                  >
+                    {crumb.labelKey ? t(crumb.labelKey) : crumb.label}
+                  </Link>
+                ) : (
+                  <span className="truncate font-medium text-[var(--text)]">
+                    {crumb.labelKey ? t(crumb.labelKey) : crumb.label}
+                  </span>
+                )}
+              </span>
+            ))}
+          </nav>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)] sm:text-[28px]">
+            {resolvedTitle}
+          </h1>
+          {status}
+        </div>
+
+        <div className="flex items-center gap-1.5 pt-0.5" aria-hidden="true">
+          <span className="h-1 w-8 rounded-full bg-[var(--brand)]" />
+          <span className="h-1 w-4 rounded-full bg-[var(--secondary)]" />
+          <span className="h-1 w-1.5 rounded-full bg-[var(--accent)]" />
+        </div>
+
+        {resolvedDescription && (
+          <p className="max-w-3xl pt-1 text-sm text-[var(--text-muted)]">
+            {resolvedDescription}
+          </p>
+        )}
+      </div>
+
       {hasActions && (
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
           {secondaryAction && renderActionButton(secondaryAction, "secondary")}
           {primaryAction && renderActionButton(primaryAction, "primary")}
           {inlineActions?.map((action) => (
@@ -115,67 +174,6 @@ export function PageHeader({
           )}
         </div>
       )}
-
-      <section className="relative overflow-hidden rounded-[var(--radius-dialog)] bg-gradient-to-br from-[#0B5632] via-[#0F6B3E] to-[#0D7A6F] p-5 text-[#FFFFFF] shadow-[0_14px_32px_-12px_rgba(11,86,50,0.28)] sm:p-6">
-        <div
-          aria-hidden="true"
-          className="dash-orb-float pointer-events-none absolute -end-12 -top-12 h-44 w-44 rounded-full bg-[#F59E0B]/20"
-        />
-        <div
-          aria-hidden="true"
-          className="dash-orb-float-slow pointer-events-none absolute -bottom-16 start-1/3 h-36 w-36 rounded-full bg-[#34D399]/18"
-        />
-
-        <div className="relative min-w-0 space-y-1.5">
-          {breadcrumbs && breadcrumbs.length > 0 && (
-            <nav
-              aria-label="Breadcrumb"
-              className="flex flex-wrap items-center gap-1 text-[13px] text-[#D1FAE5]"
-            >
-              {breadcrumbs.map((crumb, idx) => (
-                <span
-                  key={`${crumb.label}-${idx}`}
-                  className="inline-flex items-center gap-1"
-                >
-                  {idx > 0 && (
-                    <ChevronRight
-                      className="rtl-flip h-3.5 w-3.5 shrink-0 text-[#A7F3D0]"
-                      aria-hidden="true"
-                    />
-                  )}
-                  {crumb.href ? (
-                    <Link
-                      href={crumb.href}
-                      style={{ color: "#D1FAE5" }}
-                      className="hover:underline"
-                    >
-                      {crumb.labelKey ? t(crumb.labelKey) : crumb.label}
-                    </Link>
-                  ) : (
-                    <span
-                      className="truncate font-medium"
-                      style={{ color: "#FFFFFF" }}
-                    >
-                      {crumb.labelKey ? t(crumb.labelKey) : crumb.label}
-                    </span>
-                  )}
-                </span>
-              ))}
-            </nav>
-          )}
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-semibold tracking-tight text-[#FFFFFF] sm:text-[28px]">
-              {resolvedTitle}
-            </h1>
-            {status}
-          </div>
-
-          {resolvedDescription && (
-            <p className="max-w-3xl text-sm text-[#E6F4EA]">{resolvedDescription}</p>
-          )}
-        </div>
-      </section>
-    </div>
+    </header>
   );
 }

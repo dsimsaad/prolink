@@ -9,8 +9,8 @@
 }
 
 .faqs-hero {
-  background: linear-gradient(135deg, var(--surface-mint) 0%, var(--surface-cream) 100%);
-  padding: 64px 0 52px;
+  background: var(--surface-tint);
+  padding: 132px 0 52px;
   text-align: center;
 }
 
@@ -58,28 +58,33 @@
   color: var(--body);
   cursor: pointer;
   user-select: none;
-  box-shadow: 0 4px 12px -6px rgba(12, 42, 27, 0.1);
+  box-shadow: 0 4px 12px -6px color-mix(in srgb, var(--ink) 10%, transparent);
 }
 
 .faqs-tab-btn:hover {
-  border-color: var(--forest);
-  color: var(--forest);
-  background: var(--mint);
+  border-color: var(--secondary);
+  color: var(--body);
+  background: var(--surface-white);
+}
+
+.faqs-tab-btn:focus-visible {
+  outline: 2px solid var(--secondary);
+  outline-offset: 2px;
 }
 
 .faqs-tab-btn.active,
 .faqs-tab-btn.active:hover,
 .faqs-tab-btn.active:active,
 .faqs-tab-btn.active:focus-visible {
-  background: var(--forest);
-  border-color: var(--forest);
-  color: #ffffff;
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--surface-white);
 }
 
 .faqs-tab-btn.active svg,
 .faqs-tab-btn.active:hover svg {
-  color: #ffffff;
-  stroke: #ffffff;
+  color: var(--surface-white);
+  stroke: var(--surface-white);
 }
 
 .faqs-accordion-group {
@@ -121,7 +126,7 @@
 }
 
 .faqs-question-trigger:hover {
-  color: var(--forest);
+  color: var(--brand);
 }
 
 .faqs-chevron-icon {
@@ -136,7 +141,7 @@
 
 .faqs-accordion-card.open .faqs-chevron-icon {
   transform: rotate(180deg);
-  color: var(--forest);
+  color: var(--brand);
 }
 
 .faqs-answer-content {
@@ -148,7 +153,7 @@
 
 .faqs-support-cta-box {
   margin-top: 56px;
-  background: linear-gradient(135deg, var(--forest-deep) 0%, var(--secondary-deep) 100%);
+  background: var(--brand-deep);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-float);
   padding: 40px 36px;
@@ -181,13 +186,13 @@
 .faqs-support-cta-box .button,
 .faqs-support-cta-box .button.outline {
   background: transparent;
-  border-color: rgba(255, 255, 255, 0.45);
+  border-color: color-mix(in srgb, var(--surface-white) 45%, transparent);
   color: var(--on-dark);
 }
 
 .faqs-support-cta-box .button:hover,
 .faqs-support-cta-box .button.outline:hover {
-  background: rgba(255, 255, 255, 0.14);
+  background: color-mix(in srgb, var(--surface-white) 14%, transparent);
 }
 
 @media (max-width: 640px) {

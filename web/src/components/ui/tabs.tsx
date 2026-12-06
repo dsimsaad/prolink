@@ -23,15 +23,18 @@ export function Tabs<T extends string>({
   value,
   onChange,
   ariaLabel,
+  accent = "coral",
   className,
 }: {
   items: TabItem<T>[];
   value: T;
   onChange: (key: T) => void;
   ariaLabel: string;
+  accent?: "primary" | "coral";
   className?: string;
 }) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const isCoral = accent === "coral";
 
   function handleKeyDown(e: KeyboardEvent<HTMLButtonElement>, idx: number) {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
@@ -71,10 +74,17 @@ export function Tabs<T extends string>({
             onClick={() => onChange(item.key)}
             onKeyDown={(e) => handleKeyDown(e, idx)}
             className={cn(
-              "relative inline-flex min-h-[44px] sm:min-h-[40px] shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm whitespace-nowrap transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+              "relative inline-flex min-h-[44px] sm:min-h-[40px] shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm whitespace-nowrap transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2",
+              isCoral
+                ? "focus-visible:outline-[var(--secondary)]"
+                : "focus-visible:outline-[var(--primary)]",
               selected
-                ? "border-[var(--primary)] font-semibold text-[var(--primary)]"
-                : "border-transparent font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
+                ? isCoral
+                  ? "border-[var(--secondary)] font-semibold text-[var(--primary)]"
+                  : "border-[var(--primary)] font-semibold text-[var(--primary)]"
+                : isCoral
+                  ? "border-transparent font-medium text-[var(--text-muted)] hover:border-[var(--secondary)] hover:text-[var(--text)]"
+                  : "border-transparent font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
             )}
           >
             <span>{item.label}</span>
@@ -83,7 +93,7 @@ export function Tabs<T extends string>({
                 className={cn(
                   "rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums transition-colors duration-200",
                   selected
-                    ? "bg-[#E6F4EA] text-[#0F6B3E]"
+                    ? "bg-[var(--brand-soft)] text-[var(--brand)]"
                     : "bg-[var(--surface-muted)] text-[var(--text-muted)]"
                 )}
               >

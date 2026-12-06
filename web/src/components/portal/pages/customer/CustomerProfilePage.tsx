@@ -131,10 +131,10 @@ export function CustomerProfilePage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#0C2A1B]">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--ink)]">
             Customer Profile
           </h1>
-          <p className="mt-1 text-sm text-[#34453B]">
+          <p className="mt-1 text-sm text-[var(--body)]">
             View and manage your personal profile details.
           </p>
         </div>
@@ -144,9 +144,9 @@ export function CustomerProfilePage() {
             <button
               type="button"
               onClick={() => setPasswordModalOpen(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DCE8E0] bg-[#F8FBF9] px-3.5 py-2 text-xs font-semibold text-[#0C2A1B] transition hover:bg-[#E6F4EA]"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-tint)] px-3.5 py-2 text-xs font-semibold text-[var(--ink)] transition hover:bg-[var(--brand-soft)]"
             >
-              <KeyRound className="h-4 w-4 text-[#0F6B3E]" aria-hidden="true" />
+              <KeyRound className="h-4 w-4 text-[var(--brand)]" aria-hidden="true" />
               <span>Change Password</span>
             </button>
             <button
@@ -158,7 +158,7 @@ export function CustomerProfilePage() {
                 setError(null);
                 setIsEditing(true);
               }}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white shadow-2xs transition hover:bg-[#0B5430] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F6B3E]"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[var(--brand)] px-4 py-2 text-xs font-semibold !text-white text-white shadow-2xs transition hover:bg-[var(--brand-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
             >
               <UserPen className="h-4 w-4 !text-white text-white" aria-hidden="true" />
               <span className="!text-white text-white">Edit Profile</span>
@@ -170,7 +170,7 @@ export function CustomerProfilePage() {
       {feedback && (
         <div
           role="status"
-          className="rounded-xl border border-[#CDE9D6] bg-[#E6F4EA] px-4 py-3 text-xs font-semibold text-[#0C2A1B]"
+          className="rounded-xl border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-4 py-3 text-xs font-semibold text-[var(--ink)]"
         >
           {feedback}
         </div>
@@ -179,31 +179,31 @@ export function CustomerProfilePage() {
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs font-medium text-red-800"
+          className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-soft)] p-4 text-xs font-medium text-[var(--danger)]"
         >
           {error}
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-[#DCE8E0] bg-white shadow-2xs">
+      <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-white shadow-2xs">
         {/* Top Banner & Avatar */}
-        <div className="border-b border-[#DCE8E0] bg-[#F4FAF6] p-6">
+        <div className="border-b border-[var(--border)] bg-[var(--surface-tint)] p-6">
           <div className="flex flex-wrap items-center gap-5">
-            <span className="inline-flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-[#0F6B3E] text-xl font-extrabold !text-white text-white shadow-sm">
+            <span className="inline-flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-[var(--brand)] text-xl font-extrabold !text-white text-white shadow-sm">
               {initials}
             </span>
 
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="text-lg font-extrabold text-[#0C2A1B]">
+                <h2 className="text-lg font-extrabold text-[var(--ink)]">
                   {loading ? "Loading..." : fullName}
                 </h2>
-                <span className="inline-flex items-center gap-1 rounded-full border border-[#CDE9D6] bg-[#E6F4EA] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6B3E]">
+                <span className="inline-flex items-center gap-1 rounded-full border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand)]">
                   <Shield className="h-3 w-3" aria-hidden="true" />
                   <span>Customer</span>
                 </span>
               </div>
-              <p className="flex items-center gap-1.5 text-xs text-[#6A7B70]">
+              <p className="flex items-center gap-1.5 text-xs text-[var(--muted)]">
                 <Mail className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{userEmail || "No email"}</span>
               </p>
@@ -218,7 +218,7 @@ export function CustomerProfilePage() {
               <div>
                 <label
                   htmlFor="customer-profile-full-name"
-                  className="block text-xs font-bold text-[#0C2A1B]"
+                  className="block text-xs font-bold text-[var(--ink)]"
                 >
                   Full Name
                 </label>
@@ -229,15 +229,15 @@ export function CustomerProfilePage() {
                   disabled
                   value={formName}
                   aria-describedby="customer-profile-name-help"
-                  className="mt-1.5 w-full rounded-lg border border-[#DCE8E0] bg-gray-50 px-3 py-2 text-xs text-[#6A7B70] cursor-not-allowed"
+                  className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--muted)] cursor-not-allowed"
                 />
-                <p id="customer-profile-name-help" className="mt-1 text-[11px] text-[#6A7B70]">Names cannot be changed from profile settings.</p>
+                <p id="customer-profile-name-help" className="mt-1 text-[11px] text-[var(--muted)]">Names cannot be changed from profile settings.</p>
               </div>
 
               <div>
                 <label
                   htmlFor="customer-profile-phone"
-                  className="block text-xs font-bold text-[#0C2A1B]"
+                  className="block text-xs font-bold text-[var(--ink)]"
                 >
                   Phone Number
                 </label>
@@ -252,27 +252,27 @@ export function CustomerProfilePage() {
                   value={formPhone}
                   onChange={handlePhoneChange}
                   placeholder="03001234567"
-                  className="mt-1.5 w-full rounded-lg border border-[#DCE8E0] px-3 py-2 text-xs text-[#0C2A1B] focus:border-[#0F6B3E] focus:outline-none"
+                  className="mt-1.5 w-full rounded-lg border border-[var(--border)] px-3 py-2 text-xs text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                 />
               </div>
 
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-[#DCE8E0] pt-4">
+            <div className="flex justify-end gap-2 border-t border-[var(--border)] pt-4">
               <button
                 type="button"
                 onClick={() => {
                   setIsEditing(false);
                   setError(null);
                 }}
-                className="cursor-pointer rounded-lg border border-[#DCE8E0] bg-white px-4 py-2 text-xs font-semibold text-[#34453B] hover:bg-[#F4FAF6]"
+                className="cursor-pointer rounded-lg border border-[var(--border)] bg-white px-4 py-2 text-xs font-semibold text-[var(--body)] hover:bg-[var(--surface-tint)]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="cursor-pointer rounded-lg bg-[#0F6B3E] px-4 py-2 text-xs font-semibold !text-white text-white hover:bg-[#0B5430] disabled:opacity-50"
+                className="cursor-pointer rounded-lg bg-[var(--brand)] px-4 py-2 text-xs font-semibold !text-white text-white hover:bg-[var(--brand-hover)] disabled:opacity-50"
               >
                 {saving ? "Saving..." : "Save Changes"}
               </button>
@@ -281,39 +281,39 @@ export function CustomerProfilePage() {
         ) : (
           <div className="p-6">
             <dl className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
-              <div className="rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] p-4">
-                <dt className="text-[11px] font-bold uppercase tracking-wider text-[#6A7B70]">
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-tint)] p-4">
+                <dt className="text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
                   Full Name
                 </dt>
-                <dd className="mt-1 text-sm font-bold text-[#0C2A1B]">
+                <dd className="mt-1 text-sm font-bold text-[var(--ink)]">
                   {fullName}
                 </dd>
               </div>
 
-              <div className="rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] p-4">
-                <dt className="text-[11px] font-bold uppercase tracking-wider text-[#6A7B70]">
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-tint)] p-4">
+                <dt className="text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
                   Email Address
                 </dt>
-                <dd className="mt-1 text-sm font-bold text-[#0C2A1B]">
+                <dd className="mt-1 text-sm font-bold text-[var(--ink)]">
                   {userEmail || "—"}
                 </dd>
               </div>
 
-              <div className="rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] p-4">
-                <dt className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6A7B70]">
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-tint)] p-4">
+                <dt className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
                   <Phone className="h-3 w-3" aria-hidden="true" />
                   <span>Phone Number</span>
                 </dt>
-                <dd className="mt-1 text-sm font-bold text-[#0C2A1B]">
+                <dd className="mt-1 text-sm font-bold text-[var(--ink)]">
                   {formatPakistaniMobilePhone(phone) || "Not added yet"}
                 </dd>
               </div>
 
-              <div className="rounded-xl border border-[#DCE8E0] bg-[#F8FBF9] p-4">
-                <dt className="text-[11px] font-bold uppercase tracking-wider text-[#6A7B70]">
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-tint)] p-4">
+                <dt className="text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
                   Member Since
                 </dt>
-                <dd className="mt-1 text-sm font-bold text-[#0C2A1B]">
+                <dd className="mt-1 text-sm font-bold text-[var(--ink)]">
                   {joinedAt
                     ? new Date(joinedAt).toLocaleDateString()
                     : "Date unavailable"}

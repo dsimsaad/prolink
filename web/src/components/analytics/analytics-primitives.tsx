@@ -38,52 +38,52 @@ const KPI_ACCENT_STYLES: Record<
   }
 > = {
   emerald: {
-    cardBorder: "border-[#A7F3D0]",
-    hoverBorder: "hover:border-[#34D399]",
-    valueText: "text-[#065F46]",
-    labelText: "text-[#047857]",
-    iconBg: "bg-[#D1FAE5]",
-    iconText: "text-[#065F46]",
-  },
-  teal: {
-    cardBorder: "border-[#99F6E4]",
-    hoverBorder: "hover:border-[#2DD4BF]",
-    valueText: "text-[#115E59]",
-    labelText: "text-[#0F766E]",
-    iconBg: "bg-[#CCFBF1]",
-    iconText: "text-[#115E59]",
+    cardBorder: "border-[var(--brand-soft-border)]",
+    hoverBorder: "hover:border-[var(--brand-highlight)]",
+    valueText: "text-[var(--brand-deep)]",
+    labelText: "text-[var(--brand)]",
+    iconBg: "bg-[var(--brand-soft)]",
+    iconText: "text-[var(--brand)]",
   },
   sky: {
-    cardBorder: "border-[#BAE6FD]",
-    hoverBorder: "hover:border-[#38BDF8]",
-    valueText: "text-[#075985]",
-    labelText: "text-[#0369A1]",
-    iconBg: "bg-[#E0F2FE]",
-    iconText: "text-[#075985]",
+    cardBorder: "border-[var(--secondary-border)]",
+    hoverBorder: "hover:border-[var(--secondary)]",
+    valueText: "text-[var(--secondary-ink)]",
+    labelText: "text-[var(--secondary-ink)]",
+    iconBg: "bg-[var(--secondary-soft)]",
+    iconText: "text-[var(--secondary-ink)]",
   },
   amber: {
-    cardBorder: "border-[#FDE68A]",
-    hoverBorder: "hover:border-[#FBBF24]",
-    valueText: "text-[#92400E]",
-    labelText: "text-[#B45309]",
-    iconBg: "bg-[#FEF3C7]",
-    iconText: "text-[#92400E]",
+    cardBorder: "border-[var(--accent-border)]",
+    hoverBorder: "hover:border-[var(--accent)]",
+    valueText: "text-[var(--accent-badge-fg)]",
+    labelText: "text-[var(--accent-ink)]",
+    iconBg: "bg-[var(--accent-soft)]",
+    iconText: "text-[var(--accent-badge-fg)]",
+  },
+  teal: {
+    cardBorder: "border-[var(--success-border)]",
+    hoverBorder: "hover:border-[var(--success)]",
+    valueText: "text-[var(--tile-sage-fg)]",
+    labelText: "text-[var(--success)]",
+    iconBg: "bg-[var(--tile-sage-bg)]",
+    iconText: "text-[var(--tile-sage-fg)]",
   },
   violet: {
-    cardBorder: "border-[#DDD6FE]",
-    hoverBorder: "hover:border-[#A78BFA]",
-    valueText: "text-[#5B21B6]",
-    labelText: "text-[#6D28D9]",
-    iconBg: "bg-[#EDE9FE]",
-    iconText: "text-[#5B21B6]",
+    cardBorder: "border-[var(--brand-soft-border)]",
+    hoverBorder: "hover:border-[var(--tile-sky-fg)]",
+    valueText: "text-[var(--tile-sky-fg)]",
+    labelText: "text-[var(--tile-sky-fg)]",
+    iconBg: "bg-[var(--tile-sky-bg)]",
+    iconText: "text-[var(--tile-sky-fg)]",
   },
   rose: {
-    cardBorder: "border-[#FECDD3]",
-    hoverBorder: "hover:border-[#FB7185]",
-    valueText: "text-[#9F1239]",
-    labelText: "text-[#BE123C]",
-    iconBg: "bg-[#FFE4E6]",
-    iconText: "text-[#9F1239]",
+    cardBorder: "border-[var(--danger-border)]",
+    hoverBorder: "hover:border-[var(--danger)]",
+    valueText: "text-[var(--danger-fg-hover)]",
+    labelText: "text-[var(--danger)]",
+    iconBg: "bg-[var(--danger-soft)]",
+    iconText: "text-[var(--danger)]",
   },
 };
 
@@ -119,7 +119,7 @@ export function AnalyticsSectionHeader({
         <div className="flex items-center gap-2">
           <span
             aria-hidden="true"
-            className="h-4 w-1 shrink-0 rounded-full bg-gradient-to-b from-[#0F6B3E] to-[#0D9488]"
+            className="h-4 w-1 shrink-0 rounded-full bg-[var(--secondary)]"
           />
           <h2 className="text-base font-semibold tracking-tight text-[var(--text)]">
             {title}
@@ -186,9 +186,9 @@ export function AnalyticsKpiCard({
               className={cn(
                 "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
                 delta.direction === "up"
-                  ? "bg-[#DCFCE7] text-[#166534]"
+                  ? "bg-[var(--success-soft)] text-[var(--success)]"
                   : delta.direction === "down"
-                    ? "bg-[#FEE2E2] text-[#B91C1C]"
+                    ? "bg-[var(--danger-soft)] text-[var(--danger)]"
                     : "bg-[var(--surface-muted)] text-[var(--text-muted)]"
               )}
             >
@@ -212,7 +212,7 @@ export function AnalyticsKpiCard({
       <span
         aria-hidden="true"
         className={cn(
-          "flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-transform duration-200 group-hover:scale-110",
+          "flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors duration-200",
           theme.iconBg,
           theme.iconText
         )}
@@ -223,7 +223,7 @@ export function AnalyticsKpiCard({
   );
 
   const cardClasses = cn(
-    "group relative block min-w-0 overflow-hidden rounded-[var(--radius-surface)] border bg-[var(--surface)] shadow-[0_6px_20px_-8px_rgba(12,42,27,0.08)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[var(--shadow-card-hover)]",
+    "group relative block min-w-0 overflow-hidden rounded-[var(--radius-surface)] border bg-[var(--surface)] shadow-[0_6px_20px_-8px_color-mix(in_srgb,_var(--ink)_8%,_transparent)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[var(--shadow-card-hover)]",
     theme.cardBorder,
     theme.hoverBorder,
     href &&
@@ -263,7 +263,7 @@ export function AnalyticsChartCard({
   return (
     <section
       className={cn(
-        "min-w-0 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 shadow-[0_6px_22px_-10px_rgba(12,42,27,0.08)] transition-shadow duration-200 hover:shadow-[0_12px_28px_-10px_rgba(15,107,62,0.12)]",
+        "min-w-0 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 shadow-[0_6px_22px_-10px_color-mix(in_srgb,_var(--ink)_8%,_transparent)] transition-shadow duration-200 hover:shadow-[0_12px_28px_-10px_color-mix(in_srgb,_var(--brand)_12%,_transparent)]",
         className
       )}
     >
@@ -272,7 +272,7 @@ export function AnalyticsChartCard({
           <div className="flex items-center gap-2">
             <span
               aria-hidden="true"
-              className="h-4 w-1 shrink-0 rounded-full bg-gradient-to-b from-[#0F6B3E] to-[#0D9488]"
+              className="h-4 w-1 shrink-0 rounded-full bg-[var(--brand)]"
             />
             <h3 className="text-base font-semibold text-[var(--text)]">
               {title}

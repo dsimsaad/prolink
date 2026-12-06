@@ -9,12 +9,10 @@ export interface BarChartPoint {
   value: number;
 }
 
-const HORIZONTAL_GRADIENTS = [
-  "from-[#0F6B3E] to-[#10B981]",
-  "from-[#0D9488] to-[#2DD4BF]",
-  "from-[#0284C7] to-[#38BDF8]",
-  "from-[#D97706] to-[#F59E0B]",
-  "from-[#7C3AED] to-[#A78BFA]",
+const HORIZONTAL_SERIES_BG = [
+  "bg-[var(--chart-1)]",
+  "bg-[var(--chart-2)]",
+  "bg-[var(--chart-3)]",
 ];
 
 export function BarChart({
@@ -32,8 +30,7 @@ export function BarChart({
 }) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const uid = useId().replace(/:/g, "");
-  const gradId = `${uid}-barGrad`;
-  const activeGradId = `${uid}-barGradActive`;
+  void uid;
 
   if (data.length === 0) {
     return null;
@@ -80,17 +77,6 @@ export function BarChart({
         aria-label={ariaLabel}
         className="w-full overflow-visible"
       >
-        <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#10B981" />
-            <stop offset="100%" stopColor="#0F6B3E" />
-          </linearGradient>
-          <linearGradient id={activeGradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#F59E0B" />
-            <stop offset="100%" stopColor="#D97706" />
-          </linearGradient>
-        </defs>
-
         {[0, midTick, topTick].map((tick) => {
           const ratio = topTick > 0 ? tick / topTick : 0;
           const y = padTop + plotH - ratio * plotH;
@@ -157,8 +143,8 @@ export function BarChart({
                 fill={
                   point.value > 0
                     ? isActive
-                      ? `url(#${activeGradId})`
-                      : `url(#${gradId})`
+                      ? "var(--chart-2)"
+                      : "var(--chart-1)"
                     : "var(--border)"
                 }
                 style={{ transition: "fill 200ms ease, opacity 200ms ease" }}
@@ -230,7 +216,7 @@ export function HorizontalBarChart({
     <div className={cn("space-y-3", className)}>
       {items.map((item, idx) => {
         const pct = item.value > 0 ? Math.max(4, Math.round((item.value / maxVal) * 100)) : 0;
-        const barGradient = HORIZONTAL_GRADIENTS[idx % HORIZONTAL_GRADIENTS.length];
+        const barFill = HORIZONTAL_SERIES_BG[idx % HORIZONTAL_SERIES_BG.length];
         return (
           <div key={item.id} className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-sm">
@@ -243,8 +229,8 @@ export function HorizontalBarChart({
             <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]">
               <div
                 className={cn(
-                  "prolink-bar-grow h-full rounded-full bg-gradient-to-r transition-all duration-500 ease-out",
-                  barGradient
+                  "prolink-bar-grow h-full rounded-full transition-all duration-500 ease-out",
+                  barFill
                 )}
                 style={{ width: `${pct}%` }}
               />

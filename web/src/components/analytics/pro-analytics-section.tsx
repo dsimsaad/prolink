@@ -166,7 +166,7 @@ export function ProAnalyticsSection({
                     : "—"}
                 </span>
                 <Star
-                  className="h-5 w-5 fill-[#D97706] text-[#D97706]"
+                  className="h-5 w-5 fill-[var(--accent-ink)] text-[var(--accent-ink)]"
                   aria-hidden="true"
                 />
               </span>
@@ -375,7 +375,7 @@ export function ProAnalyticsSection({
                   strokeWidth={2.5}
                   dot={{
                     r: 4,
-                    fill: "#FFFFFF",
+                    fill: "var(--surface-white)",
                     stroke: ANALYTICS_COLORS.teal,
                     strokeWidth: 2,
                   }}
@@ -584,7 +584,7 @@ export function ProAnalyticsSection({
                       tickFormatter={(val) => truncateLabel(String(val), 16)}
                       tick={{
                         fontSize: 12,
-                        fill: "#17221B",
+                        fill: "var(--text)",
                         fontWeight: 500,
                       }}
                       axisLine={false}
@@ -700,7 +700,7 @@ export function ProAnalyticsSection({
                     width={92}
                     tick={{
                       fontSize: 12,
-                      fill: "#17221B",
+                      fill: "var(--text)",
                       fontWeight: 500,
                     }}
                     axisLine={false}

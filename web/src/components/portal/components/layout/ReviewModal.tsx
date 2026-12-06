@@ -58,20 +58,20 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-white rounded-[12px] border border-[#DCE8E0] shadow-2xl max-w-lg w-full p-6 space-y-5 animate-in zoom-in-95">
-        <div className="flex items-start justify-between pb-3 border-b border-[#DCE8E0]">
+      <div className="bg-white rounded-[12px] border border-[var(--border)] shadow-2xl max-w-lg w-full p-6 space-y-5 animate-in zoom-in-95">
+        <div className="flex items-start justify-between pb-3 border-b border-[var(--border)]">
           <div>
-            <span className="text-xs font-semibold text-[#0F6B3E] uppercase tracking-wider">
+            <span className="text-xs font-semibold text-[var(--brand)] uppercase tracking-wider">
               Mark Job Completed
             </span>
-            <h3 className="text-lg font-bold text-[#0C2A1B] mt-0.5">
+            <h3 className="text-lg font-bold text-[var(--ink)] mt-0.5">
               Review {proName}
             </h3>
-            <p className="text-xs text-[#6A7B70] mt-0.5">
+            <p className="text-xs text-[var(--muted)] mt-0.5">
               For &quot;{jobTitle.slice(0, 45)}...&quot;
             </p>
           </div>
-          <button onClick={onClose} className="text-[#A3B1A8] hover:text-[#0C2A1B] cursor-pointer">
+          <button onClick={onClose} className="text-[var(--border-strong)] hover:text-[var(--ink)] cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -90,21 +90,21 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
                   <Star
                     className={`w-8 h-8 ${
                       rating >= star
-                        ? 'fill-[#E8A317] text-[#E8A317]'
-                        : 'fill-neutral-100 text-neutral-300'
+                        ? 'fill-[var(--accent)] text-[var(--accent)]'
+                        : 'fill-[var(--surface-muted)] text-[var(--border-strong)]'
                     }`}
                   />
                 </button>
               ))}
             </div>
-            <span className="text-xs font-semibold text-[#0C2A1B] block">
+            <span className="text-xs font-semibold text-[var(--ink)] block">
               {rating === 5 ? 'Exceptional Work (5 Stars)' : rating === 4 ? 'Very Good (4 Stars)' : `${rating} Stars`}
             </span>
           </div>
 
           {/* Quick compliment tags */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-[#0C2A1B]">
+            <label className="block text-xs font-semibold text-[var(--ink)]">
               What did the professional do well?
             </label>
             <div className="flex flex-wrap gap-1.5">
@@ -117,8 +117,8 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
                     onClick={() => toggleTag(tag)}
                     className={`px-2.5 py-1 text-xs rounded-full border transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-[#E6F4EA] text-[#0F6B3E] border-[#A9D3B5] font-semibold'
-                        : 'bg-white text-[#6A7B70] border-[#DCE8E0] hover:border-[#A9D3B5]'
+                        ? 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--brand-soft-border)] font-semibold'
+                        : 'bg-white text-[var(--muted)] border-[var(--border)] hover:border-[var(--brand-soft-border)]'
                     }`}
                   >
                     {isSelected && '✓ '} {tag}
@@ -130,7 +130,7 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
 
           {/* Review Text */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-[#0C2A1B]">
+            <label className="block text-xs font-semibold text-[var(--ink)]">
               Detailed feedback
             </label>
             <textarea
@@ -138,14 +138,14 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
               value={reviewText}
               onChange={(e) => setReviewText(e.target.value)}
               placeholder="Describe your experience with punctuality, clean execution, and pricing..."
-              className="w-full p-3 text-xs bg-white border border-[#DCE8E0] rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[#0F6B3E] text-[#0C2A1B]"
+              className="w-full p-3 text-xs bg-white border border-[var(--border)] rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[var(--brand)] text-[var(--ink)]"
               required
             />
           </div>
 
           {/* Completion Notice */}
-          <div className="p-3 bg-[#E6F4EA] rounded-[8px] border border-[#CDE9D6] text-xs text-[#0B5632] flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-[#2FAE60] shrink-0" />
+          <div className="p-3 bg-[var(--brand-soft)] rounded-[8px] border border-[var(--brand-soft-border)] text-xs text-[var(--brand-hover)] flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-[var(--brand-highlight)] shrink-0" />
             <span>Submitting this review marks the job as completed and publishes your verified feedback.</span>
           </div>
 

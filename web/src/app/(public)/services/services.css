@@ -11,8 +11,8 @@
 .services-hero {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, var(--surface-mint) 0%, var(--surface-cream) 100%);
-  padding: 64px 0 48px;
+  background: var(--surface-tint);
+  padding: 132px 0 48px;
   text-align: center;
 }
 
@@ -56,9 +56,9 @@
 }
 
 .services-search-input:focus {
-  outline: 2px solid var(--forest);
+  outline: 2px solid var(--brand);
   outline-offset: 1px;
-  border-color: var(--forest);
+  border-color: var(--brand);
 }
 
 .services-search-icon {
@@ -88,28 +88,33 @@
   font-size: 13.5px;
   font-weight: 500;
   cursor: pointer;
-  box-shadow: 0 4px 12px -6px rgba(12, 42, 27, 0.1);
+  box-shadow: 0 4px 12px -6px color-mix(in srgb, var(--ink) 10%, transparent);
 }
 
 .services-tab-btn:hover {
-  border-color: var(--forest);
-  color: var(--forest);
-  background: var(--mint);
+  border-color: var(--secondary);
+  color: var(--body);
+  background: var(--surface-white);
+}
+
+.services-tab-btn:focus-visible {
+  outline: 2px solid var(--secondary);
+  outline-offset: 2px;
 }
 
 .services-tab-btn.active,
 .services-tab-btn.active:hover,
 .services-tab-btn.active:active,
 .services-tab-btn.active:focus-visible {
-  background: var(--forest);
-  border-color: var(--forest);
-  color: #ffffff;
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--surface-white);
 }
 
 .services-tab-btn.active svg,
 .services-tab-btn.active:hover svg {
-  color: #ffffff;
-  stroke: #ffffff;
+  color: var(--surface-white);
+  stroke: var(--surface-white);
 }
 
 .services-main-container {
@@ -139,9 +144,10 @@
 
 .services-count-tag {
   font-size: 13.5px;
-  color: var(--muted);
+  color: var(--secondary-ink);
   font-weight: 600;
-  background: var(--surface-mint);
+  background: var(--secondary-soft);
+  border: 1px solid var(--secondary-border);
   padding: 6px 14px;
   border-radius: var(--radius-pill);
 }
@@ -174,17 +180,12 @@
   position: relative;
   width: 100%;
   aspect-ratio: 4 / 3;
-  background: var(--surface-mint);
+  background: var(--surface-tint);
   overflow: hidden;
 }
 
 .service-card-image {
   object-fit: cover;
-  transition: transform var(--duration-reveal) var(--ease-out-smooth);
-}
-
-.service-card-item:hover .service-card-image {
-  transform: scale(1.04);
 }
 
 .service-card-body {
@@ -226,7 +227,7 @@
 }
 
 .service-types-section {
-  background: var(--surface-mint);
+  background: var(--surface-tint);
   border-radius: var(--radius-sm);
   padding: 16px;
   margin-bottom: 22px;
@@ -238,7 +239,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--forest);
+  color: var(--brand);
   margin-bottom: 10px;
   display: block;
 }
@@ -276,8 +277,8 @@
   gap: 8px;
   min-height: 44px;
   width: 100%;
-  background: var(--forest);
-  color: #ffffff;
+  background: var(--brand);
+  color: var(--surface-white);
   padding: 10px 18px;
   border-radius: var(--radius-pill);
   font-size: 13.5px;
@@ -288,16 +289,16 @@
 .service-cta-btn:hover,
 .service-cta-btn:active,
 .service-cta-btn:focus-visible {
-  background: var(--forest-hover);
-  color: #ffffff;
+  background: var(--brand-hover);
+  color: var(--surface-white);
   transform: translateY(-1px);
 }
 
 .service-cta-btn svg,
 .service-cta-btn:hover svg,
 .service-cta-btn:active svg {
-  color: #ffffff;
-  stroke: #ffffff;
+  color: var(--surface-white);
+  stroke: var(--surface-white);
 }
 
 .services-empty-state {
@@ -316,7 +317,7 @@
 }
 
 .services-help-banner {
-  background: #0F382B;
+  background: var(--brand-deep);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-float);
   padding: 44px 44px;
@@ -353,13 +354,13 @@
 .services-help-banner .button,
 .services-help-banner .button.outline {
   background: transparent;
-  border-color: rgba(255, 255, 255, 0.45);
+  border-color: color-mix(in srgb, var(--surface-white) 45%, transparent);
   color: var(--on-dark);
 }
 
 .services-help-banner .button:hover,
 .services-help-banner .button.outline:hover {
-  background: rgba(255, 255, 255, 0.14);
+  background: color-mix(in srgb, var(--surface-white) 14%, transparent);
 }
 
 @media (max-width: 1080px) {

@@ -9,8 +9,8 @@
 }
 
 .about-hero {
-  background: linear-gradient(135deg, var(--surface-mint) 0%, var(--surface-cream) 100%);
-  padding: 68px 0 56px;
+  background: var(--surface-tint);
+  padding: 136px 0 56px;
   text-align: center;
 }
 
@@ -72,7 +72,8 @@
 }
 
 .about-facts-panel {
-  background: var(--surface-mint);
+  background: var(--surface-blush);
+  border: 1px solid var(--secondary-border);
   border-radius: var(--radius-xl);
   padding: 28px;
   box-shadow: var(--shadow-card);
@@ -88,7 +89,7 @@
   background: var(--surface-white);
   border-radius: var(--radius-card);
   padding: 18px 20px;
-  box-shadow: 0 6px 18px -10px rgba(12, 42, 27, 0.12);
+  box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
 .about-fact-item .icon-tile {
@@ -182,7 +183,7 @@
   margin-top: 64px;
   border-radius: var(--radius-xl);
   padding: 44px 48px;
-  background: linear-gradient(135deg, var(--forest-deep) 0%, var(--secondary-deep) 100%);
+  background: var(--brand-deep);
   box-shadow: var(--shadow-float);
   display: flex;
   align-items: center;
@@ -216,13 +217,13 @@
 .about-cta-banner .button,
 .about-cta-banner .button.outline {
   background: transparent;
-  border-color: rgba(255, 255, 255, 0.45);
+  border-color: color-mix(in srgb, var(--surface-white) 45%, transparent);
   color: var(--on-dark);
 }
 
 .about-cta-banner .button:hover,
 .about-cta-banner .button.outline:hover {
-  background: rgba(255, 255, 255, 0.14);
+  background: color-mix(in srgb, var(--surface-white) 14%, transparent);
 }
 
 @media (max-width: 960px) {

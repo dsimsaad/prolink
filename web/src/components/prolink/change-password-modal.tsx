@@ -225,7 +225,7 @@ export function ChangePasswordModal({
                       ? t("auth.hidePassword")
                       : t("auth.showPassword")
                   }
-                  className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[var(--text-muted)] transition-colors duration-150 hover:bg-[#EEF6F1] hover:text-[#0F6B3E]"
+                  className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[var(--text-muted)] transition-colors duration-150 hover:bg-[var(--surface-muted)] hover:text-[var(--brand)]"
                 >
                   {showCurrentPassword ? (
                     <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -265,7 +265,7 @@ export function ChangePasswordModal({
                       ? t("auth.hidePassword")
                       : t("auth.showPassword")
                   }
-                  className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[var(--text-muted)] transition-colors duration-150 hover:bg-[#EEF6F1] hover:text-[#0F6B3E]"
+                  className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[var(--text-muted)] transition-colors duration-150 hover:bg-[var(--surface-muted)] hover:text-[var(--brand)]"
                 >
                   {showNewPassword ? (
                     <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -301,7 +301,7 @@ export function ChangePasswordModal({
                       ? t("auth.hidePassword")
                       : t("auth.showPassword")
                   }
-                  className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[var(--text-muted)] transition-colors duration-150 hover:bg-[#EEF6F1] hover:text-[#0F6B3E]"
+                  className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[var(--text-muted)] transition-colors duration-150 hover:bg-[var(--surface-muted)] hover:text-[var(--brand)]"
                 >
                   {showConfirmPassword ? (
                     <EyeOff className="h-4 w-4" aria-hidden="true" />

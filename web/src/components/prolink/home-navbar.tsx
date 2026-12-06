@@ -70,7 +70,7 @@ export function HomeNavbar() {
 
   return (
     <header className={`site-header ${scrolled ? "is-scrolled" : ""}`.trim()}>
-      <div className="container flex h-[72px] items-center justify-between gap-4">
+      <div className="site-header-pill flex h-16 items-center justify-between gap-4 px-4 sm:px-6">
         <Brand href={isLoggedIn ? (isAdmin ? "/admin" : "/dashboard") : "/"} />
 
         {/* Desktop Navigation Links */}
@@ -91,7 +91,7 @@ export function HomeNavbar() {
               <Link
                 href={item.href}
                 key={item.href}
-                className={`relative inline-flex h-[72px] items-center px-3 text-sm font-medium transition-[color,font-weight] duration-300 ease-out after:absolute after:bottom-[-1px] after:left-3 after:right-3 after:h-0.5 after:origin-left rtl:after:origin-right after:scale-x-0 after:bg-[var(--forest)] after:transition-transform after:duration-300 after:ease-out after:content-[''] ${
+                className={`relative inline-flex h-16 items-center px-3 text-sm font-medium transition-[color,font-weight] duration-300 ease-out after:absolute after:bottom-2.5 after:left-3 after:right-3 after:h-0.5 after:rounded-full after:origin-left rtl:after:origin-right after:scale-x-0 after:bg-[var(--secondary)] after:transition-transform after:duration-300 after:ease-out after:content-[''] ${
                   active
                     ? "font-semibold text-[var(--ink)] after:scale-x-100"
                     : "text-[var(--muted)] hover:text-[var(--ink)] hover:after:scale-x-100"
@@ -172,7 +172,7 @@ export function HomeNavbar() {
           ) : (
             <Link
               href="/sign-in"
-              className="inline-flex items-center rounded-full border border-[#0F6B3E] bg-white px-5 py-2 text-sm font-semibold text-[#0F6B3E] transition-all duration-200 hover:bg-[#F4FAF6] hover:border-[#0B5632] hover:text-[#0B5632]"
+              className="inline-flex items-center rounded-full border border-[var(--brand)] bg-white px-5 py-2 text-sm font-semibold text-[var(--brand)] transition-all duration-200 hover:bg-[var(--surface-tint)] hover:border-[var(--brand-hover)] hover:text-[var(--brand-hover)]"
             >
               {t("nav.signIn")}
             </Link>
@@ -188,7 +188,7 @@ export function HomeNavbar() {
                     : "/become-professional"
                   : "/become-professional/sign-in?mode=signup"
               }
-              className="inline-flex items-center gap-2 rounded-full border border-white bg-[#0F6B3E] px-5 py-2 text-sm font-semibold !text-white text-white shadow-xs transition-all duration-200 hover:bg-[#0B5632] active:scale-[0.98]"
+              className="inline-flex items-center gap-2 rounded-full border border-white bg-[var(--brand)] px-5 py-2 text-sm font-semibold !text-white text-white shadow-xs transition-all duration-200 hover:bg-[var(--brand-hover)] active:scale-[0.98]"
             >
               <span>
                 {isLoggedIn && proState === "approved"
@@ -205,7 +205,7 @@ export function HomeNavbar() {
           <LanguageToggle size="compact" />
           <button
             type="button"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[var(--border)] p-2.5 text-[var(--ink)] transition hover:bg-[var(--surface-mint)]"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[var(--border)] p-2.5 text-[var(--ink)] transition hover:bg-[var(--surface-tint)]"
             onClick={() => setMenuOpen((v) => !v)}
             aria-expanded={menuOpen}
             aria-label={
@@ -219,23 +219,23 @@ export function HomeNavbar() {
 
       {/* Mobile Drawer */}
       {menuOpen && (
-        <div className="max-h-[calc(100dvh-72px)] overflow-y-auto overscroll-contain border-t border-[var(--border)] bg-white/98 backdrop-blur-xl px-4 pb-5 pt-3 lg:hidden">
+        <div className="pointer-events-auto mx-auto mt-2.5 max-w-[1240px] max-h-[calc(100dvh-96px)] overflow-y-auto overscroll-contain rounded-3xl border border-[var(--border)] bg-[var(--surface-white)]/98 px-4 pb-5 pt-3 shadow-[var(--shadow-float)] backdrop-blur-xl lg:hidden">
           <nav
             className="mx-auto grid max-w-7xl gap-1"
             aria-label={t("nav.mobileNavigation")}
           >
             {isLoggedIn && (
-              <div className="mb-2 rounded-xl border border-[var(--border)] bg-[var(--surface-mint)] p-3 text-xs">
+              <div className="mb-2 rounded-xl border border-[var(--border)] bg-[var(--surface-tint)] p-3 text-xs">
                 <div>
                   {t("nav.signedInAs")} <strong>{userName}</strong>
                 </div>
                 {proState === "approved" && (
-                  <span className="mt-1 block font-semibold text-[var(--forest)]">
+                  <span className="mt-1 block font-semibold text-[var(--brand)]">
                     ✓ {t("nav.role.approvedPro")}
                   </span>
                 )}
                 {proState === "pending" && (
-                  <span className="mt-1 block font-semibold text-blue-600">
+                  <span className="mt-1 block font-semibold text-[var(--brand)]">
                     ⏳ {t("nav.role.pendingPro")}
                   </span>
                 )}
@@ -245,7 +245,7 @@ export function HomeNavbar() {
               <Link
                 key={item.href}
                 href={item.href}
-                className="inline-flex min-h-[44px] items-center rounded-full px-4 py-3 text-sm font-medium text-[var(--muted)] transition hover:bg-[var(--surface-mint)] hover:text-[var(--ink)]"
+                className="inline-flex min-h-[44px] items-center rounded-full px-4 py-3 text-sm font-medium text-[var(--ink)] transition hover:bg-[var(--secondary-soft)]"
                 onClick={() => setMenuOpen(false)}
               >
                 {t(item.labelKey)}
@@ -257,14 +257,14 @@ export function HomeNavbar() {
                 <>
                   <Link
                     href={isAdmin ? "/admin" : "/dashboard"}
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[var(--border)] px-4 py-3 text-center text-sm font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-mint)]"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[var(--border)] px-4 py-3 text-center text-sm font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-tint)]"
                     onClick={() => setMenuOpen(false)}
                   >
                     {isAdmin ? t("nav.adminPortal") : t("nav.dashboard")}
                   </Link>
                   <button
                     type="button"
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-red-50 px-4 py-3 text-center text-sm font-semibold text-red-700 transition hover:bg-red-100"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-[var(--danger-soft)] px-4 py-3 text-center text-sm font-semibold text-[var(--danger)] transition hover:bg-[var(--danger-border)]"
                     onClick={async () => {
                       await handleSignOut();
                       setUserMenuOpen(false);
@@ -278,7 +278,7 @@ export function HomeNavbar() {
                 <>
                   <Link
                     href="/sign-in"
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[#0F6B3E] bg-white px-4 py-3 text-center text-sm font-semibold text-[#0F6B3E] transition hover:bg-[#F4FAF6]"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[var(--brand)] bg-white px-4 py-3 text-center text-sm font-semibold text-[var(--brand)] transition hover:bg-[var(--surface-tint)]"
                     onClick={() => setMenuOpen(false)}
                   >
                     {t("nav.signIn")}
@@ -291,7 +291,7 @@ export function HomeNavbar() {
                           : "/become-professional"
                         : "/become-professional/sign-in?mode=signup"
                     }
-                    className="mobile-become-pro-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-white bg-[#0F6B3E] px-4 py-3 text-center text-sm font-semibold !text-white text-white shadow-xs transition hover:bg-[#0B5632]"
+                    className="mobile-become-pro-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-white bg-[var(--brand)] px-4 py-3 text-center text-sm font-semibold !text-white text-white shadow-xs transition hover:bg-[var(--brand-hover)]"
                     onClick={() => setMenuOpen(false)}
                   >
                     <span className="!text-white text-white">

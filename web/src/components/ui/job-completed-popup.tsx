@@ -55,7 +55,19 @@ function MiniConfettiCanvas() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const palette = ["#0F6B3E", "#2FAE60", "#D97706", "#0D9488", "#F59E0B"];
+    const styles = getComputedStyle(document.documentElement);
+    const palette = [
+      "--brand",
+      "--brand-highlight",
+      "--accent",
+      "--secondary",
+      "--brand-soft",
+      "--accent-soft",
+      "--secondary-soft",
+    ]
+      .map((token) => styles.getPropertyValue(token).trim())
+      .filter(Boolean);
+    if (palette.length === 0) return;
     const count = window.innerWidth < 640 ? 45 : 75;
 
     function resize() {
@@ -251,7 +263,7 @@ export function JobCelebrationProvider({ children }: { children: ReactNode }) {
                     <Star
                       key={idx}
                       style={{ animationDelay: `${100 + idx * 70}ms` }}
-                      className={`prolink-star-pop fill-[#D97706] text-[#D97706] ${
+                      className={`prolink-star-pop fill-[var(--accent)] text-[var(--accent)] ${
                         starCount === 3 && idx === 1 ? "h-7 w-7" : "h-5 w-5"
                       }`}
                     />

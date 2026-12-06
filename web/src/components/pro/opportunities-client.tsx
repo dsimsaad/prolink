@@ -85,29 +85,29 @@ function OpportunityJobCard({
         />
 
         {job.my_offer ? (
-          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[#FCD34D] bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-semibold text-[#92400E]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#D97706]" aria-hidden="true" />
+          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--warning-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--warning)]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-ink)]" aria-hidden="true" />
             <span>Quoted {formatPkr(job.my_offer.price)}</span>
           </span>
         ) : job.is_direct_request ? (
-          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[#C7D2FE] bg-[#EEF2FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#3730A3]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#4F46E5]" aria-hidden="true" />
+          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand-deep)]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand)]" aria-hidden="true" />
             <span>Direct request</span>
           </span>
         ) : (
-          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[#86EFAC] bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-semibold text-[#166534]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" aria-hidden="true" />
+          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[var(--success-border)] bg-[var(--success-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--success)]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" aria-hidden="true" />
             <span>Open</span>
           </span>
         )}
 
         {job.urgency === "urgent" ? (
-          <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#FEE2E2]/95 px-2.5 py-0.5 text-[11px] font-semibold text-[#991B1B]">
+          <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-[var(--danger-soft)]/95 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--danger-fg-hover)]">
             <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Urgent</span>
           </span>
         ) : typeof travelMinutes === "number" ? (
-          <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#FFFFFF]/95 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#0F6B3E]">
+          <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-[var(--surface-white)]/95 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--brand)]">
             <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span>~{travelMinutes} min</span>
           </span>

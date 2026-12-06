@@ -4,7 +4,7 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--surface-mint);
+  background: var(--surface-tint);
   color: var(--body);
 }
 
@@ -12,10 +12,10 @@
    Hero Section
    ========================================================================== */
 .contact-hero {
-  background: linear-gradient(135deg, var(--surface-mint) 0%, var(--surface-cream) 100%);
-  padding: 56px 20px 44px;
+  background: var(--surface-tint);
+  padding: 128px 20px 44px;
   text-align: center;
-  border-bottom: 1px solid rgba(15, 107, 62, 0.06);
+  border-bottom: 1px solid color-mix(in srgb, var(--brand) 6%, transparent);
 }
 
 .contact-hero-badge {
@@ -24,9 +24,9 @@
   gap: 6px;
   padding: 6px 14px;
   border-radius: var(--radius-pill);
-  background: var(--mint);
-  border: 1px solid var(--mint-border);
-  color: var(--forest);
+  background: var(--secondary-soft);
+  border: 1px solid var(--secondary-border);
+  color: var(--secondary-ink);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -80,13 +80,13 @@
   background: var(--surface-white);
   border-radius: var(--radius-lg, 24px);
   padding: 36px 36px 32px;
-  box-shadow: 0 16px 36px -12px rgba(12, 42, 27, 0.08), 0 2px 6px -1px rgba(15, 107, 62, 0.04);
+  box-shadow: 0 16px 36px -12px color-mix(in srgb, var(--ink) 8%, transparent), 0 2px 6px -1px color-mix(in srgb, var(--brand) 4%, transparent);
   border: 1px solid var(--border);
   transition: box-shadow var(--duration-base) var(--ease-out-smooth);
 }
 
 .contact-form-panel:hover {
-  box-shadow: 0 20px 42px -12px rgba(15, 107, 62, 0.12), 0 4px 12px -2px rgba(12, 42, 27, 0.06);
+  box-shadow: 0 20px 42px -12px color-mix(in srgb, var(--brand) 12%, transparent), 0 4px 12px -2px color-mix(in srgb, var(--ink) 6%, transparent);
 }
 
 /* Form Header */
@@ -97,7 +97,7 @@
   gap: 18px;
   margin-bottom: 24px;
   padding-bottom: 20px;
-  border-bottom: 1px solid #edf4f0;
+  border-bottom: 1px solid var(--surface-muted);
 }
 
 .contact-header-copy {
@@ -112,7 +112,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--forest);
+  color: var(--brand);
   margin-bottom: 6px;
 }
 
@@ -142,25 +142,25 @@
   font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 3%, transparent);
 }
 
 .contact-quota-pill.quota-normal {
-  background: #e6f4ea;
-  color: var(--forest);
-  border: 1px solid #bce2ca;
+  background: var(--secondary-soft);
+  color: var(--secondary-ink);
+  border: 1px solid var(--secondary-border);
 }
 
 .contact-quota-pill.quota-warning {
-  background: #fef3c7;
-  color: #92400e;
-  border: 1px solid #fde68a;
+  background: var(--warning-soft);
+  color: var(--warning);
+  border: 1px solid var(--accent-border);
 }
 
 .contact-quota-pill.quota-depleted {
-  background: #fee2e2;
-  color: #991b1b;
-  border: 1px solid #fecaca;
+  background: var(--danger-soft);
+  color: var(--danger-fg-hover);
+  border: 1px solid var(--danger-border);
 }
 
 /* ==========================================================================
@@ -169,9 +169,9 @@
 
 /* Inline Success Notice */
 .contact-inline-success {
-  background: #f0fdf4;
-  border: 1.5px solid #86efac;
-  border-left: 5px solid #0f6b3e;
+  background: var(--success-soft);
+  border: 1.5px solid var(--success-border);
+  border-left: 5px solid var(--brand);
   border-radius: 14px;
   padding: 16px 18px;
   margin-bottom: 24px;
@@ -204,8 +204,8 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: #dcfce7;
-  color: #0f6b3e;
+  background: var(--success-soft);
+  color: var(--brand);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -228,13 +228,13 @@
 .contact-success-headline strong {
   font-size: 14.5px;
   font-weight: 600;
-  color: #0c2a1b;
+  color: var(--ink);
 }
 
 .contact-success-time {
   font-size: 11.5px;
-  color: #15803d;
-  background: #dcfce7;
+  color: var(--success);
+  background: var(--success-soft);
   padding: 2px 7px;
   border-radius: var(--radius-pill);
   font-weight: 500;
@@ -243,7 +243,7 @@
 .contact-success-text p {
   margin: 0 0 10px;
   font-size: 13.5px;
-  color: #2d3f35;
+  color: var(--body);
   line-height: 1.5;
 }
 
@@ -259,20 +259,20 @@
   gap: 5px;
   font-size: 12.5px;
   font-weight: 600;
-  color: #0f6b3e;
+  color: var(--brand);
   text-decoration: underline;
   text-underline-offset: 3px;
   transition: color 0.15s;
 }
 
 .contact-quick-link:hover {
-  color: #0b5632;
+  color: var(--brand-hover);
 }
 
 .contact-inline-dismiss {
   background: transparent;
   border: none;
-  color: #64748b;
+  color: var(--chart-3);
   cursor: pointer;
   padding: 4px;
   border-radius: 6px;
@@ -284,15 +284,15 @@
 }
 
 .contact-inline-dismiss:hover {
-  background: rgba(0, 0, 0, 0.05);
-  color: #0f172a;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  color: var(--ink);
 }
 
 /* Rate Limit Banner */
 .contact-limit-card {
-  background: #fffbeb;
-  border: 1.5px solid #fcd34d;
-  border-left: 5px solid #d97706;
+  background: var(--surface-cream);
+  border: 1.5px solid var(--accent-border);
+  border-left: 5px solid var(--accent-ink);
   border-radius: 14px;
   padding: 16px 18px;
   margin-bottom: 24px;
@@ -306,7 +306,7 @@
   display: block;
   font-size: 14px;
   font-weight: 600;
-  color: #92400e;
+  color: var(--warning);
   margin-bottom: 4px;
 }
 
@@ -314,14 +314,14 @@
   margin: 0;
   font-size: 13px;
   line-height: 1.55;
-  color: #78350f;
+  color: var(--accent-badge-fg);
 }
 
 /* Error Banner */
 .contact-error-card {
-  background: #fef2f2;
-  border: 1.5px solid #fecaca;
-  border-left: 5px solid #dc2626;
+  background: var(--danger-soft);
+  border: 1.5px solid var(--danger-border);
+  border-left: 5px solid var(--danger);
   border-radius: 14px;
   padding: 16px 18px;
   margin-bottom: 24px;
@@ -339,7 +339,7 @@
   display: block;
   font-size: 14px;
   font-weight: 600;
-  color: #991b1b;
+  color: var(--danger-fg-hover);
   margin-bottom: 3px;
 }
 
@@ -347,7 +347,7 @@
   margin: 0;
   font-size: 13px;
   line-height: 1.5;
-  color: #b91c1c;
+  color: var(--danger);
 }
 
 /* ==========================================================================
@@ -386,7 +386,7 @@
 }
 
 .field-required {
-  color: var(--forest);
+  color: var(--brand);
   font-weight: 600;
   margin-left: 2px;
 }
@@ -402,12 +402,12 @@
 .contact-textarea-input {
   width: 100%;
   padding: 12px 16px;
-  border: 1.5px solid #cfe0d5;
+  border: 1.5px solid var(--border);
   border-radius: 14px;
   font-size: 14px;
   color: var(--ink);
-  background: #fafcfb;
-  box-shadow: 0 1px 2px rgba(12, 42, 27, 0.04);
+  background: var(--surface-tint);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent);
   font-family: inherit;
   transition:
     border-color var(--duration-fast) ease,
@@ -418,8 +418,8 @@
 .contact-text-input:hover,
 .contact-select-input:hover,
 .contact-textarea-input:hover {
-  border-color: #8bbfa1;
-  background: #ffffff;
+  border-color: var(--brand-soft-border);
+  background: var(--surface-white);
 }
 
 .contact-text-input,
@@ -429,25 +429,25 @@
 
 .contact-text-input::placeholder,
 .contact-textarea-input::placeholder {
-  color: #788a80;
+  color: var(--muted);
 }
 
 .contact-text-input:focus,
 .contact-select-input:focus,
 .contact-textarea-input:focus {
   outline: none;
-  border-color: var(--forest);
-  box-shadow: 0 0 0 4px rgba(15, 107, 62, 0.14);
-  background: #ffffff;
+  border-color: var(--brand);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 14%, transparent);
+  background: var(--surface-white);
 }
 
 .contact-text-input:disabled,
 .contact-select-input:disabled,
 .contact-textarea-input:disabled {
-  background: #f8faf9;
-  color: #64748b;
+  background: var(--surface-tint);
+  color: var(--chart-3);
   cursor: not-allowed;
-  border-color: #e5ece8;
+  border-color: var(--border);
   opacity: 0.85;
 }
 
@@ -458,7 +458,7 @@
 .contact-select-wrap select {
   cursor: pointer;
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234e6357' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2356637F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 14px center;
   padding-inline-end: 42px;
@@ -492,13 +492,13 @@ html[dir="rtl"] .contact-select-wrap select {
   justify-content: center;
   padding: 13px 28px;
   border-radius: var(--radius-pill);
-  background: var(--forest);
-  color: #ffffff;
+  background: var(--brand);
+  color: var(--surface-white);
   border: none;
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 10px 24px -6px rgba(15, 107, 62, 0.35);
+  box-shadow: 0 10px 24px -6px color-mix(in srgb, var(--brand) 35%, transparent);
   transition:
     background-color var(--duration-fast) ease,
     transform var(--duration-fast) var(--ease-out-smooth),
@@ -506,28 +506,28 @@ html[dir="rtl"] .contact-select-wrap select {
 }
 
 .contact-submit-btn:hover:not(:disabled) {
-  background: var(--forest-hover);
-  color: #ffffff;
+  background: var(--brand-hover);
+  color: var(--surface-white);
   transform: translateY(-2px);
-  box-shadow: 0 14px 28px -6px rgba(15, 107, 62, 0.42);
+  box-shadow: 0 14px 28px -6px color-mix(in srgb, var(--brand) 42%, transparent);
 }
 
 .contact-submit-btn:active:not(:disabled) {
-  background: var(--forest-hover);
-  color: #ffffff;
+  background: var(--brand-hover);
+  color: var(--surface-white);
   transform: translateY(0);
 }
 
 .contact-submit-btn svg,
 .contact-submit-btn:hover:not(:disabled) svg,
 .contact-submit-btn:active:not(:disabled) svg {
-  color: #ffffff;
-  stroke: #ffffff;
+  color: var(--surface-white);
+  stroke: var(--surface-white);
 }
 
 .contact-submit-btn:disabled {
-  background: #94a3b8;
-  color: #f1f5f9;
+  background: var(--border-strong);
+  color: var(--surface-muted);
   cursor: not-allowed;
   transform: none;
   box-shadow: none;
@@ -551,8 +551,8 @@ html[dir="rtl"] .contact-select-wrap select {
 .contact-spinner {
   width: 18px;
   height: 18px;
-  border: 2px solid rgba(255, 255, 255, 0.35);
-  border-top-color: #ffffff;
+  border: 2px solid color-mix(in srgb, var(--surface-white) 35%, transparent);
+  border-top-color: var(--surface-white);
   border-radius: 50%;
   animation: contactSpin 0.75s linear infinite;
 }
@@ -571,9 +571,9 @@ html[dir="rtl"] .contact-select-wrap select {
   gap: 7px;
   padding: 10px 18px;
   border-radius: var(--radius-pill);
-  background: #f1faf4;
-  border: 1px solid #c5e6d0;
-  color: var(--forest);
+  background: var(--secondary-soft);
+  border: 1px solid var(--secondary-border);
+  color: var(--secondary-ink);
   font-size: 13px;
   font-weight: 500;
   text-decoration: none;
@@ -583,8 +583,9 @@ html[dir="rtl"] .contact-select-wrap select {
 }
 
 .contact-direct-mail-btn:hover {
-  background: #e6f4ea;
-  border-color: #a3d9b7;
+  background: color-mix(in srgb, var(--secondary) 16%, var(--surface-white));
+  border-color: var(--secondary);
+  color: var(--secondary-ink);
 }
 
 /* Trust footer info beneath form */
@@ -595,7 +596,7 @@ html[dir="rtl"] .contact-select-wrap select {
   flex-wrap: wrap;
   gap: 12px;
   padding-top: 14px;
-  border-top: 1px solid #edf4f0;
+  border-top: 1px solid var(--surface-muted);
   font-size: 12px;
   color: var(--muted);
 }
@@ -610,7 +611,7 @@ html[dir="rtl"] .contact-select-wrap select {
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: #cbd5e1;
+  background: var(--border);
 }
 
 /* ==========================================================================
@@ -623,16 +624,16 @@ html[dir="rtl"] .contact-select-wrap select {
   transform: translateX(-50%);
   z-index: 99999;
   width: min(520px, calc(100vw - 32px));
-  background: rgba(255, 255, 255, 0.98);
+  background: color-mix(in srgb, var(--surface-white) 98%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1.5px solid #10b981;
-  border-left: 6px solid #0f6b3e;
+  border: 1.5px solid var(--brand);
+  border-left: 6px solid var(--brand);
   border-radius: 16px;
   padding: 16px 20px;
   box-shadow:
-    0 22px 48px -12px rgba(15, 107, 62, 0.3),
-    0 8px 20px -6px rgba(0, 0, 0, 0.08);
+    0 22px 48px -12px color-mix(in srgb, var(--brand) 30%, transparent),
+    0 8px 20px -6px color-mix(in srgb, var(--ink) 8%, transparent);
   display: flex;
   align-items: flex-start;
   gap: 14px;
@@ -655,8 +656,8 @@ html[dir="rtl"] .contact-select-wrap select {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: #ecfdf5;
-  color: #0f6b3e;
+  background: var(--brand-soft);
+  color: var(--brand);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -684,7 +685,7 @@ html[dir="rtl"] .contact-select-wrap select {
 .contact-toast-close {
   background: transparent;
   border: none;
-  color: #64748b;
+  color: var(--chart-3);
   cursor: pointer;
   padding: 4px;
   border-radius: 6px;
@@ -696,8 +697,8 @@ html[dir="rtl"] .contact-select-wrap select {
 }
 
 .contact-toast-close:hover {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: var(--surface-muted);
+  color: var(--ink);
 }
 
 /* ==========================================================================
@@ -717,20 +718,22 @@ html[dir="rtl"] .contact-select-wrap select {
   gap: 16px;
   align-items: flex-start;
   box-shadow: var(--shadow-card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--secondary-border);
   transition:
     transform var(--duration-base) var(--ease-out-smooth),
-    box-shadow var(--duration-base) var(--ease-out-smooth);
+    box-shadow var(--duration-base) var(--ease-out-smooth),
+    border-color var(--duration-base) ease;
 }
 
 .contact-card:hover {
   transform: translateY(-2px);
   box-shadow: var(--shadow-card-hover);
+  border-color: var(--secondary);
 }
 
 .contact-card-highlight {
-  border-color: #a7f3d0;
-  background: linear-gradient(135deg, #ffffff 0%, #f1faf4 100%);
+  border-color: var(--secondary-border);
+  background: var(--surface-white);
 }
 
 .contact-card-content {
@@ -755,7 +758,7 @@ html[dir="rtl"] .contact-select-wrap select {
 .contact-highlight-text {
   font-size: 14.5px;
   font-weight: 600;
-  color: var(--forest);
+  color: var(--brand);
   text-decoration: none;
   display: inline-block;
   word-break: break-all;
@@ -763,6 +766,7 @@ html[dir="rtl"] .contact-select-wrap select {
 
 .contact-highlight-text:hover {
   text-decoration: underline;
+  text-decoration-color: var(--secondary);
 }
 
 .contact-sub-text {
@@ -773,7 +777,7 @@ html[dir="rtl"] .contact-select-wrap select {
 
 .contact-note-accent {
   font-size: 12px;
-  color: var(--forest);
+  color: var(--brand);
   font-weight: 500;
 }
 

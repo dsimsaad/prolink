@@ -121,15 +121,15 @@ export const AdminOverview: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#2FAE60] animate-pulse" />
-            <span className="text-xs font-semibold text-[#0F6B3E] uppercase tracking-wider">
+            <span className="w-2.5 h-2.5 rounded-full bg-[var(--brand-highlight)] animate-pulse" />
+            <span className="text-xs font-semibold text-[var(--brand)] uppercase tracking-wider">
               Central Command & Telemetry
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0C2A1B] tracking-tight mt-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)] tracking-tight mt-1">
             Executive Marketplace Overview
           </h1>
-          <p className="text-xs text-[#6A7B70]">
+          <p className="text-xs text-[var(--muted)]">
             System metrics across Islamabad, Lahore, Karachi, and Rawalpindi hubs.
           </p>
         </div>
@@ -141,7 +141,7 @@ export const AdminOverview: React.FC = () => {
             onClick={() => marketplaceStore.navigate('/admin/verification')}
             className="text-xs font-semibold"
           >
-            <ShieldCheck className="w-3.5 h-3.5 mr-1 text-[#0F6B3E]" />
+            <ShieldCheck className="w-3.5 h-3.5 mr-1 text-[var(--brand)]" />
             Verification Queue (3)
           </Button>
 
@@ -189,13 +189,13 @@ export const AdminOverview: React.FC = () => {
       {/* Geographic Density on Stylized Map + Top Professionals */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Map with Density Bubbles */}
-        <div className="lg:col-span-7 bg-white border border-[#DCE8E0] rounded-[10px] p-5 space-y-3">
+        <div className="lg:col-span-7 bg-white border border-[var(--border)] rounded-[10px] p-5 space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-bold text-[#0C2A1B]">Active Job Density by Sector</h3>
-              <p className="text-xs text-[#6A7B70]">Live job volume distribution across Islamabad capital territory</p>
+              <h3 className="text-sm font-bold text-[var(--ink)]">Active Job Density by Sector</h3>
+              <p className="text-xs text-[var(--muted)]">Live job volume distribution across Islamabad capital territory</p>
             </div>
-            <span className="text-xs font-semibold text-[#0F6B3E] bg-[#E6F4EA] px-2 py-0.5 rounded-full">
+            <span className="text-xs font-semibold text-[var(--brand)] bg-[var(--brand-soft)] px-2 py-0.5 rounded-full">
               Live Bubbles
             </span>
           </div>
@@ -208,82 +208,82 @@ export const AdminOverview: React.FC = () => {
         </div>
 
         {/* Top Professionals Leaderboard */}
-        <div className="lg:col-span-5 bg-white border border-[#DCE8E0] rounded-[10px] p-5 space-y-4 flex flex-col justify-between">
+        <div className="lg:col-span-5 bg-white border border-[var(--border)] rounded-[10px] p-5 space-y-4 flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-bold text-[#0C2A1B]">Top Artisan Leaderboard</h3>
-              <p className="text-xs text-[#6A7B70]">Highest revenue and 5-star ratings this month</p>
+              <h3 className="text-sm font-bold text-[var(--ink)]">Top Artisan Leaderboard</h3>
+              <p className="text-xs text-[var(--muted)]">Highest revenue and 5-star ratings this month</p>
             </div>
             <button
               onClick={() => marketplaceStore.navigate('/admin/users')}
-              className="text-xs text-[#0F6B3E] font-semibold hover:underline"
+              className="text-xs text-[var(--brand)] font-semibold hover:underline"
             >
               All Users →
             </button>
           </div>
 
-          <div className="divide-y divide-[#DCE8E0]">
+          <div className="divide-y divide-[var(--border)]">
             {topPros.map((p, idx) => (
               <div key={p.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2.5">
-                  <span className="w-5 text-center font-bold text-[#6A7B70]">{idx + 1}</span>
+                  <span className="w-5 text-center font-bold text-[var(--muted)]">{idx + 1}</span>
                   <Avatar src={p.avatar} name={p.name} size="sm" isVerified={true} />
                   <div>
-                    <h4 className="font-bold text-[#0C2A1B]">{p.name}</h4>
-                    <span className="text-[10px] text-[#0F6B3E]">{p.category} · {p.city}</span>
+                    <h4 className="font-bold text-[var(--ink)]">{p.name}</h4>
+                    <span className="text-[10px] text-[var(--brand)]">{p.category} · {p.city}</span>
                   </div>
                 </div>
 
                 <div className="text-right">
-                  <div className="font-bold text-[#0C2A1B] tabular-nums">★ {p.rating}</div>
-                  <div className="text-[10px] text-[#6A7B70]">{p.completedJobs} jobs</div>
+                  <div className="font-bold text-[var(--ink)] tabular-nums">★ {p.rating}</div>
+                  <div className="text-[10px] text-[var(--muted)]">{p.completedJobs} jobs</div>
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="p-2.5 bg-[#F4FAF6] border border-[#DCE8E0] rounded-[6px] text-xs text-[#34453B] flex items-center justify-between">
+          <div className="p-2.5 bg-[var(--surface-tint)] border border-[var(--border)] rounded-[6px] text-xs text-[var(--body)] flex items-center justify-between">
             <span>Overall pro retention rate:</span>
-            <strong className="text-[#0F6B3E] font-mono">96.4%</strong>
+            <strong className="text-[var(--brand)] font-mono">96.4%</strong>
           </div>
         </div>
       </div>
 
       {/* System Health Panel (Uptime, API Latency, Error Rate) */}
-      <div className="bg-[#0C2A1B] text-white rounded-[10px] p-6 space-y-4 border border-[#0F6B3E]/40">
+      <div className="bg-[var(--ink)] text-white rounded-[10px] p-6 space-y-4 border border-[var(--brand)]/40">
         <div className="flex items-center justify-between pb-3 border-b border-white/10">
           <div className="flex items-center gap-2.5">
-            <Server className="w-5 h-5 text-[#2FAE60]" />
+            <Server className="w-5 h-5 text-[var(--brand-highlight)]" />
             <h3 className="text-sm font-bold text-white">System Infrastructure & Microservice Health</h3>
           </div>
-          <span className="px-2.5 py-0.5 bg-[#2FAE60] text-[#0C2A1B] text-[10px] font-bold rounded-full">
+          <span className="px-2.5 py-0.5 bg-[var(--brand-highlight)] text-[var(--ink)] text-[10px] font-bold rounded-full">
             ALL SYSTEMS NOMINAL
           </span>
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
           <div className="space-y-1">
-            <span className="text-[#A3B1A8] block">API Gateway Response</span>
+            <span className="text-[var(--border-strong)] block">API Gateway Response</span>
             <div className="text-xl font-bold text-white font-mono tabular-nums">42 ms</div>
-            <span className="text-[10px] text-[#2FAE60]">Optimal</span>
+            <span className="text-[10px] text-[var(--brand-highlight)]">Optimal</span>
           </div>
 
           <div className="space-y-1">
-            <span className="text-[#A3B1A8] block">AI Matching Service</span>
+            <span className="text-[var(--border-strong)] block">AI Matching Service</span>
             <div className="text-xl font-bold text-white font-mono tabular-nums">18 ms</div>
-            <span className="text-[10px] text-[#2FAE60]">Score v2.4 Active</span>
+            <span className="text-[10px] text-[var(--brand-highlight)]">Score v2.4 Active</span>
           </div>
 
           <div className="space-y-1">
-            <span className="text-[#A3B1A8] block">SMS OTP Gateway (+92)</span>
+            <span className="text-[var(--border-strong)] block">SMS OTP Gateway (+92)</span>
             <div className="text-xl font-bold text-white font-mono tabular-nums">99.7%</div>
-            <span className="text-[10px] text-[#2FAE60]">Delivery rate</span>
+            <span className="text-[10px] text-[var(--brand-highlight)]">Delivery rate</span>
           </div>
 
           <div className="space-y-1">
-            <span className="text-[#A3B1A8] block">Database Integrity</span>
+            <span className="text-[var(--border-strong)] block">Database Integrity</span>
             <div className="text-xl font-bold text-white font-mono tabular-nums">Balanced</div>
-            <span className="text-[10px] text-[#2FAE60]">Zero discrepancies</span>
+            <span className="text-[10px] text-[var(--brand-highlight)]">Zero discrepancies</span>
           </div>
         </div>
       </div>

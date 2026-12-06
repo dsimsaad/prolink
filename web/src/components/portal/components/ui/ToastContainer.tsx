@@ -19,29 +19,29 @@ export const ToastContainer: React.FC = () => {
             key={t.id}
             className={`pointer-events-auto flex items-start gap-3 p-3.5 bg-white rounded-[10px] border shadow-md transition-all duration-200 animate-in slide-in-from-top-2 ${
               isError
-                ? 'border-[#FCA5A5] text-[#991B1B]'
+                ? 'border-[var(--danger-border)] text-[var(--danger-fg-hover)]'
                 : isWarning
-                ? 'border-[#FDE68A] text-[#92400E]'
-                : 'border-[#DCE8E0] text-[#0C2A1B]'
+                ? 'border-[var(--accent-border)] text-[var(--warning)]'
+                : 'border-[var(--border)] text-[var(--ink)]'
             }`}
           >
             <div className="shrink-0 mt-0.5">
-              {isSuccess && <CheckCircle2 className="w-4 h-4 text-[#2FAE60]" />}
-              {isError && <XCircle className="w-4 h-4 text-[#B42318]" />}
-              {isWarning && <AlertCircle className="w-4 h-4 text-[#C77D0A]" />}
-              {!isSuccess && !isError && !isWarning && <Info className="w-4 h-4 text-[#0F6B3E]" />}
+              {isSuccess && <CheckCircle2 className="w-4 h-4 text-[var(--brand-highlight)]" />}
+              {isError && <XCircle className="w-4 h-4 text-[var(--danger)]" />}
+              {isWarning && <AlertCircle className="w-4 h-4 text-[var(--accent-dash)]" />}
+              {!isSuccess && !isError && !isWarning && <Info className="w-4 h-4 text-[var(--brand)]" />}
             </div>
 
             <div className="flex-1 min-w-0">
               <h4 className="text-xs font-semibold leading-tight">{t.title}</h4>
               {t.message && (
-                <p className="text-xs text-[#6A7B70] mt-0.5 leading-normal">{t.message}</p>
+                <p className="text-xs text-[var(--muted)] mt-0.5 leading-normal">{t.message}</p>
               )}
             </div>
 
             <button
               onClick={() => marketplaceStore.removeToast(t.id)}
-              className="shrink-0 text-[#A3B1A8] hover:text-[#0C2A1B] cursor-pointer"
+              className="shrink-0 text-[var(--border-strong)] hover:text-[var(--ink)] cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>

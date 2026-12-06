@@ -15,7 +15,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
   disabled,
   ...props
 }, ref) => {
-  const base = "inline-flex items-center justify-center font-medium transition-all duration-200 select-none whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--forest)] focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer";
+  const base = "inline-flex items-center justify-center font-medium transition-all duration-200 select-none whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer";
 
   const sizeClasses = {
     sm: "h-8 px-3.5 text-xs rounded-xl gap-1.5",
@@ -25,10 +25,10 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
   }[size];
 
   const variantClasses = {
-    primary: "bg-[var(--forest)] !text-white text-white hover:!text-white hover:text-white active:!text-white active:text-white hover:bg-[var(--forest-hover)] active:bg-[var(--forest-active)] shadow-xs hover:shadow-sm [&_*]:!text-white [&_svg]:!text-white [&_svg]:!stroke-white",
-    outline: "bg-white text-[var(--ink)] border border-[var(--border)] hover:bg-[var(--surface-mint)] hover:border-[var(--forest)] active:bg-[var(--mint)]",
-    ghost: "bg-transparent text-[var(--ink)] hover:bg-[var(--surface-mint)] active:bg-[var(--mint)]",
-    secondary: "bg-[var(--mint)] text-[var(--forest)] hover:bg-[#cde9d6] active:bg-[#a9d3b5]",
+    primary: "bg-[var(--brand)] !text-white text-white hover:!text-white hover:text-white active:!text-white active:text-white hover:bg-[var(--brand-hover)] active:bg-[var(--brand-active)] shadow-xs hover:shadow-sm [&_*]:!text-white [&_svg]:!text-white [&_svg]:!stroke-white",
+    outline: "bg-white text-[var(--ink)] border border-[var(--border)] hover:bg-[var(--surface-tint)] hover:border-[var(--brand)] active:bg-[var(--brand-soft)]",
+    ghost: "bg-transparent text-[var(--ink)] hover:bg-[var(--surface-tint)] active:bg-[var(--brand-soft)]",
+    secondary: "bg-[var(--brand-soft)] text-[var(--brand)] hover:bg-[var(--brand-soft-border)] active:bg-[var(--brand-soft-border)]",
     danger: "bg-[var(--danger-soft)] text-[var(--danger-fg)] border border-[var(--danger-border)] hover:bg-[var(--danger-bg)]"
   }[variant];
 

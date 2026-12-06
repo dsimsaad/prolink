@@ -139,17 +139,17 @@ export function SidebarNavList({
                     "group relative flex h-10 items-center rounded-full text-sm transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
                     collapsed ? "mx-auto w-10 justify-center px-0" : "gap-3 px-3.5",
                     active
-                      ? "bg-gradient-to-r rtl:bg-gradient-to-l from-[#E6F4EA] to-[#E2F7F5] font-semibold text-[#0F6B3E] ring-1 ring-[#0F6B3E]/15 shadow-xs"
-                      : "font-medium text-[var(--sidebar-text)] ltr:hover:translate-x-0.5 rtl:hover:-translate-x-0.5 hover:bg-[#EEF6F1] hover:text-[#0F6B3E]"
+                      ? "bg-[var(--brand-soft)] font-semibold text-[var(--brand)] ring-1 ring-[var(--brand)]/15 shadow-xs"
+                      : "font-medium text-[var(--sidebar-text)] ltr:hover:translate-x-0.5 rtl:hover:-translate-x-0.5 hover:bg-[var(--surface-muted)] hover:text-[var(--brand)]"
                   )}
                 >
                   <NavIcon
                     iconKey={item.icon}
                     className={cn(
-                      "transition-transform duration-150 group-hover:scale-110",
+                      "transition-colors duration-150",
                       active
-                        ? "text-[#0F6B3E]"
-                        : "text-[var(--sidebar-muted)] group-hover:text-[#0F6B3E]"
+                        ? "text-[var(--brand)]"
+                        : "text-[var(--sidebar-muted)] group-hover:text-[var(--brand)]"
                     )}
                   />
                   {!collapsed && <span className="truncate">{itemLabel}</span>}
@@ -203,7 +203,7 @@ export function Sidebar({ config }: { config: PortalConfig }) {
     >
       <div className="flex min-h-0 flex-1 flex-col">
         {/* Brand logo */}
-        <div className="flex h-16 shrink-0 items-center justify-center border-b border-[var(--border)] px-4 lg:justify-start">
+        <div className="flex h-[72px] shrink-0 items-center justify-center border-b border-[var(--border)] px-4 lg:justify-start">
           <Link
             href={config.homeHref}
             aria-label={`ProLink ${config.roleLabel}`}
@@ -212,24 +212,26 @@ export function Sidebar({ config }: { config: PortalConfig }) {
             {/* Expanded logo */}
             <span className="hidden lg:block">
               <Image
-                src="/images/logo.png"
+                src="/images/logo.png?v=6"
                 alt="ProLink"
-                width={126}
-                height={34}
+                width={185}
+                height={72}
                 priority
-                className="h-7 w-auto object-contain"
+                unoptimized
+                className="h-12 w-auto object-contain"
               />
             </span>
 
             {/* Rail icon logo */}
             <span className="block lg:hidden">
               <Image
-                src="/green-circular-logo.png"
+                src="/icon.png?v=6"
                 alt="ProLink"
-                width={32}
-                height={32}
+                width={42}
+                height={42}
                 priority
-                className="h-8 w-8 rounded-full object-contain"
+                unoptimized
+                className="h-10 w-10 rounded-full object-contain"
               />
             </span>
           </Link>

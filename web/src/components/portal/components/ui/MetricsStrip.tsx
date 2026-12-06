@@ -46,10 +46,10 @@ export const MetricsStrip: React.FC<MetricsStripProps> = ({
       {/* Top row with period selector */}
       {periods.length > 0 && (
         <div className="flex items-center justify-between">
-          <div className="text-xs font-semibold uppercase tracking-wider text-[#6A7B70]">
+          <div className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
             Performance Metrics
           </div>
-          <div className="inline-flex items-center gap-1 p-0.5 bg-[#F4FAF6] border border-[#DCE8E0] rounded-xl">
+          <div className="inline-flex items-center gap-1 p-0.5 bg-[var(--surface-tint)] border border-[var(--border)] rounded-xl">
             {periods.map((p) => {
               const isActive = currentPeriod === p;
               return (
@@ -58,8 +58,8 @@ export const MetricsStrip: React.FC<MetricsStripProps> = ({
                   onClick={() => handlePeriodChange(p)}
                   className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-colors cursor-pointer select-none ${
                     isActive
-                      ? 'bg-white text-[#0C2A1B] shadow-2xs font-semibold'
-                      : 'text-[#6A7B70] hover:text-[#0C2A1B]'
+                      ? 'bg-white text-[var(--ink)] shadow-2xs font-semibold'
+                      : 'text-[var(--muted)] hover:text-[var(--ink)]'
                   }`}
                 >
                   {p}
@@ -71,41 +71,41 @@ export const MetricsStrip: React.FC<MetricsStripProps> = ({
       )}
 
       {/* Main KPI metrics strip container */}
-      <div className="w-full bg-white border border-[#DCE8E0] rounded-2xl shadow-xs grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 divide-y md:divide-y-0 md:divide-x divide-[#DCE8E0] overflow-hidden">
+      <div className="w-full bg-white border border-[var(--border)] rounded-2xl shadow-xs grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 divide-y md:divide-y-0 md:divide-x divide-[var(--border)] overflow-hidden">
         {metrics.map((m) => {
           return (
             <div
               key={m.id}
               onClick={m.onClick}
               className={`p-4 transition-colors flex flex-col justify-between group ${
-                m.onClick ? 'cursor-pointer hover:bg-[#F4FAF6]' : ''
+                m.onClick ? 'cursor-pointer hover:bg-[var(--surface-tint)]' : ''
               }`}
             >
               {/* Metric Label & Optional Tooltip */}
               <div className="flex items-center justify-between gap-1 mb-1">
-                <span className="text-[13px] font-medium text-[#6A7B70] truncate group-hover:text-[#0C2A1B]">
+                <span className="text-[13px] font-medium text-[var(--muted)] truncate group-hover:text-[var(--ink)]">
                   {m.label}
                 </span>
                 {m.tooltip ? (
-                  <span title={m.tooltip} className="text-[#A3B1A8] hover:text-[#6A7B70]">
+                  <span title={m.tooltip} className="text-[var(--border-strong)] hover:text-[var(--muted)]">
                     <HelpCircle className="w-3.5 h-3.5" />
                   </span>
                 ) : m.onClick ? (
-                  <ChevronRight className="w-3.5 h-3.5 text-transparent group-hover:text-[#0F6B3E] transition-colors" />
+                  <ChevronRight className="w-3.5 h-3.5 text-transparent group-hover:text-[var(--brand)] transition-colors" />
                 ) : null}
               </div>
 
               {/* Metric Value */}
               <div className="flex items-baseline gap-1 my-1">
-                <span className="text-[26px] lg:text-[28px] font-semibold text-[#0C2A1B] tracking-tight tabular-nums">
+                <span className="text-[26px] lg:text-[28px] font-semibold text-[var(--ink)] tracking-tight tabular-nums">
                   {loading ? (
-                    <div className="h-8 w-24 bg-[#E6F4EA] animate-pulse rounded-[4px]" />
+                    <div className="h-8 w-24 bg-[var(--brand-soft)] animate-pulse rounded-[4px]" />
                   ) : (
                     m.value
                   )}
                 </span>
                 {m.unit && !loading && (
-                  <span className="text-xs font-medium text-[#6A7B70]">
+                  <span className="text-xs font-medium text-[var(--muted)]">
                     {m.unit}
                   </span>
                 )}
@@ -116,21 +116,21 @@ export const MetricsStrip: React.FC<MetricsStripProps> = ({
                 {m.delta ? (
                   <div className="flex items-center gap-1 text-xs">
                     {m.delta.direction === 'positive' ? (
-                      <span className="inline-flex items-center text-[#2FAE60] font-medium">
+                      <span className="inline-flex items-center text-[var(--brand-highlight)] font-medium">
                         <ArrowUpRight className="w-3.5 h-3.5" />
                         <span>{m.delta.value}</span>
                       </span>
                     ) : m.delta.direction === 'negative' ? (
-                      <span className="inline-flex items-center text-[#B42318] font-medium">
+                      <span className="inline-flex items-center text-[var(--danger)] font-medium">
                         <ArrowDownRight className="w-3.5 h-3.5" />
                         <span>{m.delta.value}</span>
                       </span>
                     ) : (
-                      <span className="text-[#6A7B70] font-medium">
+                      <span className="text-[var(--muted)] font-medium">
                         {m.delta.value}
                       </span>
                     )}
-                    <span className="text-[11px] text-[#A3B1A8] hidden xl:inline">
+                    <span className="text-[11px] text-[var(--border-strong)] hidden xl:inline">
                       {m.delta.timeframe || 'vs prev'}
                     </span>
                   </div>
@@ -143,7 +143,7 @@ export const MetricsStrip: React.FC<MetricsStripProps> = ({
                   <svg className="w-14 h-4 hidden sm:block shrink-0" viewBox="0 0 56 16">
                     <polyline
                       fill="none"
-                      stroke="#0F6B3E"
+                      stroke="var(--brand)"
                       strokeWidth="1.5"
                       strokeLinecap="round"
                       strokeLinejoin="round"

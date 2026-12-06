@@ -13,7 +13,7 @@ export function Card({
   return (
     <section
       className={cn(
-        "rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] shadow-[0_6px_22px_-10px_rgba(12,42,27,0.08)] transition-shadow duration-200 hover:shadow-[0_12px_28px_-10px_rgba(15,107,62,0.12)]",
+        "rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] shadow-[0_6px_22px_-10px_color-mix(in_srgb,_var(--ink)_8%,_transparent)] transition-shadow duration-200 hover:shadow-[0_12px_28px_-10px_color-mix(in_srgb,_var(--brand)_12%,_transparent)]",
         padding === "default" ? "p-4 sm:p-5" : "",
         className
       )}
@@ -45,7 +45,7 @@ export function CardHeader({
         <div className="flex items-center gap-2">
           <span
             aria-hidden="true"
-            className="h-4 w-1 shrink-0 rounded-full bg-gradient-to-b from-[#0F6B3E] to-[#0D9488]"
+            className="h-4 w-1 shrink-0 rounded-full bg-[var(--secondary)]"
           />
           <h2 className="text-base font-semibold text-[var(--text)]">{title}</h2>
         </div>

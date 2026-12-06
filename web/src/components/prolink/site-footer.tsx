@@ -70,7 +70,7 @@ export function SiteFooter() {
           <div>
             <h3>{t("footer.activeHub")}</h3>
             <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-2 text-xs font-semibold text-[var(--on-dark)]">
-              <MapPin className="h-3.5 w-3.5 text-[var(--leaf)]" aria-hidden="true" />
+              <MapPin className="h-3.5 w-3.5 text-[var(--secondary)]" aria-hidden="true" />
               <span>{city}</span>
             </div>
           </div>

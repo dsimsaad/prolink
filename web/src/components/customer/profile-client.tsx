@@ -390,11 +390,11 @@ export function ProfileClient({
           <Card padding="none" className="overflow-hidden">
             <div
               aria-hidden="true"
-              className="h-2 w-full bg-gradient-to-r rtl:bg-gradient-to-l from-[#0B5632] via-[#0F6B3E] to-[#0D7A6F]"
+              className="h-2 w-full bg-[var(--brand)]"
             />
             <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
               <div className="flex min-w-0 items-center gap-4">
-                <div className="shrink-0 rounded-full ring-4 ring-[#E6F4EA]">
+                <div className="shrink-0 rounded-full ring-4 ring-[var(--brand-soft)]">
                   <Avatar name={displayName} size="lg" />
                 </div>
                 <div className="min-w-0 space-y-1">
@@ -411,11 +411,11 @@ export function ProfileClient({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C5E6D0] bg-[#E7F7EE] px-3 py-1 text-xs font-semibold text-[#0F6B3E]">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-3 py-1 text-xs font-semibold text-[var(--brand)]">
                   <User className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{roleLabel}</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B2EBE6] bg-[#E2F7F5] px-3 py-1 text-xs font-semibold text-[#0E645E]">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-3 py-1 text-xs font-semibold text-[var(--brand-deep)]">
                   <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>
                     {savedAreaName !== "Not set"
@@ -440,7 +440,7 @@ export function ProfileClient({
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="flex items-start gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-4">
                   <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E7F7EE] text-[#0F6B3E]"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand)]"
                     aria-hidden="true"
                   >
                     <User className="h-5 w-5" />
@@ -457,7 +457,7 @@ export function ProfileClient({
 
                 <div className="flex items-start gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-4">
                   <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E6F4FE] text-[#0B5C8F]"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--tile-sky-bg)] text-[var(--tile-sky-fg)]"
                     aria-hidden="true"
                   >
                     <Mail className="h-5 w-5" />
@@ -474,7 +474,7 @@ export function ProfileClient({
 
                 <div className="flex items-start gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-4">
                   <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E2F7F5] text-[#0E645E]"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-deep)]"
                     aria-hidden="true"
                   >
                     <MapPin className="h-5 w-5" />
@@ -493,7 +493,7 @@ export function ProfileClient({
 
                 <div className="flex items-start gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-4">
                   <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FEF3DB] text-[#B45309]"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]"
                     aria-hidden="true"
                   >
                     <Phone className="h-5 w-5" />
@@ -512,7 +512,7 @@ export function ProfileClient({
 
                 <div className="flex items-start gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-4">
                   <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EEF2FF] text-[#3730A3]"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-deep)]"
                     aria-hidden="true"
                   >
                     <User className="h-5 w-5" />
@@ -531,7 +531,7 @@ export function ProfileClient({
 
                 <div className="flex items-start gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-4">
                   <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E7F7EE] text-[#0F6B3E]"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand)]"
                     aria-hidden="true"
                   >
                     <Home className="h-5 w-5" />

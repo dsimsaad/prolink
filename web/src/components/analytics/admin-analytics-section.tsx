@@ -298,7 +298,7 @@ export function AdminAnalyticsSection({
                   }
                   badge={
                     data.pendingActionsCount > 0 ? (
-                      <span className="inline-flex items-center rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#92400E]">
+                      <span className="inline-flex items-center rounded-full bg-[var(--warning-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--warning)]">
                         {pick("Needs review", "جائزہ درکار")}
                       </span>
                     ) : null
@@ -570,7 +570,7 @@ export function AdminAnalyticsSection({
                         strokeWidth={2.5}
                         dot={{
                           r: 3.5,
-                          fill: "#FFFFFF",
+                          fill: "var(--surface-white)",
                           stroke: ANALYTICS_COLORS.teal,
                           strokeWidth: 2,
                         }}

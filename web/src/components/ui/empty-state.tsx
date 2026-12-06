@@ -9,6 +9,7 @@ import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export function EmptyState({
   icon,
+  iconTone = "brand",
   mascotPose = "search",
   hideMascot = false,
   title,
@@ -17,6 +18,7 @@ export function EmptyState({
   className,
 }: {
   icon?: ReactNode;
+  iconTone?: "brand" | "coral";
   mascotPose?: MascotPose;
   hideMascot?: boolean;
   title: string;
@@ -42,7 +44,12 @@ export function EmptyState({
       ) : (
         icon && (
           <div
-            className="mb-3.5 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#E6F4EA] to-[#DFF7F5] text-[#0F6B3E] ring-4 ring-[#0F6B3E]/5"
+            className={cn(
+              "mb-3.5 flex h-14 w-14 items-center justify-center rounded-full ring-4",
+              iconTone === "coral"
+                ? "bg-[var(--secondary-soft)] text-[var(--secondary)] ring-[var(--secondary)]/12"
+                : "bg-[var(--brand-soft)] text-[var(--brand)] ring-[var(--brand)]/5"
+            )}
             aria-hidden="true"
           >
             {icon}

@@ -7,7 +7,12 @@ import { cn } from "@/components/ui/cn";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useRipple } from "@/components/ui/use-ripple";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "destructive";
+export type ButtonVariant =
+  | "primary"
+  | "coral"
+  | "secondary"
+  | "ghost"
+  | "destructive";
 export type ButtonSize = "md" | "sm";
 
 const BASE_CLASSES =
@@ -15,13 +20,15 @@ const BASE_CLASSES =
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-[var(--primary)] text-[#FFFFFF]! hover:bg-[var(--primary-hover)] hover:text-[#FFFFFF]!",
+    "bg-[var(--primary)] text-[var(--surface-white)]! hover:bg-[var(--primary-hover)] hover:text-[var(--surface-white)]!",
+  coral:
+    "bg-[var(--secondary)] font-semibold text-[var(--ink)] hover:bg-[#f25842] active:bg-[#e54b35] focus-visible:outline-[var(--secondary)]",
   secondary:
     "border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-muted)]",
   ghost:
     "bg-transparent text-[var(--text)] hover:bg-[var(--surface-muted)]",
   destructive:
-    "bg-[var(--danger)] text-[#FFFFFF]! hover:opacity-90 hover:text-[#FFFFFF]!",
+    "bg-[var(--danger)] text-[var(--surface-white)]! hover:opacity-90 hover:text-[var(--surface-white)]!",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -54,7 +61,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 ) {
   const triggerRipple = useRipple();
   const isSolidWhiteText = variant === "primary" || variant === "destructive";
-  const mergedStyle = isSolidWhiteText ? { color: "#FFFFFF", ...style } : style;
+  const mergedStyle = isSolidWhiteText ? { color: "var(--surface-white)", ...style } : style;
 
   function handleClick(e: MouseEvent<HTMLButtonElement>) {
     triggerRipple(e);
@@ -78,7 +85,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ) : (
         icon
       )}
-      <span style={isSolidWhiteText ? { color: "#FFFFFF" } : undefined}>
+      <span style={isSolidWhiteText ? { color: "var(--surface-white)" } : undefined}>
         {children}
       </span>
     </button>
@@ -103,7 +110,7 @@ export function ButtonLink({
 }: ButtonLinkProps) {
   const triggerRipple = useRipple();
   const isSolidWhiteText = variant === "primary" || variant === "destructive";
-  const mergedStyle = isSolidWhiteText ? { color: "#FFFFFF", ...style } : style;
+  const mergedStyle = isSolidWhiteText ? { color: "var(--surface-white)", ...style } : style;
 
   return (
     <Link
@@ -117,7 +124,7 @@ export function ButtonLink({
       {...props}
     >
       {icon}
-      <span style={isSolidWhiteText ? { color: "#FFFFFF" } : undefined}>
+      <span style={isSolidWhiteText ? { color: "var(--surface-white)" } : undefined}>
         {children}
       </span>
     </Link>

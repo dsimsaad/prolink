@@ -44,19 +44,19 @@ type FavoriteSortBy = "recent" | "rating" | "experience";
 function availabilityPill(avail: MarketplaceProfessional["availability"]) {
   if (avail === "available") {
     return {
-      classes: "bg-[#DCFCE7] text-[#166534] border-[#86EFAC]",
-      dot: "bg-[#16A34A]",
+      classes: "bg-[var(--success-soft)] text-[var(--success)] border-[var(--success-border)]",
+      dot: "bg-[var(--success)]",
     };
   }
   if (avail === "busy") {
     return {
-      classes: "bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]",
-      dot: "bg-[#D97706]",
+      classes: "bg-[var(--warning-soft)] text-[var(--warning)] border-[var(--accent-border)]",
+      dot: "bg-[var(--accent-ink)]",
     };
   }
   return {
-    classes: "bg-[#F3F4F6] text-[#4B5563] border-[#D1D5DB]",
-    dot: "bg-[#6B7280]",
+    classes: "bg-[var(--surface-muted)] text-[var(--muted)] border-[var(--border)]",
+    dot: "bg-[var(--muted)]",
   };
 }
 
@@ -377,7 +377,7 @@ export function FavoritesClient({
             return (
               <article
                 key={pro.profile_id}
-                className="group flex h-full flex-col overflow-hidden rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] shadow-[0_6px_22px_-10px_rgba(12,42,27,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)]/50 hover:shadow-[var(--shadow-popover)]"
+                className="group flex h-full flex-col overflow-hidden rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] shadow-[0_6px_22px_-10px_color-mix(in_srgb,_var(--ink)_8%,_transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)]/50 hover:shadow-[var(--shadow-popover)]"
               >
                 <div className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--surface-muted)]">
                   <Link
@@ -413,16 +413,16 @@ export function FavoritesClient({
                       name: pro.full_name,
                     })}
                     title={t("favorites.action.remove")}
-                    className="absolute end-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#FFFFFF]/95 text-[#E11D48] shadow-sm ring-1 ring-[#FECDD3] transition-all duration-150 hover:scale-105 hover:bg-[#FFF1F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:opacity-50"
+                    className="absolute end-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-full bg-[var(--surface-white)]/95 text-[var(--danger)] shadow-sm ring-1 ring-[var(--danger-border)] transition-all duration-150 hover:scale-105 hover:bg-[var(--danger-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:opacity-50"
                   >
                     <Heart
-                      className="h-4 w-4 fill-[#E11D48] text-[#E11D48]"
+                      className="h-4 w-4 fill-[var(--danger)] text-[var(--danger)]"
                       aria-hidden="true"
                     />
                   </button>
 
                   {pro.verified && (
-                    <span className="pointer-events-none absolute bottom-3 start-3 inline-flex items-center gap-1 rounded-full bg-[#FFFFFF]/95 px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6B3E] shadow-xs">
+                    <span className="pointer-events-none absolute bottom-3 start-3 inline-flex items-center gap-1 rounded-full bg-[var(--surface-white)]/95 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand)] shadow-xs">
                       <ShieldCheck
                         className="h-3.5 w-3.5 shrink-0"
                         aria-hidden="true"
@@ -435,7 +435,7 @@ export function FavoritesClient({
                     xp={pro.xp}
                     level={pro.level}
                     size="xs"
-                    className="pointer-events-none absolute bottom-3 end-3 bg-[#FFFFFF]/95 backdrop-blur-xs"
+                    className="pointer-events-none absolute bottom-3 end-3 bg-[var(--surface-white)]/95 backdrop-blur-xs"
                   />
                 </div>
 

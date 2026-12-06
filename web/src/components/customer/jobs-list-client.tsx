@@ -150,7 +150,7 @@ export function JobsListClient({
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 href={href}
-                className="font-medium text-[var(--text)] hover:text-[var(--primary)] hover:underline"
+                className="font-medium text-[var(--text)] transition-colors hover:text-[var(--primary)] hover:underline hover:decoration-[var(--secondary)] focus-visible:outline-[var(--secondary)]"
               >
                 {job.title}
               </Link>
@@ -332,6 +332,7 @@ export function JobsListClient({
         <Tabs
           items={tabItems}
           value={activeTab}
+          accent="coral"
           ariaLabel="Filter jobs by status"
           onChange={(next) => {
             setActiveTab(next);
@@ -392,7 +393,7 @@ export function JobsListClient({
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="font-medium text-[var(--primary)] hover:underline"
+                  className="font-medium text-[var(--primary)] transition-colors hover:underline hover:decoration-[var(--secondary)] focus-visible:outline-[var(--secondary)]"
                 >
                   {t("common.clearFilters")}
                 </button>
@@ -414,7 +415,7 @@ export function JobsListClient({
               <div>
                 <Link
                   href={href}
-                  className="text-sm font-semibold text-[var(--text)] hover:text-[var(--primary)]"
+                  className="text-sm font-semibold text-[var(--text)] transition-colors hover:text-[var(--primary)] hover:underline hover:decoration-[var(--secondary)] focus-visible:outline-[var(--secondary)]"
                 >
                   {job.title}
                 </Link>

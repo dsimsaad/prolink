@@ -19,21 +19,21 @@ export const ChartCard: React.FC<ChartCardProps> = ({
   const [period, setPeriod] = useState('30D');
 
   return (
-    <div className={`bg-white border border-[#DCE8E0] rounded-2xl shadow-xs p-5 flex flex-col justify-between ${className}`}>
+    <div className={`bg-white border border-[var(--border)] rounded-2xl shadow-xs p-5 flex flex-col justify-between ${className}`}>
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h3 className="text-sm font-semibold text-[#0C2A1B]">{title}</h3>
-          {subtitle && <p className="text-xs text-[#6A7B70] mt-0.5">{subtitle}</p>}
+          <h3 className="text-sm font-semibold text-[var(--ink)]">{title}</h3>
+          {subtitle && <p className="text-xs text-[var(--muted)] mt-0.5">{subtitle}</p>}
         </div>
         <div className="flex items-center gap-2">
           {periodSelector && (
-            <div className="flex items-center gap-0.5 bg-[#F4FAF6] border border-[#DCE8E0] rounded-lg p-0.5 text-[11px] font-medium">
+            <div className="flex items-center gap-0.5 bg-[var(--surface-tint)] border border-[var(--border)] rounded-lg p-0.5 text-[11px] font-medium">
               {['7D', '30D', '1Y'].map((p) => (
                 <button
                   key={p}
                   onClick={() => setPeriod(p)}
                   className={`px-2 py-0.5 rounded-[4px] cursor-pointer transition-colors ${
-                    period === p ? 'bg-white text-[#0C2A1B] shadow-2xs font-semibold' : 'text-[#6A7B70] hover:text-[#0C2A1B]'
+                    period === p ? 'bg-white text-[var(--ink)] shadow-2xs font-semibold' : 'text-[var(--muted)] hover:text-[var(--ink)]'
                   }`}
                 >
                   {p}
@@ -41,7 +41,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
               ))}
             </div>
           )}
-          <button className="text-[#A3B1A8] hover:text-[#0C2A1B] p-1 rounded-[4px] hover:bg-[#F4FAF6] cursor-pointer">
+          <button className="text-[var(--border-strong)] hover:text-[var(--ink)] p-1 rounded-[4px] hover:bg-[var(--surface-tint)] cursor-pointer">
             <MoreHorizontal className="w-4 h-4" />
           </button>
         </div>
@@ -93,8 +93,8 @@ export const CleanAreaChart: React.FC<{
       >
         <defs>
           <linearGradient id="areaGreenGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#0F6B3E" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#0F6B3E" stopOpacity="0.0" />
+            <stop offset="0%" stopColor="var(--brand)" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="var(--brand)" stopOpacity="0.0" />
           </linearGradient>
         </defs>
 
@@ -108,14 +108,14 @@ export const CleanAreaChart: React.FC<{
                 y1={y}
                 x2={width - paddingX}
                 y2={y}
-                stroke="#E6F4EA"
+                stroke="var(--brand-soft)"
                 strokeWidth="1"
               />
               <text
                 x={paddingX - 8}
                 y={y + 3}
                 textAnchor="end"
-                className="text-[10px] fill-[#A3B1A8] font-mono tabular-nums"
+                className="text-[10px] fill-[var(--border-strong)] font-mono tabular-nums"
               >
                 {Math.round((maxValue * ratio) / 1000)}k
               </text>
@@ -127,7 +127,7 @@ export const CleanAreaChart: React.FC<{
         <path d={areaD} fill="url(#areaGreenGrad)" />
 
         {/* Primary Stroke */}
-        <path d={pathD} fill="none" stroke="#0F6B3E" strokeWidth="2.5" strokeLinecap="round" />
+        <path d={pathD} fill="none" stroke="var(--brand)" strokeWidth="2.5" strokeLinecap="round" />
 
         {/* Interactive Points */}
         {points.map((p, i) => (
@@ -136,8 +136,8 @@ export const CleanAreaChart: React.FC<{
               cx={p.x}
               cy={p.y}
               r={hoverIndex === i ? 5 : 3}
-              fill="#FFFFFF"
-              stroke="#0F6B3E"
+              fill="var(--surface-white)"
+              stroke="var(--brand)"
               strokeWidth="2"
               className="cursor-pointer transition-all"
               onMouseEnter={() => setHoverIndex(i)}
@@ -157,7 +157,7 @@ export const CleanAreaChart: React.FC<{
                 x={p.x}
                 y={height - 8}
                 textAnchor="middle"
-                className="text-[10px] fill-[#6A7B70] font-medium"
+                className="text-[10px] fill-[var(--muted)] font-medium"
               >
                 {p.data.label}
               </text>
@@ -169,10 +169,10 @@ export const CleanAreaChart: React.FC<{
       {/* Floating Hover Tooltip */}
       {hoverIndex !== null && (
         <div
-          className="absolute pointer-events-none -top-2 transform -translate-x-1/2 bg-[#0C2A1B] text-white px-2.5 py-1 rounded-[6px] shadow-sm text-xs"
+          className="absolute pointer-events-none -top-2 transform -translate-x-1/2 bg-[var(--ink)] text-white px-2.5 py-1 rounded-[6px] shadow-sm text-xs"
           style={{ left: `${(points[hoverIndex].x / width) * 100}%` }}
         >
-          <div className="text-[10px] text-[#CDE9D6]">{data[hoverIndex].label}</div>
+          <div className="text-[10px] text-[var(--brand-soft-border)]">{data[hoverIndex].label}</div>
           <div className="font-semibold tabular-nums">{formatValue(data[hoverIndex].value)}</div>
         </div>
       )}
@@ -190,20 +190,20 @@ export const CleanBarChart: React.FC<{
 
   return (
     <div className="w-full space-y-3">
-      <div className="flex items-center gap-4 text-xs font-medium text-[#6A7B70]">
+      <div className="flex items-center gap-4 text-xs font-medium text-[var(--muted)]">
         <div className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-sm bg-[#0F6B3E]" />
+          <span className="w-2.5 h-2.5 rounded-sm bg-[var(--brand)]" />
           <span>{legendLabel.primary}</span>
         </div>
         {legendLabel.secondary && (
           <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[#A9D3B5]" />
+            <span className="w-2.5 h-2.5 rounded-sm bg-[var(--brand-soft-border)]" />
             <span>{legendLabel.secondary}</span>
           </div>
         )}
       </div>
 
-      <div className="w-full flex items-end justify-between gap-2 pt-4 border-b border-[#DCE8E0]" style={{ height }}>
+      <div className="w-full flex items-end justify-between gap-2 pt-4 border-b border-[var(--border)]" style={{ height }}>
         {data.map((d, i) => {
           const h1 = Math.round((d.primary / max) * (height - 35));
           const h2 = d.secondary ? Math.round((d.secondary / max) * (height - 35)) : 0;
@@ -212,19 +212,19 @@ export const CleanBarChart: React.FC<{
             <div key={i} className="flex-1 flex flex-col items-center gap-1 group">
               <div className="w-full flex items-end justify-center gap-1 h-full">
                 <div
-                  className="w-3.5 bg-[#0F6B3E] rounded-t-[4px] transition-all duration-300 group-hover:bg-[#0B5632]"
+                  className="w-3.5 bg-[var(--brand)] rounded-t-[4px] transition-all duration-300 group-hover:bg-[var(--brand-hover)]"
                   style={{ height: h1 }}
                   title={`${d.label}: ${d.primary.toLocaleString()}`}
                 />
                 {d.secondary !== undefined && (
                   <div
-                    className="w-3.5 bg-[#A9D3B5] rounded-t-[4px] transition-all duration-300"
+                    className="w-3.5 bg-[var(--brand-soft-border)] rounded-t-[4px] transition-all duration-300"
                     style={{ height: h2 }}
                     title={`${d.label} (Budget): ${d.secondary.toLocaleString()}`}
                   />
                 )}
               </div>
-              <span className="text-[10px] text-[#6A7B70] font-medium truncate w-full text-center mt-1">
+              <span className="text-[10px] text-[var(--muted)] font-medium truncate w-full text-center mt-1">
                 {d.label}
               </span>
             </div>
@@ -241,7 +241,7 @@ export const CleanDonutChart: React.FC<{
   size?: number;
 }> = ({ data, size = 180 }) => {
   const total = data.reduce((acc, d) => acc + d.value, 0) || 1;
-  const defaultColors = ['#0F6B3E', '#2FAE60', '#6BCB77', '#A9D3B5', '#CDE9D6', '#0C2A1B'];
+  const defaultColors = ['var(--brand)', 'var(--brand-highlight)', 'var(--brand-highlight)', 'var(--brand-soft-border)', 'var(--brand-soft-border)', 'var(--ink)'];
 
   // SVG donut math
   const radius = 68;
@@ -275,8 +275,8 @@ export const CleanDonutChart: React.FC<{
           })}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center select-none pointer-events-none">
-          <span className="text-[11px] font-semibold text-[#6A7B70] uppercase">Total</span>
-          <span className="text-xl font-bold text-[#0C2A1B] tabular-nums">
+          <span className="text-[11px] font-semibold text-[var(--muted)] uppercase">Total</span>
+          <span className="text-xl font-bold text-[var(--ink)] tabular-nums">
             {total.toLocaleString()}
           </span>
         </div>
@@ -290,9 +290,9 @@ export const CleanDonutChart: React.FC<{
             <div key={i} className="flex items-center justify-between text-xs gap-3">
               <div className="flex items-center gap-2 truncate">
                 <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
-                <span className="text-[#34453B] truncate">{d.label}</span>
+                <span className="text-[var(--body)] truncate">{d.label}</span>
               </div>
-              <span className="font-mono text-[#6A7B70] tabular-nums">{pct}%</span>
+              <span className="font-mono text-[var(--muted)] tabular-nums">{pct}%</span>
             </div>
           );
         })}
@@ -310,15 +310,15 @@ export const CleanFunnelChart: React.FC<{
       {steps.map((s, idx) => (
         <div key={s.label} className="space-y-1">
           <div className="flex justify-between items-center text-xs">
-            <span className="font-semibold text-[#0C2A1B]">{s.label}</span>
+            <span className="font-semibold text-[var(--ink)]">{s.label}</span>
             <div className="flex items-center gap-2">
-              <span className="font-mono font-bold text-[#0F6B3E] tabular-nums">{s.count}</span>
-              <span className="text-[#6A7B70] text-[11px] tabular-nums">({s.pct}%)</span>
+              <span className="font-mono font-bold text-[var(--brand)] tabular-nums">{s.count}</span>
+              <span className="text-[var(--muted)] text-[11px] tabular-nums">({s.pct}%)</span>
             </div>
           </div>
-          <div className="h-4 bg-[#F4FAF6] border border-[#DCE8E0] rounded-[6px] overflow-hidden p-0.5">
+          <div className="h-4 bg-[var(--surface-tint)] border border-[var(--border)] rounded-[6px] overflow-hidden p-0.5">
             <div
-              className="h-full rounded-[4px] bg-[#0F6B3E] transition-all duration-500"
+              className="h-full rounded-[4px] bg-[var(--brand)] transition-all duration-500"
               style={{
                 width: `${s.pct}%`,
                 opacity: 1 - idx * 0.18
@@ -348,22 +348,22 @@ export const CleanDemandHeatmap: React.FC = () => {
   ];
 
   const getColor = (v: number) => {
-    if (v >= 9) return 'bg-[#0F6B3E] text-white';
-    if (v >= 7) return 'bg-[#2FAE60] text-white';
-    if (v >= 5) return 'bg-[#A9D3B5] text-[#0C2A1B]';
-    return 'bg-[#E6F4EA] text-[#0F6B3E]';
+    if (v >= 9) return 'bg-[var(--brand)] text-white';
+    if (v >= 7) return 'bg-[var(--brand-highlight)] text-white';
+    if (v >= 5) return 'bg-[var(--brand-soft-border)] text-[var(--ink)]';
+    return 'bg-[var(--brand-soft)] text-[var(--brand)]';
   };
 
   return (
     <div className="w-full overflow-x-auto">
       <div className="min-w-[280px] space-y-1.5">
-        <div className="grid grid-cols-5 text-[11px] font-semibold text-[#6A7B70] text-center pb-1">
+        <div className="grid grid-cols-5 text-[11px] font-semibold text-[var(--muted)] text-center pb-1">
           <div className="text-left">Day</div>
           {times.map(t => <div key={t}>{t}</div>)}
         </div>
         {days.map((day, dIdx) => (
           <div key={day} className="grid grid-cols-5 gap-1.5 items-center">
-            <span className="text-xs font-medium text-[#0C2A1B]">{day}</span>
+            <span className="text-xs font-medium text-[var(--ink)]">{day}</span>
             {matrix[dIdx].map((val, tIdx) => (
               <div
                 key={tIdx}

@@ -37,7 +37,7 @@ export const Avatar: React.FC<AvatarProps> = ({
 
   return (
     <div className={`relative inline-block select-none shrink-0 ${className}`}>
-      <div className={`${sizeClasses} rounded-full overflow-hidden border border-[#DCE8E0] bg-[#E6F4EA] text-[#0F6B3E] font-medium flex items-center justify-center`}>
+      <div className={`${sizeClasses} rounded-full overflow-hidden border border-[var(--border)] bg-[var(--brand-soft)] text-[var(--brand)] font-medium flex items-center justify-center`}>
         {src && !imgError ? (
           <Image unoptimized width={800} height={600}
             src={src}
@@ -55,7 +55,7 @@ export const Avatar: React.FC<AvatarProps> = ({
       {isOnline !== undefined && (
         <span
           className={`absolute bottom-0 right-0 block rounded-full ring-2 ring-white ${
-            isOnline ? 'bg-[#2FAE60]' : 'bg-[#A3B1A8]'
+            isOnline ? 'bg-[var(--brand-highlight)]' : 'bg-[var(--border-strong)]'
           } ${size === 'sm' ? 'w-2 h-2' : size === 'xl' ? 'w-4 h-4' : 'w-2.5 h-2.5'}`}
           title={isOnline ? 'Online now' : 'Offline'}
         />
@@ -64,10 +64,10 @@ export const Avatar: React.FC<AvatarProps> = ({
       {/* Verified Shield Overlay */}
       {isVerified && (
         <span
-          className={`absolute -top-1 -right-1 bg-white rounded-full p-0.5 shadow-2xs text-[#2FAE60]`}
+          className={`absolute -top-1 -right-1 bg-white rounded-full p-0.5 shadow-2xs text-[var(--brand-highlight)]`}
           title="Verified Pro"
         >
-          <ShieldCheck className={size === 'sm' ? 'w-3 h-3' : 'w-3.5 h-3.5 fill-[#E6F4EA]'} />
+          <ShieldCheck className={size === 'sm' ? 'w-3 h-3' : 'w-3.5 h-3.5 fill-[var(--brand-soft)]'} />
         </span>
       )}
     </div>

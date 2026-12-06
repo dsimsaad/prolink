@@ -480,6 +480,7 @@ export function ChatApp({
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-[var(--md-surface-container)] p-6">
             <EmptyState
+              iconTone="coral"
               icon={<MessageSquare className="h-6 w-6" />}
               title={t("chat.selectConversation")}
               description={t("chat.selectConversationDesc")}

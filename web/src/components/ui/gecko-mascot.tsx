@@ -98,13 +98,13 @@ export function GeckoMascot({
       style={{ width: size, height: size }}
     >
       <Image
-        src={`/mascot/${pose}.png`}
+        src={`/mascot/${pose}.png?v=2`}
         alt={alt}
         width={size}
         height={size}
         priority={priority}
         unoptimized
-        className="h-full w-full object-contain drop-shadow-[0_8px_14px_rgba(12,42,27,0.14)]"
+        className="h-full w-full object-contain drop-shadow-[0_8px_14px_color-mix(in_srgb,_var(--ink)_14%,_transparent)]"
         aria-hidden={alt ? undefined : true}
       />
     </span>

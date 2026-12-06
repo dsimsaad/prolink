@@ -530,7 +530,7 @@ export function MapPicker({
                   onKeyDown={handleSearchKeyDown}
                   aria-label="Type your location in Lahore"
                   placeholder="Type your location (e.g. Gulberg, DHA Phase 5, Model Town)..."
-                  className="min-h-[44px] w-full rounded-full border-[1.5px] border-[#CFE0D5] bg-[#FAFCFB] pl-10 pr-9 text-sm text-[var(--text)] placeholder:text-[#788A80] shadow-[0_1px_2px_rgba(12,42,27,0.04)] transition-all duration-150 hover:border-[#8BBFA1] hover:bg-[#FFFFFF] focus:border-[#0F6B3E] focus:bg-[#FFFFFF] focus:outline-none focus:ring-4 focus:ring-[#0F6B3E]/12"
+                  className="min-h-[44px] w-full rounded-full border-[1.5px] border-[var(--border)] bg-[var(--surface-tint)] pl-10 pr-9 text-sm text-[var(--text)] placeholder:text-[var(--muted)] shadow-[0_1px_2px_color-mix(in_srgb,_var(--ink)_4%,_transparent)] transition-all duration-150 hover:border-[var(--brand-soft-border)] hover:bg-[var(--surface-white)] focus:border-[var(--brand)] focus:bg-[var(--surface-white)] focus:outline-none focus:ring-4 focus:ring-[var(--brand)]/12"
                 />
                 {searchingPlaces && (
                   <Loader2
@@ -607,11 +607,11 @@ export function MapPicker({
                         key={item.id}
                         type="button"
                         onClick={() => handleSelectSearchResult(item)}
-                        className="flex w-full items-center justify-between gap-3 rounded-[var(--radius-control)] px-3 py-2 text-left transition-colors duration-150 hover:bg-[#EEF6F1]"
+                        className="flex w-full items-center justify-between gap-3 rounded-[var(--radius-control)] px-3 py-2 text-left transition-colors duration-150 hover:bg-[var(--surface-muted)]"
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
                           <MapPin
-                            className="h-4 w-4 shrink-0 text-[#0F6B3E]"
+                            className="h-4 w-4 shrink-0 text-[var(--brand)]"
                             aria-hidden="true"
                           />
                           <div className="min-w-0">
@@ -625,7 +625,7 @@ export function MapPicker({
                             )}
                           </div>
                         </div>
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#E7F7EE] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F6B3E]">
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--brand-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand)]">
                           <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                           <span>In service area</span>
                         </span>
@@ -704,7 +704,7 @@ export function MapPicker({
           </div>
 
           {displayLocationLabel && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E7F7EE] px-3 py-1 text-xs font-semibold text-[#0F6B3E]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-soft)] px-3 py-1 text-xs font-semibold text-[var(--brand)]">
               <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Selected: {displayLocationLabel}</span>
             </span>

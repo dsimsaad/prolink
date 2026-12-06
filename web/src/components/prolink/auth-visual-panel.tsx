@@ -51,14 +51,14 @@ export function AuthVisualPanel({
             >
               <defs>
                 <linearGradient id="proLoopGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#86EFAC" stopOpacity="0.95" />
-                  <stop offset="45%" stopColor="#4ADE80" stopOpacity="0.75" />
-                  <stop offset="100%" stopColor="#0F6B3E" stopOpacity="0.25" />
+                  <stop offset="0%" stopColor="var(--surface-white)" stopOpacity="0.95" />
+                  <stop offset="45%" stopColor="var(--surface-white)" stopOpacity="0.7" />
+                  <stop offset="100%" stopColor="var(--surface-white)" stopOpacity="0.3" />
                 </linearGradient>
                 <linearGradient id="proLoopGrad2" x1="100%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="#6EE7B7" stopOpacity="0.9" />
-                  <stop offset="55%" stopColor="#4ADE80" stopOpacity="0.7" />
-                  <stop offset="100%" stopColor="#047857" stopOpacity="0.2" />
+                  <stop offset="0%" stopColor="var(--surface-white)" stopOpacity="0.9" />
+                  <stop offset="55%" stopColor="var(--surface-white)" stopOpacity="0.65" />
+                  <stop offset="100%" stopColor="var(--surface-white)" stopOpacity="0.25" />
                 </linearGradient>
                 <filter id="proNeonGlow" x="-20%" y="-20%" width="140%" height="140%">
                   <feGaussianBlur stdDeviation="3.5" result="blur" />
@@ -118,18 +118,18 @@ export function AuthVisualPanel({
                 cx="160"
                 cy="160"
                 r="22"
-                stroke="#86EFAC"
+                stroke="var(--surface-white)"
                 strokeWidth="2.6"
-                fill="#062227"
+                fill="var(--ink)"
                 filter="url(#proNeonGlow)"
               />
               <circle
                 cx="160"
                 cy="160"
                 r="13"
-                stroke="#4ADE80"
+                stroke="var(--surface-white)"
                 strokeWidth="1.4"
-                fill="#04181C"
+                fill="var(--ink)"
                 opacity="0.8"
               />
             </svg>
@@ -138,21 +138,21 @@ export function AuthVisualPanel({
             {/* Top-Right Badge: Checkmark */}
             <div className="auth-badge-node node-top" title="Verified Quality">
               <span className="auth-badge-icon">
-                <Check className="h-4 w-4 text-[#6EE7B7]" strokeWidth={2.6} />
+                <Check className="h-4 w-4 text-[var(--surface-white)]" strokeWidth={2.6} />
               </span>
             </div>
 
             {/* Left Badge: Home */}
             <div className="auth-badge-node node-left" title="Household Services">
               <span className="auth-badge-icon">
-                <Home className="h-4 w-4 text-[#A7F3D0]" strokeWidth={2} />
+                <Home className="h-4 w-4 text-[var(--surface-white)]" strokeWidth={2} />
               </span>
             </div>
 
             {/* Right Badge: Wrench */}
             <div className="auth-badge-node node-right" title="Skilled Professionals">
               <span className="auth-badge-icon">
-                <Wrench className="h-4 w-4 text-[#A7F3D0]" strokeWidth={2} />
+                <Wrench className="h-4 w-4 text-[var(--surface-white)]" strokeWidth={2} />
               </span>
             </div>
 

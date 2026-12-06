@@ -4,31 +4,24 @@
  */
 
 export const ANALYTICS_COLORS = {
-  primary: "#0F6B3E", // --primary / --forest
-  teal: "#0D9488", // --secondary
-  positive: "#0F6E5C", // --success
-  leaf: "#2FAE60", // --leaf
-  sky: "#2563A6", // --info
-  amber: "#D97706", // --accent
-  violet: "#6D28D9", // violet accent
-  rose: "#BE123C", // rose/danger
-  neutral: "#64748B", // slate neutral
-  grid: "#E1E6DE", // --border-dash
-  axis: "#55655B", // --text-muted
-  hoverFill: "#EEF2EC", // --surface-muted
+  primary: "var(--chart-1)",
+  teal: "var(--chart-2)",
+  positive: "var(--success)",
+  highlight: "var(--brand-highlight)",
+  sky: "var(--chart-1)",
+  amber: "var(--chart-2)",
+  violet: "var(--chart-3)",
+  rose: "var(--danger)",
+  neutral: "var(--chart-3)",
+  grid: "var(--border-dash)",
+  axis: "var(--text-muted)",
+  hoverFill: "var(--surface-muted)",
 } as const;
 
 export const CHART_SERIES_COLORS = [
-  "#0F6B3E",
-  "#0D9488",
-  "#2563A6",
-  "#D97706",
-  "#6D28D9",
-  "#BE123C",
-  "#2FAE60",
-  "#475569",
-  "#0369A1",
-  "#B45309",
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
 ] as const;
 
 export function getSeriesColor(index: number): string {

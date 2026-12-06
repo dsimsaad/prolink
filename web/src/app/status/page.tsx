@@ -197,7 +197,7 @@ export default function StatusPage() {
       <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 8 }}>
         System & Network Status
       </h1>
-      <p style={{ color: "var(--muted, #666)", marginBottom: 32, fontSize: 14 }}>
+      <p style={{ color: "var(--muted, var(--muted))", marginBottom: 32, fontSize: 14 }}>
         Telemetry and connectivity status for ProLink services.
       </p>
 
@@ -206,15 +206,15 @@ export default function StatusPage() {
         style={{
           padding: 20,
           borderRadius: 12,
-          border: "1px solid var(--border, #e5e7eb)",
-          background: wsStatus === "connected" ? "#f0fdf4" : "#f9fafb",
+          border: "1px solid var(--border, var(--border))",
+          background: wsStatus === "connected" ? "var(--success-soft)" : "var(--bg)",
           marginBottom: 24,
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
           <div>
             <div style={{ fontSize: 15, fontWeight: 600 }}>Live Job Status Feed</div>
-            <div style={{ fontSize: 12, color: "#666" }}>
+            <div style={{ fontSize: 12, color: "var(--muted)" }}>
               {STATUS_FEED_URL ? "Streaming live status broadcast" : "Status feed"}
             </div>
           </div>
@@ -225,7 +225,7 @@ export default function StatusPage() {
                 borderRadius: 999,
                 fontSize: 12,
                 fontWeight: 600,
-                background: wsStatus === "connected" ? "#166534" : "#9ca3af",
+                background: wsStatus === "connected" ? "var(--success)" : "var(--border-strong)",
                 color: "white",
               }}
             >
@@ -238,8 +238,8 @@ export default function StatusPage() {
                 borderRadius: 999,
                 fontSize: 12,
                 fontWeight: 500,
-                background: "#e5e7eb",
-                color: "#4b5563",
+                background: "var(--border)",
+                color: "var(--muted)",
               }}
             >
               Demo only
@@ -248,16 +248,16 @@ export default function StatusPage() {
         </div>
 
         {!STATUS_FEED_URL ? (
-          <p style={{ margin: 0, fontSize: 13, color: "#6b7280" }}>
+          <p style={{ margin: 0, fontSize: 13, color: "var(--muted)" }}>
             The live feed is available in the local demo only.
           </p>
         ) : wsStatus === "connected" ? (
           <div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: "#166534", marginBottom: 8 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: "var(--success)", marginBottom: 8 }}>
               Demo events:
             </div>
             {liveEvents.length === 0 ? (
-              <div style={{ fontSize: 13, color: "#666", fontStyle: "italic" }}>
+              <div style={{ fontSize: 13, color: "var(--muted)", fontStyle: "italic" }}>
                 Listening for status updates...
               </div>
             ) : (
@@ -270,20 +270,20 @@ export default function StatusPage() {
                       padding: "8px 12px",
                       borderRadius: 6,
                       fontSize: 13,
-                      border: "1px solid #dcfce7",
+                      border: "1px solid var(--success-soft)",
                       display: "flex",
                       justifyContent: "space-between",
                     }}
                   >
                     <span><strong>{evt.job_id}:</strong> {evt.from_status} → <strong>{evt.to_status}</strong></span>
-                    <span style={{ color: "#9ca3af", fontSize: 11 }}>{evt.time.includes("T") ? evt.time.split("T")[1] : evt.time}</span>
+                    <span style={{ color: "var(--border-strong)", fontSize: 11 }}>{evt.time.includes("T") ? evt.time.split("T")[1] : evt.time}</span>
                   </div>
                 ))}
               </div>
             )}
           </div>
         ) : (
-          <p style={{ margin: 0, fontSize: 13, color: "#6b7280" }}>
+          <p style={{ margin: 0, fontSize: 13, color: "var(--muted)" }}>
             Status feed server is currently offline. Retrying automatically...
           </p>
         )}
@@ -291,7 +291,7 @@ export default function StatusPage() {
 
       {/* Target URL row */}
       <div style={{ marginBottom: 24 }}>
-        <span style={{ fontSize: 13, fontWeight: 600, color: "var(--muted, #666)" }}>
+        <span style={{ fontSize: 13, fontWeight: 600, color: "var(--muted, var(--muted))" }}>
           Target API:{" "}
         </span>
         <code style={{ fontSize: 13 }}>
@@ -304,7 +304,7 @@ export default function StatusPage() {
         style={{
           padding: 20,
           borderRadius: 12,
-          border: "1px solid var(--border, #e5e7eb)",
+          border: "1px solid var(--border, var(--border))",
           background: statusBg(apiState),
           marginBottom: 24,
         }}
@@ -322,17 +322,17 @@ export default function StatusPage() {
           <span>{statusTitle(apiState)}</span>
         </div>
         {apiState.kind === "network_error" && (
-          <p style={{ marginTop: 8, fontSize: 13, color: "#b91c1c" }}>
+          <p style={{ marginTop: 8, fontSize: 13, color: "var(--danger)" }}>
             {apiState.detail}
           </p>
         )}
         {apiState.kind === "ok" && (
-          <p style={{ marginTop: 8, fontSize: 13, color: "#166534" }}>
+          <p style={{ marginTop: 8, fontSize: 13, color: "var(--success)" }}>
             JWT validated. Sub and role received (not shown for security).
           </p>
         )}
         {apiState.kind === "auth_error" && (
-          <p style={{ marginTop: 8, fontSize: 13, color: "#92400e" }}>
+          <p style={{ marginTop: 8, fontSize: 13, color: "var(--warning)" }}>
             The API returned 401. Either the JWT is invalid, expired, or the
             API SUPABASE_URL is misconfigured.
           </p>
@@ -345,7 +345,7 @@ export default function StatusPage() {
         style={{
           padding: "10px 20px",
           borderRadius: 8,
-          background: "var(--forest, #166534)",
+          background: "var(--brand, var(--success))",
           color: "white",
           border: "none",
           cursor: apiState.kind === "loading" ? "wait" : "pointer",
@@ -360,10 +360,10 @@ export default function StatusPage() {
 }
 
 function statusBg(s: ApiState) {
-  if (s.kind === "ok") return "#f0fdf4";
-  if (s.kind === "auth_error") return "#fffbeb";
-  if (s.kind === "network_error") return "#fef2f2";
-  return "var(--background, #fff)";
+  if (s.kind === "ok") return "var(--success-soft)";
+  if (s.kind === "auth_error") return "var(--surface-cream)";
+  if (s.kind === "network_error") return "var(--danger-soft)";
+  return "var(--background, var(--surface-white))";
 }
 
 function statusIcon(s: ApiState) {

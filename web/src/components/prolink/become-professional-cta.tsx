@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Icon } from "./brand";
+import { ArrowRight, Briefcase } from "lucide-react";
 import type { ProfessionalState } from "@/utils/professional";
 import { useLanguage, type Language } from "@/lib/i18n/LanguageContext";
 import { en } from "@/lib/i18n/en";
@@ -87,7 +87,7 @@ export function BecomeProfessionalCta({
       <Link
         href={href}
         className={`button outline small ${
-          isRejected ? "border-amber-500 text-amber-800 hover:bg-amber-50" : ""
+          isRejected ? "border-[var(--accent-border)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]" : ""
         } ${className}`.trim()}
         onClick={onClick}
       >
@@ -130,28 +130,53 @@ export function BecomeProfessionalCta({
     const isRejected = state === "rejected";
 
     return (
-      <section className={`container pro-cta ${className}`.trim()}>
-        <div>
-          {isRejected && (
-            <span className="eyebrow">{t("landing.proCtaRejectedEyebrow")}</span>
-          )}
-          <h2>
+      <div className={`closing-track closing-track--pro ${className}`.trim()}>
+        <div className="closing-track-kicker">
+          <span
+            className={`icon-tile closing-track-icon ${
+              isRejected ? "tile-hue-coral" : "tile-hue-saffron"
+            }`}
+          >
+            <Briefcase className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <span
+            className={`closing-track-eyebrow ${
+              isRejected
+                ? "closing-track-eyebrow--coral"
+                : "closing-track-eyebrow--saffron"
+            }`}
+          >
             {isRejected
-              ? t("landing.proCtaRejectedTitle")
-              : t("landing.proCtaTitle")}
-          </h2>
-          <p>
-            {isRejected
-              ? reviewNote
-                ? t("landing.proCtaRejectedFeedback", { note: reviewNote })
-                : t("landing.proCtaRejectedDesc")
-              : t("landing.proCtaDesc")}
-          </p>
+              ? t("landing.proCtaRejectedEyebrow")
+              : t("landing.proCtaEyebrow")}
+          </span>
         </div>
-        <Link href={href} className="button outline" onClick={onClick}>
-          {label} <Icon name="arrow" />
-        </Link>
-      </section>
+        <h2>
+          {isRejected
+            ? t("landing.proCtaRejectedTitle")
+            : t("landing.proCtaTitle")}
+        </h2>
+        <p>
+          {isRejected
+            ? reviewNote
+              ? t("landing.proCtaRejectedFeedback", { note: reviewNote })
+              : t("landing.proCtaRejectedDesc")
+            : t("landing.proCtaDesc")}
+        </p>
+        <div className="closing-track-actions">
+          <Link
+            href={href}
+            className={`button outline ${
+              isRejected
+                ? "border-[var(--accent-border)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+                : ""
+            }`.trim()}
+            onClick={onClick}
+          >
+            {label} <ArrowRight className="rtl-flip h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
+      </div>
     );
   }
 

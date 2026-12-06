@@ -1,107 +1,140 @@
-# ProLink Dashboard Design System
+# ProLink Design System ("Lahore Blue")
 
-This document defines the unified design system for ProLink's three logged-in portals: Customer (`/dashboard`), Professional (`/pro`), and Admin (`/admin`). Public marketing pages (`/`, `/sign-in`, `/sign-up`, `/become-professional`) intentionally retain the expressive landing visual style and are outside this system.
+This document defines the **Lahore Blue** light-only design system across ProLink's public marketing pages (`/`, `/services`, `/features`, `/about`, `/faqs`, `/contact`, `/privacy-policy`, auth pages, `/become-professional`) and its three unified logged-in portals: Customer (`/dashboard`), Professional (`/pro`), and Admin (`/admin`).
 
 ---
 
-## 1. Design Tokens & Contrast
+## 1. Visual Principles & 60 / 30 / 10 Proportion Rule
 
-All dashboard colors, radii, spacing helpers, and shadows live in `web/src/app/globals.css` inside `:root` and `.portal-root` (which maps `--border`, `--accent`, and `--accent-soft` cleanly so landing tokens are never disturbed). Components must reference CSS custom properties and must not hard-code hex or `rgb()` values.
+- **60% White & Near-White Surfaces**: Crisp white cards, dialogs, top bars, sidebars (`#FFFFFF`), and airy canvas backgrounds (`#F6F8FC` in portals; white & `#F3F6FF` on the public site).
+- **30% Neutrals**: Deep navy ink headings (`#0E1B3D` / `#111C38`), slate-navy body/muted copy (`#2B3A5A` / `#56637F`), soft tinted section washes (`#F3F6FF`, `#FFF9EE`, `#FFF4F1`), and hairline borders (`#E1E7F5` / `#E1E7F2`).
+- **10% Brand & Accent**: Cobalt primary (`#2043C4`) for primary buttons, links, active nav states, selected map pins/coverage, and chart series 1; coral (`#FF6A55`) for warm editorial accents, hero framing, card/section bars, chart series 2, and pro base pins; saffron (`#F5A524`) for hero underline, chart series 3, and highlights.
+- **Dashboards stay calmer than the public site**: Flat white cards, one cobalt primary, zero gradients, and soft tints only for service categories and semantic status chips.
 
-### Surfaces & Lines
-| Token | Value | Role |
+### Accent Usage Guardrails (Saffron & Coral)
+- **Saffron (`#F5A524`, `--accent`)**:
+  - **May be used for**: Hero single-word highlighter underline, celebration confetti, chart series 2 (`--chart-2` `#E39A12`), approximate map circle fill, saffron category tile tint (`#FFF1D6` / `#8A5200`), and urgent/accent pills paired with **navy ink (`#0E1B3D`)** or dark accent ink (`--accent-ink` `#AD4F08` / `--accent-text` `#7A4A00`).
+  - **May NOT be used for**: Small text directly on white or light tints (fails WCAG contrast), primary CTA buttons, or error states.
+- **Coral (`#FF6A55`, `--secondary`)**:
+  - **May be used for**: Editorial page-header & card accent bars, active sidebar dot, hero offset framing & eyebrow pills, chart series 2 (`--chart-2` `#FF6A55`), celebration confetti, coral category tile tint (`#FFEAE6` / `#B83220`), pro base map pin, and soft blush section backgrounds (`#FFF4F1`), always with **navy ink (`#0E1B3D`)** on solid coral fills or `--secondary-ink` (`#B83220`) on light surfaces.
+  - **May NOT be used for**: Error states, destructive actions, unread badges, or status chips (use `--danger` `#B3261E` exclusively for errors/unread/destructive states), and never in a gradient paired with blue.
+
+### Gradient & Motion Rules
+- **Gradients stay on the public landing page (and auth visual side panel) only**:
+  - Hero background: gentle vertical wash `linear-gradient(180deg, var(--surface-tint) 0%, var(--surface-white) 100%)`.
+  - Landing CTA bands (`.closing-cta`, `.pro-cta`) & `.auth-visual-panel`: `linear-gradient(135deg, var(--brand-deep) 0%, var(--brand) 100%)` with an optional soft `--brand-highlight` radial glow and pure white text (`--on-dark`).
+  - **Never** create gradients on logged-in dashboards, subpage heroes/banners, or cards.
+  - **Never** create purple/indigo gradients or any gradient passing from blue to coral/pink (which interpolates through purple).
+- **Forbidden UI patterns**: No hover scale effects (`transform: scale(...)` on `:hover`), no glassmorphism (`backdrop-blur`), no rainbow KPI icon rows, no sparkle/star icons (except real review ratings), no emoji in UI chrome, no nested cards, and no duplicate CTAs.
+
+---
+
+## 2. Design Tokens & Verified WCAG AA Contrast
+
+All design tokens live in `:root`, `@theme inline`, `.portal-root`, and `.chat-root` in `web/src/app/globals.css`. Components must reference CSS custom properties (`var(--...)`) and must not hard-code hex or `rgb()`/`rgba()` values. Contrast ratios are verified automatically via `node web/scripts/check-contrast.mjs` (`>= 4.5:1` normal text, `>= 3.0:1` UI borders & icons).
+
+### Primary Brand (Cobalt)
+| Token | Value | Role / Verified Contrast |
 |---|---|---|
-| `--bg` | `#F5F7F4` | Page canvas |
-| `--surface` | `#FFFFFF` | Cards, tables, dialogs, top bar, sidebar |
-| `--surface-muted` | `#EEF2EC` | Hover states, table headers, disabled fields |
-| `--border` (via `--border-dash`) | `#E1E6DE` | Hairline borders and dividers |
-| `--border-strong` | `#87968D` | Focused/interactive control borders (`3.10:1` on white) |
+| `--brand` / `--primary` | `#2043C4` | Primary buttons, links, active nav, map pins (`7.89:1` white on brand; `7.89:1` on white; `6.80:1` on `--brand-soft`) |
+| `--brand-hover` / `--primary-hover` | `#1A37A0` | Primary hover (`10.01:1` white on hover) |
+| `--brand-deep` | `#142B7E` | Gradient band start, subpage CTA banners, M3 primary container ink (`12.53:1` white on deep) |
+| `--brand-active` | `#10236A` | Pressed primary state (`14.28:1` white on active) |
+| `--brand-highlight` | `#4F7BF2` | Focus rings & icon highlights on dark surfaces only (`4.38:1` on `--ink`, non-text use) |
+| `--brand-soft` / `--primary-soft` | `#E8EEFF` | Active nav fills, hero offset shape, step pill backgrounds, `::selection` |
+| `--brand-soft-border` | `#C9D6FB` | Soft brand pill borders & step connectors |
 
-### Typography & Hierarchy
-Font family: `Inter` (`--font-sans` via `next/font/google`). Numeric cells, stat cards, and chart values use `tabular-nums`. Sentence case is used across headings, tabs, chips, and buttons.
-
-| Token / Scale | Value / Size | Verified AA Contrast |
+### Accents (Saffron & Coral)
+| Token | Value | Role / Verified Contrast |
 |---|---|---|
-| `--text` | `#17221B` | `16.39:1` on `--surface`, `15.22:1` on `--bg` |
-| `--text-muted` | `#55655B` | `6.18:1` on `--surface`, `5.74:1` on `--bg` |
-| `--text-placeholder` | `#617268` | `5.10:1` on `--surface` |
-| Page title (`h1`) | `24px`, `font-semibold` | — |
-| Section / Card title (`h2`) | `16px`, `font-semibold` | — |
-| Body / table text | `14px` (`15px` for long copy) | — |
-| Helper / meta text | `13px` / `12px` muted | — |
+| `--accent` | `#F5A524` | Saffron fills, hero underline, confetti (`8.28:1` `--ink` on saffron) |
+| `--accent-ink` | `#AD4F08` | Accent text on white (`5.39:1`) and on `--accent-soft` (`4.82:1`) *(adjusted minimally from `#B45309` for `>= 4.5:1` on soft)* |
+| `--accent-badge-fg` | `#8A3B0C` | Pill badge ink on `--accent-soft` (`6.94:1`) |
+| `--accent-soft` / `--accent-border` | `#FFF1D6` / `#F9D58A` | Soft saffron fill & hairline border |
+| `--accent-dash` / `--accent-text` / `--accent-soft-dash` | `#D98E04` / `#7A4A00` / `#FFF3DB` | Portal accent markers (`7.48:1` on white; `6.80:1` on soft) |
+| `--secondary` | `#FF6A55` | Coral fills, editorial accents, chart series 2 (`5.66:1` `--ink` on coral) |
+| `--secondary-deep` / `--secondary-ink` | `#B83220` | Coral text on white (`5.80:1`) and `--secondary-soft` (`5.04:1`) |
+| `--secondary-soft` / `--secondary-border` | `#FFEAE6` / `#FFC4BA` | Soft coral fill & border |
 
-### Brand, Accent & Semantic Status
-| Token | Value | Purpose / Contrast |
+### Surfaces, Lines & Neutrals
+| Token | Value | Role / Verified Contrast |
 |---|---|---|
-| `--primary` | `#0F6B3E` | Landing brand green (`6.58:1` white on primary) |
-| `--primary-hover` | `#0B5632` | Primary hover (`8.78:1` white on hover) |
-| `--primary-soft` | `#E6F0E9` | Active nav fill (`5.64:1` `--primary` on soft) |
-| `--accent` / `--accent-text` / `--accent-soft` | `#B8730E` / `#855200` / `#FBF1DC` | Urgent markers & max 1 page highlight (`5.84:1`) |
-| `--info` / `--info-soft` | `#2563A6` / `#E6EEF8` | Informational & open/pending (`5.26:1`) |
-| `--success` / `--success-soft` | `#0F6E5C` / `#E3F4EE` | Distinct teal-green success (`5.42:1`, never confused with `--primary`) |
-| `--warning` / `--warning-soft` | `#8A5B00` / `#FFF4DB` | In progress / pending review (`5.37:1`) |
-| `--danger` / `--danger-soft` | `#B42318` / `#FDECEA` | Disputed / suspended / destructive (`5.75:1`) |
-| `--neutral` / `--neutral-soft` | `#3F4E45` / `#EEF2EC` | Draft / closed / rejected (`7.77:1`) |
+| `--surface-white` / `--surface` / `--sidebar-bg` | `#FFFFFF` | Primary cards, dialogs, top bar, sidebar |
+| `--surface-tint` (`--tint`) | `#F3F6FF` | Public hero wash & tinted sections |
+| `--surface-cream` | `#FFF9EE` | Alternating warm cream public section |
+| `--surface-blush` | `#FFF4F1` | Alternating soft blush public section |
+| `--bg` | `#F6F8FC` | Logged-in portal canvas |
+| `--surface-muted` | `#EEF2FA` | Hover states, table headers, disabled inputs |
+| `--border` / `--border-dash` | `#E1E7F5` / `#E1E7F2` | Hairline dividers & card borders |
+| `--border-strong` | `#818DAA` | Interactive/focused control borders (`3.32:1` on white; `3.12:1` on `--bg`) *(adjusted minimally from `#8793B0` for `>= 3.0:1` on `--bg`)* |
+| `--ink` | `#0E1B3D` | Public headings & dark footer background (`16.90:1` on white; `>= 15.64:1` on all tints) |
+| `--body` | `#2B3A5A` | Public body copy (`11.32:1` on white; `>= 10.48:1` on all tints) |
+| `--muted` / `--text-muted` | `#56637F` | Secondary & helper text (`6.02:1` on white; `>= 5.37:1` on all tints & muted surfaces) |
+| `--text` | `#111C38` | Portal primary text (`16.84:1` on white; `15.84:1` on `--bg`; `15.01:1` on `--surface-muted`) |
+| `--text-placeholder` | `#626F8A` | Input placeholder text (`5.05:1` on white; `4.75:1` on `--bg`) *(adjusted minimally from `#66738F` for `>= 4.5:1` on `--bg`)* |
+| `--on-dark` / `--on-dark-muted` / `--footer-fg` | `#FFFFFF` / `#E3EAFF` / `#BFC9E6` | Text on footer `--ink` (`16.90:1` / `14.06:1` / `10.23:1`) and landing gradient bands (`>= 6.57:1` at `#2043C4` end, `>= 10.43:1` at `#142B7E` end) |
 
-### Radii, Elevation & Motion
-- **Radii**: `rounded-full` (pill / circle) for buttons, icon buttons, sidebar nav items, segmented controls, and menu hover rows; `--radius-control` (`8px`) for text inputs, selects, and chips; `--radius-surface` (`12px`) for cards and tables; `--radius-dialog` (`16px`) for dialogs.
-- **Shadows**: Zero shadows on cards and tables; `--shadow-popover` only on menus, popovers, drawers, and `<dialog>` modals.
-- **Focus & Motion**: `2px solid var(--primary)` with `2px` offset via `:focus-visible`. Skeleton loaders use `.dash-skeleton` (`animate-pulse`), disabled automatically under `@media (prefers-reduced-motion: reduce)`.
+### Semantic Status & Charts (Status Chips Always Include a Text Label)
+| Token | Value | Soft Fill | Verified Contrast (on Soft / on White) |
+|---|---|---|---|
+| `--info` (aliases `--brand`) | `#2043C4` | `#E8EEFF` (`--brand-soft`) | `6.80:1` / `7.89:1` |
+| `--success` / `--success-fg` | `#19733F` | `#E3F4EA` (`--success-soft`) | `5.16:1` / `5.89:1` *(adjusted minimally from `#1E8449` for `>= 4.5:1` on soft)* |
+| `--warning` / `--warning-fg` | `#945700` | `#FFF3DB` (`--warning-soft`) | `5.27:1` / `5.80:1` *(adjusted minimally from `#B26A00` for `>= 4.5:1` on both)* |
+| `--danger` / `--danger-fg` | `#B3261E` | `#FDECEA` (`--danger-soft`) | `5.72:1` / `6.54:1` |
+| `--neutral` | `#46536E` | `#EEF2FA` (`--neutral-soft`) | `6.87:1` / `7.71:1` |
+| `--chart-1` / `--chart-2` / `--chart-3` | `#2043C4` / `#FF6A55` / `#E39A12` | — | At most 3 chart series (cobalt, coral, saffron-amber) |
+
+### Category Tile Tints (5 Tints, Cycled in Category Order)
+| Tile Token Pair | Background | Ink | Contrast |
+|---|---|---|---|
+| `--tile-cobalt-bg` / `--tile-cobalt-fg` | `#E8EEFF` | `#1A37A0` | `8.63:1` |
+| `--tile-saffron-bg` / `--tile-saffron-fg` | `#FFF1D6` | `#8A5200` | `5.72:1` |
+| `--tile-coral-bg` / `--tile-coral-fg` | `#FFEAE6` | `#B83220` | `5.04:1` |
+| `--tile-sky-bg` / `--tile-sky-fg` | `#E7F3FD` | `#0B5A8C` | `6.53:1` |
+| `--tile-sage-bg` / `--tile-sage-fg` | `#E5F5EA` | `#17653A` | `6.28:1` |
+
+### Typography, Radii, Elevation & Focus
+- **Fonts**: `Inter` (`--font-sans`) for English and `IBM Plex Sans Arabic` (`--font-urdu`) for Urdu RTL. Numeric cells and stats use `tabular-nums`.
+- **Global Controls**: `color-scheme: light`, `::selection` (`--brand-soft` bg / `--ink` text), `caret-color: var(--primary)`, `accent-color: var(--primary)`.
+- **Focus Ring**: `2px solid var(--brand)` with `2px` offset on light surfaces; `2px solid var(--brand-highlight)` with `2px` offset on dark/gradient surfaces.
+- **Radii**: `rounded-full` for buttons, pills, nav items, and segmented controls; `--radius-control` (`8px`), `--radius-surface` (`12px`), `--radius-dialog` (`16px`), public cards (`20px–28px`).
 
 ---
 
-## 2. Unified AppShell Architecture
+## 3. Unified AppShell & Component Architecture
 
-All three portals wrap `AppShell` (`web/src/components/shell/app-shell.tsx`) and `AppShellFrame` supplied only by `PORTAL_CONFIGS` (`web/src/components/shell/portal-config.ts`). There is one `Sidebar` (`sidebar.tsx`), one `TopBar` (`top-bar.tsx`), and one `PageHeader` (`page-header.tsx`). Portals differ only by their navigation configuration and allowed top-bar mode switch.
+All three logged-in portals (`/dashboard`, `/pro`, `/admin`) share one `AppShell` (`web/src/components/shell/app-shell.tsx`), `Sidebar`, `TopBar`, and `PageHeader` configured by `PORTAL_CONFIGS` (`portal-config.ts`), differing only in navigation items and role-specific top-bar controls.
+- **Single source for status chips**: `web/src/components/ui/status-chip.tsx` maps every job, offer, application, report, and dispute status to `--info`, `--success`, `--warning`, `--danger`, or `--neutral` with both dot and text label.
+- **In-app chat (`.chat-root`)**: Scopes Material Design 3 color role aliases (`--md-primary`, `--md-on-primary`, `--md-primary-container`, `--md-on-primary-container: var(--brand-deep)`, `--md-surface`, `--md-surface-container`, `--md-surface-container-high`, `--md-outline`, `--md-outline-variant`, `--md-error`, `--md-error-container`, `--md-on-surface`, `--md-on-surface-variant`) directly onto the semantic tokens above.
 
-| Breakpoint | Shell Layout | Content Padding |
+---
+
+## 4. Theme Change Log (Forest Green -> Lahore Blue)
+
+| Role | Old Token & Value | New Token & Value |
 |---|---|---|
-| Desktop (`>= 1024px`) | `256px` fixed left sidebar + `64px` sticky top bar + independent scrolling `<main>` (`max-w-[1200px]` or `1280px` admin) | `32px` (`lg:px-8 lg:py-8`) |
-| Tablet (`640px–1023px`) | `72px` icon rail with tooltips + `64px` top bar | `24px` (`sm:px-6 sm:py-6`) |
-| Phone (`< 640px`) | Top bar menu trigger + slide-over `Drawer` + fixed bottom tab bar (max 5 items: 4 destinations + `More`) | `16px` (`px-4 py-4`, `pb-20`) |
-
-Top bar controls: left side holds the mobile menu trigger, the sliding `Hire | Work` segmented switch (customers with approved pro status & pros; hidden for admin), and desktop sub-section label; right side holds the professional availability menu (when in `/pro`), Notifications bell popover (unread `CountBadge` when `> 0`, latest 5 items + link), and User menu (`Avatar`, name/email, Profile, Become a pro link when applicable, Switch portal, Support `mailto:`, Sign out).
-
----
-
-## 3. Shared Component Catalog (`web/src/components/ui/`)
-
-- **Actions**: `Button`, `ButtonLink`, `IconButton` (`primary`, `secondary`, `ghost`, `danger`; `sm`, `md`, `lg`).
-- **Forms**: `FormField`, `Input`, `Textarea`, `Select`, `Checkbox`, `RadioGroup`, `Toggle`, `StickyFormBar`.
-- **Surfaces & Data**: `Card`, `CardHeader`, `CardDivider`, `StatCard` (numeric `tabular-nums`, optional 1-line delta/note), `KeyValueList`, `Timeline`, `Progress`.
-- **Status & Identity**: `StatusChip` (single portal-wide status map, `24px` height, `6px` dot + label), `UrgentMarker`, `Avatar`, `CountBadge`, `RatingDisplay` (renders `Star` icon only with real review metrics).
-- **Navigation & Overlays**: `Tabs`, `SegmentedControl`, `Dialog` (native `<dialog>` with focus restoration), `Drawer`, `Popover`, `ActionMenu`, `ToastProvider` / `useToast`.
-- **Feedback & States**: `Skeleton`, `SkeletonCard`, `SkeletonTableRows`, `SkeletonPage`, `EmptyState`, `ErrorState` (includes retry action), `InlineAlert`, `WakingServerAlert`.
-- **Tables, Charts & Feeds**: `DataTable` + `Pagination` + `useDebouncedValue`, `BarChart` & `HorizontalBarChart` (accessible inline SVG up to `--chart-1`/`--chart-2`/`--chart-3` plus `<details>` data table), `NotificationRow`, `ConversationRow`.
-
----
-
-## 4. Standard Page Templates
-
-1. **Overview** (`/dashboard`, `/pro`, `/admin`): `PageHeader` (at most 1 primary CTA), concise `StatCard` strip (3–4 metrics), and up to two priority worklists or a live activity feed.
-2. **Filterable List / Table** (`jobs`, `opportunities`, `offers`, `users`, `disputes`, `reports`, `audit`): `PageHeader`, filter bar (`Tabs` / `Select` / search input), unified `DataTable` or dense list `Card` rows with `StatusChip` and single action, `Pagination`, `EmptyState` / `ErrorState`.
-3. **Split Detail View** (`/jobs/[id]`, `/opportunities/[id]`, `/admin/disputes/[id]`): Breadcrumb `PageHeader`, main narrative + `Timeline` column (`2fr`) paired with metadata `KeyValueList` / `Card` column (`1fr`).
-4. **Messages Workspace** (`/dashboard/messages`, `/pro/messages`): Two-pane conversation inbox (`ConversationRow`) + thread pane (list-or-detail stack on phones).
-5. **Create / Edit Form** (`/dashboard/jobs/new`, `profile`): Single-column constrained form `Card` (`max-w-[720px]`), `FormField` labels/hints, and `StickyFormBar` on long forms.
+| Primary Brand | `--forest` / `--primary` `#0F6B3E` | `--brand` / `--primary` `#2043C4` |
+| Brand Hover | `--forest-hover` / `--primary-hover` `#0B5632` | `--brand-hover` / `--primary-hover` `#1A37A0` |
+| Brand Deep / Active | `--forest-deep` `#0A4F30` / `--forest-active` `#084626` | `--brand-deep` `#142B7E` / `--brand-active` `#10236A` |
+| Brand Highlight | `--leaf` `#2FAE60` | `--brand-highlight` `#4F7BF2` |
+| Brand Soft / Border | `--mint` `#E6F4EA` / `--mint-border` `#C5E6D0` | `--brand-soft` `#E8EEFF` / `--brand-soft-border` `#C9D6FB` |
+| Warm Accent | `--accent` / `--gold` `#D97706` | `--accent` `#F5A524` (`--gold` removed) |
+| Accent Ink / Badge / Soft | `#B45309` / `#9A3412` / `#FFEDD5` / `#FED7AA` | `#AD4F08` / `#8A3B0C` / `#FFF1D6` / `#F9D58A` |
+| Secondary | `--secondary` `#0D9488` (teal) | `--secondary` `#F26B5B` (coral) |
+| Secondary Deep / Ink / Soft / Border | `#0B5D5E` / `#0F5E59` / `#DFF7F5` / `#B2EBE6` | `#9C2F23` / `#B3382B` / `#FFE8E4` / `#FBC8C0` |
+| Public Section Tints | `--surface-mint` `#F1FAF4` / `--surface-cream` `#FDF8EF` / `--surface-sky` `#F0F9FB` | `--surface-tint` `#F3F6FF` / `--surface-cream` `#FFF9EE` / `--surface-blush` `#FFF4F1` |
+| Public Ink / Body / Muted | `#0C2A1B` / `#2D3F35` / `#4E6357` | `#0E1B3D` / `#2B3A5A` / `#56637F` |
+| Footer / Dark Text | bg `#0C2A1B`, `--on-dark-muted` `#E2F5EC`, `--footer-fg` `#C3D5CA` | bg `#0E1B3D`, `--on-dark-muted` `#E3EAFF`, `--footer-fg` `#BFC9E6` |
+| Portal Canvas / Muted / Borders | `#F5F7F4` / `#EEF2EC` / `#E1E6DE` / `#87968D` | `#F6F8FC` / `#EEF2FA` / `#E1E7F2` / `#818DAA` |
+| Portal Text / Muted / Placeholder | `#17221B` / `#55655B` / `#617268` | `#111C38` / `#56637F` / `#626F8A` |
+| Portal Accent / Charts | `--accent-dash` `#B8730E`, `--chart-1` `#0F6B3E`, `--chart-2` `#B8730E` | `--accent-dash` `#D98E04`, `--chart-1` `#2043C4`, `--chart-2` `#E39A12` |
+| Status (Success / Warning / Danger / Info) | `#0F6E5C` / `#8A5B00` / `#B42318` / `#2563A6` | `#19733F` / `#945700` / `#B3261E` / `#2043C4` |
 
 ---
 
-## 5. Rules & Theme Customization
+## 5. Trying Another Palette
 
-- **Forbidden UI patterns**: No gradients, glassmorphism (`backdrop-blur`), neon/heavy shadows, rounded-2xl/3xl card bloat, rainbow stat icon tiles, sparkle/wand/AI motifs, decorative `Star` badges, emoji, exclamation-mark filler copy, uppercase tracked eyebrow labels, cards inside cards, fake search inputs, or duplicate actions (same link/CTA in header and card/sidebar).
-- **Changing the palette**: Update only the token values inside `:root` and `.portal-root` in `web/src/app/globals.css`. Keep `--success` visually distinct from `--primary`, re-verify minimum `4.5:1` body text and `3:1` UI border contrast ratios (WCAG AA), and leave component classes untouched.
-
----
-
-## 6. Chat (Material Design 3 Role Aliases & Shape Rules)
-
-The shared in-app chat module (`/dashboard/messages` and `/pro/messages`) scopes Material Design 3 (M3) color role aliases inside `.chat-root` (`web/src/app/globals.css`) directly onto ProLink's existing palette—no new palette or component library is introduced:
-
-- **Color Role Aliases**: `--md-primary` (`--primary`), `--md-on-primary` (`--on-primary`), `--md-primary-container` (`--primary-soft`), `--md-on-primary-container` (`--forest-deep`), `--md-secondary-container` (`--primary-soft`), `--md-on-secondary-container` (`--text`), `--md-surface` (`--surface`), `--md-surface-container` (`--bg`), `--md-surface-container-high` (`--surface-muted`), `--md-outline` (`--border-strong`), `--md-outline-variant` (`--border`), `--md-error` (`--danger`), `--md-error-container` (`--danger-soft`), `--md-on-surface` (`--text`), `--md-on-surface-variant` (`--text-muted`).
-- **Verified WCAG AA Contrast Ratios**:
-  - Message text (`#17221B` on `#FFFFFF` / `#EEF2EC`): `16.39:1` / `14.48:1`
-  - Timestamps (`#55655B` on `#FFFFFF` / `#EEF2EC`): `6.18:1` / `5.46:1`
-  - Unread count badge (`#FFFFFF` on `#0F6B3E`): `6.58:1`; unread row text (`#17221B` on `#E6F0E9`): `14.05:1`
-  - Reaction chips: active (`#0A4F30` on `#E6F0E9`) `8.28:1`; inactive (`#17221B` on `#EEF2EC`) `14.48:1`
-- **Shape Scale & Anatomy**: Strictly `4px` (inline code), `8px` (reply quotes, location links), `12px` (message rows, image attachments, banners), `16px` (selected conversation row, emoji/report dialogs), `28px` (message composer), and `rounded-full` (pill) strictly for search field, filter/reaction chips, count badges, and 32px/36px avatars.
-- **State Layers & Motion**: Interactive items use `.chat-state-layer` (8% hover, 12% focus/pressed overlay), `2px solid var(--md-primary)` focus rings, `200ms cubic-bezier(0.2, 0, 0, 1)` transitions, and automatic disablement under `@media (prefers-reduced-motion: reduce)`. Both participants render left-aligned in a Google Chat-style layout grouped within 5 minutes.
+1. Edit only the token values inside `:root` (and `.portal-root` if needed) in `web/src/app/globals.css`, plus `viewport.themeColor` in `web/src/app/layout.tsx`.
+2. Because `.chat-root` maps all Material Design 3 `--md-*` role aliases directly onto `--primary`, `--brand-deep`, `--primary-soft`, `--surface`, `--bg`, `--surface-muted`, `--border`, `--danger`, and `--text`, updating `:root` automatically updates the M3 chat theme (if an external Material 3 generator script is later added, update its seed color to match `--brand`, regenerate `m3-theme.generated.css`, and pin `--md-sys-color-primary` to `--brand`).
+3. Re-run `node web/scripts/check-contrast.mjs` to verify every text pair passes `>= 4.5:1` and every UI border/icon pair passes `>= 3.0:1`.
+4. To recolor the PNG logos and favicons for a new brand hue, adjust `TARGET_RGB` / `TARGET_HUE` in `web/scripts/recolor-logo.py` and run it from an isolated temporary virtualenv against the preserved originals in `web/public/images/brand-original/`.

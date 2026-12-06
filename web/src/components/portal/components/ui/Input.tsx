@@ -24,13 +24,13 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(({
   return (
     <div className="w-full space-y-1.5">
       {label && (
-        <label htmlFor={inputId} className="block text-xs font-semibold text-[#0C2A1B]">
+        <label htmlFor={inputId} className="block text-xs font-semibold text-[var(--ink)]">
           {label}
         </label>
       )}
       <div className="relative flex items-center">
         {leftIcon && (
-          <div className="absolute left-3 text-[#6A7B70] pointer-events-none flex items-center">
+          <div className="absolute left-3 text-[var(--muted)] pointer-events-none flex items-center">
             {leftIcon}
           </div>
         )}
@@ -38,26 +38,26 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(({
           ref={ref}
           id={inputId}
           disabled={disabled}
-          className={`w-full h-10 px-3 text-sm bg-white text-[#0C2A1B] border rounded-xl transition-colors placeholder:text-[#A3B1A8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F6B3E] focus-visible:ring-offset-1 disabled:bg-[#F4FAF6] disabled:text-[#A3B1A8] disabled:cursor-not-allowed ${
+          className={`w-full h-10 px-3 text-sm bg-white text-[var(--ink)] border rounded-xl transition-colors placeholder:text-[var(--border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-1 disabled:bg-[var(--surface-tint)] disabled:text-[var(--border-strong)] disabled:cursor-not-allowed ${
             leftIcon ? 'pl-9' : ''
           } ${rightIcon ? 'pr-9' : ''} ${
             error
-              ? 'border-[#B42318] focus-visible:ring-[#B42318]'
-              : 'border-[#DCE8E0] hover:border-[#A9D3B5] focus:border-[#0F6B3E]'
+              ? 'border-[var(--danger)] focus-visible:ring-[var(--danger)]'
+              : 'border-[var(--border)] hover:border-[var(--brand-soft-border)] focus:border-[var(--brand)]'
           } ${className}`}
           {...props}
         />
         {rightIcon && (
-          <div className="absolute right-3 text-[#6A7B70] flex items-center">
+          <div className="absolute right-3 text-[var(--muted)] flex items-center">
             {rightIcon}
           </div>
         )}
       </div>
       {error && (
-        <p className="text-xs text-[#B42318] font-medium">{error}</p>
+        <p className="text-xs text-[var(--danger)] font-medium">{error}</p>
       )}
       {hint && !error && (
-        <p className="text-xs text-[#6A7B70]">{hint}</p>
+        <p className="text-xs text-[var(--muted)]">{hint}</p>
       )}
     </div>
   );

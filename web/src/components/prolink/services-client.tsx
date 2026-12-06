@@ -277,7 +277,7 @@ export function ServicesClient() {
                         {tasks.map((task) => (
                           <li key={task} className="service-type-item">
                             <Check
-                              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--forest)]"
+                              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand)]"
                               aria-hidden="true"
                             />
                             <span>{task}</span>

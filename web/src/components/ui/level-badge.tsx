@@ -103,13 +103,13 @@ export function ProfessionalLevelCard({
 
       {/* Star Emblem + Progress Bar */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-[#FCD34D]/60 bg-gradient-to-br from-[#FFFBEB] via-[#FEF3C7] to-[#FDE68A] shadow-xs">
+        <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-[var(--accent-border)]/60 bg-[var(--accent-soft)] shadow-xs">
           <Star
             className="h-11 w-11 drop-shadow-xs"
-            style={{ fill: "#F59E0B", color: "#D97706" }}
+            style={{ fill: "var(--accent)", color: "var(--accent-ink)" }}
             aria-hidden="true"
           />
-          <span className="absolute inset-0 flex items-center justify-center pt-0.5 text-sm font-extrabold tabular-nums text-[#FFFFFF] drop-shadow-[0_1px_2px_rgba(0,0,0,0.4)]">
+          <span className="absolute inset-0 flex items-center justify-center pt-0.5 text-sm font-extrabold tabular-nums text-[var(--surface-white)] drop-shadow-[0_1px_2px_color-mix(in_srgb,_var(--ink)_40%,_transparent)]">
             {info.level}
           </span>
         </div>
@@ -148,7 +148,7 @@ export function ProfessionalLevelCard({
           >
             <div
               className={cn(
-                "h-full rounded-full bg-gradient-to-r transition-all duration-500",
+                "h-full rounded-full transition-all duration-500",
                 info.tier.barGradient
               )}
               style={{ width: `${Math.max(info.xp > 0 ? 6 : 2, info.progressPercent)}%` }}
@@ -176,32 +176,32 @@ export function ProfessionalLevelCard({
             {t("levels.howItWorks")}
           </p>
           <div className="grid gap-2 sm:grid-cols-3">
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 font-medium text-[#166534]">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--success-border)] bg-[var(--success-soft)] px-3 py-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-medium text-[var(--success)]">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>{t("levels.rule.jobDone")}</span>
               </span>
-              <span className="font-bold tabular-nums text-[#15803D]">
+              <span className="font-bold tabular-nums text-[var(--success)]">
                 +{XP_REWARDS.JOB_COMPLETED} XP
               </span>
             </div>
 
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 font-medium text-[#92400E]">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--accent-border)] bg-[var(--surface-cream)] px-3 py-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-medium text-[var(--warning)]">
                 <ThumbsUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>{t("levels.rule.goodReview")}</span>
               </span>
-              <span className="font-bold tabular-nums text-[#B45309]">
+              <span className="font-bold tabular-nums text-[var(--accent-ink)]">
                 +{XP_REWARDS.REVIEW_4_STAR}/+{XP_REWARDS.REVIEW_5_STAR} XP
               </span>
             </div>
 
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-[#FECDD3] bg-[#FFF1F2] px-3 py-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 font-medium text-[#9F1239]">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3 py-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-medium text-[var(--danger-fg-hover)]">
                 <ThumbsDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>{t("levels.rule.badReview")}</span>
               </span>
-              <span className="font-bold tabular-nums text-[#BE123C]">
+              <span className="font-bold tabular-nums text-[var(--danger)]">
                 {XP_REWARDS.REVIEW_1_STAR}/{XP_REWARDS.REVIEW_2_STAR} XP
               </span>
             </div>
@@ -243,8 +243,8 @@ export function ProfessionalLevelCard({
                     className={cn(
                       "inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 font-bold tabular-nums",
                       isPositive
-                        ? "bg-[#DCFCE7] text-[#166534]"
-                        : "bg-[#FFE4E6] text-[#BE123C]"
+                        ? "bg-[var(--success-soft)] text-[var(--success)]"
+                        : "bg-[var(--danger-soft)] text-[var(--danger)]"
                     )}
                   >
                     {isPositive ? `+${ev.xp_delta}` : ev.xp_delta} XP

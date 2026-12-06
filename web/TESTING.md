@@ -426,3 +426,31 @@ Run these checks with **two real user accounts** (customer and approved professi
 - [ ] **Reduced motion & responsive viewports**: With `prefers-reduced-motion: reduce`, verify transitions and reconnect pulse stop. Check layouts at `375px` (with on-screen keyboard keeping composer visible), `768px`, `1024px`, and `1280px`.
 - [ ] **Network diagnostics panel**: With `NEXT_PUBLIC_CHAT_DIAGNOSTICS` unset, confirm **Network** does not appear in the thread menu. With `NEXT_PUBLIC_CHAT_DIAGNOSTICS=1` locally, open **Network**, test **Polling comparison (3s)** and **Export CSV** (confirm CSV contains timings and byte sizes only, no message text).
 
+
+---
+
+## 15. Lahore Blue Theme Visual & Accessibility Verification Checklist
+
+Review every route and interactive state below across **`375px`**, **`768px`**, **`1024px`**, and **`1280px`** viewports (light mode only):
+
+### A. Public Site & Auth Pages
+- [ ] **Landing page (`/`)**: Vertical hero wash (`#F3F6FF` to `#FFFFFF`), single `--brand-soft` offset shape behind the hero photo, white popular chips with hairline border and cobalt text, ONE saffron (`#F5A524`) highlighter underline on a single key headline word, 5 cycling category tile tints (`cobalt`, `saffron`, `coral`, `sky`, `sage`), soft `--brand-soft` step pills in "How it works", alternating white/cream/blush sections (~60% white overall), cobalt gradient CTA bands (`--brand-deep` -> `--brand` with white text), and navy footer (`#0E1B3D`) with crisp white wordmark.
+- [ ] **Urdu RTL mode (`/` with Urdu toggle on)**: Confirm `dir="rtl"` mirrors directional arrows, the hero offset shape, and the saffron headline underline cleanly with zero horizontal overflow or clipping.
+- [ ] **Public subpages (`/services`, `/features`, `/about`, `/faqs`, `/contact`, `/privacy-policy`)**: Confirm flat `--surface-tint` heroes, flat `--brand-deep` CTA banners (no subpage gradients), cobalt active tabs/buttons, no image hover scale effects, and readable copy.
+- [ ] **Auth pages & wizard (`/sign-in`, `/sign-up`, `/forgot-password`, `/become-professional`, `/become-professional/sign-in`, `/become-professional/submitted`)**: Confirm forms unchanged, cobalt side panel gradient + emblem glow, cobalt links/focus rings/checkboxes/radios, and Google OAuth button trademark colors intact.
+
+### B. Logged-In Portals & Shared Modules
+- [ ] **Customer portal (`/dashboard`, `/dashboard/jobs`, `/dashboard/jobs/new`, `/dashboard/jobs/[id]`, `/dashboard/professionals`, `/dashboard/favorites`, `/dashboard/profile`)**: Calm white cards on `#F6F8FC`, cobalt primary buttons and active nav, no dashboard gradients.
+- [ ] **Professional portal (`/pro`, `/pro/feed`, `/pro/opportunities`, `/pro/offers`, `/pro/jobs`, `/pro/performance`, `/pro/level`, `/pro/profile`)**: Same unified `AppShell`, cobalt primary controls, calm KPI cards, and celebration confetti/XP popups using only brand/brand-highlight/accent/secondary palette tokens.
+- [ ] **Admin portal (`/admin`, `/admin/users`, `/admin/applications`, `/admin/jobs`, `/admin/disputes`, `/admin/reports`, `/admin/analytics`, `/admin/insights`, `/admin/audit`)**: Same unified `AppShell`, crisp hairline tables, and cobalt/saffron/slate charts (at most 3 series).
+- [ ] **In-app chat (`/dashboard/messages`, `/pro/messages`)**: Conversation list, active thread, composer, reaction chips, typing indicator, presence dot, and unread badges (danger red `#B3261E` for unread/error — never coral).
+- [ ] **Notifications, dialogs, snackbars, popovers & menus**: Verify bell badge (danger red when `> 0`), modal `<dialog>` backdrops, toast snackbars, and action menus use Lahore Blue tokens cleanly.
+- [ ] **Charts & maps**: Verify BarChart, HorizontalBarChart, Recharts analytics (`--chart-1`/`--chart-2`/`--chart-3`), and Leaflet maps (cobalt pins/coverage circles + soft fill, saffron approximate circle, transparent cobalt demand circles, styled surface/border controls, OpenStreetMap attribution visible and unchanged).
+- [ ] **Error, 404 & status pages (`/status`, invalid route 404, error boundaries)**: Confirm cobalt/danger tokens with zero leftover green.
+
+### C. Brand Assets, Accessibility & Performance
+- [ ] **Browser tab favicon & app icons**: Hard-refresh (`Cmd+Shift+R` / `Ctrl+Shift+R`) and verify the cobalt circular `P` favicon renders cleanly in the browser tab and bookmarks with no green fringe.
+- [ ] **Zero leftover green**: Visually confirm no old forest green (`#0F6B3E`) remains anywhere across public pages, portals, logos, or icons (note: green status chips for `Completed`/`Approved`/`Resolved` are semantic status only).
+- [ ] **Color-independent status chips**: Confirm every status chip remains distinguishable without color via explicit text labels alongside its status dot.
+- [ ] **Keyboard focus rings**: Tab through every control on light and dark/footer/gradient surfaces and verify a crisp `2px` focus ring (`--brand` on light, `--brand-highlight` on dark) with `2px` offset.
+- [ ] **Automated contrast & Lighthouse**: Run `node web/scripts/check-contrast.mjs` (`63/63 PASS`) and run Lighthouse on `/` (mobile preset) confirming **Accessibility >= 90** and **Performance >= 90**.

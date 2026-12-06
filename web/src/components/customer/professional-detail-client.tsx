@@ -308,7 +308,7 @@ export function ProfessionalDetailClient({
                 icon: (
                   <Heart
                     className={`h-4 w-4 ${
-                      isFavorite ? "fill-[#E11D48] text-[#E11D48]" : ""
+                      isFavorite ? "fill-[var(--danger)] text-[var(--danger)]" : ""
                     }`}
                     aria-hidden="true"
                   />

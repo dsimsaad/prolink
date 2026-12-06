@@ -51,13 +51,13 @@ function challengeIcon(category: ChallengeCategory) {
 function challengeIconStyle(category: ChallengeCategory) {
   switch (category) {
     case "logins":
-      return "bg-[#E0F2FE] text-[#0369A1]";
+      return "bg-[var(--tile-sky-bg)] text-[var(--tile-sky-fg)]";
     case "jobs":
-      return "bg-[#DCFCE7] text-[#166534]";
+      return "bg-[var(--success-soft)] text-[var(--success)]";
     case "reviews":
-      return "bg-[#FEF3C7] text-[#B45309]";
+      return "bg-[var(--warning-soft)] text-[var(--accent-ink)]";
     case "offers":
-      return "bg-[#F3E8FF] text-[#6B21A8]";
+      return "bg-[var(--brand-soft)] text-[var(--brand-deep)]";
   }
 }
 
@@ -212,45 +212,43 @@ export function ProLevelClient({
 
   return (
     <div className="space-y-6 pb-10">
-      {/* Current Level & XP Progress Hero */}
-      <section className="relative overflow-hidden rounded-[var(--radius-dialog)] bg-gradient-to-br from-[#0B5632] via-[#0F6B3E] to-[#0D7A6F] p-5 text-[#FFFFFF] shadow-[0_14px_34px_-16px_rgba(11,86,50,0.45)] sm:p-7">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -end-12 -top-12 h-48 w-48 rounded-full bg-[#F59E0B]/20"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-16 start-1/3 h-40 w-40 rounded-full bg-[#34D399]/15"
-        />
-
-        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
+      {/* Current Level & XP Progress Summary */}
+      <section className="rounded-[var(--radius-dialog)] border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
           {/* Star Level Emblem */}
-          <div className="relative flex h-24 w-24 shrink-0 items-center justify-center rounded-3xl border border-[#FFFFFF]/25 bg-[#FFFFFF]/12 shadow-inner backdrop-blur-xs">
+          <div className="relative flex h-24 w-24 shrink-0 items-center justify-center rounded-3xl border border-[var(--accent-border)] bg-[var(--accent-soft)]">
             <Star
-              className="h-16 w-16 drop-shadow-[0_6px_12px_rgba(0,0,0,0.28)]"
-              style={{ fill: "#F59E0B", color: "#FDE047" }}
+              className="h-16 w-16"
+              style={{ fill: "var(--accent)", color: "var(--accent)" }}
               aria-hidden="true"
             />
-            <span className="absolute inset-0 flex items-center justify-center pt-1 text-xl font-extrabold tabular-nums text-[#FFFFFF] drop-shadow-[0_2px_3px_rgba(0,0,0,0.45)]">
+            <span className="absolute inset-0 flex items-center justify-center pt-1 text-xl font-extrabold tabular-nums text-[var(--ink)]">
               {levelInfo.level}
             </span>
           </div>
 
           <div className="min-w-0 flex-1 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-2xl font-bold tracking-tight text-[#FFFFFF]">
-                  {t("levels.levelNumber", { level: levelInfo.level })}
-                </h1>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FDE68A]/50 bg-[#F59E0B]/20 px-3 py-0.5 text-xs font-semibold text-[#FEF3C7]">
-                  <Award className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{tierLabel}</span>
-                </span>
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">
+                    {t("levels.levelNumber", { level: levelInfo.level })}
+                  </h1>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--secondary-border)] bg-[var(--secondary-soft)] px-3 py-0.5 text-xs font-semibold text-[var(--secondary-ink)]">
+                    <Award className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{tierLabel}</span>
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5" aria-hidden="true">
+                  <span className="h-1 w-8 rounded-full bg-[var(--brand)]" />
+                  <span className="h-1 w-4 rounded-full bg-[var(--secondary)]" />
+                  <span className="h-1 w-1.5 rounded-full bg-[var(--accent)]" />
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#E6F4EA]">
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#FFFFFF]/15 px-2.5 py-1 tabular-nums">
-                  <Trophy className="h-3.5 w-3.5 text-[#FDE047]" aria-hidden="true" />
+              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[var(--text)]">
+                <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-1 tabular-nums">
+                  <Trophy className="h-3.5 w-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
                   <span>
                     {t("levels.badgesCount", {
                       unlocked: unlockedBadgesCount,
@@ -258,8 +256,8 @@ export function ProLevelClient({
                     })}
                   </span>
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#FFFFFF]/15 px-2.5 py-1 tabular-nums">
-                  <Sparkles className="h-3.5 w-3.5 text-[#FDE047]" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 rounded-full border border-[var(--secondary-border)] bg-[var(--secondary-soft)] px-2.5 py-1 tabular-nums text-[var(--secondary-ink)]">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>
                     {t("levels.challengesCount", {
                       done: completedChallengesCount,
@@ -278,21 +276,21 @@ export function ProLevelClient({
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-label={t("levels.proLevel")}
-                className="h-3 w-full overflow-hidden rounded-full bg-[#FFFFFF]/20"
+                className="h-3 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]"
               >
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#FBBF24] via-[#FDE047] to-[#34D399] transition-all duration-500"
+                  className="h-full rounded-full bg-[var(--secondary)] transition-all duration-500"
                   style={{
                     width: `${Math.max(levelInfo.xp > 0 ? 5 : 2, levelInfo.progressPercent)}%`,
                   }}
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#E6F4EA]">
-                <span className="font-semibold tabular-nums">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+                <span className="font-semibold tabular-nums text-[var(--text)]">
                   {levelInfo.xp} / {levelInfo.nextLevelXp} XP
                 </span>
-                <span className="font-medium tabular-nums text-[#FEF3C7]">
+                <span className="font-medium tabular-nums text-[var(--secondary-ink)]">
                   {t("levels.xpToNext", {
                     xp: levelInfo.xpNeededForNext,
                     level: levelInfo.level + 1,
@@ -325,7 +323,7 @@ export function ProLevelClient({
                 className={cn(
                   "flex items-center gap-3.5 rounded-2xl border p-3.5 transition-colors",
                   isCurrent
-                    ? "border-[#F59E0B] bg-gradient-to-br from-[#FFFBEB] to-[#FFFFFF] ring-2 ring-[#F59E0B]/20"
+                    ? "border-[var(--accent)] bg-[var(--surface-cream)] ring-2 ring-[var(--accent)]/20"
                     : unlocked
                       ? "border-[var(--border)] bg-[var(--surface)]"
                       : "border-dashed border-[var(--border)] bg-[var(--surface-muted)]/40 opacity-75"
@@ -362,9 +360,9 @@ export function ProLevelClient({
                       className={cn(
                         "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold",
                         isCurrent
-                          ? "bg-[#FEF3C7] text-[#92400E]"
+                          ? "bg-[var(--warning-soft)] text-[var(--warning)]"
                           : unlocked
-                            ? "bg-[#DCFCE7] text-[#166534]"
+                            ? "bg-[var(--success-soft)] text-[var(--success)]"
                             : "bg-[var(--surface-muted)] text-[var(--text-muted)]"
                       )}
                     >
@@ -406,8 +404,8 @@ export function ProLevelClient({
                   className={cn(
                     "rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
                     selected
-                      ? "bg-[#0F6B3E] text-[#FFFFFF]"
-                      : "bg-[var(--surface-muted)] text-[var(--text-muted)] hover:bg-[#E6F4EA] hover:text-[#0F6B3E]"
+                      ? "bg-[var(--brand)] text-[var(--surface-white)]"
+                      : "bg-[var(--surface-muted)] text-[var(--text-muted)] hover:bg-[var(--brand-soft)] hover:text-[var(--brand)]"
                   )}
                 >
                   {tab.label}
@@ -431,9 +429,9 @@ export function ProLevelClient({
                 className={cn(
                   "flex flex-col justify-between gap-3 rounded-2xl border p-4 transition-colors",
                   challenge.canClaim
-                    ? "border-[#F59E0B] bg-gradient-to-br from-[#FFFDF5] to-[#FFFFFF] ring-1 ring-[#F59E0B]/25"
+                    ? "border-[var(--accent)] bg-[var(--surface-cream)] ring-1 ring-[var(--accent)]/25"
                     : challenge.isClaimed
-                      ? "border-[#A7F3D0] bg-[#F4FBF7]/60"
+                      ? "border-[var(--brand-soft-border)] bg-[var(--surface-tint)]/60"
                       : "border-[var(--border)] bg-[var(--surface)]"
                 )}
               >
@@ -458,9 +456,9 @@ export function ProLevelClient({
                     </div>
                   </div>
 
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#FCD34D] bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-bold tabular-nums text-[#92400E]">
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--accent-border)] bg-[var(--warning-soft)] px-2.5 py-0.5 text-xs font-bold tabular-nums text-[var(--warning)]">
                     <Star
-                      className="h-3 w-3 fill-[#F59E0B] text-[#F59E0B]"
+                      className="h-3 w-3 fill-[var(--accent)] text-[var(--accent)]"
                       aria-hidden="true"
                     />
                     <span>+{challenge.xpReward} XP</span>
@@ -487,7 +485,7 @@ export function ProLevelClient({
                           : t("levels.claimXp", { xp: challenge.xpReward })}
                       </Button>
                     ) : challenge.isClaimed ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-semibold text-[#166534]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--success)]">
                         <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t("levels.claimed")}</span>
                       </span>
@@ -503,10 +501,10 @@ export function ProLevelClient({
                       className={cn(
                         "h-full rounded-full transition-all duration-500",
                         challenge.isClaimed
-                          ? "bg-[#16A34A]"
+                          ? "bg-[var(--success)]"
                           : challenge.canClaim
-                            ? "bg-gradient-to-r from-[#D97706] to-[#F59E0B]"
-                            : "bg-gradient-to-r from-[#0F6B3E] to-[#34D399]"
+                            ? "bg-[var(--accent)]"
+                            : "bg-[var(--brand)]"
                       )}
                       style={{
                         width: `${Math.max(challenge.current > 0 ? 6 : 0, challenge.progressPercent)}%`,

@@ -510,9 +510,9 @@ export function ProfessionalApplicationWizard({
         <div
           className="mx-auto mb-4 w-14 h-14 rounded-full flex items-center justify-center"
           style={{
-            background: "var(--mint)",
-            color: "var(--forest)",
-            border: "1px solid #cde9d6",
+            background: "var(--brand-soft)",
+            color: "var(--brand)",
+            border: "1px solid var(--brand-soft-border)",
           }}
         >
           <Icon name="check" className="w-7 h-7" />
@@ -603,8 +603,8 @@ export function ProfessionalApplicationWizard({
                 fontWeight: 700,
                 padding: "3px 10px",
                 borderRadius: "999px",
-                background: "#eff6ff",
-                color: "#1d4ed8",
+                background: "var(--brand-soft)",
+                color: "var(--brand)",
               }}
             >
               Status: Pending Review
@@ -749,7 +749,7 @@ export function ProfessionalApplicationWizard({
       <div className="status-card-box text-center">
         <div
           className="mx-auto mb-4 w-12 h-12 rounded-full flex items-center justify-center"
-          style={{ background: "#fee2e2", color: "#b91c1c" }}
+          style={{ background: "var(--danger-soft)", color: "var(--danger)" }}
         >
           <span style={{ fontSize: "20px" }}>⚠️</span>
         </div>
@@ -1183,7 +1183,7 @@ export function ProfessionalApplicationWizard({
             fontWeight: 700,
           }}
         >
-          <span style={{ color: "var(--forest)" }}>
+          <span style={{ color: "var(--brand)" }}>
             Step {step} of 3: {stepsMeta[step - 1].title}
           </span>
           <span style={{ color: "var(--muted)" }}>
@@ -1197,7 +1197,7 @@ export function ProfessionalApplicationWizard({
         <div
           style={{
             height: "6px",
-            background: "#dce8e0",
+            background: "var(--border)",
             borderRadius: "999px",
             overflow: "hidden",
             marginBottom: "16px",
@@ -1207,7 +1207,7 @@ export function ProfessionalApplicationWizard({
             style={{
               height: "100%",
               width: `${(step / 3) * 100}%`,
-              background: "var(--forest)",
+              background: "var(--brand)",
               borderRadius: "999px",
               transition: "width 0.25s ease",
             }}
@@ -1236,7 +1236,7 @@ export function ProfessionalApplicationWizard({
                   borderRadius: "8px",
                   background: isCurrent ? "white" : "transparent",
                   border: isCurrent
-                    ? "1px solid var(--forest)"
+                    ? "1px solid var(--brand)"
                     : "1px solid transparent",
                 }}
               >
@@ -1253,7 +1253,7 @@ export function ProfessionalApplicationWizard({
                     fontWeight: 700,
                     flexShrink: 0,
                     background:
-                      isCompleted || isCurrent ? "var(--forest)" : "white",
+                      isCompleted || isCurrent ? "var(--brand)" : "white",
                     color:
                       isCompleted || isCurrent ? "white" : "var(--muted)",
                     border:
@@ -1292,9 +1292,9 @@ export function ProfessionalApplicationWizard({
         <div
           role="alert"
           style={{
-            background: "#fee2e2",
-            border: "1px solid #fecaca",
-            color: "#991b1b",
+            background: "var(--danger-soft)",
+            border: "1px solid var(--danger-border)",
+            color: "var(--danger-fg-hover)",
             borderRadius: "8px",
             padding: "12px 16px",
             fontSize: "13px",
@@ -1345,7 +1345,7 @@ export function ProfessionalApplicationWizard({
                     marginBottom: "6px",
                   }}
                 >
-                  Full Name <span style={{ color: "#dc2626" }}>*</span>
+                  Full Name <span style={{ color: "var(--danger)" }}>*</span>
                 </label>
                 <input
                   id="pro-full-name"
@@ -1364,7 +1364,7 @@ export function ProfessionalApplicationWizard({
                     padding: "11px 14px",
                     borderRadius: "8px",
                     border: step1Errors.fullName
-                      ? "1px solid #dc2626"
+                      ? "1px solid var(--danger)"
                       : "1px solid var(--border)",
                     fontSize: "14px",
                     color: "var(--ink)",
@@ -1374,7 +1374,7 @@ export function ProfessionalApplicationWizard({
                   <p
                     role="alert"
                     style={{
-                      color: "#dc2626",
+                      color: "var(--danger)",
                       fontSize: "12px",
                       marginTop: "5px",
                       fontWeight: 500,
@@ -1397,7 +1397,7 @@ export function ProfessionalApplicationWizard({
                     marginBottom: "6px",
                   }}
                 >
-                  Father&apos;s Name <span style={{ color: "#dc2626" }}>*</span>
+                  Father&apos;s Name <span style={{ color: "var(--danger)" }}>*</span>
                 </label>
                 <input
                   id="pro-father-name"
@@ -1416,7 +1416,7 @@ export function ProfessionalApplicationWizard({
                     padding: "11px 14px",
                     borderRadius: "8px",
                     border: step1Errors.fatherName
-                      ? "1px solid #dc2626"
+                      ? "1px solid var(--danger)"
                       : "1px solid var(--border)",
                     fontSize: "14px",
                     color: "var(--ink)",
@@ -1426,7 +1426,7 @@ export function ProfessionalApplicationWizard({
                   <p
                     role="alert"
                     style={{
-                      color: "#dc2626",
+                      color: "var(--danger)",
                       fontSize: "12px",
                       marginTop: "5px",
                       fontWeight: 500,
@@ -1450,7 +1450,7 @@ export function ProfessionalApplicationWizard({
                   marginBottom: "6px",
                 }}
               >
-                {t("gender.label")} <span style={{ color: "#dc2626" }}>*</span>
+                {t("gender.label")} <span style={{ color: "var(--danger)" }}>*</span>
               </label>
               <select
                 id="pro-app-gender"
@@ -1468,7 +1468,7 @@ export function ProfessionalApplicationWizard({
                   padding: "11px 14px",
                   borderRadius: "8px",
                   border: step1Errors.gender
-                    ? "1px solid #dc2626"
+                    ? "1px solid var(--danger)"
                     : "1px solid var(--border)",
                   fontSize: "14px",
                   color: "var(--ink)",
@@ -1486,7 +1486,7 @@ export function ProfessionalApplicationWizard({
                 <p
                   role="alert"
                   style={{
-                    color: "#dc2626",
+                    color: "var(--danger)",
                     fontSize: "12px",
                     marginTop: "5px",
                     fontWeight: 500,
@@ -1529,7 +1529,7 @@ export function ProfessionalApplicationWizard({
                   }}
                 >
                   <span>
-                    CNIC Number <span style={{ color: "#dc2626" }}>*</span>
+                    CNIC Number <span style={{ color: "var(--danger)" }}>*</span>
                   </span>
                   <span
                     style={{
@@ -1562,7 +1562,7 @@ export function ProfessionalApplicationWizard({
                     padding: "11px 14px",
                     borderRadius: "8px",
                     border: step1Errors.cnic
-                      ? "1px solid #dc2626"
+                      ? "1px solid var(--danger)"
                       : "1px solid var(--border)",
                     fontSize: "14px",
                     fontFamily: "var(--font-mono)",
@@ -1573,7 +1573,7 @@ export function ProfessionalApplicationWizard({
                   <p
                     role="alert"
                     style={{
-                      color: "#dc2626",
+                      color: "var(--danger)",
                       fontSize: "12px",
                       marginTop: "5px",
                       fontWeight: 500,
@@ -1608,7 +1608,7 @@ export function ProfessionalApplicationWizard({
                   }}
                 >
                   <span>
-                    Phone Number <span style={{ color: "#dc2626" }}>*</span>
+                    Phone Number <span style={{ color: "var(--danger)" }}>*</span>
                   </span>
                   <span
                     style={{
@@ -1641,7 +1641,7 @@ export function ProfessionalApplicationWizard({
                     padding: "11px 14px",
                     borderRadius: "8px",
                     border: step1Errors.phone
-                      ? "1px solid #dc2626"
+                      ? "1px solid var(--danger)"
                       : "1px solid var(--border)",
                     fontSize: "14px",
                     fontFamily: "var(--font-mono)",
@@ -1652,7 +1652,7 @@ export function ProfessionalApplicationWizard({
                   <p
                     role="alert"
                     style={{
-                      color: "#dc2626",
+                      color: "var(--danger)",
                       fontSize: "12px",
                       marginTop: "5px",
                       fontWeight: 500,
@@ -1686,7 +1686,7 @@ export function ProfessionalApplicationWizard({
                   marginBottom: "6px",
                 }}
               >
-                Residential Address <span style={{ color: "#dc2626" }}>*</span>
+                Residential Address <span style={{ color: "var(--danger)" }}>*</span>
               </label>
               <textarea
                 id="pro-address"
@@ -1708,7 +1708,7 @@ export function ProfessionalApplicationWizard({
                   padding: "11px 14px",
                   borderRadius: "8px",
                   border: step1Errors.residentialAddress
-                    ? "1px solid #dc2626"
+                    ? "1px solid var(--danger)"
                     : "1px solid var(--border)",
                   fontSize: "14px",
                   fontFamily: "inherit",
@@ -1720,7 +1720,7 @@ export function ProfessionalApplicationWizard({
                 <p
                   role="alert"
                   style={{
-                    color: "#dc2626",
+                    color: "var(--danger)",
                     fontSize: "12px",
                     marginTop: "5px",
                     fontWeight: 500,
@@ -1782,7 +1782,7 @@ export function ProfessionalApplicationWizard({
                 }}
               >
                 Primary Profession / Service Category{" "}
-                <span style={{ color: "#dc2626" }}>*</span>
+                <span style={{ color: "var(--danger)" }}>*</span>
               </label>
               <select
                 id="pro-primary-category"
@@ -1837,8 +1837,8 @@ export function ProfessionalApplicationWizard({
                     color:
                       selectedCategories.length < 1 ||
                       selectedCategories.length > 5
-                        ? "#b91c1c"
-                        : "var(--forest)",
+                        ? "var(--danger)"
+                        : "var(--brand)",
                   }}
                 >
                   {selectedCategories.length}/5 selected
@@ -1867,7 +1867,7 @@ export function ProfessionalApplicationWizard({
                 <p
                   role="alert"
                   style={{
-                    color: "#dc2626",
+                    color: "var(--danger)",
                     fontSize: "12px",
                     marginTop: "6px",
                     fontWeight: 500,
@@ -1893,7 +1893,7 @@ export function ProfessionalApplicationWizard({
               >
                 <span>
                   Skills &amp; Services Offered{" "}
-                  <span style={{ color: "#dc2626" }}>*</span>
+                  <span style={{ color: "var(--danger)" }}>*</span>
                 </span>
                 <span
                   style={{
@@ -1930,7 +1930,7 @@ export function ProfessionalApplicationWizard({
                     padding: "10px 14px",
                     borderRadius: "8px",
                     border: step2Errors.skills
-                      ? "1px solid #dc2626"
+                      ? "1px solid var(--danger)"
                       : "1px solid var(--border)",
                     fontSize: "14px",
                     color: "var(--ink)",
@@ -1965,9 +1965,9 @@ export function ProfessionalApplicationWizard({
                         gap: "6px",
                         padding: "5px 12px",
                         borderRadius: "999px",
-                        background: "var(--mint)",
-                        border: "1px solid #cde9d6",
-                        color: "var(--forest)",
+                        background: "var(--brand-soft)",
+                        border: "1px solid var(--brand-soft-border)",
+                        color: "var(--brand)",
                         fontSize: "12px",
                         fontWeight: 600,
                       }}
@@ -1981,7 +1981,7 @@ export function ProfessionalApplicationWizard({
                           background: "none",
                           border: "none",
                           padding: 0,
-                          color: "var(--forest)",
+                          color: "var(--brand)",
                           fontWeight: 700,
                           fontSize: "14px",
                           lineHeight: 1,
@@ -2034,9 +2034,9 @@ export function ProfessionalApplicationWizard({
                           fontSize: "11px",
                           fontWeight: 600,
                           border: "1px solid var(--border)",
-                          background: alreadyAdded ? "#e6f4ea" : "white",
+                          background: alreadyAdded ? "var(--brand-soft)" : "white",
                           color: alreadyAdded
-                            ? "var(--forest)"
+                            ? "var(--brand)"
                             : "var(--body)",
                           cursor: alreadyAdded ? "default" : "pointer",
                           opacity: alreadyAdded ? 0.65 : 1,
@@ -2053,7 +2053,7 @@ export function ProfessionalApplicationWizard({
                 <p
                   role="alert"
                   style={{
-                    color: "#dc2626",
+                    color: "var(--danger)",
                     fontSize: "12px",
                     marginTop: "6px",
                     fontWeight: 500,
@@ -2085,7 +2085,7 @@ export function ProfessionalApplicationWizard({
                   }}
                 >
                   Years of Experience (0 – 60){" "}
-                  <span style={{ color: "#dc2626" }}>*</span>
+                  <span style={{ color: "var(--danger)" }}>*</span>
                 </label>
                 <input
                   id="pro-years-exp"
@@ -2108,7 +2108,7 @@ export function ProfessionalApplicationWizard({
                     padding: "11px 14px",
                     borderRadius: "8px",
                     border: step2Errors.yearsExperience
-                      ? "1px solid #dc2626"
+                      ? "1px solid var(--danger)"
                       : "1px solid var(--border)",
                     fontSize: "14px",
                     color: "var(--ink)",
@@ -2118,7 +2118,7 @@ export function ProfessionalApplicationWizard({
                   <p
                     role="alert"
                     style={{
-                      color: "#dc2626",
+                      color: "var(--danger)",
                       fontSize: "12px",
                       marginTop: "5px",
                       fontWeight: 500,
@@ -2185,7 +2185,7 @@ export function ProfessionalApplicationWizard({
               >
                 <span>
                   Professional Description / Short Bio{" "}
-                  <span style={{ color: "#dc2626" }}>*</span>
+                  <span style={{ color: "var(--danger)" }}>*</span>
                 </span>
                 <span
                   className={`char-counter ${
@@ -2215,7 +2215,7 @@ export function ProfessionalApplicationWizard({
                   padding: "12px 14px",
                   borderRadius: "8px",
                   border: step2Errors.bio
-                    ? "1px solid #dc2626"
+                    ? "1px solid var(--danger)"
                     : "1px solid var(--border)",
                   fontSize: "14px",
                   fontFamily: "inherit",
@@ -2228,7 +2228,7 @@ export function ProfessionalApplicationWizard({
                 <p
                   role="alert"
                   style={{
-                    color: "#dc2626",
+                    color: "var(--danger)",
                     fontSize: "12px",
                     marginTop: "5px",
                     fontWeight: 500,
@@ -2254,14 +2254,14 @@ export function ProfessionalApplicationWizard({
               >
                 <span>
                   Base Location &amp; Service Reach{" "}
-                  <span style={{ color: "#dc2626" }}>*</span>
+                  <span style={{ color: "var(--danger)" }}>*</span>
                 </span>
                 {selectedAreas.length > 0 && (
                   <span
                     style={{
                       fontSize: "12px",
                       fontWeight: 600,
-                      color: "var(--forest)",
+                      color: "var(--brand)",
                     }}
                   >
                     {selectedAreas.length} area{selectedAreas.length === 1 ? "" : "s"} covered
@@ -2305,7 +2305,7 @@ export function ProfessionalApplicationWizard({
                   <span
                     style={{
                       fontWeight: 700,
-                      color: "var(--forest)",
+                      color: "var(--brand)",
                       fontVariantNumeric: "tabular-nums",
                     }}
                   >
@@ -2320,7 +2320,7 @@ export function ProfessionalApplicationWizard({
                   step={5}
                   value={travelMinutes}
                   onChange={(e) => setTravelMinutes(Number(e.target.value))}
-                  style={{ width: "100%", accentColor: "var(--forest)" }}
+                  style={{ width: "100%", accentColor: "var(--brand)" }}
                 />
                 <div
                   style={{
@@ -2392,7 +2392,7 @@ export function ProfessionalApplicationWizard({
                 <p
                   role="alert"
                   style={{
-                    color: "#dc2626",
+                    color: "var(--danger)",
                     fontSize: "12px",
                     marginTop: "8px",
                     fontWeight: 500,
@@ -2406,7 +2406,7 @@ export function ProfessionalApplicationWizard({
                 <p
                   role="alert"
                   style={{
-                    color: "#dc2626",
+                    color: "var(--danger)",
                     fontSize: "12px",
                     marginTop: "8px",
                     fontWeight: 500,
@@ -2485,7 +2485,7 @@ export function ProfessionalApplicationWizard({
                   borderRadius: "12px",
                   border:
                     notificationPreference === "matching_only"
-                      ? "2px solid var(--forest)"
+                      ? "2px solid var(--brand)"
                       : "1px solid var(--border)",
                   background:
                     notificationPreference === "matching_only"
@@ -2509,7 +2509,7 @@ export function ProfessionalApplicationWizard({
                     marginTop: "3px",
                     width: "18px",
                     height: "18px",
-                    accentColor: "var(--forest)",
+                    accentColor: "var(--brand)",
                     flexShrink: 0,
                   }}
                 />
@@ -2536,8 +2536,8 @@ export function ProfessionalApplicationWizard({
                         fontWeight: 700,
                         padding: "2px 8px",
                         borderRadius: "999px",
-                        background: "var(--mint)",
-                        color: "var(--forest)",
+                        background: "var(--brand-soft)",
+                        color: "var(--brand)",
                       }}
                     >
                       Recommended
@@ -2568,7 +2568,7 @@ export function ProfessionalApplicationWizard({
                   borderRadius: "12px",
                   border:
                     notificationPreference === "all_jobs"
-                      ? "2px solid var(--forest)"
+                      ? "2px solid var(--brand)"
                       : "1px solid var(--border)",
                   background:
                     notificationPreference === "all_jobs"
@@ -2592,7 +2592,7 @@ export function ProfessionalApplicationWizard({
                     marginTop: "3px",
                     width: "18px",
                     height: "18px",
-                    accentColor: "var(--forest)",
+                    accentColor: "var(--brand)",
                     flexShrink: 0,
                   }}
                 />
@@ -2625,7 +2625,7 @@ export function ProfessionalApplicationWizard({
               <p
                 role="alert"
                 style={{
-                  color: "#dc2626",
+                  color: "var(--danger)",
                   fontSize: "12px",
                   marginBottom: "16px",
                   fontWeight: 500,

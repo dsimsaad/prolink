@@ -86,7 +86,7 @@ export function FormField({
 }
 
 const CONTROL_BASE =
-  "w-full rounded-2xl border-[1.5px] bg-[#FAFCFB] px-4 text-sm text-[var(--text)] placeholder:text-[#788A80] shadow-[0_1px_2px_rgba(12,42,27,0.04)] transition-all duration-150 hover:border-[#8BBFA1] hover:bg-[#FFFFFF] focus:border-[#0F6B3E] focus:bg-[#FFFFFF] focus:outline-none focus:ring-4 focus:ring-[#0F6B3E]/12 disabled:cursor-not-allowed disabled:border-[#E1E6DE] disabled:bg-[#F2F5F3] disabled:text-[var(--text-muted)] disabled:shadow-none";
+  "w-full rounded-2xl border-[1.5px] bg-[var(--surface-tint)] px-4 text-sm text-[var(--text)] placeholder:text-[var(--muted)] shadow-[0_1px_2px_color-mix(in_srgb,_var(--ink)_4%,_transparent)] transition-all duration-150 hover:border-[var(--brand-soft-border)] hover:bg-[var(--surface-white)] focus:border-[var(--brand)] focus:bg-[var(--surface-white)] focus:outline-none focus:ring-4 focus:ring-[var(--brand)]/12 disabled:cursor-not-allowed disabled:border-[var(--border)] disabled:bg-[var(--surface-muted)] disabled:text-[var(--text-muted)] disabled:shadow-none";
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   hasError?: boolean;
@@ -104,8 +104,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         CONTROL_BASE,
         "min-h-[44px] py-2.5",
         hasError
-          ? "border-[#DC2626] bg-[#FFFBFB] focus:border-[#DC2626] focus:ring-[#DC2626]/12"
-          : "border-[#CFE0D5]",
+          ? "border-[var(--danger)] bg-[var(--danger-soft)] focus:border-[var(--danger)] focus:ring-[var(--danger)]/12"
+          : "border-[var(--border)]",
         className
       )}
       {...props}
@@ -127,8 +127,8 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           CONTROL_BASE,
           "py-3 leading-relaxed",
           hasError
-            ? "border-[#DC2626] bg-[#FFFBFB] focus:border-[#DC2626] focus:ring-[#DC2626]/12"
-            : "border-[#CFE0D5]",
+            ? "border-[var(--danger)] bg-[var(--danger-soft)] focus:border-[var(--danger)] focus:ring-[var(--danger)]/12"
+            : "border-[var(--border)]",
           className
         )}
         {...props}
@@ -158,8 +158,8 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
           CONTROL_BASE,
           "appearance-none cursor-pointer min-h-[44px] py-2.5 pe-10 font-normal",
           hasError
-            ? "border-[#DC2626] bg-[#FFFBFB] focus:border-[#DC2626] focus:ring-[#DC2626]/12"
-            : "border-[#CFE0D5]",
+            ? "border-[var(--danger)] bg-[var(--danger-soft)] focus:border-[var(--danger)] focus:ring-[var(--danger)]/12"
+            : "border-[var(--border)]",
           className
         )}
         {...props}
@@ -167,7 +167,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
         {children}
       </select>
       <ChevronDown
-        className="pointer-events-none absolute end-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4E6357]"
+        className="pointer-events-none absolute end-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
         aria-hidden="true"
       />
     </div>
@@ -190,7 +190,7 @@ export function Checkbox({
   return (
     <label
       className={cn(
-        "inline-flex min-h-[44px] sm:min-h-[36px] cursor-pointer items-center gap-2.5 rounded-full px-2 py-1 text-sm text-[var(--text)] select-none transition-colors duration-150 hover:bg-[#F1FAF4]",
+        "inline-flex min-h-[44px] sm:min-h-[36px] cursor-pointer items-center gap-2.5 rounded-full px-2 py-1 text-sm text-[var(--text)] select-none transition-colors duration-150 hover:bg-[var(--surface-tint)]",
         disabled && "cursor-not-allowed opacity-50 hover:bg-transparent",
         className
       )}
@@ -200,7 +200,7 @@ export function Checkbox({
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
-        className="h-4 w-4 rounded-md border-[#B9D0C1] accent-[#0F6B3E]"
+        className="h-4 w-4 rounded-md border-[var(--border-strong)] accent-[var(--brand)]"
       />
       <span>{label}</span>
     </label>
@@ -248,8 +248,8 @@ export function RadioGroup<T extends string>({
               className={cn(
                 "flex min-h-[44px] cursor-pointer items-start gap-2.5 rounded-2xl border-[1.5px] p-3.5 text-sm transition-all duration-150 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--primary)]",
                 selected
-                  ? "border-[#0F6B3E] bg-gradient-to-br from-[#F1FAF4] to-[#E9F7F5] text-[var(--text)] shadow-[0_4px_14px_-6px_rgba(15,107,62,0.22)]"
-                  : "border-[#CFE0D5] bg-[#FAFCFB] text-[var(--text)] hover:border-[#8BBFA1] hover:bg-[#FFFFFF]"
+                  ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--text)] shadow-[0_4px_14px_-6px_color-mix(in_srgb,_var(--brand)_22%,_transparent)]"
+                  : "border-[var(--border)] bg-[var(--surface-tint)] text-[var(--text)] hover:border-[var(--brand-soft-border)] hover:bg-[var(--surface-white)]"
               )}
             >
               <input
@@ -258,7 +258,7 @@ export function RadioGroup<T extends string>({
                 value={opt.value}
                 checked={selected}
                 onChange={() => onChange(opt.value)}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-[#0F6B3E]"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--brand)]"
               />
               <span className="min-w-0">
                 <span className="block font-medium">{opt.label}</span>

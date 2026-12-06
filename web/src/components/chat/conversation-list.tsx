@@ -151,6 +151,7 @@ export function ConversationList({
         ) : conversations.length === 0 ? (
           <EmptyState
             hideMascot
+            iconTone="coral"
             icon={<MessageSquare className="h-6 w-6" />}
             title={t("chat.noConversations")}
             description={t("chat.noConversationsDesc")}

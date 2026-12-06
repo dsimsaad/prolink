@@ -43,23 +43,23 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
 
 
   return (
-    <div className="min-h-screen flex bg-[#F4FAF6] text-[#34453B]">
+    <div className="min-h-screen flex bg-[var(--surface-tint)] text-[var(--body)]">
       {/* Deep Forest Slim Sidebar (Desktop) */}
-      <aside className="hidden lg:flex flex-col w-64 bg-[#0C2A1B] text-white select-none shrink-0 border-r border-[#0F6B3E]/40">
+      <aside className="hidden lg:flex flex-col w-64 bg-[var(--ink)] text-white select-none shrink-0 border-r border-[var(--brand)]/40">
         {/* Brand Header */}
-        <div className="h-16 flex items-center gap-2.5 px-6 border-b border-[#0F6B3E]/40">
-          <div className="w-8 h-8 rounded-[8px] bg-[#0F6B3E] flex items-center justify-center text-white shadow-2xs font-bold text-lg">
+        <div className="h-16 flex items-center gap-2.5 px-6 border-b border-[var(--brand)]/40">
+          <div className="w-8 h-8 rounded-[8px] bg-[var(--brand)] flex items-center justify-center text-white shadow-2xs font-bold text-lg">
             <svg viewBox="0 0 32 32" className="w-5 h-5 fill-current">
               <path d="M10 8h7a5 5 0 0 1 5 5c0 2.76-2.24 5-5 5h-4v6h-3V8zm3 3v4h4a2 2 0 0 0 0-4h-4z" />
-              <circle cx="20" cy="19" r="3.5" fill="#2FAE60" />
+              <circle cx="20" cy="19" r="3.5" fill="var(--brand-highlight)" />
             </svg>
           </div>
           <div>
             <div className="text-base font-bold tracking-tight text-white flex items-center gap-1.5">
               <span>ProLink</span>
-              <span className="text-[10px] bg-[#2FAE60] text-[#0C2A1B] px-1 rounded font-bold">ADMIN</span>
+              <span className="text-[10px] bg-[var(--brand-highlight)] text-[var(--ink)] px-1 rounded font-bold">ADMIN</span>
             </div>
-            <div className="text-[10px] text-[#A3B1A8] font-mono">HQ Console · v2.4</div>
+            <div className="text-[10px] text-[var(--border-strong)] font-mono">HQ Console · v2.4</div>
           </div>
         </div>
 
@@ -67,7 +67,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
         <div className="flex-1 overflow-y-auto py-5 px-3 space-y-6">
           {sidebarGroups.map((grp) => (
             <div key={grp.group} className="space-y-1">
-              <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#A3B1A8]/80 mb-1.5">
+              <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-[var(--border-strong)]/80 mb-1.5">
                 {grp.group}
               </div>
               {grp.items.map((item) => {
@@ -80,16 +80,16 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
                     onClick={() => marketplaceStore.navigate(item.path)}
                     className={`w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-xs font-medium transition-colors cursor-pointer text-left ${
                       isActive
-                        ? 'bg-[#0F6B3E] !text-white text-white font-semibold'
-                        : 'text-[#CDE9D6] hover:bg-white/5 hover:text-white'
+                        ? 'bg-[var(--brand)] !text-white text-white font-semibold'
+                        : 'text-[var(--brand-soft-border)] hover:bg-white/5 hover:text-white'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 truncate">
-                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#2FAE60]' : 'text-[#A3B1A8]'}`} />
+                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[var(--brand-highlight)]' : 'text-[var(--border-strong)]'}`} />
                       <span className="truncate">{item.label}</span>
                     </div>
                     {item.badge && (
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 bg-[#C77D0A] text-white rounded-full">
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 bg-[var(--accent-dash)] text-white rounded-full">
                         {item.badge}
                       </span>
                     )}
@@ -101,14 +101,14 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
         </div>
 
         {/* Bottom User info */}
-        <div className="p-3 border-t border-[#0F6B3E]/40 flex items-center justify-between">
+        <div className="p-3 border-t border-[var(--brand)]/40 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#2FAE60]" />
+            <span className="w-2 h-2 rounded-full bg-[var(--brand-highlight)]" />
             <span className="text-xs text-white/90 font-medium">Production Live</span>
           </div>
           <button
             onClick={() => marketplaceStore.setRole('guest')}
-            className="text-[11px] text-[#A3B1A8] hover:text-white cursor-pointer"
+            className="text-[11px] text-[var(--border-strong)] hover:text-white cursor-pointer"
           >
             Exit Console
           </button>
@@ -118,11 +118,11 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
       {/* Main Content Column */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top bar with search box, environment badge, alerts bell, avatar */}
-        <div role="region" aria-label="Dashboard tools" className="h-16 bg-white border-b border-[#DCE8E0] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+        <div role="region" aria-label="Dashboard tools" className="h-16 bg-white border-b border-[var(--border)] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setMobileSidebarOpen(!mobileSidebarOpen)}
-              className="lg:hidden p-1.5 text-[#34453B] hover:text-[#0C2A1B] cursor-pointer"
+              className="lg:hidden p-1.5 text-[var(--body)] hover:text-[var(--ink)] cursor-pointer"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -134,15 +134,15 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
                 value={globalSearch}
                 onChange={(e) => setGlobalSearch(e.target.value)}
                 placeholder="Search jobs, user ID, CNIC, transactions..."
-                className="w-72 lg:w-80 h-9 pl-9 pr-3 text-xs bg-[#F4FAF6] border border-[#DCE8E0] rounded-[8px] focus:outline-none focus:ring-1 focus:ring-[#0F6B3E]"
+                className="w-72 lg:w-80 h-9 pl-9 pr-3 text-xs bg-[var(--surface-tint)] border border-[var(--border)] rounded-[8px] focus:outline-none focus:ring-1 focus:ring-[var(--brand)]"
               />
-              <Search className="w-3.5 h-3.5 text-[#6A7B70] absolute left-3 top-2.5 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-[var(--muted)] absolute left-3 top-2.5 pointer-events-none" />
             </div>
           </div>
 
           <div className="flex items-center gap-3">
             {/* Environment Badge */}
-            <span className="px-2.5 py-1 text-[11px] font-semibold text-[#0F6B3E] bg-[#E6F4EA] rounded-full border border-[#CDE9D6]">
+            <span className="px-2.5 py-1 text-[11px] font-semibold text-[var(--brand)] bg-[var(--brand-soft)] rounded-full border border-[var(--brand-soft-border)]">
               HQ Islamabad Central · 99.98% SLA
             </span>
 
@@ -150,22 +150,22 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
             <div className="relative">
               <button
                 onClick={() => setNotifsOpen(!notifsOpen)}
-                className="p-2 text-[#34453B] hover:text-[#0C2A1B] hover:bg-[#F4FAF6] rounded-full cursor-pointer relative"
+                className="p-2 text-[var(--body)] hover:text-[var(--ink)] hover:bg-[var(--surface-tint)] rounded-full cursor-pointer relative"
               >
                 <Bell className="w-5 h-5" />
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#B42318] ring-2 ring-white" />
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[var(--danger)] ring-2 ring-white" />
               </button>
 
               {notifsOpen && (
                 <div
                   onMouseLeave={() => setNotifsOpen(false)}
-                  className="absolute right-0 top-full mt-2 w-80 bg-white rounded-[10px] border border-[#DCE8E0] shadow-xl p-3 z-50 animate-in fade-in"
+                  className="absolute right-0 top-full mt-2 w-80 bg-white rounded-[10px] border border-[var(--border)] shadow-xl p-3 z-50 animate-in fade-in"
                 >
-                  <div className="flex items-center justify-between pb-2 border-b border-[#DCE8E0]">
-                    <span className="text-xs font-bold text-[#0C2A1B]">Admin System Alerts</span>
-                    <span className="text-[10px] text-[#0F6B3E] font-medium cursor-pointer">Acknowledge All</span>
+                  <div className="flex items-center justify-between pb-2 border-b border-[var(--border)]">
+                    <span className="text-xs font-bold text-[var(--ink)]">Admin System Alerts</span>
+                    <span className="text-[10px] text-[var(--brand)] font-medium cursor-pointer">Acknowledge All</span>
                   </div>
-                  <div className="divide-y divide-[#F4FAF6] max-h-64 overflow-y-auto">
+                  <div className="divide-y divide-[var(--surface-tint)] max-h-64 overflow-y-auto">
                     {MOCK_NOTIFICATIONS.filter(n => n.targetRole === 'admin').map((n) => (
                       <div
                         key={n.id}
@@ -173,11 +173,11 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
                           setNotifsOpen(false);
                           if (n.link) marketplaceStore.navigate(n.link);
                         }}
-                        className="py-2.5 px-1 hover:bg-[#F4FAF6] rounded cursor-pointer"
+                        className="py-2.5 px-1 hover:bg-[var(--surface-tint)] rounded cursor-pointer"
                       >
-                        <h5 className="text-xs font-semibold text-[#0C2A1B]">{n.title}</h5>
-                        <p className="text-[11px] text-[#6A7B70] line-clamp-2 mt-0.5">{n.message}</p>
-                        <span className="text-[10px] text-[#A3B1A8] mt-1 block">{n.time}</span>
+                        <h5 className="text-xs font-semibold text-[var(--ink)]">{n.title}</h5>
+                        <p className="text-[11px] text-[var(--muted)] line-clamp-2 mt-0.5">{n.message}</p>
+                        <span className="text-[10px] text-[var(--border-strong)] mt-1 block">{n.time}</span>
                       </div>
                     ))}
                   </div>
@@ -189,24 +189,24 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
             <div className="relative">
               <button
                 onClick={() => setAdminMenuOpen(!adminMenuOpen)}
-                className="flex items-center gap-2 p-1 pr-2.5 rounded-full border border-[#DCE8E0] bg-white hover:border-[#0F6B3E] hover:bg-[#F4FAF6] cursor-pointer focus:outline-none transition"
+                className="flex items-center gap-2 p-1 pr-2.5 rounded-full border border-[var(--border)] bg-white hover:border-[var(--brand)] hover:bg-[var(--surface-tint)] cursor-pointer focus:outline-none transition"
               >
                 <Avatar
                   name={currentUser?.name || 'Admin'}
                   size="sm"
                   isOnline={true}
                 />
-                <ChevronDown className="w-3.5 h-3.5 text-[#6A7B70]" />
+                <ChevronDown className="w-3.5 h-3.5 text-[var(--muted)]" />
               </button>
 
               {adminMenuOpen && (
                 <div
                   onMouseLeave={() => setAdminMenuOpen(false)}
-                  className="absolute right-0 top-full mt-2 w-48 bg-white rounded-[10px] border border-[#DCE8E0] shadow-xl p-2 z-50 animate-in fade-in"
+                  className="absolute right-0 top-full mt-2 w-48 bg-white rounded-[10px] border border-[var(--border)] shadow-xl p-2 z-50 animate-in fade-in"
                 >
-                  <div className="px-3 py-1.5 border-b border-[#DCE8E0]">
-                    <p className="text-xs font-bold text-[#0C2A1B]">{currentUser?.name || 'Admin'}</p>
-                    <p className="text-[10px] text-[#6A7B70]">{currentUser?.email}</p>
+                  <div className="px-3 py-1.5 border-b border-[var(--border)]">
+                    <p className="text-xs font-bold text-[var(--ink)]">{currentUser?.name || 'Admin'}</p>
+                    <p className="text-[10px] text-[var(--muted)]">{currentUser?.email}</p>
                   </div>
                   <div className="pt-1">
                     <button
@@ -214,7 +214,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
                         setAdminMenuOpen(false);
                         marketplaceStore.setRole('guest');
                       }}
-                      className="w-full text-left px-3 py-1.5 text-xs text-[#B42318] hover:bg-[#FEF2F2] rounded flex items-center gap-2 cursor-pointer font-medium"
+                      className="w-full text-left px-3 py-1.5 text-xs text-[var(--danger)] hover:bg-[var(--danger-soft)] rounded flex items-center gap-2 cursor-pointer font-medium"
                     >
                       <LogOut className="w-3.5 h-3.5" />
                       <span>Log Out</span>
@@ -230,8 +230,8 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
         {mobileSidebarOpen && (
           <div className="fixed inset-0 z-50 lg:hidden flex">
             <div className="fixed inset-0 bg-black/50" onClick={() => setMobileSidebarOpen(false)} />
-            <div className="relative w-64 max-w-xs bg-[#0C2A1B] text-white h-full p-4 space-y-4 z-10 shadow-2xl overflow-y-auto">
-              <div className="flex items-center justify-between pb-3 border-b border-[#0F6B3E]/40">
+            <div className="relative w-64 max-w-xs bg-[var(--ink)] text-white h-full p-4 space-y-4 z-10 shadow-2xl overflow-y-auto">
+              <div className="flex items-center justify-between pb-3 border-b border-[var(--brand)]/40">
                 <span className="font-bold text-white">Admin Console</span>
                 <button onClick={() => setMobileSidebarOpen(false)}>
                   <X className="w-5 h-5 text-white/80" />
@@ -240,7 +240,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
               <div className="space-y-4">
                 {sidebarGroups.map((grp) => (
                   <div key={grp.group} className="space-y-1">
-                    <div className="text-[10px] font-bold uppercase text-[#A3B1A8]">{grp.group}</div>
+                    <div className="text-[10px] font-bold uppercase text-[var(--border-strong)]">{grp.group}</div>
                     {grp.items.map((item) => (
                       <button
                         key={item.label}
@@ -249,7 +249,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
                           marketplaceStore.navigate(item.path);
                         }}
                         className={`w-full flex items-center gap-2.5 px-3 py-2 rounded text-xs ${
-                          currentPath === item.path ? 'bg-[#0F6B3E] !text-white text-white font-semibold' : 'text-[#CDE9D6]'
+                          currentPath === item.path ? 'bg-[var(--brand)] !text-white text-white font-semibold' : 'text-[var(--brand-soft-border)]'
                         }`}
                       >
                         <item.icon className="w-4 h-4" />

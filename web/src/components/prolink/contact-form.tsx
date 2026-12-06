@@ -341,7 +341,7 @@ export function ContactForm() {
         {/* 4. RATE LIMIT WARNING BANNER (When limit reached) */}
         {isRateLimited && (
           <div className="contact-limit-card" role="alert">
-            <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+            <AlertCircle className="h-5 w-5 text-[var(--accent-ink)] shrink-0 mt-0.5" aria-hidden="true" />
             <div className="contact-limit-text">
               <strong>Daily Query Limit Reached (3 of 3 queries sent)</strong>
               <p>
@@ -355,7 +355,7 @@ export function ContactForm() {
         {/* 5. ERROR BANNER (If submission failed) */}
         {errorMsg && !isRateLimited && (
           <div className="contact-error-card" role="alert">
-            <AlertCircle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
+            <AlertCircle className="h-5 w-5 text-[var(--danger)] shrink-0 mt-0.5" aria-hidden="true" />
             <div className="contact-error-text">
               <strong>Unable to deliver message</strong>
               <p>{errorMsg}</p>

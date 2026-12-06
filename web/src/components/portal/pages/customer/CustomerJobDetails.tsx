@@ -51,8 +51,8 @@ export const CustomerJobDetails: React.FC<{ jobId?: string }> = ({ jobId: propJo
   if (loading || !job) {
     return (
       <div className="space-y-4 max-w-5xl mx-auto py-8">
-        <div className="h-8 w-48 bg-[#E6F4EA] animate-pulse rounded" />
-        <div className="h-32 bg-white border border-[#DCE8E0] rounded-[10px] animate-pulse" />
+        <div className="h-8 w-48 bg-[var(--brand-soft)] animate-pulse rounded" />
+        <div className="h-32 bg-white border border-[var(--border)] rounded-[10px] animate-pulse" />
       </div>
     );
   }
@@ -95,28 +95,28 @@ export const CustomerJobDetails: React.FC<{ jobId?: string }> = ({ jobId: propJo
       <div className="flex items-center justify-between">
         <button
           onClick={() => marketplaceStore.navigate('/user/jobs')}
-          className="flex items-center gap-1.5 text-xs text-[#6A7B70] hover:text-[#0C2A1B] cursor-pointer"
+          className="flex items-center gap-1.5 text-xs text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to My Jobs</span>
         </button>
-        <span className="text-xs text-[#A3B1A8] font-mono">Job #{job.id}</span>
+        <span className="text-xs text-[var(--border-strong)] font-mono">Job #{job.id}</span>
       </div>
 
       {/* Header Banner */}
-      <div className="bg-white border border-[#DCE8E0] rounded-2xl shadow-xs p-6 space-y-4">
+      <div className="bg-white border border-[var(--border)] rounded-2xl shadow-xs p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <StatusChip status={job.status} />
-              <span className="text-xs font-semibold text-[#0F6B3E] bg-[#E6F4EA] px-2 py-0.5 rounded-full">
+              <span className="text-xs font-semibold text-[var(--brand)] bg-[var(--brand-soft)] px-2 py-0.5 rounded-full">
                 {job.category}
               </span>
-              <span className="text-xs text-[#6A7B70]">
+              <span className="text-xs text-[var(--muted)]">
                 Posted {new Date(job.createdAt).toLocaleDateString()}
               </span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold text-[#0C2A1B]">
+            <h1 className="text-xl sm:text-2xl font-bold text-[var(--ink)]">
               {job.title}
             </h1>
           </div>
@@ -137,31 +137,31 @@ export const CustomerJobDetails: React.FC<{ jobId?: string }> = ({ jobId: propJo
         </div>
 
         {/* Progress Timeline Stepper */}
-        <div className="pt-3 border-t border-[#DCE8E0] grid grid-cols-5 text-center text-xs">
-          <div className="space-y-1 text-[#0F6B3E] font-semibold">
-            <div className="w-5 h-5 rounded-full bg-[#0F6B3E] text-white flex items-center justify-center text-[10px] mx-auto">✓</div>
+        <div className="pt-3 border-t border-[var(--border)] grid grid-cols-5 text-center text-xs">
+          <div className="space-y-1 text-[var(--brand)] font-semibold">
+            <div className="w-5 h-5 rounded-full bg-[var(--brand)] text-white flex items-center justify-center text-[10px] mx-auto">✓</div>
             <div>Posted</div>
           </div>
-          <div className={`space-y-1 ${job.offersCount > 0 ? 'text-[#0F6B3E] font-semibold' : 'text-[#A3B1A8]'}`}>
-            <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] mx-auto ${job.offersCount > 0 ? 'bg-[#0F6B3E] text-white' : 'border border-[#DCE8E0]'}`}>
+          <div className={`space-y-1 ${job.offersCount > 0 ? 'text-[var(--brand)] font-semibold' : 'text-[var(--border-strong)]'}`}>
+            <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] mx-auto ${job.offersCount > 0 ? 'bg-[var(--brand)] text-white' : 'border border-[var(--border)]'}`}>
               {job.offersCount > 0 ? '✓' : '2'}
             </div>
             <div>Offers In ({job.offersCount})</div>
           </div>
-          <div className={`space-y-1 ${job.hiredProId ? 'text-[#0F6B3E] font-semibold' : 'text-[#A3B1A8]'}`}>
-            <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] mx-auto ${job.hiredProId ? 'bg-[#0F6B3E] text-white' : 'border border-[#DCE8E0]'}`}>
+          <div className={`space-y-1 ${job.hiredProId ? 'text-[var(--brand)] font-semibold' : 'text-[var(--border-strong)]'}`}>
+            <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] mx-auto ${job.hiredProId ? 'bg-[var(--brand)] text-white' : 'border border-[var(--border)]'}`}>
               {job.hiredProId ? '✓' : '3'}
             </div>
             <div>Hired</div>
           </div>
-          <div className={`space-y-1 ${job.status === 'in_progress' || job.status === 'completed' ? 'text-[#0F6B3E] font-semibold' : 'text-[#A3B1A8]'}`}>
-            <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] mx-auto ${job.status === 'in_progress' || job.status === 'completed' ? 'bg-[#0F6B3E] text-white' : 'border border-[#DCE8E0]'}`}>
+          <div className={`space-y-1 ${job.status === 'in_progress' || job.status === 'completed' ? 'text-[var(--brand)] font-semibold' : 'text-[var(--border-strong)]'}`}>
+            <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] mx-auto ${job.status === 'in_progress' || job.status === 'completed' ? 'bg-[var(--brand)] text-white' : 'border border-[var(--border)]'}`}>
               {job.status === 'in_progress' || job.status === 'completed' ? '✓' : '4'}
             </div>
             <div>In Progress</div>
           </div>
-          <div className={`space-y-1 ${job.status === 'completed' ? 'text-[#0F6B3E] font-semibold' : 'text-[#A3B1A8]'}`}>
-            <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] mx-auto ${job.status === 'completed' ? 'bg-[#0F6B3E] text-white' : 'border border-[#DCE8E0]'}`}>
+          <div className={`space-y-1 ${job.status === 'completed' ? 'text-[var(--brand)] font-semibold' : 'text-[var(--border-strong)]'}`}>
+            <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] mx-auto ${job.status === 'completed' ? 'bg-[var(--brand)] text-white' : 'border border-[var(--border)]'}`}>
               {job.status === 'completed' ? '✓' : '5'}
             </div>
             <div>Completed</div>
@@ -174,39 +174,39 @@ export const CustomerJobDetails: React.FC<{ jobId?: string }> = ({ jobId: propJo
         {/* Left Column: Job Info, Attachments, Map, Payment */}
         <div className="lg:col-span-5 space-y-6">
           {/* Job Details Card */}
-          <div className="bg-white border border-[#DCE8E0] rounded-2xl shadow-xs p-5 space-y-4">
-            <h3 className="text-sm font-bold text-[#0C2A1B]">Job Scope & Budget</h3>
-            <p className="text-xs text-[#34453B] leading-relaxed">
+          <div className="bg-white border border-[var(--border)] rounded-2xl shadow-xs p-5 space-y-4">
+            <h3 className="text-sm font-bold text-[var(--ink)]">Job Scope & Budget</h3>
+            <p className="text-xs text-[var(--body)] leading-relaxed">
               {job.description}
             </p>
 
-            <div className="pt-2 border-t border-[#DCE8E0] space-y-2 text-xs">
+            <div className="pt-2 border-t border-[var(--border)] space-y-2 text-xs">
               <div className="flex justify-between">
-                <span className="text-[#6A7B70]">Expected Budget:</span>
-                <span className="font-bold text-[#0C2A1B] tabular-nums">
+                <span className="text-[var(--muted)]">Expected Budget:</span>
+                <span className="font-bold text-[var(--ink)] tabular-nums">
                   PKR {job.budgetMin.toLocaleString()} - {job.budgetMax.toLocaleString()}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#6A7B70]">Urgency:</span>
-                <span className="font-semibold text-[#0F6B3E] capitalize">{job.urgency}</span>
+                <span className="text-[var(--muted)]">Urgency:</span>
+                <span className="font-semibold text-[var(--brand)] capitalize">{job.urgency}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#6A7B70]">Scheduled Timing:</span>
-                <span className="font-medium text-[#0C2A1B]">{job.dateScheduled}</span>
+                <span className="text-[var(--muted)]">Scheduled Timing:</span>
+                <span className="font-medium text-[var(--ink)]">{job.dateScheduled}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#6A7B70]">Address:</span>
-                <span className="font-medium text-[#0C2A1B]">{job.address || `${job.area}, ${job.city}`}</span>
+                <span className="text-[var(--muted)]">Address:</span>
+                <span className="font-medium text-[var(--ink)]">{job.address || `${job.area}, ${job.city}`}</span>
               </div>
             </div>
           </div>
 
           {/* Location on StylizedMap */}
-          <div className="bg-white border border-[#DCE8E0] rounded-2xl shadow-xs p-5 space-y-3">
+          <div className="bg-white border border-[var(--border)] rounded-2xl shadow-xs p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#0C2A1B]">Service Location</h3>
-              <span className="text-xs text-[#0F6B3E] font-medium">{job.city}</span>
+              <h3 className="text-sm font-bold text-[var(--ink)]">Service Location</h3>
+              <span className="text-xs text-[var(--brand)] font-medium">{job.city}</span>
             </div>
             <StylizedMap
               city={job.city}
@@ -217,19 +217,19 @@ export const CustomerJobDetails: React.FC<{ jobId?: string }> = ({ jobId: propJo
           </div>
 
           {/* Payment Status Box */}
-          <div className="bg-white border border-[#DCE8E0] rounded-2xl shadow-xs p-5 space-y-3">
+          <div className="bg-white border border-[var(--border)] rounded-2xl shadow-xs p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#0C2A1B]">Booking &amp; Pricing</h3>
-              <CreditCard className="w-4 h-4 text-[#0F6B3E]" />
+              <h3 className="text-sm font-bold text-[var(--ink)]">Booking &amp; Pricing</h3>
+              <CreditCard className="w-4 h-4 text-[var(--brand)]" />
             </div>
-            <div className="p-3 bg-[#F4FAF6] border border-[#DCE8E0] rounded-xl space-y-1.5 text-xs">
+            <div className="p-3 bg-[var(--surface-tint)] border border-[var(--border)] rounded-xl space-y-1.5 text-xs">
               <div className="flex justify-between items-center font-semibold">
-                <span className="text-[#34453B]">Booking Status:</span>
-                <span className={job.status === 'completed' ? 'text-[#2FAE60]' : 'text-[#0F6B3E]'}>
+                <span className="text-[var(--body)]">Booking Status:</span>
+                <span className={job.status === 'completed' ? 'text-[var(--brand-highlight)]' : 'text-[var(--brand)]'}>
                   {job.status === 'completed' ? 'Completed' : job.status === 'in_progress' ? 'In Progress' : 'Awaiting Booking'}
                 </span>
               </div>
-              <p className="text-[11px] text-[#6A7B70] leading-snug">
+              <p className="text-[11px] text-[var(--muted)] leading-snug">
                 Quotes are itemized upfront before work begins.
               </p>
             </div>
@@ -237,17 +237,17 @@ export const CustomerJobDetails: React.FC<{ jobId?: string }> = ({ jobId: propJo
 
           {/* Client Review (if already reviewed) */}
           {job.clientReview && (
-            <div className="bg-[#E6F4EA] border border-[#CDE9D6] rounded-2xl shadow-xs p-5 space-y-2 text-xs">
+            <div className="bg-[var(--brand-soft)] border border-[var(--brand-soft-border)] rounded-2xl shadow-xs p-5 space-y-2 text-xs">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-[#0F6B3E]">Your Review for this Job</span>
+                <span className="font-bold text-[var(--brand)]">Your Review for this Job</span>
                 <RatingStars rating={job.clientReview.rating} size="sm" showNumber={false} />
               </div>
-              <p className="text-[#0B5632] italic leading-relaxed">
+              <p className="text-[var(--brand-hover)] italic leading-relaxed">
                 &quot;{job.clientReview.text}&quot;
               </p>
               <div className="flex flex-wrap gap-1 pt-1">
                 {job.clientReview.tags.map(t => (
-                  <span key={t} className="px-2 py-0.5 bg-white text-[#0F6B3E] rounded-full text-[10px] font-semibold">
+                  <span key={t} className="px-2 py-0.5 bg-white text-[var(--brand)] rounded-full text-[10px] font-semibold">
                     ✓ {t}
                   </span>
                 ))}
@@ -258,24 +258,24 @@ export const CustomerJobDetails: React.FC<{ jobId?: string }> = ({ jobId: propJo
 
         {/* Right Column: Offers List & Comparison */}
         <div className="lg:col-span-7 space-y-4">
-          <div className="bg-white border border-[#DCE8E0] rounded-2xl shadow-xs p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DCE8E0]">
+          <div className="bg-white border border-[var(--border)] rounded-2xl shadow-xs p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
               <div>
-                <h3 className="text-base font-bold text-[#0C2A1B]">
+                <h3 className="text-base font-bold text-[var(--ink)]">
                   Incoming Offers ({offers.length})
                 </h3>
-                <p className="text-xs text-[#6A7B70]">
+                <p className="text-xs text-[var(--muted)]">
                   Itemized proposals from local artisans matching this request
                 </p>
               </div>
 
               {/* Sort selector */}
               <div className="flex items-center gap-1 text-xs">
-                <span className="text-[#6A7B70]">Sort:</span>
+                <span className="text-[var(--muted)]">Sort:</span>
                 <select
                   value={offersSort}
                   onChange={(e) => setOffersSort(e.target.value as 'best' | 'price' | 'time' | 'rating')}
-                  className="h-8 px-2.5 bg-[#F4FAF6] border border-[#DCE8E0] rounded-xl text-xs font-semibold text-[#0C2A1B] cursor-pointer"
+                  className="h-8 px-2.5 bg-[var(--surface-tint)] border border-[var(--border)] rounded-xl text-xs font-semibold text-[var(--ink)] cursor-pointer"
                 >
                   <option value="best">Best Match Score</option>
                   <option value="price">Lowest Price</option>
@@ -288,9 +288,9 @@ export const CustomerJobDetails: React.FC<{ jobId?: string }> = ({ jobId: propJo
             {/* Offers List */}
             {offers.length === 0 ? (
               <div className="text-center py-12 space-y-2">
-                <Inbox className="w-8 h-8 text-[#A3B1A8] mx-auto" />
-                <h4 className="text-xs font-bold text-[#0C2A1B]">No offers submitted yet</h4>
-                <p className="text-xs text-[#6A7B70]">Nearby pros have been alerted. Check back shortly.</p>
+                <Inbox className="w-8 h-8 text-[var(--border-strong)] mx-auto" />
+                <h4 className="text-xs font-bold text-[var(--ink)]">No offers submitted yet</h4>
+                <p className="text-xs text-[var(--muted)]">Nearby pros have been alerted. Check back shortly.</p>
               </div>
             ) : (
               <div className="space-y-4">
@@ -303,10 +303,10 @@ export const CustomerJobDetails: React.FC<{ jobId?: string }> = ({ jobId: propJo
                       key={off.id}
                       className={`p-4 rounded-xl border transition-all space-y-3 ${
                         isAccepted
-                          ? 'border-[#0F6B3E] bg-[#E6F4EA]/40'
+                          ? 'border-[var(--brand)] bg-[var(--brand-soft)]/40'
                           : off.isBestMatch
-                          ? 'border-[#A9D3B5] bg-[#F4FAF6]'
-                          : 'border-[#DCE8E0] bg-white'
+                          ? 'border-[var(--brand-soft-border)] bg-[var(--surface-tint)]'
+                          : 'border-[var(--border)] bg-white'
                       }`}
                     >
                       <div className="flex items-start justify-between">
@@ -314,30 +314,30 @@ export const CustomerJobDetails: React.FC<{ jobId?: string }> = ({ jobId: propJo
                           <Avatar src={off.proAvatar} name={off.proName} size="md" isVerified={true} isOnline={true} />
                           <div>
                             <div className="flex items-center gap-2">
-                              <h4 className="text-xs font-bold text-[#0C2A1B]">{off.proName}</h4>
+                              <h4 className="text-xs font-bold text-[var(--ink)]">{off.proName}</h4>
                               <RatingStars rating={off.proRating} totalReviews={off.proReviewCount} size="sm" />
                             </div>
-                            <span className="text-[11px] text-[#0F6B3E] font-medium">{off.proCategory || 'Skilled Pro'}</span>
+                            <span className="text-[11px] text-[var(--brand)] font-medium">{off.proCategory || 'Skilled Pro'}</span>
                           </div>
                         </div>
 
                         <div className="text-right">
-                          <span className="text-base font-extrabold text-[#0F6B3E] tabular-nums">
+                          <span className="text-base font-extrabold text-[var(--brand)] tabular-nums">
                             PKR {off.totalEstimatePKR.toLocaleString()}
                           </span>
-                          <span className="text-[10px] text-[#6A7B70] block">Estimated Total</span>
+                          <span className="text-[10px] text-[var(--muted)] block">Estimated Total</span>
                         </div>
                       </div>
 
                       {/* Message and details */}
-                      <p className="text-xs text-[#34453B] leading-relaxed italic">
+                      <p className="text-xs text-[var(--body)] leading-relaxed italic">
                         &quot;{off.message}&quot;
                       </p>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#DCE8E0] text-xs">
-                        <div className="flex items-center gap-3 text-[#6A7B70]">
-                          <span className="flex items-center gap-1 font-medium text-[#0C2A1B]">
-                            <Clock className="w-3.5 h-3.5 text-[#0F6B3E]" />
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)] text-xs">
+                        <div className="flex items-center gap-3 text-[var(--muted)]">
+                          <span className="flex items-center gap-1 font-medium text-[var(--ink)]">
+                            <Clock className="w-3.5 h-3.5 text-[var(--brand)]" />
                             {off.arrivalTimeEstimate}
                           </span>
                           <span>·</span>
@@ -350,8 +350,8 @@ export const CustomerJobDetails: React.FC<{ jobId?: string }> = ({ jobId: propJo
                             onClick={() => marketplaceStore.toggleCompareOffer(off.id)}
                             className={`px-2.5 py-1 text-xs rounded-[6px] border cursor-pointer transition-colors ${
                               isComparing
-                                ? 'bg-[#0F6B3E] !text-white text-white border-[#0F6B3E]'
-                                : 'bg-white text-[#0C2A1B] border-[#DCE8E0] hover:bg-[#F4FAF6]'
+                                ? 'bg-[var(--brand)] !text-white text-white border-[var(--brand)]'
+                                : 'bg-white text-[var(--ink)] border-[var(--border)] hover:bg-[var(--surface-tint)]'
                             }`}
                           >
                             {isComparing ? '✓ Comparing' : '+ Compare'}
@@ -369,7 +369,7 @@ export const CustomerJobDetails: React.FC<{ jobId?: string }> = ({ jobId: propJo
                           )}
 
                           {isAccepted && (
-                            <span className="px-2.5 py-1 bg-[#0F6B3E] !text-white text-white font-bold text-xs rounded-[6px]">
+                            <span className="px-2.5 py-1 bg-[var(--brand)] !text-white text-white font-bold text-xs rounded-[6px]">
                               Hired ✓
                             </span>
                           )}
