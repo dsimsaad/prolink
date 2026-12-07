@@ -16,7 +16,7 @@ export function SkeletonCard() {
   return (
     <div
       aria-hidden="true"
-      className="rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3"
+      className="rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] p-3.5 sm:p-5 space-y-3"
     >
       <Skeleton className="h-4 w-24" />
       <Skeleton className="h-7 w-16" />
@@ -63,7 +63,7 @@ export function SkeletonPage() {
         <Skeleton className="h-10 w-32" />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <SkeletonCard />
         <SkeletonCard />
         <SkeletonCard />

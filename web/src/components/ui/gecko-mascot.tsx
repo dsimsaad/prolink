@@ -43,10 +43,12 @@ const SPRITE_TO_STATIC_POSE: Record<SpriteMode, MascotPose> = {
 export function GeckoSprite({
   mode,
   size = 140,
+  fillContainer = false,
   className,
 }: {
   mode: SpriteMode;
   size?: number;
+  fillContainer?: boolean;
   showShadow?: boolean;
   showDust?: boolean;
   className?: string;
@@ -55,6 +57,7 @@ export function GeckoSprite({
     <GeckoMascot
       pose={SPRITE_TO_STATIC_POSE[mode]}
       size={size}
+      fillContainer={fillContainer}
       className={className}
     />
   );
@@ -77,6 +80,7 @@ export interface GeckoMascotProps {
   pose: MascotPose;
   animation?: MascotAnimation;
   size?: number;
+  fillContainer?: boolean;
   alt?: string;
   priority?: boolean;
   className?: string;
@@ -85,6 +89,7 @@ export interface GeckoMascotProps {
 export function GeckoMascot({
   pose,
   size = 120,
+  fillContainer = false,
   alt = "",
   priority = false,
   className,
@@ -93,9 +98,10 @@ export function GeckoMascot({
     <span
       className={cn(
         "relative inline-flex shrink-0 select-none items-center justify-center",
+        fillContainer && "h-full w-full",
         className
       )}
-      style={{ width: size, height: size }}
+      style={fillContainer ? undefined : { width: size, height: size }}
     >
       <Image
         src={`/mascot/${pose}.png?v=2`}

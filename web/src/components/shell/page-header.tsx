@@ -90,7 +90,7 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        "flex flex-col gap-4 border-b border-[var(--border)] pb-5 sm:flex-row sm:items-end sm:justify-between",
+        "flex flex-col gap-3 border-b border-[var(--border)] pb-4 sm:flex-row sm:items-end sm:justify-between sm:gap-4 sm:pb-5",
         className
       )}
     >
@@ -129,7 +129,7 @@ export function PageHeader({
         )}
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)] sm:text-[28px]">
+          <h1 className="text-[22px] font-bold tracking-tight text-[var(--text)] sm:text-[28px]">
             {resolvedTitle}
           </h1>
           {status}

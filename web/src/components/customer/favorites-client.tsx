@@ -223,7 +223,7 @@ export function FavoritesClient({
       />
 
       {/* Summary Strip */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatCard
           label={t("favorites.stat.saved")}
           value={savedProfessionals.length}
@@ -241,6 +241,7 @@ export function FavoritesClient({
           value={verifiedCount}
           accent="teal"
           icon={<ShieldCheck className="h-5 w-5" />}
+          className="col-span-2 sm:col-span-1"
         />
       </div>
 

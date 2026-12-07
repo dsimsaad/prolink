@@ -183,7 +183,7 @@ export default function AdminOverviewPage() {
       )}
 
       {loading && !stats ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <SkeletonCard />
           <SkeletonCard />
           <SkeletonCard />
@@ -193,7 +193,7 @@ export default function AdminOverviewPage() {
         stats && (
           <section
             aria-label={t("admin.overview.statsLabel")}
-            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
           >
             <StatCard
               label={t("admin.stat.totalUsers")}

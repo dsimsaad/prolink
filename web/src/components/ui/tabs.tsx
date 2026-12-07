@@ -216,7 +216,7 @@ export function SegmentedControl<T extends string>({
       {options.map((opt) => {
         const isActive = opt.key === displayKey;
         const itemClass = cn(
-          "relative z-10 inline-flex min-h-[36px] sm:min-h-[32px] items-center justify-center rounded-full px-4 text-[13px] whitespace-nowrap transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+          "relative z-10 inline-flex min-h-[30px] sm:min-h-[32px] items-center justify-center rounded-full px-2.5 text-xs sm:px-4 sm:text-[13px] whitespace-nowrap transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
           isActive
             ? "font-semibold text-[var(--text)]"
             : "font-medium text-[var(--text-muted)] hover:text-[var(--text)]"

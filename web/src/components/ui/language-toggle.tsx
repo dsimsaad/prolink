@@ -43,7 +43,7 @@ export function LanguageToggle({
         aria-pressed={lang === "en"}
         onClick={() => handleSelect("en")}
         className={cn(
-          "relative z-10 inline-flex h-full items-center justify-center rounded-full px-2.5 text-[11px] leading-none tracking-wide transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+          "relative z-10 inline-flex h-full items-center justify-center rounded-full px-2 sm:px-2.5 text-[11px] leading-none tracking-wide transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
           lang === "en"
             ? "font-semibold !text-white"
             : "font-medium text-[var(--brand)]/80 hover:text-[var(--brand)]"
@@ -58,7 +58,7 @@ export function LanguageToggle({
         lang="ur"
         onClick={() => handleSelect("ur")}
         className={cn(
-          "relative z-10 inline-flex h-full items-center justify-center rounded-full px-2.5 text-[12px] leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+          "relative z-10 inline-flex h-full items-center justify-center rounded-full px-2 sm:px-2.5 text-[12px] leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
           lang === "ur"
             ? "font-semibold !text-white"
             : "font-medium text-[var(--brand)]/80 hover:text-[var(--brand)]"

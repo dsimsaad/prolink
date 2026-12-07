@@ -4,7 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal, Star } from "lucide-react";
+import type { ProfessionalAvailability } from "@/lib/pro/types";
 import { cn } from "@/components/ui/cn";
 import { CountBadge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -56,6 +57,9 @@ export function AppShellFrame({
     genderModalOpen,
     setGenderModalOpen,
     availability,
+    savingAvailability,
+    updateAvailability,
+    level,
     unreadMessages,
     mobileDrawerOpen,
     setMobileDrawerOpen,
@@ -138,7 +142,7 @@ export function AppShellFrame({
             "relative z-0 min-h-0 flex-1 focus:outline-none",
             isMessagesWorkspace
               ? "overflow-hidden pb-16 pt-2 sm:pb-0"
-              : "overflow-y-auto pb-20 sm:pb-0"
+              : "overflow-y-auto pb-24 sm:pb-0"
           )}
         >
           {isMessagesWorkspace ? (
@@ -224,6 +228,68 @@ export function AppShellFrame({
           />
         }
       >
+        {portal === "professional" && (
+          <div className="mb-4 space-y-2.5 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3">
+            <Link
+              href="/pro/level"
+              onClick={() => setMobileDrawerOpen(false)}
+              className="flex items-center justify-between gap-2 rounded-full border border-[var(--accent-border)] bg-[var(--surface-cream)] px-3 py-1.5 text-xs font-semibold text-[var(--warning)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--warning-soft)]"
+            >
+              <span className="inline-flex items-center gap-1.5 tabular-nums">
+                <Star
+                  className="h-3.5 w-3.5 shrink-0 fill-[var(--accent)] text-[var(--accent-ink)]"
+                  aria-hidden="true"
+                />
+                <span>{t("levels.short", { level })}</span>
+              </span>
+              <span className="text-[11px] font-medium text-[var(--accent-ink)]">
+                {t("levels.seeLevel")}
+              </span>
+            </Link>
+
+            <div
+              role="group"
+              aria-label={t("shell.availability")}
+              className="grid grid-cols-3 gap-1.5"
+            >
+              {(
+                [
+                  { key: "available", labelKey: "status.available", dot: "bg-[var(--success)]" },
+                  { key: "busy", labelKey: "status.busy", dot: "bg-[var(--warning)]" },
+                  { key: "offline", labelKey: "status.offline", dot: "bg-[var(--neutral)]" },
+                ] as Array<{
+                  key: ProfessionalAvailability;
+                  labelKey: "status.available" | "status.busy" | "status.offline";
+                  dot: string;
+                }>
+              ).map((opt) => {
+                const selected = availability === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    disabled={savingAvailability}
+                    aria-pressed={selected}
+                    onClick={() => void updateAvailability(opt.key)}
+                    className={cn(
+                      "inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-full border px-2 text-xs font-medium transition-colors disabled:opacity-50",
+                      selected
+                        ? "border-[var(--brand-soft-border)] bg-[var(--surface)] font-semibold text-[var(--text)] shadow-xs"
+                        : "border-transparent bg-transparent text-[var(--text-muted)] hover:bg-[var(--surface)]/70 hover:text-[var(--text)]"
+                    )}
+                  >
+                    <span
+                      className={cn("h-2 w-2 shrink-0 rounded-full", opt.dot)}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{t(opt.labelKey)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <SidebarNavList
           config={config}
           onSelect={() => setMobileDrawerOpen(false)}
@@ -297,7 +363,7 @@ export function AppShellFrame({
       {/* Mobile Bottom Tab Bar (max 5 items: 4 main + More) */}
       <nav
         aria-label={`${config.roleLabel} quick navigation`}
-        className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-[var(--border)] bg-[var(--surface)] px-1 sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 flex min-h-16 items-center justify-around border-t border-[var(--border)] bg-[var(--surface)] px-1 pb-[env(safe-area-inset-bottom)] sm:hidden"
       >
         {config.bottomTabs.map((item) => {
           const active = isNavItemActive(item, pathname);

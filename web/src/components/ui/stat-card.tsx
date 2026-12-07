@@ -143,42 +143,36 @@ export function StatCard({
   const hasMascot = Boolean(mascotPose || mascotSprite);
 
   const content = (
-    <div className="relative flex h-full items-center justify-between gap-3 p-5 sm:p-6">
-      <div className="relative z-10 min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline gap-2">
+    <div className="relative grid h-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 p-3.5 sm:gap-x-3 sm:gap-y-0 sm:p-5 lg:p-6">
+      <div className="relative z-10 flex min-w-0 flex-wrap items-baseline gap-1.5 sm:gap-2 sm:self-end">
+        <span
+          className={cn(
+            "text-[28px] leading-none font-bold tracking-tight tabular-nums sm:text-[40px] lg:text-[42px]",
+            theme.valueText
+          )}
+        >
+          {value}
+        </span>
+        {delta && (
           <span
             className={cn(
-              "text-[40px] sm:text-[42px] leading-none font-bold tracking-tight tabular-nums",
-              theme.valueText
+              "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
+              delta.direction === "up"
+                ? "bg-[var(--success-soft)] text-[var(--success)]"
+                : delta.direction === "down"
+                  ? "bg-[var(--danger-soft)] text-[var(--danger)]"
+                  : "bg-[var(--surface-muted)] text-[var(--text-muted)]"
             )}
           >
-            {value}
+            {delta.text}
           </span>
-          {delta && (
-            <span
-              className={cn(
-                "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
-                delta.direction === "up"
-                  ? "bg-[var(--success-soft)] text-[var(--success)]"
-                  : delta.direction === "down"
-                    ? "bg-[var(--danger-soft)] text-[var(--danger)]"
-                    : "bg-[var(--surface-muted)] text-[var(--text-muted)]"
-              )}
-            >
-              {delta.text}
-            </span>
-          )}
-        </div>
-
-        <p className={cn("mt-2 text-sm font-semibold", theme.labelText)}>
-          {label}
-        </p>
+        )}
       </div>
 
       {!hasMascot && icon && (
         <span
           className={cn(
-            "flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors duration-200",
+            "flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors duration-200 sm:row-span-2 sm:h-11 sm:w-11",
             theme.iconBg,
             theme.iconText
           )}
@@ -191,23 +185,32 @@ export function StatCard({
       {hasMascot && (
         <div
           aria-hidden="true"
-          className="relative flex h-[78px] w-[78px] shrink-0 items-center justify-center"
+          className="relative flex h-12 w-12 shrink-0 items-center justify-center sm:row-span-2 sm:h-[78px] sm:w-[78px]"
         >
           <span
             className={cn(
-              "absolute inset-1 rounded-full",
+              "absolute inset-0.5 rounded-full sm:inset-1",
               theme.mascotGlow
             )}
           />
-          <div className="relative z-10">
+          <div className="relative z-10 h-11 w-11 sm:h-[70px] sm:w-[70px]">
             {mascotSprite ? (
-              <GeckoSprite mode={mascotSprite} size={70} />
+              <GeckoSprite mode={mascotSprite} size={70} fillContainer />
             ) : (
-              <GeckoMascot pose={mascotPose!} size={70} />
+              <GeckoMascot pose={mascotPose!} size={70} fillContainer />
             )}
           </div>
         </div>
       )}
+
+      <p
+        className={cn(
+          "relative z-10 col-span-2 text-[13px] leading-snug font-semibold sm:col-span-1 sm:mt-2 sm:self-start sm:text-sm",
+          theme.labelText
+        )}
+      >
+        {label}
+      </p>
     </div>
   );
 

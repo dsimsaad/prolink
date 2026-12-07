@@ -252,7 +252,7 @@ export function HomeNavbar() {
               </Link>
             ))}
 
-            <div className="mt-2 grid grid-cols-2 gap-2 border-t border-[var(--border)] pt-4">
+            <div className="mt-2 grid grid-cols-1 gap-2 border-t border-[var(--border)] pt-4 min-[420px]:grid-cols-2">
               {isLoggedIn ? (
                 <>
                   <Link

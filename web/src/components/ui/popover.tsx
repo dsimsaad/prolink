@@ -35,32 +35,110 @@ export function Popover({
   children: ReactNode;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+
+  const updatePosition = useCallback(() => {
+    const container = containerRef.current;
+    const popover = popoverRef.current;
+    if (!container || !popover) return;
+
+    const rect = container.getBoundingClientRect();
+    if (
+      (rect.width === 0 && rect.height === 0) ||
+      rect.bottom < 0 ||
+      rect.top > window.innerHeight
+    ) {
+      onOpenChange(false);
+      return;
+    }
+
+    const popoverHeight = popover.offsetHeight || 220;
+    const popoverWidth = popover.offsetWidth || 288;
+    const isRtl = document.documentElement.dir === "rtl";
+    const openUp =
+      rect.bottom + 8 + popoverHeight > window.innerHeight &&
+      rect.top > popoverHeight;
+
+    popover.style.top = openUp ? "" : `${rect.bottom + 8}px`;
+    popover.style.bottom = openUp ? `${window.innerHeight - rect.top + 8}px` : "";
+
+    const alignPhysicalLeft = isRtl ? align === "right" : align === "left";
+    const desiredLeft = alignPhysicalLeft
+      ? rect.left
+      : rect.right - popoverWidth;
+    const clampedLeft = Math.min(
+      Math.max(12, desiredLeft),
+      Math.max(12, window.innerWidth - popoverWidth - 12)
+    );
+    popover.style.left = `${clampedLeft}px`;
+    popover.style.right = "";
+  }, [align, onOpenChange]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    updatePosition();
+  }, [open, updatePosition]);
 
   useEffect(() => {
     if (!open) return;
 
     function handlePointerDown(e: PointerEvent) {
-      const container = containerRef.current;
-      if (!container) return;
+      const target = e.target as Node;
       const path = typeof e.composedPath === "function" ? e.composedPath() : [];
-      if (path.includes(container) || container.contains(e.target as Node)) {
-        return;
+      const container = containerRef.current;
+      const popover = popoverRef.current;
+
+      const insideTrigger =
+        container !== null &&
+        (path.includes(container) || container.contains(target));
+      const insidePopover =
+        popover !== null && (path.includes(popover) || popover.contains(target));
+
+      if (!insideTrigger && !insidePopover) {
+        onOpenChange(false);
       }
-      onOpenChange(false);
     }
     function handleKeyDown(e: globalThis.KeyboardEvent) {
       if (e.key === "Escape") {
         onOpenChange(false);
       }
     }
+    function handleScroll(e: Event) {
+      const popover = popoverRef.current;
+      if (popover && e.target instanceof Node && popover.contains(e.target)) {
+        return;
+      }
+      updatePosition();
+    }
+    function handleResize() {
+      updatePosition();
+    }
 
     document.addEventListener("pointerdown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("scroll", handleScroll, true);
+    window.addEventListener("resize", handleResize);
     return () => {
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("scroll", handleScroll, true);
+      window.removeEventListener("resize", handleResize);
     };
-  }, [open, onOpenChange]);
+  }, [open, onOpenChange, updatePosition]);
+
+  const popoverNode = open ? (
+    <div
+      ref={popoverRef}
+      role="dialog"
+      aria-label={ariaLabel}
+      className={cn(
+        "dash-popover-in fixed top-0 left-0 z-[70] max-w-[calc(100vw-1.5rem)] rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-popover)]",
+        widthClass
+      )}
+    >
+      {children}
+    </div>
+  ) : null;
 
   return (
     <div ref={containerRef} className="relative inline-flex">
@@ -70,19 +148,10 @@ export function Popover({
         "aria-haspopup": "dialog",
       })}
 
-      {open && (
-        <div
-          role="dialog"
-          aria-label={ariaLabel}
-          className={cn(
-            "dash-popover-in absolute top-full z-50 mt-2 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-popover)]",
-            align === "right" ? "end-0" : "start-0",
-            widthClass
-          )}
-        >
-          {children}
-        </div>
-      )}
+      {popoverNode &&
+        (typeof document !== "undefined"
+          ? createPortal(popoverNode, document.body)
+          : popoverNode)}
     </div>
   );
 }

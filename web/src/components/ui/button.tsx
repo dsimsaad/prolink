@@ -38,7 +38,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  md: "min-h-[44px] sm:min-h-0 sm:h-10 px-5 text-sm",
+  md: "min-h-[44px] sm:min-h-0 sm:h-10 px-4 sm:px-5 text-sm",
   sm: "min-h-[40px] sm:min-h-0 sm:h-9 px-3.5 text-[13px]",
 };
 
@@ -140,6 +140,7 @@ export function ButtonLink({
 export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   label: string;
   variant?: "secondary" | "ghost";
+  size?: "md" | "sm";
   tooltip?: boolean;
   tooltipSide?: "right" | "bottom" | "top";
   children: ReactNode;
@@ -150,6 +151,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
     {
       label,
       variant = "ghost",
+      size = "md",
       tooltip = true,
       tooltipSide = "bottom",
       className,
@@ -165,7 +167,8 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
         type={type}
         aria-label={label}
         className={cn(
-          "inline-flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-full transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-50",
+          "inline-flex items-center justify-center rounded-full transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-50",
+          size === "sm" ? "h-9 w-9" : "h-11 w-11 sm:h-9 sm:w-9",
           variant === "secondary"
             ? "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-muted)]"
             : "bg-transparent text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]",

@@ -209,23 +209,24 @@ export function TopBar({ config }: { config: PortalConfig }) {
   }));
 
   return (
-    <div className="sticky top-0 z-30 shrink-0 px-3 pt-3 sm:px-6 lg:px-8">
+    <div className="sticky top-0 z-30 shrink-0 px-2.5 pt-2.5 sm:px-6 sm:pt-3 lg:px-8">
       <header
         className={cn(
-          "mx-auto flex h-14 w-full items-center justify-between gap-3 rounded-full border border-[var(--border)] bg-[var(--surface)]/95 px-3 shadow-[var(--shadow-card)] backdrop-blur-md sm:h-[60px] sm:px-5",
+          "mx-auto flex h-[52px] w-full items-center justify-between gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/95 px-2 shadow-[var(--shadow-card)] backdrop-blur-md sm:h-[60px] sm:gap-3 sm:px-5",
           config.maxWidthClass
         )}
       >
       {/* Start: mobile menu button, Hire|Work switch, and section label */}
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
         <IconButton
           label={t("nav.openNavigation")}
           variant="secondary"
+          size="sm"
           tooltip={false}
           onClick={() => setMobileDrawerOpen(true)}
-          className="sm:hidden"
+          className="shrink-0 sm:hidden"
         >
-          <Menu className="h-5 w-5" aria-hidden="true" />
+          <Menu className="h-[18px] w-[18px]" aria-hidden="true" />
         </IconButton>
 
         {showHireWorkSwitch && (
@@ -293,14 +294,14 @@ export function TopBar({ config }: { config: PortalConfig }) {
       </div>
 
       {/* End: level pill (pro), availability (pro), EN|اردو toggle (immediately before bell), notifications bell, user menu */}
-      <div className="flex items-center gap-2 sm:gap-3">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
         {portal === "professional" && (
           <Link
             href="/pro/level"
             aria-label={t("levels.seeLevel")}
             title={t("levels.seeLevel")}
             className={cn(
-              "inline-flex min-h-[40px] sm:min-h-0 sm:h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+              "hidden sm:inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
               pathname === "/pro/level"
                 ? "border-[var(--accent)] bg-[var(--warning-soft)] text-[var(--warning)]"
                 : "border-[var(--accent-border)] bg-[var(--surface-cream)] text-[var(--warning)] hover:border-[var(--accent)] hover:bg-[var(--warning-soft)]"
@@ -315,33 +316,35 @@ export function TopBar({ config }: { config: PortalConfig }) {
         )}
 
         {portal === "professional" && (
-          <ActionMenu
-            ariaLabel={t("shell.availability")}
-            items={availabilityMenuItems}
-            widthClass="w-44"
-            trigger={(props) => (
-              <button
-                type="button"
-                {...props}
-                disabled={savingAvailability}
-                aria-label={t("shell.availabilityLabel", { status: availLabel })}
-                className="inline-flex min-h-[40px] sm:min-h-0 sm:h-9 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 text-[13px] font-medium text-[var(--text)] hover:bg-[var(--surface-muted)] disabled:opacity-50"
-              >
-                <span
-                  className={cn("h-2 w-2 rounded-full", availInfo.dotClass)}
-                  aria-hidden="true"
-                />
-                <span className="hidden md:inline">{availLabel}</span>
-                <ChevronDown
-                  className={cn(
-                    "h-3.5 w-3.5 text-[var(--text-muted)] transition-transform duration-150",
-                    props["aria-expanded"] && "rotate-180"
-                  )}
-                  aria-hidden="true"
-                />
-              </button>
-            )}
-          />
+          <div className="hidden sm:inline-flex">
+            <ActionMenu
+              ariaLabel={t("shell.availability")}
+              items={availabilityMenuItems}
+              widthClass="w-44"
+              trigger={(props) => (
+                <button
+                  type="button"
+                  {...props}
+                  disabled={savingAvailability}
+                  aria-label={t("shell.availabilityLabel", { status: availLabel })}
+                  className="inline-flex h-9 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 text-[13px] font-medium text-[var(--text)] hover:bg-[var(--surface-muted)] disabled:opacity-50"
+                >
+                  <span
+                    className={cn("h-2 w-2 rounded-full", availInfo.dotClass)}
+                    aria-hidden="true"
+                  />
+                  <span className="hidden md:inline">{availLabel}</span>
+                  <ChevronDown
+                    className={cn(
+                      "h-3.5 w-3.5 text-[var(--text-muted)] transition-transform duration-150",
+                      props["aria-expanded"] && "rotate-180"
+                    )}
+                    aria-hidden="true"
+                  />
+                </button>
+              )}
+            />
+          </div>
         )}
 
         {/* Compact EN | اردو Pill Toggle immediately before the notification bell */}
@@ -352,7 +355,7 @@ export function TopBar({ config }: { config: PortalConfig }) {
           open={bellOpen}
           onOpenChange={setBellOpen}
           ariaLabel={t("shell.recentNotifications")}
-          widthClass="w-80 max-w-[calc(100vw-2rem)]"
+          widthClass="w-80 max-w-[calc(100vw-1.5rem)]"
           trigger={(props) => (
             <button
               type="button"
@@ -362,9 +365,9 @@ export function TopBar({ config }: { config: PortalConfig }) {
                   ? t("shell.notificationsUnread", { count: unreadNotifications })
                   : t("shell.notifications")
               }
-              className="relative inline-flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+              className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
             >
-              <Bell className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+              <Bell className="h-[18px] w-[18px] sm:h-5 sm:w-5" strokeWidth={1.75} aria-hidden="true" />
               {unreadNotifications > 0 && (
                 <CountBadge
                   count={unreadNotifications}
@@ -453,12 +456,21 @@ export function TopBar({ config }: { config: PortalConfig }) {
               type="button"
               {...props}
               aria-label={t("shell.openUserMenu")}
-              className="inline-flex min-h-[44px] sm:min-h-0 sm:h-9 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] p-1 pe-2 text-sm text-[var(--text)] hover:bg-[var(--surface-muted)]"
+              className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] p-0 text-sm text-[var(--text)] hover:bg-[var(--surface-muted)] sm:w-auto sm:gap-1.5 sm:p-1 sm:pe-2"
             >
               <Avatar name={name} size="sm" />
+              {portal === "professional" && (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-[var(--surface)] sm:hidden",
+                    availInfo.dotClass
+                  )}
+                />
+              )}
               <ChevronDown
                 className={cn(
-                  "h-3.5 w-3.5 text-[var(--text-muted)] transition-transform duration-150",
+                  "hidden sm:block h-3.5 w-3.5 text-[var(--text-muted)] transition-transform duration-150",
                   props["aria-expanded"] && "rotate-180"
                 )}
                 aria-hidden="true"

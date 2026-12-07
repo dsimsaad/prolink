@@ -163,7 +163,7 @@ export function ProOverviewClient({
 
       <section
         aria-label={t("pro.overview.metricsLabel")}
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
       >
         <StatCard
           label={t("pro.stat.newOpportunities")}
@@ -244,6 +244,7 @@ export function ProOverviewClient({
                   href={item.href}
                   variant="secondary"
                   size="sm"
+                  className="self-start sm:self-auto"
                   icon={
                     <ArrowRight
                       className="rtl-flip h-3.5 w-3.5"
