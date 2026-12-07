@@ -19,6 +19,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { ErrorState } from "@/components/ui/empty-state";
 import { FormField, Textarea } from "@/components/ui/form-controls";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import { JobImagesGallery } from "@/components/ui/job-images-gallery";
 import { KeyValueList } from "@/components/ui/key-value-list";
 import type { MenuItem } from "@/components/ui/popover";
 import { SkeletonPage } from "@/components/ui/skeleton";
@@ -179,7 +180,7 @@ export default function AdminJobDetailPage() {
                   value: job.assigned_professional_name || "Unassigned",
                 },
                 {
-                  label: "Budget range (PKR)",
+                  label: "Budget range",
                   value: (
                     <span className="tabular-nums">
                       {job.budget_min || job.budget_max
@@ -242,6 +243,11 @@ export default function AdminJobDetailPage() {
               {job.description}
             </p>
           </Card>
+
+          <JobImagesGallery
+            images={job.images ?? []}
+            title="Customer photos"
+          />
 
           <Card className="space-y-4">
             <CardHeader title={`Submitted offers (${offers.length})`} />
@@ -324,7 +330,6 @@ export default function AdminJobDetailPage() {
           <FormField
             label="Cancellation reason"
             required
-            helperText="Minimum 10 characters."
           >
             {({ id, describedBy }) => (
               <Textarea

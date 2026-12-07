@@ -28,7 +28,15 @@ import type {
 } from "@/lib/customer/types";
 import { findNearestAreaPreview, type LatLngPoint } from "@/lib/geo/helpers";
 import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
+import {
+  removeJobImagesBestEffort,
+  uploadJobImages,
+  type JobImageMetadata,
+  type PendingJobImage,
+} from "@/lib/jobs/images";
+import { createClient } from "@/utils/supabase/client";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
+import { JobImagesUploader } from "@/components/customer/job-images-uploader";
 import { useCustomerProfileGate } from "@/components/customer/use-customer-profile-gate";
 import { PageHeader } from "@/components/shell/page-header";
 import { Avatar } from "@/components/ui/avatar";
@@ -164,6 +172,7 @@ export function ProfessionalDetailClient({
   const [budgetMax, setBudgetMax] = useState("");
   const [urgency, setUrgency] = useState<JobUrgency>("normal");
   const [preferredDate, setPreferredDate] = useState("");
+  const [pendingImages, setPendingImages] = useState<PendingJobImage[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [wakingUp, setWakingUp] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -227,7 +236,20 @@ export function ProfessionalDetailClient({
     }
 
     setSubmitting(true);
+    const supabase = createClient();
+    let uploadedImages: JobImageMetadata[] = [];
     try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (pendingImages.length > 0) {
+        if (!user) {
+          throw new Error("Please sign in to upload photos.");
+        }
+        uploadedImages = await uploadJobImages(supabase, user.id, pendingImages);
+      }
+
       const created = await createCustomerJob(
         {
           title: cleanTitle,
@@ -247,10 +269,27 @@ export function ProfessionalDetailClient({
             : undefined,
           targetProfessionalId: professional.profile_id,
           preferredDate: preferredDate.trim() ? preferredDate.trim() : null,
+          images: uploadedImages.length > 0 ? uploadedImages : undefined,
         },
         { onWakingUp: setWakingUp }
       );
 
+      if (
+        uploadedImages.length > 0 &&
+        (!created.images || created.images.length === 0) &&
+        user
+      ) {
+        await supabase
+          .from("jobs")
+          .update({ images: uploadedImages })
+          .eq("id", created.id)
+          .eq("customer_id", user.id);
+      }
+
+      for (const item of pendingImages) {
+        URL.revokeObjectURL(item.previewUrl);
+      }
+      setPendingImages([]);
       setRequestOpen(false);
       toast({
         title: `Job request sent to ${professional.full_name}`,
@@ -261,6 +300,12 @@ export function ProfessionalDetailClient({
       router.push(`/dashboard/jobs/${created.id}`);
       router.refresh();
     } catch (err) {
+      if (uploadedImages.length > 0) {
+        await removeJobImagesBestEffort(
+          supabase,
+          uploadedImages.map((img) => img.path)
+        );
+      }
       setErrorMessage(
         err instanceof Error ? err.message : "Could not send job request."
       );
@@ -603,13 +648,18 @@ export function ProfessionalDetailClient({
       </div>
 
       {/* Direct Job Request Dialog */}
-      <Dialog
+          <Dialog
         open={requestOpen}
         onClose={() => {
-          if (!submitting) setRequestOpen(false);
+          if (!submitting) {
+            for (const item of pendingImages) {
+              URL.revokeObjectURL(item.previewUrl);
+            }
+            setPendingImages([]);
+            setRequestOpen(false);
+          }
         }}
         title={`Send job request to ${professional.full_name}`}
-        description="Your request will be sent privately to this professional so they can reply with an offer."
         maxWidth="lg"
       >
         <form onSubmit={(e) => void handleSubmitRequest(e)} className="space-y-4">
@@ -619,7 +669,6 @@ export function ProfessionalDetailClient({
           <FormField
             label="Job title"
             required
-            helperText="Between 5 and 120 characters."
           >
             {({ id, describedBy }) => (
               <Input
@@ -670,7 +719,6 @@ export function ProfessionalDetailClient({
                 onLocationLabelChange={setLocationLabel}
                 selectedLabel={locationLabel}
                 heightClassName="h-48"
-                instructionsText="Type your neighborhood in Lahore to verify coverage or click directly on the map."
               />
             )}
           </div>
@@ -678,7 +726,6 @@ export function ProfessionalDetailClient({
           <FormField
             label="Job details"
             required
-            helperText="Between 20 and 2000 characters. Explain what needs to be done."
           >
             {({ id, describedBy }) => (
               <Textarea
@@ -695,8 +742,22 @@ export function ProfessionalDetailClient({
             )}
           </FormField>
 
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-[var(--text)]">
+              Problem photos
+            </p>
+            <JobImagesUploader
+              existingImages={[]}
+              pendingImages={pendingImages}
+              onChangeExisting={() => {}}
+              onChangePending={setPendingImages}
+              disabled={submitting}
+              compact
+            />
+          </div>
+
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Minimum budget (PKR)" helperText="Optional">
+            <FormField label="Minimum budget">
               {({ id, describedBy }) => (
                 <Input
                   id={id}
@@ -711,7 +772,7 @@ export function ProfessionalDetailClient({
               )}
             </FormField>
 
-            <FormField label="Maximum budget (PKR)" helperText="Optional">
+            <FormField label="Maximum budget">
               {({ id, describedBy }) => (
                 <Input
                   id={id}

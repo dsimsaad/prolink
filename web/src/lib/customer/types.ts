@@ -1,3 +1,7 @@
+import type { JobImageMetadata, JobImageWithUrl } from "@/lib/jobs/images";
+
+export type { JobImageMetadata, JobImageWithUrl };
+
 export type JobStatus =
   | "Draft"
   | "Open"
@@ -61,6 +65,8 @@ export interface CustomerJobRow {
   offer_count: number;
   pending_offer_count: number;
   has_review: boolean;
+  conversation_id?: string | null;
+  images?: JobImageWithUrl[];
 }
 
 export type CounterOfferStatus = "pending" | "accepted" | "declined";

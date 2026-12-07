@@ -536,7 +536,7 @@ export function OffersClient({
             onSubmit={(e) => void handleSaveEdit(e)}
             className="space-y-4"
           >
-            <FormField label="Quoted price (PKR)" required>
+            <FormField label="Quoted price" required>
               {({ id, describedBy }) => (
                 <Input
                   id={id}
@@ -551,7 +551,7 @@ export function OffersClient({
               )}
             </FormField>
 
-            <FormField label="Inspection fee (PKR)" required>
+            <FormField label="Inspection fee" required>
               {({ id, describedBy }) => (
                 <Input
                   id={id}
@@ -566,7 +566,7 @@ export function OffersClient({
               )}
             </FormField>
 
-            <FormField label="Arrival time (minutes)" required>
+            <FormField label="Arrival time" required>
               {({ id, describedBy }) => (
                 <Input
                   id={id}
@@ -583,7 +583,7 @@ export function OffersClient({
             </FormField>
 
             <FormField
-              label="Message (optional)"
+              label="Message"
               rightSlot={
                 <span className="text-xs tabular-nums text-[var(--text-muted)]">
                   {messageInput.length} / 500

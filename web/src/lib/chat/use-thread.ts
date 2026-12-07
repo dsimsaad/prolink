@@ -5,6 +5,8 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/client";
 import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
 import {
+  CHAT_ALLOWED_AUDIO_TYPES,
+  CHAT_ALLOWED_IMAGE_TYPES,
   CHAT_CLOSED_STATUSES,
   CHAT_DIAGNOSTICS_POLL_INTERVAL_MS,
   CHAT_DIAGNOSTICS_SAMPLE_SIZE,
@@ -18,6 +20,7 @@ import {
   CHAT_TYPING_SEND_THROTTLE_MS,
 } from "@/lib/chat/config";
 import {
+  isChatAudioMime,
   removeChatAttachmentsBestEffort,
   resolveSignedAttachmentUrls,
   uploadChatAttachments,
@@ -71,15 +74,36 @@ function parseAttachments(raw: unknown): ChatAttachment[] {
     if (!item || typeof item !== "object") continue;
     const obj = item as Record<string, unknown>;
     const path = typeof obj.path === "string" ? obj.path : "";
-    const name = typeof obj.name === "string" ? obj.name : "image.jpg";
-    const mime =
-      obj.mime === "image/png" || obj.mime === "image/webp"
-        ? obj.mime
-        : "image/jpeg";
+    const rawMime = typeof obj.mime === "string" ? obj.mime : "image/jpeg";
+    const allowedImages = CHAT_ALLOWED_IMAGE_TYPES as readonly string[];
+    const allowedAudio = CHAT_ALLOWED_AUDIO_TYPES as readonly string[];
+
+    if (!path) continue;
     const size = Number(obj.size ?? 0);
-    const width = Number(obj.width ?? 800);
-    const height = Number(obj.height ?? 600);
-    if (path) {
+
+    if (allowedAudio.includes(rawMime)) {
+      const name = typeof obj.name === "string" ? obj.name : "voice-message.webm";
+      const durRaw = obj.duration_seconds;
+      const duration_seconds =
+        typeof durRaw === "number" && Number.isFinite(durRaw)
+          ? durRaw
+          : typeof durRaw === "string" && durRaw.trim() !== "" && Number.isFinite(Number(durRaw))
+            ? Number(durRaw)
+            : undefined;
+      out.push({
+        path,
+        name,
+        mime: rawMime as ChatAttachment["mime"],
+        size,
+        ...(duration_seconds !== undefined ? { duration_seconds } : {}),
+      });
+    } else {
+      const name = typeof obj.name === "string" ? obj.name : "image.jpg";
+      const mime = allowedImages.includes(rawMime)
+        ? (rawMime as ChatAttachment["mime"])
+        : "image/jpeg";
+      const width = Number(obj.width ?? 800);
+      const height = Number(obj.height ?? 600);
       out.push({ path, name, mime, size, width, height });
     }
   }
@@ -169,9 +193,14 @@ function makePreviewText(body: string, attachments: ChatAttachment[]): string {
   if (clean.length > 0) {
     return clean.length > 80 ? `${clean.slice(0, 77)}...` : clean;
   }
+  if (attachments.length === 0) return "";
+  const audioCount = attachments.filter((a) => isChatAudioMime(a.mime)).length;
+  if (attachments.length === 1 && audioCount === 1) return "Voice message";
+  if (attachments.length > 1 && audioCount === attachments.length) {
+    return `${attachments.length} voice messages`;
+  }
   if (attachments.length === 1) return "Photo";
-  if (attachments.length > 1) return `${attachments.length} photos`;
-  return "";
+  return `${attachments.length} photos`;
 }
 
 export function useThread(
@@ -915,14 +944,26 @@ export function useThread(
         client_id: clientId,
         body: trimmed,
         reply_to_id: replyToId,
-        attachments: pendingAttachments.map((att) => ({
-          path: "",
-          name: att.name,
-          mime: att.mime,
-          size: att.compressedSize,
-          width: att.width,
-          height: att.height,
-        })),
+        attachments: pendingAttachments.map((att) =>
+          att.kind === "audio"
+            ? {
+                path: "",
+                name: att.name,
+                mime: att.mime,
+                size: att.compressedSize,
+                ...(typeof att.durationSeconds === "number"
+                  ? { duration_seconds: att.durationSeconds }
+                  : {}),
+              }
+            : {
+                path: "",
+                name: att.name,
+                mime: att.mime,
+                size: att.compressedSize,
+                width: att.width ?? 800,
+                height: att.height ?? 600,
+              }
+        ),
         edited_at: null,
         deleted_at: null,
         created_at: new Date().toISOString(),

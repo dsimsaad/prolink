@@ -465,9 +465,6 @@ export function ContactForm() {
                 {pick("Your Message", "آپ کا پیغام")}{" "}
                 <span className="field-required">*</span>
               </label>
-              <span className="contact-label-hint">
-                {pick(`Sent to ${TARGET_EMAIL}`, `${TARGET_EMAIL} پر بھیجا جائے گا`)}
-              </span>
             </div>
             <textarea
               id="contact-message"

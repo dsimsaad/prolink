@@ -28,9 +28,9 @@ export default async function ProfessionalLevelPage() {
     <ProLevelClient
       userId={user.id}
       initialXp={overview.xp}
-      xpFromDb={overview.xpFromDb}
       initialMetrics={overview.metrics}
       initialClaimedChallengeIds={overview.claimedChallengeIds}
+      initialDbClaimedChallengeIds={overview.dbClaimedChallengeIds}
     />
   );
 }

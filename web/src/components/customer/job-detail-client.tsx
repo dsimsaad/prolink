@@ -8,8 +8,6 @@ import {
   CheckCircle2,
   Edit3,
   MapPin,
-  MessageSquare,
-  Phone,
   Send,
   Star,
   Trash2,
@@ -26,12 +24,12 @@ import {
   publishCustomerJob,
   sendCustomerCounterOffer,
 } from "@/lib/api/customer";
+import { canChatOnJob } from "@/lib/chat/open-job-chat";
 import {
   formatBudgetRange,
   formatEtaMinutes,
   formatKarachiDate,
   formatKarachiDateTime,
-  formatPakistaniPhoneDisplay,
   formatPkr,
 } from "@/lib/customer/format";
 import { sortOffers } from "@/lib/customer/offer-sort";
@@ -48,7 +46,7 @@ import type {
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
 import { useCustomerProfileGate } from "@/components/customer/use-customer-profile-gate";
 import { PageHeader } from "@/components/shell/page-header";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card, CardDivider, CardHeader } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -59,8 +57,11 @@ import {
   Textarea,
 } from "@/components/ui/form-controls";
 import { InlineAlert, WakingServerAlert } from "@/components/ui/inline-alert";
+import { JobChatButton } from "@/components/ui/job-chat-button";
+import { JobImagesGallery } from "@/components/ui/job-images-gallery";
 import { KeyValueList } from "@/components/ui/key-value-list";
 import type { HeaderAction } from "@/components/shell/page-header";
+import { PhoneActionButton } from "@/components/ui/phone-action-button";
 import { RatingDisplay } from "@/components/ui/rating-display";
 import { StatusChip, UrgentMarker } from "@/components/ui/status-chip";
 import { Timeline } from "@/components/ui/timeline";
@@ -471,7 +472,7 @@ export function JobDetailClient({
     inlineActions.push({
       label: t("customer.jobs.detail.cancelJob"),
       icon: <XCircle className="h-4 w-4" aria-hidden="true" />,
-      variant: "destructive",
+      variant: "danger-soft",
       disabled: busyAction !== null,
       onClick: () => {
         setCancelError(null);
@@ -483,7 +484,7 @@ export function JobDetailClient({
     inlineActions.push({
       label: t("customer.jobs.detail.deleteJob"),
       icon: <Trash2 className="h-4 w-4" aria-hidden="true" />,
-      variant: "destructive",
+      variant: "danger-soft",
       disabled: busyAction !== null,
       onClick: () => setDeleteDialogOpen(true),
     });
@@ -635,31 +636,26 @@ export function JobDetailClient({
 
               <CardDivider />
 
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {assignedProfessional.phone ? (
-                  <a
-                    href={`tel:${assignedProfessional.phone}`}
-                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-[var(--primary)] bg-[var(--primary-soft)] px-4 py-2 text-sm font-medium text-[var(--primary)] hover:bg-[var(--primary)] hover:text-[var(--on-primary)]"
-                  >
-                    <Phone className="h-4 w-4" aria-hidden="true" />
-                    <span className="tabular-nums">
-                      {formatPakistaniPhoneDisplay(assignedProfessional.phone)}
-                    </span>
-                  </a>
+                  <PhoneActionButton
+                    phone={assignedProfessional.phone}
+                    label={pick("Call professional", "پروفیشنل کو کال کریں")}
+                  />
                 ) : (
                   <p className="text-[13px] text-[var(--text-muted)]">
                     Phone number not listed.
                   </p>
                 )}
-                {conversationId && (
-                  <ButtonLink
-                    href={`/dashboard/messages/${encodeURIComponent(conversationId)}`}
-                    variant="secondary"
+                {canChatOnJob(job.status, true) && (
+                  <JobChatButton
+                    jobId={job.id}
+                    conversationId={conversationId}
+                    portal="customer"
+                    variant="primary"
                     className="w-full"
-                    icon={<MessageSquare className="h-4 w-4" aria-hidden="true" />}
-                  >
-                    Message
-                  </ButtonLink>
+                    label={pick("Chat with professional", "پروفیشنل سے چیٹ کریں")}
+                  />
                 )}
               </div>
             </Card>
@@ -672,7 +668,7 @@ export function JobDetailClient({
                 description="Only visible to you and your assigned professional"
                 action={
                   <Button
-                    variant="secondary"
+                    variant="soft"
                     size="sm"
                     onClick={() => setShowMap((prev) => !prev)}
                     icon={<MapPin className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -711,6 +707,15 @@ export function JobDetailClient({
             </p>
           </Card>
 
+          <JobImagesGallery
+            images={job.images ?? []}
+            title={pick("Problem photos", "مسئلے کی تصاویر")}
+            description={pick(
+              "Photos shared with professionals to help them understand the issue.",
+              "ماہرین کو مسئلہ سمجھنے میں مدد کے لیے شیئر کی گئی تصاویر۔"
+            )}
+          />
+
           {job.status === "Completed" && (
             <Card className="space-y-4">
               <CardHeader
@@ -718,7 +723,7 @@ export function JobDetailClient({
                 description={
                   review
                     ? `Submitted on ${formatKarachiDateTime(review.created_at)}`
-                    : "Reviews help other customers in Lahore evaluate local professionals."
+                    : undefined
                 }
               />
 
@@ -740,7 +745,7 @@ export function JobDetailClient({
                 >
                   <fieldset className="space-y-2">
                     <legend className="text-sm font-medium text-[var(--text)]">
-                      Rating (1 to 5 stars){" "}
+                      Rating{" "}
                       <span className="text-[var(--danger)]" aria-hidden="true">
                         *
                       </span>
@@ -927,7 +932,7 @@ export function JobDetailClient({
                             <div className="flex flex-wrap items-center gap-2">
                               <Button
                                 size="sm"
-                                variant="secondary"
+                                variant="soft"
                                 disabled={busyAction !== null}
                                 onClick={() => openCounterDialog(offer)}
                               >
@@ -1132,13 +1137,8 @@ export function JobDetailClient({
           {counterError && <InlineAlert tone="danger">{counterError}</InlineAlert>}
 
           <FormField
-            label="Counter price (PKR)"
+            label="Counter price"
             required
-            helperText={
-              counterTargetOffer
-                ? `Professional quoted ${formatPkr(counterTargetOffer.price)}.`
-                : undefined
-            }
           >
             {({ id, describedBy }) => (
               <Input
@@ -1155,10 +1155,7 @@ export function JobDetailClient({
             )}
           </FormField>
 
-          <FormField
-            label="Inspection fee (PKR)"
-            helperText="Enter 0 for free inspection."
-          >
+          <FormField label="Inspection fee">
             {({ id, describedBy }) => (
               <Input
                 id={id}
@@ -1173,7 +1170,7 @@ export function JobDetailClient({
             )}
           </FormField>
 
-          <FormField label="Note to professional (optional)">
+          <FormField label="Note to professional">
             {({ id, describedBy }) => (
               <Textarea
                 id={id}
@@ -1219,7 +1216,6 @@ export function JobDetailClient({
           <FormField
             label="Reason for cancellation"
             required
-            helperText="Please share why you are cancelling this job (at least 5 characters)."
           >
             {({ id, describedBy }) => (
               <Textarea
@@ -1331,7 +1327,6 @@ export function JobDetailClient({
         <FormField
           label="Problem details"
           required
-          helperText="At least 10 characters required."
           rightSlot={
             <span className="text-xs tabular-nums text-[var(--text-muted)]">
               {disputeReason.trim().length} / 1000

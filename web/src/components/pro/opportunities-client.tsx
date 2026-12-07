@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
+  Camera,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -66,6 +67,11 @@ function OpportunityJobCard({
 }) {
   const theme = getTradeTheme(job.category_name);
   const coverSrc = getJobCardImage(job.category_name);
+  const attachedPhotos = job.images ?? [];
+  const customPhotoUrl =
+    attachedPhotos.length > 0 && attachedPhotos[0]?.url
+      ? attachedPhotos[0].url
+      : null;
   const budgetText = formatBudgetRange(job.budget_min, job.budget_max);
 
   return (
@@ -75,14 +81,30 @@ function OpportunityJobCard({
     >
       {/* Top image matching Find Professionals showcase cards */}
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--surface-muted)]">
-        <Image
-          src={coverSrc}
-          alt={job.title}
-          fill
-          unoptimized
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-          className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
-        />
+        {customPhotoUrl ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            src={customPhotoUrl}
+            alt={job.title}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <Image
+            src={coverSrc}
+            alt={job.title}
+            fill
+            unoptimized
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+            className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
+          />
+        )}
+
+        {attachedPhotos.length > 0 && (
+          <span className="absolute bottom-2.5 right-3 inline-flex items-center gap-1 rounded-full bg-[var(--ink)]/80 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--surface-white)]">
+            <Camera className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span>{attachedPhotos.length}</span>
+          </span>
+        )}
 
         {job.my_offer ? (
           <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--warning-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--warning)]">

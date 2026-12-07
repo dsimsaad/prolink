@@ -300,7 +300,6 @@ export default function AdminDisputeDetailPage() {
           <FormField
             label="Resolution note"
             required
-            helperText="Minimum 10 characters."
           >
             {({ id, describedBy }) => (
               <Textarea

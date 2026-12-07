@@ -1,5 +1,6 @@
 import type { GenderValue } from "@/utils/gender";
 import type { ProfessionalXpEvent } from "@/lib/levels/xp";
+import type { JobImageWithUrl } from "@/lib/jobs/images";
 import type {
   AreaOption,
   CategoryOption,
@@ -17,6 +18,7 @@ export type {
   CategoryOption,
   CustomerNotificationItem,
   JobEventItem,
+  JobImageWithUrl,
   JobLocationInfo,
   JobReviewItem,
   JobStatus,
@@ -57,6 +59,7 @@ export interface OpportunityJobRow {
   customer_first_name: string;
   active_offer_count: number;
   my_offer: ProfessionalOfferRow | null;
+  images?: JobImageWithUrl[];
 }
 
 export type CounterOfferStatus = "pending" | "accepted" | "declined";
@@ -109,6 +112,8 @@ export interface ProfessionalAssignedJobRow {
   agreed_inspection_fee: number | null;
   agreed_eta_minutes: number | null;
   has_review: boolean;
+  conversation_id?: string | null;
+  images?: JobImageWithUrl[];
 }
 
 export interface ProfessionalReviewRow {

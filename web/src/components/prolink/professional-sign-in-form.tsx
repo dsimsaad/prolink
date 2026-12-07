@@ -288,19 +288,9 @@ export function ProfessionalSignInForm() {
               <span className="h-1 w-1.5 rounded-full bg-[var(--accent)]" />
             </div>
             {mode === "signin" ? (
-              <>
-                <h1 className="prolink-auth-title">{t("auth.proSignInTitle")}</h1>
-                <p className="prolink-auth-subtitle">
-                  {t("auth.proSignInSubtitle")}
-                </p>
-              </>
+              <h1 className="prolink-auth-title">{t("auth.proSignInTitle")}</h1>
             ) : (
-              <>
-                <h1 className="prolink-auth-title">{t("auth.proSignUpTitle")}</h1>
-                <p className="prolink-auth-subtitle">
-                  {t("auth.proSignUpSubtitle")}
-                </p>
-              </>
+              <h1 className="prolink-auth-title">{t("auth.proSignUpTitle")}</h1>
             )}
           </div>
 

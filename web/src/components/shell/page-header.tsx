@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronRight, MoreHorizontal } from "lucide-react";
 import { cn } from "@/components/ui/cn";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink, type ButtonVariant } from "@/components/ui/button";
 import { ActionMenu, type MenuItem } from "@/components/ui/popover";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import type { TranslationKey } from "@/lib/i18n/en";
@@ -23,7 +23,7 @@ export interface HeaderAction {
   icon?: ReactNode;
   loading?: boolean;
   disabled?: boolean;
-  variant?: "primary" | "secondary" | "destructive";
+  variant?: ButtonVariant;
 }
 
 export function PageHeader({
@@ -63,7 +63,7 @@ export function PageHeader({
 
   function renderActionButton(
     action: HeaderAction,
-    fallbackVariant: "primary" | "secondary" | "destructive"
+    fallbackVariant: ButtonVariant
   ) {
     const variant = action.variant ?? fallbackVariant;
     const actionLabel = action.labelKey ? t(action.labelKey) : action.label;
@@ -164,7 +164,7 @@ export function PageHeader({
                   type="button"
                   {...props}
                   aria-label={t("common.moreActions")}
-                  className="inline-flex min-h-[44px] sm:min-h-0 sm:h-10 items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-sm font-medium text-[var(--text)] hover:bg-[var(--surface-muted)]"
+                  className="inline-flex min-h-[44px] sm:min-h-0 sm:h-10 items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 text-sm font-semibold text-[var(--text)] shadow-[0_1px_2px_color-mix(in_srgb,_var(--ink)_7%,_transparent)] transition-all duration-150 hover:border-[var(--brand-soft-border)] hover:bg-[var(--surface-tint)] hover:text-[var(--primary)]"
                 >
                   <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                   <span>{t("common.more")}</span>

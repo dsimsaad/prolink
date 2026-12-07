@@ -1,14 +1,41 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  CHAT_ALLOWED_AUDIO_TYPES,
   CHAT_ALLOWED_IMAGE_TYPES,
   CHAT_BUCKET_ID,
   CHAT_IMAGE_MAX_SIDE_PX,
   CHAT_IMAGE_QUALITY,
   CHAT_MAX_FILE_BYTES,
+  CHAT_MAX_VOICE_SECONDS,
   CHAT_SIGNED_URL_REFRESH_BUFFER_MS,
   CHAT_SIGNED_URL_TTL_SECONDS,
 } from "@/lib/chat/config";
-import type { ChatAttachment, ChatPendingAttachment } from "@/lib/chat/types";
+import type {
+  ChatAttachment,
+  ChatAudioMime,
+  ChatImageMime,
+  ChatPendingAttachment,
+} from "@/lib/chat/types";
+
+export function isChatAudioMime(mime: string): mime is ChatAudioMime {
+  const base = mime.split(";")[0]?.trim().toLowerCase() ?? "";
+  return (CHAT_ALLOWED_AUDIO_TYPES as readonly string[]).includes(base);
+}
+
+export function isChatImageMime(mime: string): mime is ChatImageMime {
+  const base = mime.split(";")[0]?.trim().toLowerCase() ?? "";
+  return (CHAT_ALLOWED_IMAGE_TYPES as readonly string[]).includes(base);
+}
+
+export function formatVoiceDuration(seconds: number | undefined): string {
+  if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds < 0) {
+    return "0:00";
+  }
+  const rounded = Math.round(seconds);
+  const mins = Math.floor(rounded / 60);
+  const secs = rounded % 60;
+  return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
+}
 
 export function formatBytesCompact(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -107,7 +134,7 @@ export async function prepareImageAttachment(
 
   ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
 
-  const targetMime: ChatPendingAttachment["mime"] =
+  const targetMime: ChatImageMime =
     file.type === "image/png"
       ? "image/png"
       : file.type === "image/webp"
@@ -121,7 +148,7 @@ export async function prepareImageAttachment(
   );
 
   // If a PNG stays large after resize, re-encode as JPEG at 0.8 to keep bandwidth small
-  let finalMime: ChatPendingAttachment["mime"] = targetMime;
+  let finalMime: ChatImageMime = targetMime;
   if (targetMime === "image/png" && compressedBlob.size > 1_200_000) {
     const jpegBlob = await canvasToBlob(
       canvas,
@@ -147,6 +174,7 @@ export async function prepareImageAttachment(
 
   return {
     id: crypto.randomUUID(),
+    kind: "image",
     file: compressedBlob,
     previewUrl: URL.createObjectURL(compressedBlob),
     name: sanitizeFilename(file.name, ext),
@@ -155,6 +183,56 @@ export async function prepareImageAttachment(
     compressedSize: compressedBlob.size,
     width: targetWidth,
     height: targetHeight,
+  };
+}
+
+function normalizeAudioMime(rawType: string): ChatAudioMime {
+  const base = rawType.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (base === "audio/webm") return "audio/webm";
+  if (base === "audio/ogg") return "audio/ogg";
+  if (base === "audio/mp4" || base === "audio/x-m4a" || base === "audio/aac") {
+    return "audio/mp4";
+  }
+  if (base === "audio/mpeg" || base === "audio/mp3") return "audio/mpeg";
+  if (base === "audio/wav" || base === "audio/x-wav") return "audio/wav";
+  return "audio/webm";
+}
+
+function audioExtensionForMime(mime: ChatAudioMime): string {
+  if (mime === "audio/ogg") return "ogg";
+  if (mime === "audio/mp4") return "m4a";
+  if (mime === "audio/mpeg") return "mp3";
+  if (mime === "audio/wav") return "wav";
+  return "webm";
+}
+
+export function prepareVoiceAttachment(
+  blob: Blob,
+  durationSeconds: number
+): ChatPendingAttachment {
+  if (blob.size <= 0 || blob.size > CHAT_MAX_FILE_BYTES) {
+    throw new Error("Voice messages must be 5 MB or smaller.");
+  }
+
+  const normalizedMime = normalizeAudioMime(blob.type);
+  const clampedDuration = Math.max(
+    1,
+    Math.min(CHAT_MAX_VOICE_SECONDS, Math.round(durationSeconds))
+  );
+  const ext = audioExtensionForMime(normalizedMime);
+  const cleanBlob =
+    blob.type === normalizedMime ? blob : blob.slice(0, blob.size, normalizedMime);
+
+  return {
+    id: crypto.randomUUID(),
+    kind: "audio",
+    file: cleanBlob,
+    previewUrl: URL.createObjectURL(cleanBlob),
+    name: `voice-message-${Date.now()}.${ext}`,
+    mime: normalizedMime,
+    originalSize: cleanBlob.size,
+    compressedSize: cleanBlob.size,
+    durationSeconds: clampedDuration,
   };
 }
 
@@ -184,17 +262,29 @@ export async function uploadChatAttachments(
         supabase,
         uploaded.map((u) => u.path)
       );
-      throw new Error(error.message || "Could not upload image attachment.");
+      throw new Error(error.message || "Could not upload attachment.");
     }
 
-    uploaded.push({
-      path,
-      name: item.name,
-      mime: item.mime,
-      size: item.compressedSize,
-      width: item.width,
-      height: item.height,
-    });
+    if (item.kind === "audio") {
+      uploaded.push({
+        path,
+        name: item.name,
+        mime: item.mime,
+        size: item.compressedSize,
+        ...(typeof item.durationSeconds === "number"
+          ? { duration_seconds: item.durationSeconds }
+          : {}),
+      });
+    } else {
+      uploaded.push({
+        path,
+        name: item.name,
+        mime: item.mime,
+        size: item.compressedSize,
+        width: item.width ?? 800,
+        height: item.height ?? 600,
+      });
+    }
   }
 
   return uploaded;

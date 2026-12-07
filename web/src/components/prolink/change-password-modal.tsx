@@ -176,10 +176,6 @@ export function ChangePasswordModal({
       open={isOpen}
       onClose={handleClose}
       title={t("password.title")}
-      description={pick(
-        "Choose a new password for your ProLink account.",
-        "اپنے ProLink اکاؤنٹ کے لیے نیا پاس ورڈ منتخب کریں۔"
-      )}
     >
       <div className="space-y-4">
         {error && <InlineAlert tone="danger">{error}</InlineAlert>}
@@ -240,7 +236,6 @@ export function ChangePasswordModal({
           <FormField
             label={t("password.new")}
             required
-            helperText={pick("At least 8 characters.", "کم از کم 8 حروف۔")}
           >
             {({ id, describedBy, hasError }) => (
               <div className="relative">

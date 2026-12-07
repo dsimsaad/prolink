@@ -14,6 +14,7 @@ namespace ProLink.Api.Data;
 // All SQL statements use parameterized NpgsqlCommand queries with zero string concatenation.
 public sealed class AdminRepository : IAdminRepository
 {
+    private static readonly JsonSerializerOptions WebJsonOptions = new(JsonSerializerDefaults.Web);
     private readonly string _connectionString;
 
     public AdminRepository(string connectionString)
@@ -560,6 +561,7 @@ public sealed class AdminRepository : IAdminRepository
         JobLocationWrite? location = null,
         Guid? targetProfessionalId = null,
         DateOnly? preferredDate = null,
+        IReadOnlyList<JobImageMetadata>? images = null,
         CancellationToken ct = default)
     {
         string targetStatus = publish ? JobStateMachine.Open : JobStateMachine.Draft;
@@ -642,6 +644,21 @@ public sealed class AdminRepository : IAdminRepository
             await eventCmd.ExecuteNonQueryAsync(ct);
         }
 
+        if (images is not null && images.Count > 0)
+        {
+            const string updateImagesSql = @"
+                UPDATE public.jobs
+                SET images = @images::jsonb
+                WHERE id = @jobId
+                  AND customer_id = @customerId;";
+            await using var imgCmd = new NpgsqlCommand(updateImagesSql, conn, tx);
+            imgCmd.Parameters.AddWithValue("jobId", created.Id);
+            imgCmd.Parameters.AddWithValue("customerId", customerId);
+            imgCmd.Parameters.AddWithValue("images", JsonSerializer.Serialize(images, WebJsonOptions));
+            await imgCmd.ExecuteNonQueryAsync(ct);
+            created = created with { Images = images };
+        }
+
         await tx.CommitAsync(ct);
         return created;
     }
@@ -678,6 +695,7 @@ public sealed class AdminRepository : IAdminRepository
         string urgency,
         JobLocationWrite? location = null,
         bool clearLocation = false,
+        IReadOnlyList<JobImageMetadata>? images = null,
         CancellationToken ct = default)
     {
         const string updateSql = @"
@@ -761,6 +779,21 @@ public sealed class AdminRepository : IAdminRepository
             await using var delCmd = new NpgsqlCommand(deleteLocationSql, conn, tx);
             delCmd.Parameters.AddWithValue("jobId", jobId);
             await delCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        if (images is not null)
+        {
+            const string updateImagesSql = @"
+                UPDATE public.jobs
+                SET images = @images::jsonb
+                WHERE id = @jobId
+                  AND customer_id = @customerId;";
+            await using var imgCmd = new NpgsqlCommand(updateImagesSql, conn, tx);
+            imgCmd.Parameters.AddWithValue("jobId", jobId);
+            imgCmd.Parameters.AddWithValue("customerId", customerId);
+            imgCmd.Parameters.AddWithValue("images", JsonSerializer.Serialize(images, WebJsonOptions));
+            await imgCmd.ExecuteNonQueryAsync(ct);
+            updated = updated with { Images = images };
         }
 
         await tx.CommitAsync(ct);

@@ -270,7 +270,6 @@ export function AppShellFrame({
             label={t("gender.label")}
             required
             error={genderError ?? undefined}
-            helperText={t("gender.helperShared")}
           >
             {({ id, describedBy }) => (
               <Select

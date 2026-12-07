@@ -28,7 +28,17 @@ import {
   type LatLngPoint,
 } from "@/lib/geo/helpers";
 import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
+import {
+  JOB_MAX_IMAGES,
+  removeJobImagesBestEffort,
+  uploadJobImages,
+  type JobImageMetadata,
+  type JobImageWithUrl,
+  type PendingJobImage,
+} from "@/lib/jobs/images";
+import { createClient } from "@/utils/supabase/client";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
+import { JobImagesUploader } from "@/components/customer/job-images-uploader";
 import {
   COMPLETE_PROFILE_HREF,
   useCustomerProfileGate,
@@ -69,6 +79,7 @@ interface JobFormProps {
       lng: number;
       addressNote: string;
     } | null;
+    images?: JobImageWithUrl[];
   };
 }
 
@@ -173,6 +184,13 @@ export function JobForm({
 
   const [submittingAction, setSubmittingAction] = useState<"draft" | "publish" | null>(
     null
+  );
+  const [existingImages, setExistingImages] = useState<JobImageWithUrl[]>(
+    initialValues?.images ?? []
+  );
+  const [pendingImages, setPendingImages] = useState<PendingJobImage[]>([]);
+  const initialImagePathsRef = useRef<string[]>(
+    (initialValues?.images ?? []).map((img) => img.path)
   );
   const [wakingUp, setWakingUp] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -374,7 +392,34 @@ export function JobForm({
 
     setSubmittingAction(publish ? "publish" : "draft");
 
+    const supabase = createClient();
+    let newlyUploaded: JobImageMetadata[] = [];
+
     try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (pendingImages.length > 0) {
+        if (!user) {
+          throw new Error("Please sign in to upload photos.");
+        }
+        newlyUploaded = await uploadJobImages(supabase, user.id, pendingImages);
+      }
+
+      const keptExistingMeta: JobImageMetadata[] = existingImages.map((img) => ({
+        path: img.path,
+        name: img.name,
+        mime: img.mime,
+        size: img.size,
+        width: img.width,
+        height: img.height,
+      }));
+      const combinedImages = [...keptExistingMeta, ...newlyUploaded].slice(
+        0,
+        JOB_MAX_IMAGES
+      );
+
       if (mode === "create") {
         const created = await createCustomerJob(
           {
@@ -387,14 +432,29 @@ export function JobForm({
             urgency,
             publish,
             location: locationPayload,
+            images: combinedImages.length > 0 ? combinedImages : undefined,
           },
           { onWakingUp: setWakingUp }
         );
+        if (
+          combinedImages.length > 0 &&
+          (!created.images || created.images.length === 0) &&
+          user
+        ) {
+          await supabase
+            .from("jobs")
+            .update({ images: combinedImages })
+            .eq("id", created.id)
+            .eq("customer_id", user.id);
+        }
         if (created.areaName) {
           setAreaId(created.areaId);
           setResolvedAreaName(
             formatAreaDisplayName(created.areaName, pin?.lat, pin?.lng)
           );
+        }
+        for (const item of pendingImages) {
+          URL.revokeObjectURL(item.previewUrl);
         }
         toast({
           title: publish ? "Job published" : "Draft saved",
@@ -414,9 +474,24 @@ export function JobForm({
             budgetMax: max,
             urgency,
             location: locationPayload,
+            images: combinedImages,
           },
           { onWakingUp: setWakingUp }
         );
+        if (updated.images === undefined && user) {
+          await supabase
+            .from("jobs")
+            .update({ images: combinedImages })
+            .eq("id", jobId)
+            .eq("customer_id", user.id);
+        }
+        const keptPaths = new Set(keptExistingMeta.map((img) => img.path));
+        const removedPaths = initialImagePathsRef.current.filter(
+          (p) => !keptPaths.has(p)
+        );
+        if (removedPaths.length > 0) {
+          await removeJobImagesBestEffort(supabase, removedPaths);
+        }
         if (updated.areaName) {
           setAreaId(updated.areaId);
           setResolvedAreaName(
@@ -428,6 +503,9 @@ export function JobForm({
           await publishCustomerJob(jobId, { onWakingUp: setWakingUp });
         }
 
+        for (const item of pendingImages) {
+          URL.revokeObjectURL(item.previewUrl);
+        }
         toast({
           title:
             publish && jobStatus === "Draft"
@@ -441,6 +519,12 @@ export function JobForm({
         router.refresh();
       }
     } catch (err) {
+      if (newlyUploaded.length > 0) {
+        await removeJobImagesBestEffort(
+          supabase,
+          newlyUploaded.map((img) => img.path)
+        );
+      }
       setErrorMsg(
         err instanceof Error ? err.message : "Failed to save your job. Please try again."
       );
@@ -561,7 +645,6 @@ export function JobForm({
             <FormField
               label={t("customer.jobs.form.title")}
               required
-              helperText={pick("Between 5 and 120 characters.", "5 سے 120 حروف کے درمیان۔")}
               rightSlot={
                 <span className="text-xs tabular-nums text-[var(--text-muted)]">
                   {title.trim().length} / 120
@@ -585,7 +668,6 @@ export function JobForm({
             <FormField
               label={t("customer.jobs.form.description")}
               required
-              helperText={pick("Between 20 and 2000 characters.", "20 سے 2000 حروف کے درمیان۔")}
               rightSlot={
                 <span
                   className={`text-xs tabular-nums ${
@@ -613,7 +695,21 @@ export function JobForm({
             </FormField>
           </Card>
 
-          {/* Section 2: Map Location and urgency */}
+          {/* Section 2: Problem photos (max 3) */}
+          <Card className="space-y-4">
+            <CardHeader
+              title={pick("Problem photos", "مسئلے کی تصاویر")}
+            />
+            <JobImagesUploader
+              existingImages={existingImages}
+              pendingImages={pendingImages}
+              onChangeExisting={setExistingImages}
+              onChangePending={setPendingImages}
+              disabled={submittingAction !== null}
+            />
+          </Card>
+
+          {/* Section 3: Map Location and urgency */}
           <Card className="space-y-4">
             <CardHeader
               title={pick("Location on map and urgency", "نقشے پر مقام اور فوریت")}
@@ -627,10 +723,6 @@ export function JobForm({
               onLocationLabelChange={setResolvedAreaName}
               selectedLabel={resolvedAreaName}
               heightClassName="h-72"
-              instructionsText={pick(
-                "Type your neighborhood in Lahore to verify coverage, click the map, or use GPS. Only you and your hired professional see the exact pin.",
-                "لاہور میں اپنا علاقہ تلاش کریں، نقشے پر کلک کریں یا جی پی ایس استعمال کریں۔ درست مقام صرف آپ اور منتخب ماہر کو نظر آئے گا۔"
-              )}
             />
 
             {pin && (
@@ -647,11 +739,7 @@ export function JobForm({
                 </div>
 
                 <FormField
-                  label={pick("Address note (optional)", "پتے کی اضافی تفصیل (اختیاری)")}
-                  helperText={pick(
-                    "Only visible to you and your hired professional.",
-                    "صرف آپ اور آپ کے منتخب کردہ ماہر کو نظر آئے گا۔"
-                  )}
+                  label={pick("Address note", "پتے کی اضافی تفصیل")}
                   rightSlot={
                     <span className="text-xs tabular-nums text-[var(--text-muted)]">
                       {stripControlChars(addressNote).trim().length} / 200
@@ -706,8 +794,8 @@ export function JobForm({
           <Card className="space-y-4">
             <CardHeader
               title={pick(
-                "Estimated budget in PKR (optional)",
-                "اندازاً بجٹ روپے میں (اختیاری)"
+                "Estimated budget",
+                "اندازاً بجٹ"
               )}
             />
 
@@ -742,13 +830,6 @@ export function JobForm({
                 )}
               </FormField>
             </div>
-
-            <InlineAlert tone="info">
-              {pick(
-                "Prices are agreed directly with the professional. ProLink does not process payments.",
-                "قیمتیں براہِ راست پروفیشنل کے ساتھ طے کی جاتی ہیں۔ ProLink آن لائن ادائیگی وصول نہیں کرتا۔"
-              )}
-            </InlineAlert>
           </Card>
 
           {/* Sticky bottom action bar on phones */}
@@ -839,6 +920,14 @@ export function JobForm({
                   value: pin
                     ? pick("Placed on map", "نقشے پر منتخب شدہ")
                     : pick("Not selected yet", "ابھی منتخب نہیں ہوا"),
+                },
+                {
+                  label: pick("Photos", "تصاویر"),
+                  value: (
+                    <span className="tabular-nums">
+                      {existingImages.length + pendingImages.length} / {JOB_MAX_IMAGES}
+                    </span>
+                  ),
                 },
               ]}
             />

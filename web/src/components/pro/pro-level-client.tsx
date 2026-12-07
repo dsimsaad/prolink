@@ -15,22 +15,22 @@ import {
 } from "lucide-react";
 import {
   buildProfessionalChallenges,
+  calculateLevelFromXp,
+  computeUncreditedChallengeXp,
+  getCompletedChallengeIds,
   getProfessionalLevelInfo,
   LEVEL_RANK_MILESTONES,
-  PROFESSIONAL_CHALLENGES,
   type ChallengeCategory,
   type ProfessionalChallengeMetrics,
 } from "@/lib/levels/xp";
 import {
-  claimProfessionalChallengeClient,
-  readLocalClaimedChallenges,
   recordProfessionalLoginDayClient,
+  syncProfessionalChallengesClient,
 } from "@/lib/levels/challenges-client";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { Button } from "@/components/ui/button";
+import { useProViewer } from "@/components/shell/shell-context";
 import { Card, CardHeader } from "@/components/ui/card";
 import { cn } from "@/components/ui/cn";
-import { useToast } from "@/components/ui/toast";
 import { useXpStarAnimation } from "@/components/ui/xp-star-popup";
 
 type ChallengeFilter = "all" | ChallengeCategory;
@@ -64,65 +64,101 @@ function challengeIconStyle(category: ChallengeCategory) {
 export function ProLevelClient({
   userId,
   initialXp,
-  xpFromDb,
   initialMetrics,
   initialClaimedChallengeIds,
+  initialDbClaimedChallengeIds,
 }: {
   userId: string;
   initialXp: number;
-  xpFromDb: boolean;
   initialMetrics: ProfessionalChallengeMetrics;
   initialClaimedChallengeIds: string[];
+  initialDbClaimedChallengeIds: string[];
 }) {
   const router = useRouter();
   const { t, lang } = useLanguage();
-  const { toast } = useToast();
+  const { syncXpLevel } = useProViewer();
   const triggerXpAnimation = useXpStarAnimation();
 
   const [xp, setXp] = useState(initialXp);
+  const [prevInitialXp, setPrevInitialXp] = useState(initialXp);
+  if (prevInitialXp !== initialXp) {
+    setPrevInitialXp(initialXp);
+    setXp(initialXp);
+  }
+
   const [loginDays, setLoginDays] = useState(initialMetrics.loginDays);
-  const [claimedIds, setClaimedIds] = useState<string[]>(
-    initialClaimedChallengeIds
-  );
-  const [claimingId, setClaimingId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ChallengeFilter>("all");
 
-  // Record today's login day and merge any local fallback claims
+  // Record today's login day & auto-award any completed challenges automatically
   useEffect(() => {
     let active = true;
-    const timer = window.setTimeout(() => {
-      if (!active) return;
-      const localClaimed = readLocalClaimedChallenges(userId);
-      if (localClaimed.length > 0) {
-        const merged = Array.from(
-          new Set([...initialClaimedChallengeIds, ...localClaimed])
-        );
-        setClaimedIds(merged);
-        if (!xpFromDb) {
-          const localOnlyXp = localClaimed
-            .filter((id) => !initialClaimedChallengeIds.includes(id))
-            .reduce((sum, id) => {
-              const def = PROFESSIONAL_CHALLENGES.find((c) => c.id === id);
-              return sum + (def?.xpReward ?? 0);
-            }, 0);
-          if (localOnlyXp > 0) {
-            setXp(initialXp + localOnlyXp);
-          }
-        }
-      }
-    }, 0);
 
-    void recordProfessionalLoginDayClient(userId).then((count) => {
-      if (active && count > 0) {
-        setLoginDays((prev) => Math.max(prev, count));
+    async function syncProgress() {
+      const nextLoginDays = await recordProfessionalLoginDayClient(userId);
+      if (!active) return;
+
+      const updatedMetrics: ProfessionalChallengeMetrics = {
+        ...initialMetrics,
+        loginDays: Math.max(initialMetrics.loginDays, nextLoginDays),
+      };
+      if (updatedMetrics.loginDays !== initialMetrics.loginDays) {
+        setLoginDays(updatedMetrics.loginDays);
       }
-    });
+
+      const completedChallengeIds = getCompletedChallengeIds(updatedMetrics);
+      const syncRes = await syncProfessionalChallengesClient({
+        userId,
+        currentXp: initialXp,
+        completedChallengeIds,
+        dbClaimedChallengeIds: initialDbClaimedChallengeIds,
+      });
+
+      if (!active) return;
+
+      const extraLocalXp = Math.max(
+        0,
+        computeUncreditedChallengeXp(updatedMetrics, initialDbClaimedChallengeIds) -
+          computeUncreditedChallengeXp(initialMetrics, initialDbClaimedChallengeIds)
+      );
+      const nextXp = syncRes.persistedInDb
+        ? syncRes.xp
+        : Math.max(initialXp, initialXp + extraLocalXp);
+      const nextLevel = calculateLevelFromXp(nextXp);
+
+      setXp(nextXp);
+      syncXpLevel(nextXp, nextLevel);
+
+      for (const item of syncRes.awarded) {
+        triggerXpAnimation({
+          eventKey: `challenge:${item.challengeKey}:${userId}`,
+          eventType: "challenge_completed",
+          xpDelta: item.xpDelta,
+          xpAfter: item.xpAfter,
+          levelBefore: item.levelBefore,
+          levelAfter: item.levelAfter,
+          jobTitle: item.title,
+        });
+      }
+
+      if (syncRes.awarded.length > 0 || nextXp !== initialXp) {
+        router.refresh();
+      }
+    }
+
+    void syncProgress();
 
     return () => {
       active = false;
-      window.clearTimeout(timer);
     };
-  }, [userId, initialClaimedChallengeIds, initialXp, xpFromDb]);
+  }, [
+    userId,
+    initialXp,
+    initialMetrics,
+    initialDbClaimedChallengeIds,
+    syncXpLevel,
+    triggerXpAnimation,
+    router,
+  ]);
 
   const metrics: ProfessionalChallengeMetrics = useMemo(
     () => ({
@@ -136,7 +172,10 @@ export function ProLevelClient({
   const tierLabel =
     lang === "ur" ? levelInfo.tier.labelUr : levelInfo.tier.labelEn;
 
-  const claimedSet = useMemo(() => new Set(claimedIds), [claimedIds]);
+  const claimedSet = useMemo(
+    () => new Set(initialClaimedChallengeIds),
+    [initialClaimedChallengeIds]
+  );
   const challenges = useMemo(
     () => buildProfessionalChallenges(metrics, claimedSet),
     [metrics, claimedSet]
@@ -147,10 +186,9 @@ export function ProLevelClient({
       activeTab === "all"
         ? challenges
         : challenges.filter((c) => c.category === activeTab);
-    // Sort claimable first, then in-progress (highest % first), then completed
+    // Sort in-progress (highest % first), then completed
     return [...filtered].sort((a, b) => {
-      if (a.canClaim !== b.canClaim) return a.canClaim ? -1 : 1;
-      if (a.isClaimed !== b.isClaimed) return a.isClaimed ? 1 : -1;
+      if (a.isCompleted !== b.isCompleted) return a.isCompleted ? 1 : -1;
       return b.progressPercent - a.progressPercent;
     });
   }, [challenges, activeTab]);
@@ -158,49 +196,7 @@ export function ProLevelClient({
   const unlockedBadgesCount = LEVEL_RANK_MILESTONES.filter(
     (m) => levelInfo.level >= m.minLevel
   ).length;
-  const completedChallengesCount = challenges.filter((c) => c.isClaimed).length;
-
-  async function handleClaimChallenge(challengeId: string) {
-    if (claimingId) return;
-    const target = challenges.find((c) => c.id === challengeId);
-    if (!target || !target.canClaim) return;
-
-    setClaimingId(challengeId);
-    try {
-      const result = await claimProfessionalChallengeClient({
-        userId,
-        challengeId,
-        currentXp: xp,
-      });
-
-      setClaimedIds((prev) =>
-        prev.includes(challengeId) ? prev : [...prev, challengeId]
-      );
-      setXp(result.xpAfter);
-
-      if (result.claimed && result.xpDelta > 0) {
-        triggerXpAnimation({
-          eventKey: `challenge:${challengeId}:${userId}`,
-          eventType: "challenge_completed",
-          xpDelta: result.xpDelta,
-          xpAfter: result.xpAfter,
-          levelBefore: result.levelBefore,
-          levelAfter: result.levelAfter,
-          jobTitle: lang === "ur" ? target.titleUr : target.titleEn,
-        });
-      }
-      router.refresh();
-    } catch (err) {
-      toast({
-        tone: "error",
-        title: "Could not claim challenge reward",
-        description:
-          err instanceof Error ? err.message : "Please try again in a moment.",
-      });
-    } finally {
-      setClaimingId(null);
-    }
-  }
+  const completedChallengesCount = challenges.filter((c) => c.isCompleted).length;
 
   const tabs: { key: ChallengeFilter; label: string }[] = [
     { key: "all", label: t("levels.challengesTab.all") },
@@ -428,11 +424,9 @@ export function ProLevelClient({
                 key={challenge.id}
                 className={cn(
                   "flex flex-col justify-between gap-3 rounded-2xl border p-4 transition-colors",
-                  challenge.canClaim
-                    ? "border-[var(--accent)] bg-[var(--surface-cream)] ring-1 ring-[var(--accent)]/25"
-                    : challenge.isClaimed
-                      ? "border-[var(--brand-soft-border)] bg-[var(--surface-tint)]/60"
-                      : "border-[var(--border)] bg-[var(--surface)]"
+                  challenge.isCompleted
+                    ? "border-[var(--brand-soft-border)] bg-[var(--surface-tint)]/60"
+                    : "border-[var(--border)] bg-[var(--surface)]"
                 )}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -472,19 +466,7 @@ export function ProLevelClient({
                       {challenge.current} / {challenge.target} {unit}
                     </span>
 
-                    {challenge.canClaim ? (
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        loading={claimingId === challenge.id}
-                        disabled={claimingId !== null}
-                        onClick={() => void handleClaimChallenge(challenge.id)}
-                      >
-                        {claimingId === challenge.id
-                          ? t("levels.claiming")
-                          : t("levels.claimXp", { xp: challenge.xpReward })}
-                      </Button>
-                    ) : challenge.isClaimed ? (
+                    {challenge.isCompleted ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--success)]">
                         <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t("levels.claimed")}</span>
@@ -500,11 +482,9 @@ export function ProLevelClient({
                     <div
                       className={cn(
                         "h-full rounded-full transition-all duration-500",
-                        challenge.isClaimed
+                        challenge.isCompleted
                           ? "bg-[var(--success)]"
-                          : challenge.canClaim
-                            ? "bg-[var(--accent)]"
-                            : "bg-[var(--brand)]"
+                          : "bg-[var(--brand)]"
                       )}
                       style={{
                         width: `${Math.max(challenge.current > 0 ? 6 : 0, challenge.progressPercent)}%`,

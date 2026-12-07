@@ -1,3 +1,5 @@
+import type { JobImageWithUrl } from "@/lib/jobs/images";
+
 export type JobStatus =
   | "Draft"
   | "Open"
@@ -177,6 +179,7 @@ export interface AdminJobRow {
   budget_max: number | null;
   created_at: string;
   updated_at: string;
+  images?: JobImageWithUrl[];
 }
 
 export interface AdminOfferRow {

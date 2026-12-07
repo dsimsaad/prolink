@@ -109,6 +109,142 @@ export interface ClaimChallengeResult {
   persistedInDb: boolean;
 }
 
+export interface AwardedChallengeItem {
+  challengeKey: string;
+  title: string;
+  xpDelta: number;
+  xpAfter: number;
+  levelBefore: number;
+  levelAfter: number;
+}
+
+export interface SyncChallengesResult {
+  xp: number;
+  level: number;
+  awarded: AwardedChallengeItem[];
+  persistedInDb: boolean;
+}
+
+export async function syncProfessionalChallengesClient(args: {
+  userId: string;
+  currentXp: number;
+  completedChallengeIds?: string[];
+  dbClaimedChallengeIds?: string[];
+}): Promise<SyncChallengesResult> {
+  const supabase = createClient();
+
+  try {
+    const { data, error } = await supabase.rpc("sync_my_professional_challenges");
+    if (!error && data && typeof data === "object") {
+      const row = data as {
+        xp?: number;
+        level?: number;
+        awarded?: Array<{
+          challenge_key?: string;
+          title?: string;
+          xp_delta?: number;
+          xp_after?: number;
+          level_before?: number;
+          level_after?: number;
+        }>;
+      };
+      const awarded: AwardedChallengeItem[] = Array.isArray(row.awarded)
+        ? row.awarded
+            .filter((item) => Number(item.xp_delta ?? 0) > 0 && item.challenge_key)
+            .map((item) => {
+              const key = String(item.challenge_key);
+              saveLocalClaimedChallenge(args.userId, key);
+              return {
+                challengeKey: key,
+                title: String(item.title ?? key),
+                xpDelta: Number(item.xp_delta ?? 0),
+                xpAfter: Number(item.xp_after ?? args.currentXp),
+                levelBefore: Number(item.level_before ?? 1),
+                levelAfter: Number(item.level_after ?? 1),
+              };
+            })
+        : [];
+      const xp = Math.max(0, Number(row.xp ?? args.currentXp));
+      const level = Math.max(1, Number(row.level ?? calculateLevelFromXp(xp)));
+      return {
+        xp,
+        level,
+        awarded,
+        persistedInDb: true,
+      };
+    }
+
+    const isMissingFn =
+      error &&
+      (error.code === "42883" ||
+        error.code === "PGRST202" ||
+        (error.message ?? "").toLowerCase().includes("does not exist") ||
+        (error.message ?? "").toLowerCase().includes("schema cache"));
+
+    if (!isMissingFn) {
+      return {
+        xp: args.currentXp,
+        level: calculateLevelFromXp(args.currentXp),
+        awarded: [],
+        persistedInDb: false,
+      };
+    }
+  } catch {
+    // Fall through to legacy RPC loop below
+  }
+
+  // Fallback for environments where 032 is applied without 037:
+  // claim any newly completed challenges through claim_professional_challenge.
+  const dbClaimedSet = new Set(args.dbClaimedChallengeIds ?? []);
+  const pendingIds = (args.completedChallengeIds ?? []).filter(
+    (id) => !dbClaimedSet.has(id)
+  );
+  if (pendingIds.length === 0) {
+    return {
+      xp: args.currentXp,
+      level: calculateLevelFromXp(args.currentXp),
+      awarded: [],
+      persistedInDb: false,
+    };
+  }
+
+  let runningXp = args.currentXp;
+  let anyPersisted = false;
+  const awarded: AwardedChallengeItem[] = [];
+
+  for (const id of pendingIds) {
+    const res = await claimProfessionalChallengeClient({
+      userId: args.userId,
+      challengeId: id,
+      currentXp: runningXp,
+    });
+    if (res.persistedInDb) {
+      anyPersisted = true;
+      runningXp = res.xpAfter;
+      if (res.claimed && res.xpDelta > 0) {
+        const def = PROFESSIONAL_CHALLENGES.find((c) => c.id === id);
+        awarded.push({
+          challengeKey: id,
+          title: def?.titleEn ?? id,
+          xpDelta: res.xpDelta,
+          xpAfter: res.xpAfter,
+          levelBefore: res.levelBefore,
+          levelAfter: res.levelAfter,
+        });
+      }
+    }
+  }
+
+  return {
+    xp: anyPersisted ? runningXp : args.currentXp,
+    level: anyPersisted
+      ? calculateLevelFromXp(runningXp)
+      : calculateLevelFromXp(args.currentXp),
+    awarded,
+    persistedInDb: anyPersisted,
+  };
+}
+
 export async function claimProfessionalChallengeClient(args: {
   userId: string;
   challengeId: string;

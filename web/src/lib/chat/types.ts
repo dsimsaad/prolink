@@ -1,24 +1,36 @@
 import type { JobStatus } from "@/lib/customer/types";
 
+export type ChatImageMime = "image/jpeg" | "image/png" | "image/webp";
+export type ChatAudioMime =
+  | "audio/webm"
+  | "audio/ogg"
+  | "audio/mp4"
+  | "audio/mpeg"
+  | "audio/wav";
+export type ChatAttachmentMime = ChatImageMime | ChatAudioMime;
+
 export interface ChatAttachment {
   path: string;
   name: string;
-  mime: "image/jpeg" | "image/png" | "image/webp";
+  mime: ChatAttachmentMime;
   size: number;
-  width: number;
-  height: number;
+  width?: number;
+  height?: number;
+  duration_seconds?: number;
 }
 
 export interface ChatPendingAttachment {
   id: string;
+  kind: "image" | "audio";
   file: Blob;
   previewUrl: string;
   name: string;
-  mime: "image/jpeg" | "image/png" | "image/webp";
+  mime: ChatAttachmentMime;
   originalSize: number;
   compressedSize: number;
-  width: number;
-  height: number;
+  width?: number;
+  height?: number;
+  durationSeconds?: number;
 }
 
 export interface ChatReaction {

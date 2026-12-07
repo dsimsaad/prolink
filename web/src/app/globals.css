@@ -3054,6 +3054,17 @@ a[class*="bg-[var(--primary)]"]:not([class*="/"]) svg {
   stroke: var(--surface-white) !important;
 }
 
+[data-button-variant="danger-soft"]:hover,
+[data-button-variant="danger-soft"]:hover *,
+[data-button-variant="danger-soft"]:hover span {
+  color: var(--surface-white) !important;
+}
+
+[data-button-variant="danger-soft"]:hover svg {
+  color: var(--surface-white) !important;
+  stroke: var(--surface-white) !important;
+}
+
 /* Leaflet map container and custom CSS pin markers (no external marker image assets) */
 .prolink-map-canvas {
   position: relative;
@@ -3918,13 +3929,13 @@ input[type="range"]::-moz-range-thumb {
   position: relative;
   z-index: 20;
   overflow-x: clip;
-  background: var(--surface-white);
+  background: linear-gradient(180deg, var(--surface-tint) 0%, var(--surface-white) 100%);
   padding: 112px 0 32px;
 }
 
 .tr-hero-decor-left {
   position: absolute;
-  top: 76px;
+  top: 0;
   inset-inline-start: -40px;
   width: 240px;
   height: auto;
@@ -3934,7 +3945,7 @@ input[type="range"]::-moz-range-thumb {
 
 .tr-hero-decor-right {
   position: absolute;
-  top: 44px;
+  top: 0;
   inset-inline-end: -20px;
   width: 290px;
   height: auto;
@@ -4001,6 +4012,7 @@ input[type="range"]::-moz-range-thumb {
   background: var(--surface-white);
   border: 1.5px solid var(--border-strong);
   box-shadow: 0 8px 24px -14px color-mix(in srgb, var(--ink) 18%, transparent);
+  overflow: hidden;
   transition:
     border-color var(--duration-fast) ease,
     box-shadow var(--duration-fast) ease;
@@ -4017,11 +4029,10 @@ input[type="range"]::-moz-range-thumb {
   min-width: 0;
   border: 0;
   background: transparent;
-  padding-inline: 24px 10px;
+  padding-inline: 2px 20px;
   font-size: 15.5px;
   color: var(--ink);
-  border-start-start-radius: var(--radius-pill);
-  border-end-start-radius: var(--radius-pill);
+  border-radius: 0;
 }
 
 .tr-search-input:focus-visible {
@@ -4049,19 +4060,18 @@ input[type="range"]::-moz-range-thumb {
 .tr-search-submit {
   display: inline-grid;
   place-items: center;
-  width: 68px;
+  width: 52px;
+  padding-inline-start: 6px;
   flex-shrink: 0;
   border: 0;
-  background: var(--brand);
-  color: var(--on-dark);
-  border-start-end-radius: var(--radius-pill);
-  border-end-end-radius: var(--radius-pill);
-  border-start-start-radius: 0;
-  border-end-start-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 0;
 }
 
 .tr-search-submit:hover {
-  background: var(--brand-hover);
+  background: transparent;
+  color: var(--brand);
 }
 
 .tr-search-dropdown {
@@ -4965,12 +4975,12 @@ html[dir="rtl"] .tr-project-card:hover .service-link-arrow {
   }
 
   .tr-search-input {
-    padding-inline: 18px 8px;
+    padding-inline: 2px 14px;
     font-size: 14.5px;
   }
 
   .tr-search-submit {
-    width: 58px;
+    width: 46px;
   }
 
   .tr-search-dropdown-hint {

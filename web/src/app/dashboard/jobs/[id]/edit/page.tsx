@@ -76,6 +76,7 @@ export default async function EditDraftJobPage({
                 addressNote: jobLocation.address_note ?? "",
               }
             : null,
+          images: job.images ?? [],
         }}
       />
     </div>

@@ -46,6 +46,7 @@ public interface IAdminRepository
         JobLocationWrite? location = null,
         Guid? targetProfessionalId = null,
         DateOnly? preferredDate = null,
+        IReadOnlyList<JobImageMetadata>? images = null,
         CancellationToken ct = default);
 
     Task<bool> DeleteCustomerJobAsync(
@@ -65,6 +66,7 @@ public interface IAdminRepository
         string urgency,
         JobLocationWrite? location = null,
         bool clearLocation = false,
+        IReadOnlyList<JobImageMetadata>? images = null,
         CancellationToken ct = default);
 
     Task<CustomerJobRecord> PublishCustomerJobAsync(

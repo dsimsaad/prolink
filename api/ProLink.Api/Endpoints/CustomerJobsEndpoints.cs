@@ -123,6 +123,12 @@ public static class CustomerJobsEndpoints
                 "Preferred date cannot be in the past."));
         }
 
+        IResult? imagesError = ValidateJobImages(request?.Images, customerId);
+        if (imagesError is not null)
+        {
+            return imagesError;
+        }
+
         string cleanTitle = request!.Title!.Trim();
         string cleanDescription = request.Description!.Trim();
         string cleanUrgency = request.Urgency!.Trim().ToLowerInvariant();
@@ -142,6 +148,7 @@ public static class CustomerJobsEndpoints
             locationWrite,
             targetProfessionalId,
             preferredDate,
+            request.Images,
             ct);
 
         int matchedProfessionals = 0;
@@ -248,6 +255,12 @@ public static class CustomerJobsEndpoints
             return validationError;
         }
 
+        IResult? imagesError = ValidateJobImages(request?.Images, customerId);
+        if (imagesError is not null)
+        {
+            return imagesError;
+        }
+
         var updated = await repo.UpdateDraftJobAsync(
             jobId,
             customerId,
@@ -260,6 +273,7 @@ public static class CustomerJobsEndpoints
             request.Urgency!.Trim().ToLowerInvariant(),
             resolvedWrite,
             clearLocation,
+            request.Images,
             ct);
 
         areaName ??= await geo.GetAreaNameAsync(updated.AreaId, ct);
@@ -920,6 +934,39 @@ public static class CustomerJobsEndpoints
         return Guid.TryParse(sub, out customerId);
     }
 
+    private static IResult? ValidateJobImages(IReadOnlyList<JobImageMetadata>? images, Guid customerId)
+    {
+        if (images is null || images.Count == 0)
+        {
+            return null;
+        }
+
+        if (images.Count > 3)
+        {
+            return ValidationError("At most 3 images can be attached to a job.");
+        }
+
+        string requiredPrefix = $"{customerId}/";
+        foreach (var img in images)
+        {
+            if (img is null
+                || string.IsNullOrWhiteSpace(img.Path)
+                || img.Path.Contains("..", StringComparison.Ordinal)
+                || !img.Path.StartsWith(requiredPrefix, StringComparison.OrdinalIgnoreCase)
+                || string.IsNullOrWhiteSpace(img.Name)
+                || (img.Mime != "image/jpeg" && img.Mime != "image/png" && img.Mime != "image/webp")
+                || img.Size < 1
+                || img.Size > 5_242_880
+                || img.Width < 1
+                || img.Height < 1)
+            {
+                return ValidationError("One or more attached images have invalid metadata or exceed the 5 MB limit.");
+            }
+        }
+
+        return null;
+    }
+
     private static IResult ValidationError(string message) =>
         Results.BadRequest(new ApiErrorResponse("validation_error", message));
 
@@ -965,6 +1012,7 @@ public static class CustomerJobsEndpoints
             createdAt = job.CreatedAt,
             updatedAt = job.UpdatedAt,
             matchedProfessionals,
+            images = job.Images,
         };
 
     private sealed record InsightClassifyResponse(

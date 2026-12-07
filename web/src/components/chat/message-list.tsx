@@ -24,6 +24,7 @@ import { cn } from "@/components/ui/cn";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { isChatAudioMime } from "@/lib/chat/attachments";
 import { CHAT_GROUPING_WINDOW_MS } from "@/lib/chat/config";
 import { REACTION_EMOJIS } from "@/lib/chat/emoji";
 import {
@@ -38,6 +39,7 @@ import type {
   ChatMessage,
 } from "@/lib/chat/types";
 import { MessageToolbar } from "@/components/chat/message-toolbar";
+import { VoiceMessagePlayer } from "@/components/chat/voice-message-player";
 
 interface MessageListProps {
   messages: ChatMessage[];
@@ -327,7 +329,10 @@ export function MessageList({
         tail.delivery_status === "sent" &&
         tail.sender_id !== userId
       ) {
-        const text = `${otherUserName}: ${tail.deleted_at ? "Message deleted" : tail.body || "Sent an image"}`;
+        const hasAudioOnly =
+          !tail.body &&
+          tail.attachments.some((att) => isChatAudioMime(att.mime));
+        const text = `${otherUserName}: ${tail.deleted_at ? "Message deleted" : tail.body || (hasAudioOnly ? "Sent a voice message" : "Sent an image")}`;
         requestAnimationFrame(() => setLiveAnnouncement(text));
       }
     }
@@ -625,7 +630,12 @@ export function MessageList({
                           {replyOrigin
                             ? replyOrigin.deleted_at
                               ? "Message deleted"
-                              : replyOrigin.body || "Photo attachment"
+                              : replyOrigin.body ||
+                                (replyOrigin.attachments.some((a) =>
+                                  isChatAudioMime(a.mime)
+                                )
+                                  ? "Voice message"
+                                  : "Photo attachment")
                             : "Jump to message"}
                         </span>
                       </button>
@@ -663,73 +673,118 @@ export function MessageList({
                           </div>
                         )}
 
+                        {/* Voice message attachments */}
+                        {(() => {
+                          const audioEntries = msg.attachments
+                            .map((att, idx) => ({ att, idx }))
+                            .filter(({ att }) => isChatAudioMime(att.mime));
+                          if (audioEntries.length === 0) return null;
+                          return (
+                            <div className="mt-1 flex flex-col gap-1.5">
+                              {audioEntries.map(({ att, idx }) => {
+                                const pendingPreview =
+                                  msg.local_pending_attachments?.[idx]
+                                    ?.previewUrl;
+                                const url =
+                                  (att.path ? signedUrls[att.path] : null) ??
+                                  pendingPreview ??
+                                  null;
+                                return (
+                                  <VoiceMessagePlayer
+                                    key={`${att.path || att.name}-${idx}`}
+                                    src={url}
+                                    durationSeconds={att.duration_seconds}
+                                    isOwn={isOwn}
+                                  />
+                                );
+                              })}
+                            </div>
+                          );
+                        })()}
+
                         {/* Image attachments (1 to 3) */}
-                        {msg.attachments.length > 0 && (
-                          <div
-                            className={cn(
-                              "mt-1 grid max-w-md gap-2",
-                              msg.attachments.length === 1
-                                ? "grid-cols-1 max-w-xs"
-                                : msg.attachments.length === 2
-                                  ? "grid-cols-2"
-                                  : "grid-cols-3"
-                            )}
-                          >
-                            {msg.attachments.map((att, idx) => {
-                              const pendingPreview =
-                                msg.local_pending_attachments?.[idx]?.previewUrl;
-                              const url =
+                        {(() => {
+                          const imageEntries = msg.attachments
+                            .map((att, idx) => ({ att, idx }))
+                            .filter(({ att }) => !isChatAudioMime(att.mime));
+                          if (imageEntries.length === 0) return null;
+
+                          const galleryItems = imageEntries
+                            .map(({ att, idx }) => ({
+                              attachment: att,
+                              url:
                                 (att.path ? signedUrls[att.path] : null) ??
-                                pendingPreview ??
-                                null;
-                              const ratio =
-                                att.width > 0 && att.height > 0
-                                  ? `${att.width} / ${att.height}`
-                                  : "4 / 3";
+                                msg.local_pending_attachments?.[idx]
+                                  ?.previewUrl ??
+                                "",
+                            }))
+                            .filter((item) => Boolean(item.url));
 
-                              const galleryItems = msg.attachments
-                                .map((a, i) => ({
-                                  attachment: a,
-                                  url:
-                                    (a.path ? signedUrls[a.path] : null) ??
-                                    msg.local_pending_attachments?.[i]
-                                      ?.previewUrl ??
-                                    "",
-                                }))
-                                .filter((item) => Boolean(item.url));
+                          return (
+                            <div
+                              className={cn(
+                                "mt-1 grid max-w-md gap-2",
+                                imageEntries.length === 1
+                                  ? "grid-cols-1 max-w-xs"
+                                  : imageEntries.length === 2
+                                    ? "grid-cols-2"
+                                    : "grid-cols-3"
+                              )}
+                            >
+                              {imageEntries.map(({ att, idx }) => {
+                                const pendingPreview =
+                                  msg.local_pending_attachments?.[idx]
+                                    ?.previewUrl;
+                                const url =
+                                  (att.path ? signedUrls[att.path] : null) ??
+                                  pendingPreview ??
+                                  null;
+                                const ratio =
+                                  (att.width ?? 0) > 0 && (att.height ?? 0) > 0
+                                    ? `${att.width} / ${att.height}`
+                                    : "4 / 3";
+                                const galleryIdx = galleryItems.findIndex(
+                                  (item) =>
+                                    item.attachment.path === att.path &&
+                                    item.attachment.name === att.name
+                                );
 
-                              return (
-                                <div
-                                  key={`${att.path || att.name}-${idx}`}
-                                  style={{ aspectRatio: ratio }}
-                                  className="overflow-hidden rounded-[12px] border border-[var(--md-outline-variant)] bg-[var(--md-surface-container-high)]"
-                                >
-                                  {url ? (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        onOpenLightbox(galleryItems, idx)
-                                      }
-                                      aria-label={`Open image ${att.name}`}
-                                      className="h-full w-full block focus-visible:outline-2 focus-visible:outline-[var(--md-primary)]"
-                                    >
-                                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                                      <img
-                                        src={url}
-                                        alt={att.name}
-                                        className="h-full w-full object-cover"
-                                      />
-                                    </button>
-                                  ) : (
-                                    <div className="flex h-full w-full items-center justify-center p-2 text-xs text-[var(--md-on-surface-variant)]">
-                                      Loading photo...
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
+                                return (
+                                  <div
+                                    key={`${att.path || att.name}-${idx}`}
+                                    style={{ aspectRatio: ratio }}
+                                    className="overflow-hidden rounded-[12px] border border-[var(--md-outline-variant)] bg-[var(--md-surface-container-high)]"
+                                  >
+                                    {url ? (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          onOpenLightbox(
+                                            galleryItems,
+                                            Math.max(0, galleryIdx)
+                                          )
+                                        }
+                                        aria-label={`Open image ${att.name}`}
+                                        className="h-full w-full block focus-visible:outline-2 focus-visible:outline-[var(--md-primary)]"
+                                      >
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img
+                                          src={url}
+                                          alt={att.name}
+                                          className="h-full w-full object-cover"
+                                        />
+                                      </button>
+                                    ) : (
+                                      <div className="flex h-full w-full items-center justify-center p-2 text-xs text-[var(--md-on-surface-variant)]">
+                                        Loading photo...
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          );
+                        })()}
                       </>
                     )}
 

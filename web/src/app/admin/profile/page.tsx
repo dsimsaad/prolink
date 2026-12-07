@@ -321,14 +321,12 @@ export default function AdminProfilePage() {
           <Card className="space-y-4 lg:col-span-7">
             <CardHeader
               title="Edit contact details"
-              description="Update your administrator contact phone number."
             />
 
             <form onSubmit={handleSave} className="space-y-4">
               <FormField
                 label="Phone number"
                 required
-                helperText="11 digits starting with 03 (for example 03001234567)."
               >
                 {({ id, describedBy }) => (
                   <Input

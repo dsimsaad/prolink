@@ -2,7 +2,9 @@ import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import {
   calculateLevelFromXp,
+  computeUncreditedChallengeXp,
   estimateXpFromHistory,
+  getCompletedChallengeIds,
   type ProfessionalChallengeMetrics,
 } from "@/lib/levels/xp";
 
@@ -12,6 +14,7 @@ export interface ProfessionalLevelOverviewData {
   xpFromDb: boolean;
   metrics: ProfessionalChallengeMetrics;
   claimedChallengeIds: string[];
+  dbClaimedChallengeIds: string[];
 }
 
 export async function fetchProfessionalLevelOverview(
@@ -63,36 +66,38 @@ export async function fetchProfessionalLevelOverview(
   const offersSent = offersRes.count ?? 0;
   const loginDays = !loginDaysRes.error ? Math.max(1, loginDaysRes.count ?? 0) : 1;
 
+  const metrics: ProfessionalChallengeMetrics = {
+    loginDays,
+    completedJobs,
+    fiveStarReviews,
+    positiveReviews,
+    offersSent,
+  };
+
   const claimedRows = !claimsRes.error && Array.isArray(claimsRes.data) ? claimsRes.data : [];
-  const claimedChallengeIds = claimedRows.map((c) => String(c.challenge_key));
-  const claimedChallengeXp = claimedRows.reduce(
-    (sum, c) => sum + Number(c.xp_reward ?? 0),
-    0
+  const dbClaimedChallengeIds = claimedRows.map((c) => String(c.challenge_key));
+  const completedChallengeIds = getCompletedChallengeIds(metrics);
+  const claimedChallengeIds = Array.from(
+    new Set([...dbClaimedChallengeIds, ...completedChallengeIds])
   );
 
   const xpFromDb = !proXpRes.error && Boolean(proXpRes.data);
   const xp = xpFromDb
-    ? Math.max(0, Number(proXpRes.data?.xp ?? 0))
+    ? Math.max(0, Number(proXpRes.data?.xp ?? 0)) +
+      computeUncreditedChallengeXp(metrics, dbClaimedChallengeIds)
     : estimateXpFromHistory({
         completedJobsCount: completedJobs,
         reviewRatings: ratings,
-        claimedChallengeXp,
+        claimedChallengeXp: computeUncreditedChallengeXp(metrics, []),
       });
-  const level = xpFromDb
-    ? Math.max(1, Number(proXpRes.data?.level ?? calculateLevelFromXp(xp)))
-    : calculateLevelFromXp(xp);
+  const level = calculateLevelFromXp(xp);
 
   return {
     xp,
     level,
     xpFromDb,
-    metrics: {
-      loginDays,
-      completedJobs,
-      fiveStarReviews,
-      positiveReviews,
-      offersSent,
-    },
+    metrics,
     claimedChallengeIds,
+    dbClaimedChallengeIds,
   };
 }

@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ExternalLink, Flag, MapPin, Phone, ShieldAlert, X } from "lucide-react";
+import { ExternalLink, Flag, MapPin, ShieldAlert, X } from "lucide-react";
 import {
   formatEtaMinutes,
-  formatPakistaniPhoneDisplay,
   formatPkr,
 } from "@/lib/customer/format";
 import { CHAT_PRIVACY_STATEMENT } from "@/lib/chat/config";
@@ -12,6 +11,7 @@ import type { ChatConversationDetail } from "@/lib/chat/types";
 import { Avatar } from "@/components/ui/avatar";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
 import { KeyValueList } from "@/components/ui/key-value-list";
+import { PhoneActionButton } from "@/components/ui/phone-action-button";
 import { StatusChip } from "@/components/ui/status-chip";
 
 interface DetailsPanelProps {
@@ -60,15 +60,10 @@ export function DetailsPanel({
         </div>
 
         {detail.other_user_phone && (
-          <a
-            href={`tel:${detail.other_user_phone}`}
-            className="chat-state-layer inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-[var(--md-primary)] bg-[var(--md-primary-container)] px-4 text-sm font-medium text-[var(--md-on-primary-container)]"
-          >
-            <Phone className="h-4 w-4" aria-hidden="true" />
-            <span className="tabular-nums">
-              {formatPakistaniPhoneDisplay(detail.other_user_phone)}
-            </span>
-          </a>
+          <PhoneActionButton
+            phone={detail.other_user_phone}
+            label={portal === "customer" ? "Call professional" : "Call customer"}
+          />
         )}
 
         <hr className="border-[var(--md-outline-variant)]" />

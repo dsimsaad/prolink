@@ -11,24 +11,30 @@ export type ButtonVariant =
   | "primary"
   | "coral"
   | "secondary"
+  | "soft"
   | "ghost"
-  | "destructive";
+  | "destructive"
+  | "danger-soft";
 export type ButtonSize = "md" | "sm";
 
 const BASE_CLASSES =
-  "relative overflow-hidden inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-full transition-all duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100";
+  "relative overflow-hidden inline-flex items-center justify-center gap-2 font-semibold tracking-[-0.01em] whitespace-nowrap rounded-full transition-all duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100";
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-[var(--primary)] text-[var(--surface-white)]! hover:bg-[var(--primary-hover)] hover:text-[var(--surface-white)]!",
+    "bg-[var(--primary)] text-[var(--surface-white)]! shadow-[0_1px_2px_color-mix(in_srgb,_var(--brand-deep)_22%,_transparent),_0_4px_12px_-4px_color-mix(in_srgb,_var(--primary)_38%,_transparent)] hover:bg-[var(--primary-hover)] hover:shadow-[0_2px_4px_color-mix(in_srgb,_var(--brand-deep)_26%,_transparent),_0_6px_16px_-4px_color-mix(in_srgb,_var(--primary)_44%,_transparent)] hover:text-[var(--surface-white)]!",
   coral:
-    "bg-[var(--secondary)] font-semibold text-[var(--ink)] hover:bg-[#f25842] active:bg-[#e54b35] focus-visible:outline-[var(--secondary)]",
+    "bg-[var(--secondary)] text-[var(--ink)] shadow-[0_1px_2px_color-mix(in_srgb,_var(--secondary-deep)_20%,_transparent)] hover:bg-[color-mix(in_srgb,_var(--secondary)_90%,_var(--ink))] active:bg-[color-mix(in_srgb,_var(--secondary)_84%,_var(--ink))] focus-visible:outline-[var(--secondary)]",
   secondary:
-    "border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-muted)]",
+    "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-[0_1px_2px_color-mix(in_srgb,_var(--ink)_7%,_transparent)] hover:border-[var(--brand-soft-border)] hover:bg-[var(--surface-tint)] hover:text-[var(--primary)]",
+  soft:
+    "border border-[var(--brand-soft-border)] bg-[var(--primary-soft)] text-[var(--primary)] hover:border-[var(--primary)]/40 hover:bg-[color-mix(in_srgb,_var(--primary-soft)_68%,_var(--brand-soft-border))] hover:text-[var(--brand-deep)]",
   ghost:
-    "bg-transparent text-[var(--text)] hover:bg-[var(--surface-muted)]",
+    "bg-transparent font-medium text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]",
   destructive:
-    "bg-[var(--danger)] text-[var(--surface-white)]! hover:opacity-90 hover:text-[var(--surface-white)]!",
+    "bg-[var(--danger)] text-[var(--surface-white)]! shadow-[0_1px_2px_color-mix(in_srgb,_var(--danger-fg-hover)_30%,_transparent)] hover:bg-[var(--danger-fg-hover)] hover:text-[var(--surface-white)]!",
+  "danger-soft":
+    "border border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger)] hover:border-[var(--danger)] hover:bg-[var(--danger)] hover:text-[var(--surface-white)]!",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

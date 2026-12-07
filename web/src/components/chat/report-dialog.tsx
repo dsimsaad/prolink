@@ -139,7 +139,6 @@ export function ReportDialog({
 
         <FormField
           label="Details"
-          helperText="Describe what happened. Up to 500 characters."
           rightSlot={
             <span className="text-xs tabular-nums text-[var(--md-on-surface-variant)]">
               {details.length} / 500

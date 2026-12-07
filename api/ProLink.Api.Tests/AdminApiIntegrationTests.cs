@@ -346,6 +346,7 @@ public sealed class FakeAdminRepository : IAdminRepository
         JobLocationWrite? location = null,
         Guid? targetProfessionalId = null,
         DateOnly? preferredDate = null,
+        IReadOnlyList<JobImageMetadata>? images = null,
         CancellationToken ct = default)
     {
         var now = DateTimeOffset.UtcNow;
@@ -372,7 +373,8 @@ public sealed class FakeAdminRepository : IAdminRepository
             approxLat,
             approxLng,
             targetProfessionalId,
-            preferredDate);
+            preferredDate,
+            images);
 
         CustomerJobs[job.Id] = job;
         JobStatuses[job.Id] = job.Status;
@@ -401,6 +403,7 @@ public sealed class FakeAdminRepository : IAdminRepository
         string urgency,
         JobLocationWrite? location = null,
         bool clearLocation = false,
+        IReadOnlyList<JobImageMetadata>? images = null,
         CancellationToken ct = default)
     {
         var existing = CustomerJobs[jobId];
@@ -431,6 +434,7 @@ public sealed class FakeAdminRepository : IAdminRepository
             Urgency = urgency,
             ApproxLat = approxLat,
             ApproxLng = approxLng,
+            Images = images ?? existing.Images,
             UpdatedAt = DateTimeOffset.UtcNow,
         };
         CustomerJobs[jobId] = updated;

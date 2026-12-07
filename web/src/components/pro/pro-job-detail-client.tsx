@@ -5,9 +5,8 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   CheckCircle2,
+  ExternalLink,
   MapPin,
-  MessageSquare,
-  Phone,
   Play,
   XCircle,
 } from "lucide-react";
@@ -17,12 +16,12 @@ import {
   markProfessionalJobDone,
   startProfessionalJob,
 } from "@/lib/api/professional";
+import { canChatOnJob } from "@/lib/chat/open-job-chat";
 import {
   formatBudgetRange,
   formatEtaMinutes,
   formatKarachiDate,
   formatKarachiDateTime,
-  formatPakistaniPhoneDisplay,
   formatPkr,
 } from "@/lib/customer/format";
 import type {
@@ -34,12 +33,15 @@ import type {
 } from "@/lib/pro/types";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
 import { PageHeader, type HeaderAction } from "@/components/shell/page-header";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card, CardDivider, CardHeader } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { FormField, Textarea } from "@/components/ui/form-controls";
 import { InlineAlert, WakingServerAlert } from "@/components/ui/inline-alert";
+import { JobChatButton } from "@/components/ui/job-chat-button";
+import { JobImagesGallery } from "@/components/ui/job-images-gallery";
 import { KeyValueList } from "@/components/ui/key-value-list";
+import { PhoneActionButton } from "@/components/ui/phone-action-button";
 import { RatingDisplay } from "@/components/ui/rating-display";
 import { StatusChip, UrgentMarker } from "@/components/ui/status-chip";
 import { Timeline } from "@/components/ui/timeline";
@@ -71,7 +73,7 @@ export function ProJobDetailClient({
   const { toast } = useToast();
   const celebrateJobCompleted = useJobCelebration();
   const { gender, openGenderModal } = useProViewer();
-  const { t } = useLanguage();
+  const { t, pick } = useLanguage();
   const missingGender = !gender;
   const [showMap, setShowMap] = useState(false);
 
@@ -241,7 +243,7 @@ export function ProJobDetailClient({
         setCancelError(null);
         setCancelDialogOpen(true);
       },
-      variant: "destructive",
+      variant: "danger-soft",
     });
   }
 
@@ -374,31 +376,26 @@ export function ProJobDetailClient({
 
             <CardDivider />
 
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {customerPhone ? (
-                <a
-                  href={`tel:${customerPhone}`}
-                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-[var(--primary)] bg-[var(--primary-soft)] px-4 py-2 text-sm font-medium text-[var(--primary)] hover:bg-[var(--primary)] hover:text-[var(--on-primary)]"
-                >
-                  <Phone className="h-4 w-4" aria-hidden="true" />
-                  <span className="tabular-nums">
-                    {formatPakistaniPhoneDisplay(customerPhone)}
-                  </span>
-                </a>
+                <PhoneActionButton
+                  phone={customerPhone}
+                  label={pick("Call customer", "صارف کو کال کریں")}
+                />
               ) : (
                 <p className="text-[13px] text-[var(--text-muted)]">
                   Phone number not listed.
                 </p>
               )}
-              {conversationId && (
-                <ButtonLink
-                  href={`/pro/messages/${encodeURIComponent(conversationId)}`}
-                  variant="secondary"
+              {canChatOnJob(job.status, true) && (
+                <JobChatButton
+                  jobId={job.id}
+                  conversationId={conversationId}
+                  portal="professional"
+                  variant="primary"
                   className="w-full"
-                  icon={<MessageSquare className="h-4 w-4" aria-hidden="true" />}
-                >
-                  Message
-                </ButtonLink>
+                  label={pick("Chat with customer", "صارف سے چیٹ کریں")}
+                />
               )}
             </div>
           </Card>
@@ -410,7 +407,7 @@ export function ProJobDetailClient({
                 description={`Shared after offer acceptance (${job.area_name})`}
                 action={
                   <Button
-                    variant="secondary"
+                    variant="soft"
                     size="sm"
                     onClick={() => setShowMap((prev) => !prev)}
                     icon={<MapPin className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -442,17 +439,19 @@ export function ProJobDetailClient({
                   href={`https://www.openstreetmap.org/?mlat=${jobLocation.lat}&mlon=${jobLocation.lng}#map=17/${jobLocation.lat}/${jobLocation.lng}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-[40px] items-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-1.5 font-medium text-[var(--text)] hover:bg-[var(--surface-muted)]"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 font-semibold text-[var(--text)] shadow-[0_1px_2px_color-mix(in_srgb,_var(--ink)_7%,_transparent)] transition-all duration-150 hover:border-[var(--brand-soft-border)] hover:bg-[var(--surface-tint)] hover:text-[var(--primary)]"
                 >
-                  Open in OpenStreetMap
+                  <span>Open in OpenStreetMap</span>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${jobLocation.lat},${jobLocation.lng}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-[40px] items-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-1.5 font-medium text-[var(--text)] hover:bg-[var(--surface-muted)]"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 font-semibold text-[var(--text)] shadow-[0_1px_2px_color-mix(in_srgb,_var(--ink)_7%,_transparent)] transition-all duration-150 hover:border-[var(--brand-soft-border)] hover:bg-[var(--surface-tint)] hover:text-[var(--primary)]"
                 >
-                  Open in Google Maps
+                  <span>Open in Google Maps</span>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
               </div>
             </Card>
@@ -467,6 +466,15 @@ export function ProJobDetailClient({
               {job.description}
             </p>
           </Card>
+
+          <JobImagesGallery
+            images={job.images ?? []}
+            title={pick("Customer photos", "صارف کی تصاویر")}
+            description={pick(
+              "Photos uploaded by the customer showing the issue.",
+              "صارف کی جانب سے مسئلہ دکھانے کے لیے اپ لوڈ کی گئی تصاویر۔"
+            )}
+          />
 
           <Card className="space-y-4">
             <CardHeader
@@ -529,7 +537,6 @@ export function ProJobDetailClient({
       <Dialog
         open={disputeDialogOpen}
         title="Report a problem with this job"
-        description="Describe the issue clearly (at least 10 characters). The job will be marked as Disputed for administrator review."
         onClose={() => setDisputeDialogOpen(false)}
         footer={
           <>
@@ -557,7 +564,6 @@ export function ProJobDetailClient({
         <FormField
           label="Reason for dispute"
           required
-          helperText="Minimum 10 characters."
           rightSlot={
             <span className="text-xs tabular-nums text-[var(--text-muted)]">
               {disputeReason.trim().length} / 1000
@@ -581,7 +587,6 @@ export function ProJobDetailClient({
       <Dialog
         open={cancelDialogOpen}
         title="Cancel this job"
-        description="The customer will be notified that you cancelled this job."
         onClose={() => setCancelDialogOpen(false)}
         footer={
           <>
@@ -607,7 +612,6 @@ export function ProJobDetailClient({
           <FormField
             label="Reason for cancellation"
             required
-            helperText="Please share why you are cancelling this job (at least 5 characters)."
           >
             {({ id, describedBy }) => (
               <Textarea

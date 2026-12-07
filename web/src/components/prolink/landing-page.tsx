@@ -373,7 +373,7 @@ export function LandingPage() {
             aria-hidden="true"
           >
             <path
-              d="M-30,30 C45,10 120,65 135,145 C150,225 75,305 -20,315 Z"
+              d="M-30,0 C45,0 120,65 135,145 C150,225 75,305 -20,315 Z"
               fill="var(--brand-soft)"
             />
             <circle
@@ -421,20 +421,6 @@ export function LandingPage() {
               {pick("Find the right ", "ہر کام کے لیے درست اور قابلِ اعتماد ")}
               <span className="hero-highlight">
                 {pick("professional", "ماہر")}
-                <svg
-                  className="hero-highlight-svg"
-                  viewBox="0 0 260 14"
-                  fill="none"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M3 10.5C68 3.2 182 2.4 257 9.8"
-                    stroke="currentColor"
-                    strokeWidth="4"
-                    strokeLinecap="round"
-                  />
-                </svg>
               </span>{" "}
               {pick("for every job.", "آسانی سے تلاش کریں۔")}
             </h1>
@@ -457,6 +443,14 @@ export function LandingPage() {
                   "مقامی ماہرین تلاش کریں"
                 )}
               >
+                <button
+                  type="submit"
+                  className="tr-search-submit"
+                  aria-label={t("common.search")}
+                >
+                  <Search className="h-5 w-5" aria-hidden="true" />
+                </button>
+
                 <input
                   ref={searchInputRef}
                   type="text"
@@ -500,14 +494,6 @@ export function LandingPage() {
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
                 )}
-
-                <button
-                  type="submit"
-                  className="tr-search-submit"
-                  aria-label={t("common.search")}
-                >
-                  <Search className="h-5 w-5" aria-hidden="true" />
-                </button>
               </form>
 
               {dropdownOpen && (

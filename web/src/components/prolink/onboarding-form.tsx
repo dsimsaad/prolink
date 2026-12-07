@@ -26,7 +26,6 @@ export function OnboardingForm({
 }) {
   const router = useRouter();
   const { t, pick } = useLanguage();
-  const city = t("common.city");
   const [selectedRole, setSelectedRole] = useState<AllowedRole>("customer");
   const [gender, setGender] = useState<GenderValue | "">("");
   const [genderError, setGenderError] = useState("");
@@ -102,12 +101,6 @@ export function OnboardingForm({
               `خوش آمدید${userFullName ? `، ${userFullName}` : ""}!`
             )}
           </h1>
-          <p className="auth-intro">
-            {pick(
-              "How would you like to use ProLink? Choose your primary account role to complete your setup.",
-              "آپ ProLink کس طرح استعمال کرنا چاہتے ہیں؟ سیٹ اپ مکمل کرنے کے لیے اپنا بنیادی کردار منتخب کریں۔"
-            )}
-          </p>
 
           <form onSubmit={handleSubmit} style={{ marginTop: "24px" }}>
             <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
@@ -147,24 +140,10 @@ export function OnboardingForm({
                       }}
                     >
                       {pick(
-                        "I want to hire services (Customer)",
-                        "میں خدمات حاصل کرنا چاہتا ہوں (صارف)"
+                        "Customer",
+                        "صارف"
                       )}
                     </strong>
-                    <span
-                      style={{
-                        display: "block",
-                        marginTop: "4px",
-                        fontSize: "13px",
-                        color: "var(--muted)",
-                        lineHeight: 1.5,
-                      }}
-                    >
-                      {pick(
-                        "Post home repair and maintenance jobs, receive itemised quotes, and message local professionals directly.",
-                        "گھریلو مرمت کے کام پوسٹ کریں، تفصیلی پیشکشیں حاصل کریں اور مقامی ماہرین سے براہِ راست بات کریں۔"
-                      )}
-                    </span>
                   </div>
                 </div>
               </label>
@@ -205,24 +184,10 @@ export function OnboardingForm({
                       }}
                     >
                       {pick(
-                        "I am a service professional (Tradesperson)",
-                        "میں ہنر مند ماہر ہوں (پروفیشنل)"
+                        "Service professional",
+                        "پروفیشنل"
                       )}
                     </strong>
-                    <span
-                      style={{
-                        display: "block",
-                        marginTop: "4px",
-                        fontSize: "13px",
-                        color: "var(--muted)",
-                        lineHeight: 1.5,
-                      }}
-                    >
-                      {pick(
-                        `Browse local service requests, submit custom offers, and connect with households in ${siteConfig.city}.`,
-                        `${city} میں مقامی کاموں کی درخواستیں دیکھیں، پیشکشیں بھیجیں اور صارفین سے جڑیں۔`
-                      )}
-                    </span>
                   </div>
                 </div>
               </label>

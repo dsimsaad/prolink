@@ -25,6 +25,7 @@ import { Card, CardDivider, CardHeader } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { FormField, Input, Textarea } from "@/components/ui/form-controls";
 import { InlineAlert, WakingServerAlert } from "@/components/ui/inline-alert";
+import { JobImagesGallery } from "@/components/ui/job-images-gallery";
 import { KeyValueList } from "@/components/ui/key-value-list";
 import { StatusChip, UrgentMarker } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
@@ -465,7 +466,6 @@ export function OpportunityDetailClient({
               <>
                 <CardHeader
                   title={isEditingOffer ? "Edit pending offer" : "Send an offer"}
-                  description="Phone numbers stay private until the customer accepts your offer."
                 />
 
                 {missingGender && !isEditingOffer && (
@@ -504,9 +504,8 @@ export function OpportunityDetailClient({
                   className="space-y-4"
                 >
                   <FormField
-                    label="Quoted price (PKR)"
+                    label="Quoted price"
                     required
-                    helperText="Agreed directly with the customer (PKR 1 to 10,000,000)."
                   >
                     {({ id, describedBy }) => (
                       <Input
@@ -525,9 +524,8 @@ export function OpportunityDetailClient({
                   </FormField>
 
                   <FormField
-                    label="Inspection fee (PKR)"
+                    label="Inspection fee"
                     required
-                    helperText="Enter 0 for free inspection (max PKR 100,000)."
                   >
                     {({ id, describedBy }) => (
                       <Input
@@ -546,9 +544,8 @@ export function OpportunityDetailClient({
                   </FormField>
 
                   <FormField
-                    label="Estimated arrival (minutes)"
+                    label="Estimated arrival"
                     required
-                    helperText="Any positive number of minutes (up to 10,080)."
                     rightSlot={
                       friendlyEta ? (
                         <span className="text-xs font-medium text-[var(--primary)]">
@@ -574,7 +571,7 @@ export function OpportunityDetailClient({
                   </FormField>
 
                   <FormField
-                    label="Message to customer (optional)"
+                    label="Message to customer"
                     rightSlot={
                       <span className="text-xs tabular-nums text-[var(--text-muted)]">
                         {messageInput.length} / 500
@@ -708,6 +705,12 @@ export function OpportunityDetailClient({
             />
           </Card>
 
+          <JobImagesGallery
+            images={opportunity.images ?? []}
+            title="Customer photos"
+            description="Inspect the photos provided by the customer before sending your quote."
+          />
+
           {typeof opportunity.approx_lat === "number" &&
             typeof opportunity.approx_lng === "number" && (
               <Card className="space-y-3">
@@ -716,7 +719,7 @@ export function OpportunityDetailClient({
                   description="Exact pin and address note are shared only after your offer is accepted"
                   action={
                     <Button
-                      variant="secondary"
+                      variant="soft"
                       size="sm"
                       onClick={() => setShowMap((prev) => !prev)}
                       icon={<MapPin className="h-3.5 w-3.5" aria-hidden="true" />}

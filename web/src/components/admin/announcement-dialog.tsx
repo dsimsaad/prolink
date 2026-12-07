@@ -128,7 +128,6 @@ export function SendAnnouncementDialog({
       onClose={handleClose}
       maxWidth="lg"
       title={t("admin.announcement.title")}
-      description={t("admin.announcement.subtitle")}
       footer={
         <>
           <Button
@@ -167,7 +166,6 @@ export function SendAnnouncementDialog({
         <FormField
           label={t("admin.announcement.subject")}
           required
-          helperText={pick("Between 3 and 120 characters.", "3 سے 120 حروف کے درمیان۔")}
           rightSlot={
             <span className="text-xs tabular-nums text-[var(--text-muted)]">
               {title.trim().length} / 120
@@ -194,7 +192,6 @@ export function SendAnnouncementDialog({
         <FormField
           label={t("admin.announcement.body")}
           required
-          helperText={pick("Between 5 and 1000 characters.", "5 سے 1000 حروف کے درمیان۔")}
           rightSlot={
             <span className="text-xs tabular-nums text-[var(--text-muted)]">
               {message.trim().length} / 1000

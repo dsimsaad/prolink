@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Briefcase } from "lucide-react";
+import { canChatOnJob } from "@/lib/chat/open-job-chat";
 import {
   formatBudgetRange,
   formatKarachiDate,
@@ -11,6 +12,7 @@ import {
 import type { ProfessionalAssignedJobRow } from "@/lib/pro/types";
 import { ButtonLink } from "@/components/ui/button";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { JobChatButton } from "@/components/ui/job-chat-button";
 import { StatusChip } from "@/components/ui/status-chip";
 import { Tabs } from "@/components/ui/tabs";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
@@ -26,6 +28,7 @@ export function ProJobsClient({
   initialJobs: ProfessionalAssignedJobRow[];
   initialTab?: JobTabKey;
 }) {
+  const router = useRouter();
   const { t, pick, translateCategory } = useLanguage();
   const [activeTab, setActiveTab] = useState<JobTabKey>(initialTab);
   const [page, setPage] = useState(1);
@@ -81,12 +84,9 @@ export function ProJobsClient({
       sortValue: (j) => j.title,
       render: (job) => (
         <div className="min-w-0 max-w-md space-y-0.5">
-          <Link
-            href={`/pro/jobs/${job.id}`}
-            className="font-medium text-[var(--text)] transition-colors hover:text-[var(--primary)] hover:underline hover:decoration-[var(--secondary)] focus-visible:outline-[var(--secondary)]"
-          >
+          <span className="font-medium text-[var(--text)]">
             {job.title}
-          </Link>
+          </span>
           <p className="truncate text-xs text-[var(--text-muted)]">
             {translateCategory(job.category_name)} · {job.area_name}
             {job.status === "In progress" && job.professional_marked_done_at
@@ -135,11 +135,19 @@ export function ProJobsClient({
       key: "action",
       header: "",
       align: "right",
-      render: (job) => (
-        <ButtonLink href={`/pro/jobs/${job.id}`} variant="secondary" size="sm">
-          {t("pro.attention.openJob")}
-        </ButtonLink>
-      ),
+      render: (job) =>
+        canChatOnJob(job.status, true) ? (
+          <div className="inline-flex items-center justify-end">
+            <JobChatButton
+              jobId={job.id}
+              conversationId={job.conversation_id}
+              portal="professional"
+              size="sm"
+              variant="soft"
+              label={pick("Chat", "چیٹ")}
+            />
+          </div>
+        ) : null,
     },
   ];
 
@@ -160,6 +168,7 @@ export function ProJobsClient({
         columns={columns}
         rows={pageItems}
         getRowKey={(j) => j.id}
+        onRowClick={(job) => router.push(`/pro/jobs/${job.id}`)}
         emptyState={{
           icon: <Briefcase className="h-6 w-6" />,
           title:
@@ -197,12 +206,9 @@ export function ProJobsClient({
             </div>
 
             <div>
-              <Link
-                href={`/pro/jobs/${job.id}`}
-                className="text-sm font-semibold text-[var(--text)] transition-colors hover:text-[var(--primary)] hover:underline hover:decoration-[var(--secondary)] focus-visible:outline-[var(--secondary)]"
-              >
+              <p className="text-sm font-semibold text-[var(--text)]">
                 {job.title}
-              </Link>
+              </p>
               <p className="mt-0.5 text-xs text-[var(--text-muted)]">
                 {job.customer_name} · {job.category_name} · {job.area_name}
               </p>
@@ -214,13 +220,18 @@ export function ProJobsClient({
                   ? formatPkr(job.agreed_price)
                   : formatBudgetRange(job.budget_min, job.budget_max)}
               </span>
-              <ButtonLink
-                href={`/pro/jobs/${job.id}`}
-                variant="secondary"
-                size="sm"
-              >
-                Open job
-              </ButtonLink>
+              <div className="flex items-center gap-2">
+                {canChatOnJob(job.status, true) && (
+                  <JobChatButton
+                    jobId={job.id}
+                    conversationId={job.conversation_id}
+                    portal="professional"
+                    size="sm"
+                    variant="soft"
+                    label={pick("Chat", "چیٹ")}
+                  />
+                )}
+              </div>
             </div>
           </div>
         )}

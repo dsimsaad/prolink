@@ -1482,7 +1482,7 @@ export function ProfessionalApplicationWizard({
                   </option>
                 ))}
               </select>
-              {step1Errors.gender ? (
+              {step1Errors.gender && (
                 <p
                   role="alert"
                   style={{
@@ -1493,16 +1493,6 @@ export function ProfessionalApplicationWizard({
                   }}
                 >
                   {step1Errors.gender}
-                </p>
-              ) : (
-                <p
-                  style={{
-                    color: "var(--muted)",
-                    fontSize: "11px",
-                    marginTop: "4px",
-                  }}
-                >
-                  {t("gender.helperShared")}
                 </p>
               )}
             </div>
@@ -1520,8 +1510,7 @@ export function ProfessionalApplicationWizard({
                 <label
                   htmlFor="pro-cnic"
                   style={{
-                    display: "flex",
-                    justifyContent: "space-between",
+                    display: "block",
                     fontWeight: 700,
                     fontSize: "13px",
                     color: "var(--ink)",
@@ -1530,16 +1519,6 @@ export function ProfessionalApplicationWizard({
                 >
                   <span>
                     CNIC Number <span style={{ color: "var(--danger)" }}>*</span>
-                  </span>
-                  <span
-                    style={{
-                      fontSize: "11px",
-                      fontWeight: 500,
-                      color: "var(--muted)",
-                      fontFamily: "var(--font-mono)",
-                    }}
-                  >
-                    XXXXX-XXXXXXX-X
                   </span>
                 </label>
                 <input
@@ -1569,7 +1548,7 @@ export function ProfessionalApplicationWizard({
                     color: "var(--ink)",
                   }}
                 />
-                {step1Errors.cnic ? (
+                {step1Errors.cnic && (
                   <p
                     role="alert"
                     style={{
@@ -1581,16 +1560,6 @@ export function ProfessionalApplicationWizard({
                   >
                     {step1Errors.cnic}
                   </p>
-                ) : (
-                  <p
-                    style={{
-                      color: "var(--muted)",
-                      fontSize: "11px",
-                      marginTop: "4px",
-                    }}
-                  >
-                    Format: 5 digits, 7 digits, and 1 digit separated by hyphens.
-                  </p>
                 )}
               </div>
 
@@ -1599,8 +1568,7 @@ export function ProfessionalApplicationWizard({
                 <label
                   htmlFor="pro-phone-number"
                   style={{
-                    display: "flex",
-                    justifyContent: "space-between",
+                    display: "block",
                     fontWeight: 700,
                     fontSize: "13px",
                     color: "var(--ink)",
@@ -1609,16 +1577,6 @@ export function ProfessionalApplicationWizard({
                 >
                   <span>
                     Phone Number <span style={{ color: "var(--danger)" }}>*</span>
-                  </span>
-                  <span
-                    style={{
-                      fontSize: "11px",
-                      fontWeight: 500,
-                      color: "var(--muted)",
-                      fontFamily: "var(--font-mono)",
-                    }}
-                  >
-                    11 digits
                   </span>
                 </label>
                 <input
@@ -1648,7 +1606,7 @@ export function ProfessionalApplicationWizard({
                     color: "var(--ink)",
                   }}
                 />
-                {step1Errors.phone ? (
+                {step1Errors.phone && (
                   <p
                     role="alert"
                     style={{
@@ -1659,16 +1617,6 @@ export function ProfessionalApplicationWizard({
                     }}
                   >
                     {step1Errors.phone}
-                  </p>
-                ) : (
-                  <p
-                    style={{
-                      color: "var(--muted)",
-                      fontSize: "11px",
-                      marginTop: "4px",
-                    }}
-                  >
-                    Must start with 0 and contain exactly 11 digits.
                   </p>
                 )}
               </div>
@@ -1813,7 +1761,6 @@ export function ProfessionalApplicationWizard({
                     aria-invalid={Boolean(step2Errors.customProfession)}
                     className={step2Errors.customProfession ? "has-error" : ""}
                   />
-                  <p>We will save this under the Others category.</p>
                   {step2Errors.customProfession && <p className="pro-field-error" role="alert">{step2Errors.customProfession}</p>}
                 </div>
               )}
@@ -1821,15 +1768,11 @@ export function ProfessionalApplicationWizard({
               <div
                 style={{
                   display: "flex",
-                  justifyContent: "space-between",
+                  justifyContent: "flex-end",
                   alignItems: "center",
                   marginBottom: "8px",
                 }}
               >
-                <span style={{ fontSize: "12px", color: "var(--muted)" }}>
-                  You can also select additional trade categories you are
-                  qualified for:
-                </span>
                 <span
                   style={{
                     fontSize: "12px",
@@ -2084,7 +2027,7 @@ export function ProfessionalApplicationWizard({
                     marginBottom: "6px",
                   }}
                 >
-                  Years of Experience (0 – 60){" "}
+                  Years of Experience{" "}
                   <span style={{ color: "var(--danger)" }}>*</span>
                 </label>
                 <input
@@ -2195,7 +2138,7 @@ export function ProfessionalApplicationWizard({
                       : ""
                   }`}
                 >
-                  {bio.trim().length}/1,000 chars (min 30)
+                  {bio.trim().length}/1,000
                 </span>
               </label>
               <textarea
@@ -2275,7 +2218,6 @@ export function ProfessionalApplicationWizard({
                 value={basePin}
                 onChange={handleBasePinChange}
                 coverageCircles={coverageCircles}
-                instructionsText="Type your location above or click on the map to set your base."
               />
 
               <div
@@ -2543,17 +2485,6 @@ export function ProfessionalApplicationWizard({
                       Recommended
                     </span>
                   </div>
-                  <p
-                    style={{
-                      fontSize: "13px",
-                      color: "var(--body)",
-                      marginTop: "6px",
-                      lineHeight: 1.5,
-                    }}
-                  >
-                    Receive notifications only for jobs that match your selected
-                    service categories, skills, and coverage areas.
-                  </p>
                 </div>
               </label>
 
@@ -2606,17 +2537,6 @@ export function ProfessionalApplicationWizard({
                   >
                     All Available Jobs
                   </strong>
-                  <p
-                    style={{
-                      fontSize: "13px",
-                      color: "var(--body)",
-                      marginTop: "6px",
-                      lineHeight: 1.5,
-                    }}
-                  >
-                    Receive notifications about all available jobs posted on
-                    ProLink, regardless of whether they match your profile.
-                  </p>
                 </div>
               </label>
             </div>

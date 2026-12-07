@@ -135,6 +135,9 @@ export async function fallbackCreateCustomerJob(
   if (preferredDate) {
     insertPayload.preferred_date = preferredDate;
   }
+  if (input.images && input.images.length > 0) {
+    insertPayload.images = input.images;
+  }
   if (
     input.location &&
     typeof input.location.lat === "number" &&
@@ -149,6 +152,15 @@ export async function fallbackCreateCustomerJob(
     .insert(insertPayload)
     .select()
     .single();
+
+  if (
+    (insertError?.code === "42703" || insertError?.code === "PGRST204") &&
+    "images" in insertPayload
+  ) {
+    throw new Error(
+      "Job photo uploads require migration 035_job_images.sql to be applied in Supabase."
+    );
+  }
 
   if (
     (insertError?.code === "42703" || insertError?.code === "PGRST204") &&
@@ -244,6 +256,7 @@ export async function fallbackCreateCustomerJob(
     createdAt: String(job.created_at),
     updatedAt: String(job.updated_at),
     matchedProfessionals: matchedCount,
+    images: input.images ?? [],
   };
 }
 
@@ -271,6 +284,10 @@ export async function fallbackUpdateDraftJob(
     updated_at: new Date().toISOString(),
   };
 
+  if (input.images !== undefined) {
+    updatePayload.images = input.images;
+  }
+
   if (
     input.location &&
     typeof input.location.lat === "number" &&
@@ -291,6 +308,28 @@ export async function fallbackUpdateDraftJob(
     .in("status", ["Draft", "Open", "Offers received"])
     .select()
     .single();
+
+  if (
+    (updateError?.code === "42703" || updateError?.code === "PGRST204") &&
+    "images" in updatePayload
+  ) {
+    if (Array.isArray(input.images) && input.images.length > 0) {
+      throw new Error(
+        "Job photo uploads require migration 035_job_images.sql to be applied in Supabase."
+      );
+    }
+    delete updatePayload.images;
+    const retry = await supabase
+      .from("jobs")
+      .update(updatePayload)
+      .eq("id", jobId)
+      .eq("customer_id", user.id)
+      .in("status", ["Draft", "Open", "Offers received"])
+      .select()
+      .single();
+    job = retry.data;
+    updateError = retry.error;
+  }
 
   if (
     (updateError?.code === "42703" || updateError?.code === "PGRST204") &&
@@ -330,6 +369,7 @@ export async function fallbackUpdateDraftJob(
     createdAt: String(job.created_at),
     updatedAt: String(job.updated_at),
     matchedProfessionals: 0,
+    images: input.images,
   };
 }
 
@@ -570,28 +610,29 @@ export async function fallbackAcceptJobOffer(
     note: "Offer accepted.",
   });
 
-  // Ensure conversation exists
+  // Ensure conversation exists via SECURITY DEFINER RPC (safe under locked-down RLS)
   let conversationId = "";
-  const { data: existingConv } = await supabase
-    .from("conversations")
-    .select("id")
-    .eq("job_id", jobId)
-    .maybeSingle();
+  try {
+    const { data: ensuredConvId, error: convRpcErr } = await supabase.rpc(
+      "ensure_job_conversation",
+      { p_job_id: jobId }
+    );
+    if (!convRpcErr && typeof ensuredConvId === "string" && ensuredConvId) {
+      conversationId = ensuredConvId;
+    }
+  } catch {
+    // Fall back to direct SELECT below
+  }
 
-  if (existingConv) {
-    conversationId = existingConv.id;
-  } else {
-    const { data: newConv } = await supabase
+  if (!conversationId) {
+    const { data: existingConv } = await supabase
       .from("conversations")
-      .insert({
-        job_id: jobId,
-        customer_id: user.id,
-        professional_id: offer.professional_id,
-      })
       .select("id")
-      .single();
-    if (newConv) {
-      conversationId = newConv.id;
+      .eq("job_id", jobId)
+      .maybeSingle();
+
+    if (existingConv?.id) {
+      conversationId = String(existingConv.id);
     }
   }
 

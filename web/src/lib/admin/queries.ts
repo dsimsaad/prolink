@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
+import { parseJobImagesColumn, signJobImages } from "@/lib/jobs/images";
 import type {
   AdminApplicationRow,
   AdminCategoryRow,
@@ -635,7 +636,7 @@ export async function fetchAdminJobDetail(
     return { job: null, offers: [], events: [], messages: [] };
   }
 
-  const [offersRes, eventsRes, convRes, catsRes, areasRes] = await Promise.all([
+  const [offersRes, eventsRes, convRes, catsRes, areasRes, imagesRes] = await Promise.all([
     supabase
       .from("offers")
       .select("id, professional_id, price, inspection_fee, eta_minutes, message, status, created_at")
@@ -649,7 +650,14 @@ export async function fetchAdminJobDetail(
     supabase.from("conversations").select("id").eq("job_id", jobId).maybeSingle(),
     supabase.from("categories").select("id, name").eq("id", rawJob.category_id).maybeSingle(),
     supabase.from("areas").select("id, name").eq("id", rawJob.area_id).maybeSingle(),
+    supabase.from("jobs").select("images").eq("id", jobId).maybeSingle(),
   ]);
+
+  const parsedImages = !imagesRes.error
+    ? parseJobImagesColumn(imagesRes.data?.images)
+    : [];
+  const signedImages =
+    parsedImages.length > 0 ? await signJobImages(supabase, parsedImages) : [];
 
   let rawMessages: { id: string; sender_id: string; body: string; created_at: string }[] = [];
   if (convRes.data?.id && rawJob.status === "Disputed") {
@@ -718,6 +726,7 @@ export async function fetchAdminJobDetail(
     assigned_professional_name: rawJob.assigned_professional_id
       ? nameMap.get(rawJob.assigned_professional_id) ?? "Assigned Pro"
       : null,
+    images: signedImages,
   };
 
   const offers: AdminOfferRow[] = offerRows.map((o) => ({

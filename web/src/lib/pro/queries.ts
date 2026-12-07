@@ -3,8 +3,13 @@ import { createClient } from "@/utils/supabase/server";
 import { normalizeGender } from "@/utils/gender";
 import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
 import {
-  calculateLevelFromXp,
-  estimateXpFromHistory,
+  parseJobImagesColumn,
+  signJobImages,
+  type JobImageMetadata,
+  type JobImageWithUrl,
+} from "@/lib/jobs/images";
+import { fetchProfessionalLevelOverview } from "@/lib/levels/queries";
+import {
   type ProfessionalXpEvent,
   type XpEventType,
 } from "@/lib/levels/xp";
@@ -60,10 +65,8 @@ export async function fetchProfessionalProfileData(
     catsRes,
     areasRes,
     avatarRes,
-    xpRes,
+    levelOverview,
     xpEventsRes,
-    completedJobsCountRes,
-    proReviewsRes,
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -125,11 +128,7 @@ export async function fetchProfessionalProfileData(
       .select("avatar_url")
       .eq("profile_id", professionalId)
       .maybeSingle(),
-    supabase
-      .from("professional_profiles")
-      .select("xp, level")
-      .eq("profile_id", professionalId)
-      .maybeSingle(),
+    fetchProfessionalLevelOverview(professionalId),
     supabase
       .from("professional_xp_events")
       .select(
@@ -138,15 +137,6 @@ export async function fetchProfessionalProfileData(
       .eq("professional_id", professionalId)
       .order("created_at", { ascending: false })
       .limit(8),
-    supabase
-      .from("jobs")
-      .select("id", { count: "exact", head: true })
-      .eq("assigned_professional_id", professionalId)
-      .eq("status", "Completed"),
-    supabase
-      .from("reviews")
-      .select("rating")
-      .eq("professional_id", professionalId),
   ]);
 
   const categories: CategoryOption[] = (catsRes.data ?? []).map((row) => ({
@@ -205,18 +195,8 @@ export async function fetchProfessionalProfileData(
       : "";
   const resolvedAddress = profileAddr || proAddr || metaAddr;
 
-  const fallbackXp = estimateXpFromHistory({
-    completedJobsCount: completedJobsCountRes.count ?? 0,
-    reviewRatings: (proReviewsRes.data ?? []).map((r) => Number(r.rating ?? 0)),
-  });
-  const resolvedXp =
-    !xpRes.error && xpRes.data
-      ? Math.max(0, Number(xpRes.data.xp ?? 0))
-      : fallbackXp;
-  const resolvedLevel =
-    !xpRes.error && xpRes.data
-      ? Math.max(1, Number(xpRes.data.level ?? calculateLevelFromXp(resolvedXp)))
-      : calculateLevelFromXp(resolvedXp);
+  const resolvedXp = levelOverview.xp;
+  const resolvedLevel = levelOverview.level;
 
   const recentXpEvents: ProfessionalXpEvent[] =
     !xpEventsRes.error && Array.isArray(xpEventsRes.data)
@@ -315,7 +295,7 @@ export async function fetchProfessionalOpportunities(
     new Set(rawJobs.map((j) => String(j.customer_id)))
   );
 
-  const [countsRes, customerProfilesRes, approxRes, directMetaRes] = await Promise.all([
+  const [countsRes, customerProfilesRes, approxRes, directMetaRes, jobImagesRes] = await Promise.all([
     supabase.rpc("job_offer_counts", { p_job_ids: jobIds }),
     customerIds.length > 0
       ? supabase
@@ -331,7 +311,31 @@ export async function fetchProfessionalOpportunities(
       .from("jobs")
       .select("id, target_professional_id, preferred_date")
       .in("id", jobIds),
+    supabase
+      .from("jobs")
+      .select("id, images")
+      .in("id", jobIds),
   ]);
+
+  const parsedImagesByJob = new Map<string, JobImageMetadata[]>();
+  const firstImagesToSign: JobImageMetadata[] = [];
+  if (!jobImagesRes.error && Array.isArray(jobImagesRes.data)) {
+    for (const row of jobImagesRes.data) {
+      const parsed = parseJobImagesColumn(row.images);
+      if (parsed.length > 0) {
+        parsedImagesByJob.set(String(row.id), parsed);
+        firstImagesToSign.push(parsed[0]);
+      }
+    }
+  }
+  const signedFirstList =
+    firstImagesToSign.length > 0
+      ? await signJobImages(supabase, firstImagesToSign)
+      : [];
+  const signedByPath = new Map<string, JobImageWithUrl>();
+  for (const s of signedFirstList) {
+    signedByPath.set(s.path, s);
+  }
 
   const directMetaMap = new Map<
     string,
@@ -465,6 +469,15 @@ export async function fetchProfessionalOpportunities(
         customerNameMap.get(String(job.customer_id)) ?? "Customer",
       active_offer_count: offerCountMap.get(id) ?? 0,
       my_offer: myOffer,
+      images: (() => {
+        const metas = parsedImagesByJob.get(id);
+        if (!metas || metas.length === 0) return [];
+        const firstSigned = signedByPath.get(metas[0].path);
+        if (!firstSigned) return [];
+        return metas.map((m, idx) =>
+          idx === 0 ? firstSigned : { ...m, url: "" }
+        );
+      })(),
     });
   }
 
@@ -490,7 +503,7 @@ export async function fetchOpportunityDetail(
     return null;
   }
 
-  const [catRes, areaRes, customerProfileRes, myOfferRes, countsRes, approxRes, directMetaRes, myCounterRes] =
+  const [catRes, areaRes, customerProfileRes, myOfferRes, countsRes, approxRes, directMetaRes, myCounterRes, imagesRes] =
     await Promise.all([
       supabase
         .from("categories")
@@ -534,7 +547,20 @@ export async function fetchOpportunityDetail(
         .eq("job_id", jobId)
         .eq("professional_id", professionalId)
         .maybeSingle(),
+      supabase
+        .from("jobs")
+        .select("images")
+        .eq("id", jobId)
+        .maybeSingle(),
     ]);
+
+  const parsedDetailImages = !imagesRes.error
+    ? parseJobImagesColumn(imagesRes.data?.images)
+    : [];
+  const signedDetailImages =
+    parsedDetailImages.length > 0
+      ? await signJobImages(supabase, parsedDetailImages)
+      : [];
 
   const targetProfessionalId =
     !directMetaRes.error && directMetaRes.data?.target_professional_id
@@ -653,6 +679,7 @@ export async function fetchOpportunityDetail(
     ),
     active_offer_count: activeCount,
     my_offer: myOffer,
+    images: signedDetailImages,
   };
 }
 
@@ -814,7 +841,7 @@ export async function fetchProfessionalAssignedJobs(
     new Set(rawJobs.map((j) => String(j.customer_id)))
   );
 
-  const [profilesRes, reviewsRes] = await Promise.all([
+  const [profilesRes, reviewsRes, convsRes] = await Promise.all([
     customerIds.length > 0
       ? supabase
           .from("profiles")
@@ -822,7 +849,17 @@ export async function fetchProfessionalAssignedJobs(
           .in("id", customerIds)
       : Promise.resolve({ data: [] }),
     supabase.from("reviews").select("job_id").in("job_id", jobIds),
+    supabase.from("conversations").select("id, job_id").in("job_id", jobIds),
   ]);
+
+  const conversationMap = new Map<string, string>();
+  if (!convsRes.error && Array.isArray(convsRes.data)) {
+    for (const c of convsRes.data) {
+      if (c.job_id && c.id) {
+        conversationMap.set(String(c.job_id), String(c.id));
+      }
+    }
+  }
 
   const categoryMap = new Map<number, string>();
   for (const c of catsRes.data ?? []) {
@@ -891,6 +928,7 @@ export async function fetchProfessionalAssignedJobs(
       agreed_inspection_fee: offer?.inspection_fee ?? null,
       agreed_eta_minutes: offer?.eta_minutes ?? null,
       has_review: reviewedSet.has(id),
+      conversation_id: conversationMap.get(id) ?? null,
     };
   });
 }
@@ -944,6 +982,7 @@ export async function fetchProfessionalJobDetail(
     jobLocRes,
     allAreasRes,
     convRes,
+    imagesRes,
   ] = await Promise.all([
     supabase
       .from("categories")
@@ -998,7 +1037,20 @@ export async function fetchProfessionalJobDetail(
       .select("id")
       .eq("job_id", jobId)
       .maybeSingle(),
+    supabase
+      .from("jobs")
+      .select("images")
+      .eq("id", jobId)
+      .maybeSingle(),
   ]);
+
+  const parsedJobImages = !imagesRes.error
+    ? parseJobImagesColumn(imagesRes.data?.images)
+    : [];
+  const signedJobImages =
+    parsedJobImages.length > 0
+      ? await signJobImages(supabase, parsedJobImages)
+      : [];
 
   const customerName = customerProfileRes.data?.full_name
     ? String(customerProfileRes.data.full_name)
@@ -1077,6 +1129,8 @@ export async function fetchProfessionalJobDetail(
       ? Number(offerRes.data.eta_minutes)
       : null,
     has_review: review !== null,
+    conversation_id: convRes.data?.id ? String(convRes.data.id) : null,
+    images: signedJobImages,
   };
 
   const jobLocation: JobLocationInfo | null =

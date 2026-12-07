@@ -319,15 +319,12 @@ export const PostJobPage: React.FC = () => {
               <div className="space-y-5">
                 <div>
                   <h2 className="text-xl font-bold text-[var(--ink)]">Budget & Photos</h2>
-                  <p className="text-xs text-[var(--muted)] mt-0.5">
-                    Setting an approximate budget range helps filter professionals suited to your scale.
-                  </p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="block text-xs font-semibold text-[var(--ink)]">
-                      Minimum Expected Budget (PKR)
+                      Minimum Expected Budget
                     </label>
                     <input
                       type="number"
@@ -340,7 +337,7 @@ export const PostJobPage: React.FC = () => {
 
                   <div className="space-y-1.5">
                     <label className="block text-xs font-semibold text-[var(--ink)]">
-                      Maximum Expected Budget (PKR)
+                      Maximum Expected Budget
                     </label>
                     <input
                       type="number"

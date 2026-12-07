@@ -1,10 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Edit3, FolderOpen, Plus, Search, Trash2, XCircle } from "lucide-react";
+import { Edit3, FolderOpen, MessageSquare, Plus, Search, Trash2, XCircle } from "lucide-react";
 import { cancelCustomerJob, deleteCustomerJob } from "@/lib/api/customer";
+import { canChatOnJob } from "@/lib/chat/open-job-chat";
 import {
   formatBudgetRange,
   formatKarachiDate,
@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { Dialog } from "@/components/ui/dialog";
 import { FormField, Input, Textarea } from "@/components/ui/form-controls";
+import { JobChatButton } from "@/components/ui/job-chat-button";
 import type { MenuItem } from "@/components/ui/popover";
 import { StatusChip, UrgentMarker } from "@/components/ui/status-chip";
 import { Tabs } from "@/components/ui/tabs";
@@ -140,32 +141,23 @@ export function JobsListClient({
       header: pick("Job", "کام"),
       sortable: true,
       sortValue: (j) => j.title,
-      render: (job) => {
-        const href =
-          job.status === "Draft"
-            ? `/dashboard/jobs/${job.id}/edit`
-            : `/dashboard/jobs/${job.id}`;
-        return (
-          <div className="min-w-0 max-w-md space-y-0.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href={href}
-                className="font-medium text-[var(--text)] transition-colors hover:text-[var(--primary)] hover:underline hover:decoration-[var(--secondary)] focus-visible:outline-[var(--secondary)]"
-              >
-                {job.title}
-              </Link>
-              {job.urgency === "urgent" && <UrgentMarker />}
-              {job.target_professional_id && <StatusChip status="direct" />}
-            </div>
-            <p className="truncate text-xs text-[var(--text-muted)]">
-              {translateCategory(job.category_name)} · {job.area_name}
-              {job.target_professional_name
-                ? ` · ${pick("Sent to", "بھیجا گیا:")} ${job.target_professional_name}`
-                : ""}
-            </p>
+      render: (job) => (
+        <div className="min-w-0 max-w-md space-y-0.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium text-[var(--text)]">
+              {job.title}
+            </span>
+            {job.urgency === "urgent" && <UrgentMarker />}
+            {job.target_professional_id && <StatusChip status="direct" />}
           </div>
-        );
-      },
+          <p className="truncate text-xs text-[var(--text-muted)]">
+            {translateCategory(job.category_name)} · {job.area_name}
+            {job.target_professional_name
+              ? ` · ${pick("Sent to", "بھیجا گیا:")} ${job.target_professional_name}`
+              : ""}
+          </p>
+        </div>
+      ),
     },
     {
       key: "status",
@@ -213,6 +205,22 @@ export function JobsListClient({
         </span>
       ),
     },
+    {
+      key: "chat",
+      header: "",
+      align: "right",
+      render: (job) =>
+        canChatOnJob(job.status, Boolean(job.assigned_professional_id)) ? (
+          <JobChatButton
+            jobId={job.id}
+            conversationId={job.conversation_id}
+            portal="customer"
+            size="sm"
+            variant="soft"
+            label={pick("Chat", "چیٹ")}
+          />
+        ) : null,
+    },
   ];
 
   function rowActions(job: CustomerJobRow): MenuItem[] {
@@ -233,6 +241,17 @@ export function JobsListClient({
       job.status === "Expired";
 
     const items: MenuItem[] = [];
+    if (
+      job.conversation_id &&
+      canChatOnJob(job.status, Boolean(job.assigned_professional_id))
+    ) {
+      items.push({
+        key: "chat",
+        label: pick("Chat with professional", "پروفیشنل سے چیٹ کریں"),
+        icon: <MessageSquare className="h-4 w-4" />,
+        href: `/dashboard/messages/${encodeURIComponent(job.conversation_id)}`,
+      });
+    }
     if (canEdit) {
       items.push({
         key: "edit",
@@ -345,7 +364,13 @@ export function JobsListClient({
           rows={pageItems}
           getRowKey={(job) => job.id}
           rowActions={rowActions}
-          onRowClick={(job) => router.push(`/dashboard/jobs/${job.id}`)}
+          onRowClick={(job) =>
+            router.push(
+              job.status === "Draft"
+                ? `/dashboard/jobs/${job.id}/edit`
+                : `/dashboard/jobs/${job.id}`
+            )
+          }
           hasActiveFilters={hasActiveFilters}
           onClearFilters={clearFilters}
           emptyState={{
@@ -401,40 +426,46 @@ export function JobsListClient({
             </div>
           </div>
         }
-        renderMobileCard={(job) => {
-          const href =
-            job.status === "Draft"
-              ? `/dashboard/jobs/${job.id}/edit`
-              : `/dashboard/jobs/${job.id}`;
-          return (
-            <div className="space-y-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <StatusChip status={job.status} />
-                {job.urgency === "urgent" && <UrgentMarker />}
-              </div>
-              <div>
-                <Link
-                  href={href}
-                  className="text-sm font-semibold text-[var(--text)] transition-colors hover:text-[var(--primary)] hover:underline hover:decoration-[var(--secondary)] focus-visible:outline-[var(--secondary)]"
-                >
-                  {job.title}
-                </Link>
-                <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                  {job.category_name} · {job.area_name}
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
-                <span className="tabular-nums font-medium text-[var(--text)]">
-                  {formatBudgetRange(job.budget_min, job.budget_max)}
-                </span>
+        renderMobileCard={(job) => (
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusChip status={job.status} />
+              {job.urgency === "urgent" && <UrgentMarker />}
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-[var(--text)]">
+                {job.title}
+              </p>
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                {job.category_name} · {job.area_name}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+              <span className="tabular-nums font-medium text-[var(--text)]">
+                {formatBudgetRange(job.budget_min, job.budget_max)}
+              </span>
+              <div className="flex items-center gap-2">
                 <span className="tabular-nums">
                   {job.offer_count} {job.offer_count === 1 ? "offer" : "offers"} ·{" "}
                   {formatKarachiDate(job.created_at)}
                 </span>
+                {canChatOnJob(
+                  job.status,
+                  Boolean(job.assigned_professional_id)
+                ) && (
+                  <JobChatButton
+                    jobId={job.id}
+                    conversationId={job.conversation_id}
+                    portal="customer"
+                    size="sm"
+                    variant="soft"
+                    label={pick("Chat", "چیٹ")}
+                  />
+                )}
               </div>
             </div>
-          );
-        }}
+          </div>
+        )}
         pagination={{
           page: safePage,
           pageSize: PAGE_SIZE,
@@ -473,7 +504,7 @@ export function JobsListClient({
           </>
         }
       >
-        <FormField label={pick("Reason for cancellation (optional)", "منسوخی کی وجہ (اختیاری)")}>
+        <FormField label={pick("Reason for cancellation", "منسوخی کی وجہ")}>
           {({ id, describedBy }) => (
             <Textarea
               id={id}

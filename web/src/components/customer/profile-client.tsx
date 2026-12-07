@@ -668,10 +668,6 @@ export function ProfileClient({
                   onLocationLabelChange={setDraftLocationLabel}
                   selectedLabel={draftLocationLabel}
                   heightClassName="h-64"
-                  instructionsText={pick(
-                    "Type your location above to check if it is in our service area, click on the map, or use GPS.",
-                    "اپنا علاقہ تلاش کریں، نقشے پر کلک کریں یا جی پی ایس استعمال کریں۔"
-                  )}
                 />
               </div>
 
@@ -679,7 +675,6 @@ export function ProfileClient({
                 label={t("gender.label")}
                 required
                 error={genderError ?? undefined}
-                helperText={t("gender.helperShared")}
               >
                 {({ id, describedBy }) => (
                   <Select
@@ -706,10 +701,6 @@ export function ProfileClient({
                 label={pick("Contact phone", "رابطہ نمبر")}
                 required
                 error={phoneError ?? undefined}
-                helperText={pick(
-                  "11 digits starting with 03 (for example 03001234567). Shared only after accepting an offer.",
-                  "03 سے شروع ہونے والا 11 ہندسوں کا نمبر (مثلاً 03001234567)۔ صرف پیشکش منظور کرنے کے بعد شیئر ہوتا ہے۔"
-                )}
               >
                 {({ id, describedBy }) => (
                   <Input
@@ -735,7 +726,6 @@ export function ProfileClient({
                 label={t("profileGate.addressLabel")}
                 required
                 error={addressError ?? undefined}
-                helperText={t("profileGate.addressHelper")}
               >
                 {({ id, describedBy }) => (
                   <Input

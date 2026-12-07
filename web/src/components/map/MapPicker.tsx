@@ -78,7 +78,6 @@ export function MapPicker({
   demandCircles,
   onMarkerNavigate,
   heightClassName = "h-72",
-  instructionsText,
 }: MapPickerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -496,11 +495,6 @@ export function MapPicker({
     <div className="space-y-3">
       {mode === "pick" && (
         <div className="space-y-2.5">
-          <p className="text-xs text-[var(--text-muted)]">
-            {instructionsText ??
-              "Type your location to check if it is in our Lahore service area, click on the map, or use GPS."}
-          </p>
-
           <div ref={searchBoxRef} className="relative">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <div className="relative flex-1">

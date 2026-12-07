@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -40,7 +41,10 @@ import {
   XP_REWARDS,
   type XpEventType,
 } from "@/lib/levels/xp";
-import { recordProfessionalLoginDayClient } from "@/lib/levels/challenges-client";
+import {
+  recordProfessionalLoginDayClient,
+  syncProfessionalChallengesClient,
+} from "@/lib/levels/challenges-client";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export interface PortalViewerContextValue {
@@ -67,6 +71,7 @@ export interface PortalViewerContextValue {
   updateAvailability: (next: ProfessionalAvailability) => Promise<void>;
   xp: number;
   level: number;
+  syncXpLevel: (nextXp: number, nextLevel?: number) => void;
   unreadNotifications: number;
   unreadMessages: number;
   setUnreadMessages: (next: number) => void;
@@ -107,6 +112,7 @@ const PortalViewerContext = createContext<PortalViewerContextValue>({
   updateAvailability: async () => {},
   xp: 0,
   level: 1,
+  syncXpLevel: () => {},
   unreadNotifications: 0,
   unreadMessages: 0,
   setUnreadMessages: () => {},
@@ -160,6 +166,7 @@ export function useProViewer() {
     availability: ctx.availability,
     xp: ctx.xp,
     level: ctx.level,
+    syncXpLevel: ctx.syncXpLevel,
     unreadNotifications: ctx.unreadNotifications,
     setAvailabilityState: ctx.setAvailabilityState,
     refreshHeaderCounts: ctx.refreshViewer,
@@ -215,6 +222,36 @@ export function PortalViewerProvider({
   const [name, setName] = useState(initialName);
   const [xp, setXp] = useState(initialXp);
   const [level, setLevel] = useState(initialLevel);
+  const initialXpRef = useRef(initialXp);
+  useEffect(() => {
+    initialXpRef.current = initialXp;
+  }, [initialXp]);
+  const [prevInitialXpState, setPrevInitialXpState] = useState({
+    xp: initialXp,
+    level: initialLevel,
+  });
+  if (
+    prevInitialXpState.xp !== initialXp ||
+    prevInitialXpState.level !== initialLevel
+  ) {
+    setPrevInitialXpState({ xp: initialXp, level: initialLevel });
+    setXp(initialXp);
+    setLevel(initialLevel);
+  }
+
+  const syncXpLevel = useCallback((nextXp: number, nextLevel?: number) => {
+    const safeXp = Math.max(0, Math.floor(Number.isFinite(nextXp) ? nextXp : 0));
+    const safeLevel = Math.max(
+      1,
+      Math.floor(
+        typeof nextLevel === "number" && Number.isFinite(nextLevel)
+          ? nextLevel
+          : calculateLevelFromXp(safeXp)
+      )
+    );
+    setXp(safeXp);
+    setLevel(safeLevel);
+  }, []);
   const [gender, setGender] = useState<GenderValue | null>(initialGender);
   const [customerProfile, setCustomerProfile] =
     useState<CustomerCompletenessProfile | null>(initialCustomerProfile);
@@ -580,8 +617,13 @@ export function PortalViewerProvider({
       const reviewId = typeof row.review_id === "string" ? row.review_id : null;
 
       if (Number.isFinite(xpAfter)) {
-        setXp(Math.max(0, xpAfter));
-        setLevel(Math.max(1, levelAfter));
+        const safeXp = Math.max(0, xpAfter);
+        const safeLevel = Math.max(
+          1,
+          Number.isFinite(levelAfter) ? levelAfter : calculateLevelFromXp(safeXp)
+        );
+        setXp(safeXp);
+        setLevel(safeLevel);
       }
 
       if (xpDelta === 0) return;
@@ -609,6 +651,33 @@ export function PortalViewerProvider({
     };
 
     const loadXpStateAndUnseen = async () => {
+      await recordProfessionalLoginDayClient(userId);
+      const syncRes = await syncProfessionalChallengesClient({
+        userId,
+        currentXp: initialXpRef.current,
+      });
+
+      if (!active) return;
+
+      if (syncRes.persistedInDb) {
+        setXp(syncRes.xp);
+        setLevel(syncRes.level);
+        for (const item of syncRes.awarded) {
+          triggerXpAnimation({
+            eventKey: `challenge:${item.challengeKey}:${userId}`,
+            eventType: "challenge_completed",
+            xpDelta: item.xpDelta,
+            xpAfter: item.xpAfter,
+            levelBefore: item.levelBefore,
+            levelAfter: item.levelAfter,
+            jobTitle: item.title,
+          });
+        }
+        if (syncRes.awarded.length > 0) {
+          router.refresh();
+        }
+      }
+
       const [proXpRes, unseenRes] = await Promise.all([
         supabase
           .from("professional_profiles")
@@ -628,13 +697,13 @@ export function PortalViewerProvider({
 
       if (!active) return;
 
-      if (!proXpRes.error && proXpRes.data) {
-        const nextXp = Number(proXpRes.data.xp ?? 0);
-        const nextLevel = Number(
-          proXpRes.data.level ?? calculateLevelFromXp(nextXp)
-        );
-        if (Number.isFinite(nextXp)) setXp(Math.max(0, nextXp));
-        if (Number.isFinite(nextLevel)) setLevel(Math.max(1, nextLevel));
+      if (!syncRes.persistedInDb && !proXpRes.error && proXpRes.data) {
+        const dbXp = Math.max(0, Number(proXpRes.data.xp ?? 0));
+        setXp((prev) => {
+          const next = Math.max(prev, dbXp);
+          setLevel(calculateLevelFromXp(next));
+          return next;
+        });
       }
 
       if (!unseenRes.error && Array.isArray(unseenRes.data)) {
@@ -646,7 +715,6 @@ export function PortalViewerProvider({
 
     const timer = window.setTimeout(() => {
       void loadXpStateAndUnseen();
-      void recordProfessionalLoginDayClient(userId);
     }, 150);
 
     const xpChannel = supabase
@@ -837,6 +905,7 @@ export function PortalViewerProvider({
         updateAvailability,
         xp,
         level,
+        syncXpLevel,
         unreadNotifications: unreadCount,
         unreadMessages,
         setUnreadMessages,

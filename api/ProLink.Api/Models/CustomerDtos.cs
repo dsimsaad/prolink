@@ -1,5 +1,13 @@
 namespace ProLink.Api.Models;
 
+public sealed record JobImageMetadata(
+    string Path,
+    string Name,
+    string Mime,
+    long Size,
+    int Width,
+    int Height);
+
 public sealed record CreateJobRequest(
     string? Title,
     string? Description,
@@ -11,7 +19,8 @@ public sealed record CreateJobRequest(
     bool Publish,
     JobLocationInput? Location = null,
     Guid? TargetProfessionalId = null,
-    DateOnly? PreferredDate = null);
+    DateOnly? PreferredDate = null,
+    IReadOnlyList<JobImageMetadata>? Images = null);
 
 public sealed record UpdateDraftJobRequest(
     string? Title,
@@ -21,7 +30,8 @@ public sealed record UpdateDraftJobRequest(
     decimal? BudgetMin,
     decimal? BudgetMax,
     string? Urgency,
-    System.Text.Json.JsonElement Location = default);
+    System.Text.Json.JsonElement Location = default,
+    IReadOnlyList<JobImageMetadata>? Images = null);
 
 public sealed record CancelJobRequest(string? Reason);
 
@@ -51,7 +61,8 @@ public sealed record CustomerJobRecord(
     decimal? ApproxLat = null,
     decimal? ApproxLng = null,
     Guid? TargetProfessionalId = null,
-    DateOnly? PreferredDate = null);
+    DateOnly? PreferredDate = null,
+    IReadOnlyList<JobImageMetadata>? Images = null);
 
 public sealed record JobOfferRecord(
     Guid Id,

@@ -20,6 +20,16 @@ export const CHAT_ALLOWED_IMAGE_TYPES = [
   "image/webp",
 ] as const;
 
+export const CHAT_ALLOWED_AUDIO_TYPES = [
+  "audio/webm",
+  "audio/ogg",
+  "audio/mp4",
+  "audio/mpeg",
+  "audio/wav",
+] as const;
+
+export const CHAT_MAX_VOICE_SECONDS = 300; // 5 minutes
+
 export const CHAT_IMAGE_MAX_SIDE_PX = 1600;
 export const CHAT_IMAGE_QUALITY = 0.8;
 

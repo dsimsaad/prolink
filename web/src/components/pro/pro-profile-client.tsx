@@ -1106,7 +1106,6 @@ export function ProProfileClient({
                       }
                     }}
                     coverageCircles={coverageCircles}
-                    instructionsText="Type your location above to verify it is in our service area, or click on the map to set your reach."
                   />
                 )}
 
@@ -1283,7 +1282,6 @@ export function ProProfileClient({
                   <FormField
                     label="Professional bio"
                     required
-                    helperText="Between 30 and 1,000 characters."
                     rightSlot={
                       <span
                         className={`text-xs tabular-nums ${
@@ -1312,7 +1310,7 @@ export function ProProfileClient({
                   </FormField>
 
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <FormField label="Years of experience (0–60)" required>
+                    <FormField label="Years of experience" required>
                       {({ id, describedBy }) => (
                         <Input
                           id={id}
@@ -1351,7 +1349,6 @@ export function ProProfileClient({
                     label={t("gender.label")}
                     required
                     error={genderError ?? undefined}
-                    helperText={t("gender.helperShared")}
                   >
                     {({ id, describedBy }) => (
                       <Select
@@ -1375,10 +1372,9 @@ export function ProProfileClient({
                   </FormField>
 
                   <FormField
-                    label="Mobile phone (03XXXXXXXXX)"
+                    label="Mobile phone"
                     required
                     error={phoneError ?? undefined}
-                    helperText="Shared with customers only after they accept your offer."
                   >
                     {({ id, describedBy }) => (
                       <Input
@@ -1402,7 +1398,6 @@ export function ProProfileClient({
                     label={t("profileGate.addressLabel")}
                     required
                     error={addressError ?? undefined}
-                    helperText={t("profileGate.addressHelper")}
                   >
                     {({ id, describedBy }) => (
                       <Input
@@ -1425,7 +1420,7 @@ export function ProProfileClient({
                   <fieldset className="space-y-2">
                     <div className="flex items-center justify-between">
                       <legend className="text-sm font-medium text-[var(--text)]">
-                        Trade categories (select 1 to 5){" "}
+                        Trade categories{" "}
                         <span
                           className="text-[var(--danger)]"
                           aria-hidden="true"

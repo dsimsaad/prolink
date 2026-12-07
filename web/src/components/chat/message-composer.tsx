@@ -1,18 +1,22 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Plus, SendHorizontal, Smile, X } from "lucide-react";
+import { Mic, Plus, SendHorizontal, Smile, Square, Trash2, X } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { IconButton } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
+import { VoiceMessagePlayer } from "@/components/chat/voice-message-player";
 import {
   CHAT_COUNTER_VISIBLE_AFTER,
   CHAT_MAX_ATTACHMENTS,
   CHAT_MAX_BODY_LENGTH,
+  CHAT_MAX_VOICE_SECONDS,
 } from "@/lib/chat/config";
 import {
   formatBytesCompact,
+  formatVoiceDuration,
   prepareImageAttachment,
+  prepareVoiceAttachment,
 } from "@/lib/chat/attachments";
 import { COMPOSER_EMOJI_GROUPS } from "@/lib/chat/emoji";
 import type { ChatMessage, ChatPendingAttachment } from "@/lib/chat/types";
@@ -66,6 +70,65 @@ export function MessageComposer({
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [prevEditingId, setPrevEditingId] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const recordingChunksRef = useRef<Blob[]>([]);
+  const recordingStartedAtRef = useRef<number>(0);
+  const recordingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const recordActionRef = useRef<"preview" | "send" | "cancel">("preview");
+  const latestStateRef = useRef({
+    body,
+    replyTo,
+    attachments,
+    onSend,
+    onCancelReply,
+    onTyping,
+  });
+  useEffect(() => {
+    latestStateRef.current = {
+      body,
+      replyTo,
+      attachments,
+      onSend,
+      onCancelReply,
+      onTyping,
+    };
+  });
+
+  function cleanupRecordingResources() {
+    if (recordingIntervalRef.current) {
+      clearInterval(recordingIntervalRef.current);
+      recordingIntervalRef.current = null;
+    }
+    if (mediaStreamRef.current) {
+      for (const track of mediaStreamRef.current.getTracks()) {
+        track.stop();
+      }
+      mediaStreamRef.current = null;
+    }
+    mediaRecorderRef.current = null;
+  }
+
+  useEffect(() => {
+    return () => {
+      recordActionRef.current = "cancel";
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        mediaRecorderRef.current.stop();
+      }
+      cleanupRecordingResources();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!disabled) return;
+    recordActionRef.current = "cancel";
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+    }
+  }, [disabled]);
 
   const currentEditingId = editingMessage?.id ?? null;
   if (currentEditingId !== prevEditingId) {
@@ -189,6 +252,158 @@ export function MessageComposer({
       }
       return prev.filter((a) => a.id !== id);
     });
+  }
+
+  function pickSupportedAudioMime(): string | undefined {
+    if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
+      return undefined;
+    }
+    const candidates = [
+      "audio/webm;codecs=opus",
+      "audio/webm",
+      "audio/ogg;codecs=opus",
+      "audio/mp4",
+    ];
+    return candidates.find((c) => MediaRecorder.isTypeSupported(c));
+  }
+
+  async function startVoiceRecording() {
+    if (disabled || editingMessage || recording) return;
+
+    if (attachments.length >= CHAT_MAX_ATTACHMENTS) {
+      toast({
+        title: `Maximum ${CHAT_MAX_ATTACHMENTS} attachments per message`,
+        tone: "info",
+      });
+      return;
+    }
+
+    if (
+      typeof MediaRecorder === "undefined" ||
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices?.getUserMedia
+    ) {
+      toast({
+        title: "Voice recording unavailable",
+        description: "Microphone recording is not supported in this browser.",
+        tone: "error",
+      });
+      return;
+    }
+
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      toast({
+        title: "Microphone access denied",
+        description: "Allow microphone permission to record a voice message.",
+        tone: "error",
+      });
+      return;
+    }
+
+    const mimeType = pickSupportedAudioMime();
+    let recorder: MediaRecorder;
+    try {
+      recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+    } catch {
+      for (const track of stream.getTracks()) track.stop();
+      toast({
+        title: "Could not start recording",
+        tone: "error",
+      });
+      return;
+    }
+
+    mediaStreamRef.current = stream;
+    mediaRecorderRef.current = recorder;
+    recordingChunksRef.current = [];
+    recordActionRef.current = "preview";
+    recordingStartedAtRef.current = Date.now();
+    setRecordingSeconds(0);
+    setRecording(true);
+    setEmojiOpen(false);
+
+    recorder.ondataavailable = (event) => {
+      if (event.data && event.data.size > 0) {
+        recordingChunksRef.current.push(event.data);
+      }
+    };
+
+    recorder.onstop = () => {
+      const action = recordActionRef.current;
+      const chunks = recordingChunksRef.current;
+      const recordedMime = recorder.mimeType || mimeType || "audio/webm";
+      const elapsedSeconds = (Date.now() - recordingStartedAtRef.current) / 1000;
+
+      cleanupRecordingResources();
+      recordingChunksRef.current = [];
+      setRecording(false);
+      setRecordingSeconds(0);
+
+      if (action === "cancel" || chunks.length === 0) {
+        return;
+      }
+
+      const blob = new Blob(chunks, { type: recordedMime });
+      if (blob.size <= 0) return;
+
+      let pendingVoice: ChatPendingAttachment;
+      try {
+        pendingVoice = prepareVoiceAttachment(blob, elapsedSeconds);
+      } catch (err) {
+        toast({
+          title: "Voice message skipped",
+          description: err instanceof Error ? err.message : "Audio exceeds 5 MB limit.",
+          tone: "error",
+        });
+        return;
+      }
+
+      if (action === "send") {
+        const snap = latestStateRef.current;
+        const trimmedBody = snap.body.trim();
+        const replyId = snap.replyTo?.id ?? null;
+        const nextAttachments = [...snap.attachments, pendingVoice].slice(
+          0,
+          CHAT_MAX_ATTACHMENTS
+        );
+        setBody("");
+        setAttachments([]);
+        setEmojiOpen(false);
+        snap.onCancelReply();
+        snap.onTyping(false);
+        void snap.onSend(trimmedBody, replyId, nextAttachments);
+      } else {
+        setAttachments((prev) =>
+          [...prev, pendingVoice].slice(0, CHAT_MAX_ATTACHMENTS)
+        );
+      }
+    };
+
+    recorder.start(250);
+    recordingIntervalRef.current = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - recordingStartedAtRef.current) / 1000);
+      setRecordingSeconds(elapsed);
+      if (elapsed >= CHAT_MAX_VOICE_SECONDS) {
+        stopVoiceRecording("preview");
+      }
+    }, 250);
+  }
+
+  function stopVoiceRecording(action: "preview" | "send" | "cancel") {
+    recordActionRef.current = action;
+    const recorder = mediaRecorderRef.current;
+    if (recorder && recorder.state !== "inactive") {
+      recorder.stop();
+    } else {
+      cleanupRecordingResources();
+      setRecording(false);
+      setRecordingSeconds(0);
+    }
   }
 
   function insertEmoji(emoji: string) {
@@ -318,7 +533,10 @@ export function MessageComposer({
               Editing message
             </span>
             <p className="truncate text-[var(--md-on-surface-variant)]">
-              {editingMessage.body || "Photo message"}
+              {editingMessage.body ||
+                (editingMessage.attachments.some((a) => a.mime.startsWith("audio/"))
+                  ? "Voice message"
+                  : "Photo message")}
             </p>
           </div>
           <IconButton
@@ -342,7 +560,10 @@ export function MessageComposer({
               {replyTo.sender_id === userId ? pick("You", "آپ") : otherUserName}
             </span>
             <p className="truncate text-[var(--md-on-surface-variant)]">
-              {replyTo.body || pick("Photo attachment", "تصویر")}
+              {replyTo.body ||
+                (replyTo.attachments.some((a) => a.mime.startsWith("audio/"))
+                  ? pick("Voice message", "وائس میسج")
+                  : pick("Photo attachment", "تصویر"))}
             </p>
           </div>
           <IconButton
@@ -355,11 +576,30 @@ export function MessageComposer({
         </div>
       )}
 
-      {/* Pending image attachment previews */}
+      {/* Pending image & voice attachment previews */}
       {attachments.length > 0 && (
-        <div className="mb-2 space-y-1.5">
-          <div className="flex flex-wrap gap-2">
-            {attachments.map((att) => (
+        <div className="mb-2 flex flex-wrap gap-2">
+          {attachments.map((att) =>
+            att.kind === "audio" ? (
+              <div
+                key={att.id}
+                className="relative flex items-center gap-1.5 rounded-[16px] border border-[var(--md-outline-variant)] bg-[var(--md-surface-container)] p-1.5 pe-8"
+              >
+                <VoiceMessagePlayer
+                  compact
+                  src={att.previewUrl}
+                  durationSeconds={att.durationSeconds}
+                />
+                <button
+                  type="button"
+                  aria-label="Remove voice message"
+                  onClick={() => removeAttachment(att.id)}
+                  className="absolute end-1.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface)] hover:text-[var(--md-on-surface)]"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            ) : (
               <div
                 key={att.id}
                 className="relative flex items-center gap-2 rounded-[12px] border border-[var(--md-outline-variant)] bg-[var(--md-surface-container)] p-1.5 pr-8"
@@ -388,11 +628,8 @@ export function MessageComposer({
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
-            ))}
-          </div>
-          <p className="text-[11px] text-[var(--md-on-surface-variant)]">
-            Photos are resized and EXIF/GPS metadata is stripped before upload.
-          </p>
+            )
+          )}
         </div>
       )}
 
@@ -417,6 +654,52 @@ export function MessageComposer({
             }
           }}
         />
+
+        {recording ? (
+          <div className="flex w-full items-center justify-between gap-2 px-1 py-0.5">
+            <IconButton
+              label={pick("Discard recording", "ریکارڈنگ حذف کریں")}
+              tooltip
+              tooltipSide="top"
+              onClick={() => stopVoiceRecording("cancel")}
+            >
+              <Trash2 className="h-5 w-5 text-[var(--danger)]" aria-hidden="true" />
+            </IconButton>
+
+            <div className="flex min-w-0 flex-1 items-center gap-2 px-2">
+              <span
+                className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-[var(--danger)]"
+                aria-hidden="true"
+              />
+              <span className="text-sm font-semibold tabular-nums text-[var(--md-on-surface)]">
+                {formatVoiceDuration(recordingSeconds)}
+              </span>
+              <span className="truncate text-xs text-[var(--md-on-surface-variant)]">
+                {pick("Recording voice message...", "وائس میسج ریکارڈ ہو رہا ہے...")}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <IconButton
+                label={pick("Stop & preview", "روکیں اور سنیں")}
+                tooltip
+                tooltipSide="top"
+                onClick={() => stopVoiceRecording("preview")}
+              >
+                <Square className="h-4 w-4 text-[var(--md-on-surface)]" aria-hidden="true" />
+              </IconButton>
+              <button
+                type="button"
+                aria-label={pick("Send voice message", "وائس میسج بھیجیں")}
+                onClick={() => stopVoiceRecording("send")}
+                className="chat-state-layer inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] transition-colors duration-150"
+              >
+                <SendHorizontal className="rtl-flip h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
 
         <IconButton
           label={t("chat.attachImage")}
@@ -482,6 +765,20 @@ export function MessageComposer({
           <Smile className="h-5 w-5" aria-hidden="true" />
         </IconButton>
 
+        <IconButton
+          label={pick("Record voice message", "وائس میسج ریکارڈ کریں")}
+          tooltip={!disabled && !editingMessage}
+          tooltipSide="top"
+          disabled={
+            disabled ||
+            Boolean(editingMessage) ||
+            attachments.length >= CHAT_MAX_ATTACHMENTS
+          }
+          onClick={() => void startVoiceRecording()}
+        >
+          <Mic className="h-5 w-5" aria-hidden="true" />
+        </IconButton>
+
         <button
           type="button"
           aria-label={editingMessage ? "Save edit" : "Send message"}
@@ -496,6 +793,8 @@ export function MessageComposer({
         >
           <SendHorizontal className="rtl-flip h-5 w-5" aria-hidden="true" />
         </button>
+          </>
+        )}
 
         {/* Keyboard-accessible emoji picker */}
         {emojiOpen && (

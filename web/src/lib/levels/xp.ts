@@ -426,6 +426,28 @@ export interface ProfessionalChallengeProgress extends ChallengeDefinition {
   canClaim: boolean;
 }
 
+export function getCompletedChallengeIds(
+  metrics: ProfessionalChallengeMetrics
+): string[] {
+  return PROFESSIONAL_CHALLENGES.filter(
+    (def) => Math.max(0, metrics[def.metricKey] ?? 0) >= def.target
+  ).map((def) => def.id);
+}
+
+export function computeUncreditedChallengeXp(
+  metrics: ProfessionalChallengeMetrics,
+  dbClaimedIds: Iterable<string>
+): number {
+  const claimedSet = new Set(dbClaimedIds);
+  return PROFESSIONAL_CHALLENGES.reduce((sum, def) => {
+    const rawCurrent = Math.max(0, metrics[def.metricKey] ?? 0);
+    if (rawCurrent >= def.target && !claimedSet.has(def.id)) {
+      return sum + def.xpReward;
+    }
+    return sum;
+  }, 0);
+}
+
 export function buildProfessionalChallenges(
   metrics: ProfessionalChallengeMetrics,
   claimedIds: Set<string>
@@ -438,14 +460,14 @@ export function buildProfessionalChallenges(
       Math.round((current / Math.max(1, def.target)) * 100)
     );
     const isCompleted = rawCurrent >= def.target;
-    const isClaimed = claimedIds.has(def.id);
+    const isClaimed = isCompleted || claimedIds.has(def.id);
     return {
       ...def,
       current,
       progressPercent,
       isCompleted,
       isClaimed,
-      canClaim: isCompleted && !isClaimed,
+      canClaim: false,
     };
   });
 }

@@ -1,5 +1,6 @@
 import { createClient } from "@/utils/supabase/client";
 import type { JobStatus, JobUrgency } from "@/lib/customer/types";
+import type { JobImageMetadata } from "@/lib/jobs/images";
 import {
   fallbackAcceptJobOffer,
   fallbackCancelCustomerJob,
@@ -57,6 +58,7 @@ export interface CreateOrUpdateJobInput {
   location?: JobLocationPayload | null;
   targetProfessionalId?: string | null;
   preferredDate?: string | null;
+  images?: JobImageMetadata[];
 }
 
 export interface CustomerJobMutationResponse {
@@ -80,6 +82,7 @@ export interface CustomerJobMutationResponse {
   createdAt: string;
   updatedAt: string;
   matchedProfessionals?: number | null;
+  images?: JobImageMetadata[];
 }
 
 export interface PublishJobResponse {
@@ -292,6 +295,9 @@ export async function createCustomerJob(
   if (input.preferredDate) {
     payload.preferredDate = input.preferredDate;
   }
+  if (input.images !== undefined) {
+    payload.images = input.images;
+  }
 
   try {
     return await customerRequest<CustomerJobMutationResponse>(
@@ -332,6 +338,9 @@ export async function updateDraftJob(
   }
   if (input.preferredDate) {
     payload.preferredDate = input.preferredDate;
+  }
+  if (input.images !== undefined) {
+    payload.images = input.images;
   }
 
   try {

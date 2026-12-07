@@ -30,7 +30,6 @@ export function FormField({
   label,
   htmlFor,
   required,
-  helperText,
   error,
   rightSlot,
   className,
@@ -38,13 +37,9 @@ export function FormField({
 }: FormFieldProps) {
   const generatedId = useId();
   const fieldId = htmlFor ?? generatedId;
-  const helperId = `${fieldId}-helper`;
   const errorId = `${fieldId}-error`;
   const hasError = Boolean(error && error.trim().length > 0);
-  const describedBy =
-    [hasError ? errorId : null, helperText ? helperId : null]
-      .filter(Boolean)
-      .join(" ") || undefined;
+  const describedBy = hasError ? errorId : undefined;
 
   return (
     <div className={cn("space-y-1.5", className)}>
@@ -73,12 +68,6 @@ export function FormField({
         >
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{error}</span>
-        </p>
-      )}
-
-      {helperText && (
-        <p id={helperId} className="text-xs text-[var(--text-muted)]">
-          {helperText}
         </p>
       )}
     </div>
@@ -262,11 +251,6 @@ export function RadioGroup<T extends string>({
               />
               <span className="min-w-0">
                 <span className="block font-medium">{opt.label}</span>
-                {opt.description && (
-                  <span className="mt-0.5 block text-[13px] text-[var(--text-muted)]">
-                    {opt.description}
-                  </span>
-                )}
               </span>
             </label>
           );

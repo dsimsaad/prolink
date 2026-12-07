@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
+import { parseJobImagesColumn, signJobImages } from "@/lib/jobs/images";
 import type {
   AreaOption,
   AssignedProfessionalCardData,
@@ -82,7 +83,7 @@ export async function fetchCustomerJobs(
 
   const jobIds = rawJobs.map((j) => String(j.id));
 
-  const [offersRes, reviewsRes, directMetaRes] = await Promise.all([
+  const [offersRes, reviewsRes, directMetaRes, convsRes] = await Promise.all([
     supabase
       .from("offers")
       .select("job_id, status")
@@ -95,7 +96,20 @@ export async function fetchCustomerJobs(
       .from("jobs")
       .select("id, target_professional_id, preferred_date")
       .in("id", jobIds),
+    supabase
+      .from("conversations")
+      .select("id, job_id")
+      .in("job_id", jobIds),
   ]);
+
+  const conversationMap = new Map<string, string>();
+  if (!convsRes.error && Array.isArray(convsRes.data)) {
+    for (const c of convsRes.data) {
+      if (c.job_id && c.id) {
+        conversationMap.set(String(c.job_id), String(c.id));
+      }
+    }
+  }
 
   const directMetaMap = new Map<
     string,
@@ -199,6 +213,7 @@ export async function fetchCustomerJobs(
       offer_count: counts.total,
       pending_offer_count: counts.pending,
       has_review: reviewedJobSet.has(id),
+      conversation_id: conversationMap.get(id) ?? null,
     };
   });
 }
@@ -241,7 +256,7 @@ export async function fetchCustomerJobDetail(
     };
   }
 
-  const [catRes, areaRes, rawOffersRes, rawEventsRes, reviewRes, jobLocRes, allAreasRes, directMetaRes, convRes, counterMetaRes] =
+  const [catRes, areaRes, rawOffersRes, rawEventsRes, reviewRes, jobLocRes, allAreasRes, directMetaRes, convRes, counterMetaRes, imagesRes] =
     await Promise.all([
       supabase
         .from("categories")
@@ -295,6 +310,11 @@ export async function fetchCustomerJobDetail(
           "id, counter_price, counter_inspection_fee, counter_message, counter_at, counter_status"
         )
         .eq("job_id", jobId),
+      supabase
+        .from("jobs")
+        .select("images")
+        .eq("id", jobId)
+        .maybeSingle(),
     ]);
 
   const targetProfessionalId =
@@ -479,6 +499,12 @@ export async function fetchCustomerJobDetail(
       }
     : null;
 
+  const parsedImages = !imagesRes.error
+    ? parseJobImagesColumn(imagesRes.data?.images)
+    : [];
+  const signedImages =
+    parsedImages.length > 0 ? await signJobImages(supabase, parsedImages) : [];
+
   const job: CustomerJobRow = {
     id: String(rawJob.id),
     customer_id: String(rawJob.customer_id),
@@ -524,6 +550,8 @@ export async function fetchCustomerJobDetail(
     offer_count: offers.length,
     pending_offer_count: offers.filter((o) => o.status === "pending").length,
     has_review: review !== null,
+    conversation_id: convRes.data?.id ? String(convRes.data.id) : null,
+    images: signedImages,
   };
 
   const jobLocation: JobLocationInfo | null =
