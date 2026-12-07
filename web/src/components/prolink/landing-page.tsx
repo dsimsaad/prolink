@@ -17,7 +17,6 @@ import {
   Lock,
   ReceiptText,
   Search,
-  ShieldCheck,
   Star,
   UserCheck,
   X,
@@ -323,41 +322,22 @@ export function LandingPage() {
   const trimmedQuery = searchQuery.trim();
 
   let dropdownStatusText = "";
-  if (searchLoading && proResults.length === 0) {
-    dropdownStatusText = pick(
-      "Searching professionals...",
-      "ماہرین تلاش کیے جا رہے ہیں..."
-    );
-  } else if (trimmedQuery) {
-    if (totalProCount > 5) {
+  if (!searchError && proResults.length > 0) {
+    if (!trimmedQuery) {
       dropdownStatusText = pick(
-        `Showing top 5 of ${totalProCount} professionals`,
-        `کل ${totalProCount} میں سے بہترین 5 ماہرین`
+        `Top professionals in ${siteConfig.city}`,
+        `${city} کے بہترین ماہرین`
       );
-    } else if (totalProCount > 0) {
+    } else if (detectedIntent) {
+      dropdownStatusText = `${formatProCategory(detectedIntent)} · ${totalProCount}`;
+    } else {
       dropdownStatusText = pick(
         `${totalProCount} ${
           totalProCount === 1 ? "professional" : "professionals"
-        } found`,
-        `${totalProCount} ماہرین دستیاب ہیں`
-      );
-    } else {
-      dropdownStatusText = pick(
-        "0 professionals found",
-        "کوئی ماہر نہیں ملا"
+        }`,
+        `${totalProCount} ماہرین`
       );
     }
-  } else {
-    dropdownStatusText =
-      totalProCount > 0
-        ? pick(
-            `Top 5 of ${totalProCount} professionals in ${siteConfig.city}`,
-            `${city} میں کل ${totalProCount} میں سے بہترین 5 ماہرین`
-          )
-        : pick(
-            `Top professionals in ${siteConfig.city}`,
-            `${city} کے بہترین ماہرین`
-          );
   }
 
   return (
@@ -503,20 +483,11 @@ export function LandingPage() {
                   role="listbox"
                   aria-label={pick("Matching professionals", "متعلقہ ماہرین")}
                 >
-                  <div className="tr-search-dropdown-header">
-                    <span className="truncate">
+                  {!searchError && proResults.length > 0 && (
+                    <div className="tr-search-dropdown-header">
                       {dropdownStatusText}
-                      {detectedIntent && trimmedQuery
-                        ? ` · ${formatProCategory(detectedIntent)}`
-                        : ""}
-                    </span>
-                    <span className="tr-search-dropdown-hint">
-                      {pick(
-                        "Click any pro to sign in",
-                        "سائن ان کے لیے کلک کریں"
-                      )}
-                    </span>
-                  </div>
+                    </div>
+                  )}
 
                   {searchError ? (
                     <div className="tr-search-empty">
@@ -553,10 +524,7 @@ export function LandingPage() {
                     </div>
                   ) : searchLoading && proResults.length === 0 ? (
                     <div className="tr-search-loading">
-                      {pick(
-                        "Finding top matching professionals...",
-                        "بہترین ماہرین تلاش کیے جا رہے ہیں..."
-                      )}
+                      {pick("Searching...", "تلاش جاری ہے...")}
                     </div>
                   ) : proResults.length === 0 ? (
                     <div className="tr-search-empty">
@@ -601,13 +569,7 @@ export function LandingPage() {
                         const primaryCat = formatProCategory(
                           pro.category_names[0]
                         );
-                        const primaryArea = pro.area_names[0] || city;
-                        const availabilityLabel =
-                          pro.availability === "available"
-                            ? pick("Available", "دستیاب")
-                            : pro.availability === "busy"
-                              ? pick("Busy", "مصروف")
-                              : pick("Offline", "آف لائن");
+                        const primaryArea = pro.area_names[0] ?? "";
 
                         return (
                           <button
@@ -624,98 +586,74 @@ export function LandingPage() {
                             <Image
                               src={pro.image_url}
                               alt={pro.full_name}
-                              width={40}
-                              height={40}
+                              width={36}
+                              height={36}
                               unoptimized
                               className="tr-pro-avatar"
                             />
 
                             <span className="tr-pro-main">
-                              <span className="tr-pro-name-row">
-                                <span className="tr-search-option-label">
-                                  {nameSegments.map((seg, sIdx) =>
-                                    seg.match ? (
-                                      <strong key={sIdx}>{seg.text}</strong>
-                                    ) : (
-                                      <span key={sIdx}>{seg.text}</span>
-                                    )
-                                  )}
-                                </span>
-                                {pro.verified && (
-                                  <ShieldCheck
-                                    className="tr-pro-verified h-3.5 w-3.5"
-                                    aria-label={pick(
-                                      "Reviewed professional",
-                                      "منظور شدہ ماہر"
-                                    )}
-                                  />
+                              <span className="tr-search-option-label">
+                                {nameSegments.map((seg, sIdx) =>
+                                  seg.match ? (
+                                    <strong key={sIdx}>{seg.text}</strong>
+                                  ) : (
+                                    <span key={sIdx}>{seg.text}</span>
+                                  )
                                 )}
-                                <span
-                                  className={`tr-pro-avail is-${pro.availability}`}
-                                >
-                                  {availabilityLabel}
-                                </span>
                               </span>
 
                               <span className="tr-pro-meta">
-                                {primaryCat} ·{" "}
-                                {pick(
-                                  `${pro.years_experience} yrs exp`,
-                                  `${pro.years_experience} سال تجربہ`
-                                )}{" "}
-                                · {primaryArea}
+                                {primaryArea
+                                  ? `${primaryCat} · ${primaryArea}`
+                                  : primaryCat}
                               </span>
                             </span>
 
-                            <span className="tr-pro-right">
-                              {pro.rating_count > 0 &&
-                                pro.avg_rating !== null && (
+                            {pro.rating_count > 0 &&
+                              pro.avg_rating !== null && (
+                                <span className="tr-pro-right">
                                   <span className="tr-pro-rating">
                                     <Star
                                       className="tr-pro-star h-3.5 w-3.5"
                                       aria-hidden="true"
                                     />
                                     <span>{pro.avg_rating.toFixed(1)}</span>
-                                    <span className="tr-pro-rating-count">
-                                      ({pro.rating_count})
-                                    </span>
                                   </span>
-                                )}
-                              <ArrowRight
-                                className="tr-search-option-arrow rtl-flip h-4 w-4"
-                                aria-hidden="true"
-                              />
-                            </span>
+                                </span>
+                              )}
                           </button>
                         );
                       })}
 
                       {totalProCount > 5 && (
-                        <button
-                          type="button"
-                          className="tr-search-dropdown-footer"
-                          onClick={() => {
-                            setDropdownOpen(false);
-                            setSignInTarget({
-                              kind: "search",
-                              query:
-                                trimmedQuery ||
-                                pick("All professionals", "تمام ماہرین"),
-                              totalCount: totalProCount,
-                            });
-                          }}
-                        >
-                          <span>
-                            {pick(
-                              `View all ${totalProCount} matching professionals`,
-                              `تمام ${totalProCount} متعلقہ ماہرین دیکھیں`
-                            )}
-                          </span>
-                          <ArrowRight
-                            className="rtl-flip h-4 w-4"
-                            aria-hidden="true"
-                          />
-                        </button>
+                        <div className="tr-search-dropdown-footer-wrap">
+                          <button
+                            type="button"
+                            className="tr-search-dropdown-footer"
+                            onClick={() => {
+                              setDropdownOpen(false);
+                              setSignInTarget({
+                                kind: "search",
+                                query:
+                                  trimmedQuery ||
+                                  pick("All professionals", "تمام ماہرین"),
+                                totalCount: totalProCount,
+                              });
+                            }}
+                          >
+                            <span>
+                              {pick(
+                                `See all ${totalProCount} professionals`,
+                                `تمام ${totalProCount} ماہرین دیکھیں`
+                              )}
+                            </span>
+                            <ArrowRight
+                              className="rtl-flip h-4 w-4"
+                              aria-hidden="true"
+                            />
+                          </button>
+                        </div>
                       )}
                     </>
                   )}
