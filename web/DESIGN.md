@@ -27,6 +27,20 @@ This document defines the **Lahore Blue** light-only design system across ProLin
   - **Never** create purple/indigo gradients or any gradient passing from blue to coral/pink (which interpolates through purple).
 - **Forbidden UI patterns**: No hover scale effects (`transform: scale(...)` on `:hover`), no glassmorphism (`backdrop-blur`), no rainbow KPI icon rows, no sparkle/star icons (except real review ratings), no emoji in UI chrome, no nested cards, and no duplicate CTAs.
 
+### Motion System (Brand Preloader & Text Reveals)
+Motion tokens live in `web/src/styles/motion.css` (imported by `web/src/app/globals.css`): durations `150ms`, `250ms`, `300ms`, `400ms`, `500ms`, `600ms` (`--motion-duration-*`), and easings `--motion-ease-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1)`, `--motion-ease-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15)`, and `--motion-ease-standard: cubic-bezier(0.2, 0, 0, 1)`. All motion uses `transform` and `opacity` only, with zero infinite loops.
+
+- **Brand Preloader (`web/src/components/intro/`)**:
+  - **Allowed routes**: First hard page load of a browser session on `/`, `/services`, `/features`, `/about`, `/faqs`, `/contact`, and `/privacy-policy` only.
+  - **Skip conditions**: Skipped automatically when `sessionStorage["prolink:intro-seen"]` is set, on `reload` or `back_forward` navigation, on hash-only URLs, when `prefers-reduced-motion: reduce` is active, when `navigator.connection.saveData === true`, when JavaScript is disabled (`<noscript>` + default `display: none`), or on any non-allowed route (dashboards, auth, wizard, chat, error/API routes). Dev-only `?intro=1` override is stripped from production builds.
+  - **Timeline**: `0–300ms` white logo fades in (`scale 0.96 -> 1`); `100–800ms` 3px accent progress bar fills (`160px` wide); exit starts at the first moment after both `>= 600ms` elapsed AND (`window.load` OR `1200ms` cap), translating the curved-bottom panel up `100%` over `500ms` (`emphasized-accelerate`) while the logo fades up `16px` (~1.3s total max). A `2.2s` pure-CSS failsafe guarantees the overlay can never remain on screen if JS fails.
+  - **No scroll lock**: The fixed overlay never locks scroll (`overflow: hidden` is not used) and keeps CLS at `0`.
+- **Text & Block Reveals (`web/src/components/motion/`)**:
+  - **Modes & limits**: `RevealText` supports `mode="words"` (word-clipped rise `105% -> 0` over `600ms`, `40ms` per-word stagger capped so headings finish within `900ms`; auto-falls back to `block` for strings `> 120` chars) and `mode="block"` (fade + `12px` rise over `500ms`). `RevealGroup` staggers sibling blocks by `60–80ms` for at most `6` items (remaining items appear together).
+  - **Triggering & once-only**: Above-the-fold hero copy uses CSS-only `trigger="intro"` synchronized with `html[data-intro="done"]` / `html[data-intro="off"]` (zero hydration delay for LCP). Below-the-fold content uses `trigger="view"` backed by one shared `IntersectionObserver` (`threshold: 0.2`, `rootMargin: 0px 0px -10% 0px`), animating once and immediately unobserving, with a `2.5s` post-load safety reveal. Initial hidden states apply only when `html.js` is present; `@media (scripting: none)`, `@media print`, `prefers-reduced-motion: reduce`, and `Save-Data` show all text immediately.
+  - **Urdu & RTL**: Word-clipping wrappers use `padding-block: 0.14em; margin-block: -0.14em` so tall ascenders/descenders and Urdu/Arabic glyphs are never clipped; stagger follows reading order (right-to-left in Urdu); the hero highlighter underline uses logical `inset-inline: 0` with `transform-origin: 100% 50%` in `dir="rtl"`. Toggling English/Urdu sets `html[data-reveal="skip"]` for `1s` so text does not re-animate.
+  - **Excluded areas**: Never applied inside `/dashboard/*`, `/pro/*`, `/admin/*`, in-app chat, `/become-professional` wizard, dialogs, tables, form inputs, dynamically updating text, privacy policy legal body copy, footer, or 404/error pages.
+
 ---
 
 ## 2. Design Tokens & Verified WCAG AA Contrast

@@ -160,10 +160,7 @@ export function AdminAnalyticsSection({
       {variant === "analytics" && (
         <AnalyticsSectionHeader
           title={pick("Marketplace KPIs & growth trends", "مارکیٹ پلیس KPIs اور ترقی کے رجحانات")}
-          subtitle={pick(
-            `Marketplace GMV, job fill efficiency, user acquisition, and category balance (${rangeSubtitle}).`,
-            "مارکیٹ پلیس کل حجم، کاموں کی تکمیل، نئے صارفین اور کیٹیگری کارکردگی۔"
-          )}
+          className="sm:items-center"
           action={
             <AnalyticsSegmentedFilter
               ariaLabel={pick("Analytics date range", "دورانیہ منتخب کریں")}

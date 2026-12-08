@@ -822,9 +822,6 @@ export function ProfessionalsDirectoryClient({
             <span className="h-1 w-4 rounded-full bg-[var(--secondary)]" />
             <span className="h-1 w-1.5 rounded-full bg-[var(--accent)]" />
           </div>
-          <p className="max-w-2xl pt-1 text-sm text-[var(--text-muted)]">
-            {t("customer.pros.description")}
-          </p>
         </div>
 
         <div className="flex flex-col gap-2.5 md:flex-row md:items-center">

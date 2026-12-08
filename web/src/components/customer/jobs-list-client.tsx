@@ -338,8 +338,6 @@ export function JobsListClient({
       <PageHeader
         title="My jobs"
         titleKey="customer.jobs.title"
-        description="Track drafts, open requests, incoming offers, active assignments, and completed work."
-        descriptionKey="customer.jobs.description"
         primaryAction={{
           label: t("customer.overview.postJob"),
           onClick: navigateToPostJob,

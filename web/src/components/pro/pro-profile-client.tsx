@@ -924,10 +924,7 @@ export function ProProfileClient({
               </Card>
 
               <Card className="space-y-4">
-                <CardHeader
-                  title="Trade specialties"
-                  description="Categories where customers can find and hire you."
-                />
+                <CardHeader title="Trade specialties" />
                 {selectedCategoryNames.length > 0 ? (
                   <div className="flex flex-wrap gap-2">
                     {selectedCategoryNames.map((catName) => {
@@ -951,10 +948,7 @@ export function ProProfileClient({
               </Card>
 
               <Card className="space-y-4">
-                <CardHeader
-                  title="Lahore service areas"
-                  description="Neighborhoods currently covered by your profile."
-                />
+                <CardHeader title="Lahore service areas" />
                 {selectedAreaNames.length > 0 ? (
                   <div className="flex flex-wrap gap-2">
                     {selectedAreaNames.map((areaName) => (

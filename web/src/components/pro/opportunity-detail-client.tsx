@@ -708,7 +708,6 @@ export function OpportunityDetailClient({
           <JobImagesGallery
             images={opportunity.images ?? []}
             title="Customer photos"
-            description="Inspect the photos provided by the customer before sending your quote."
           />
 
           {typeof opportunity.approx_lat === "number" &&

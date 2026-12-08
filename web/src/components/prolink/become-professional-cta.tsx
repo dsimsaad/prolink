@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, Briefcase } from "lucide-react";
+import { RevealText } from "@/components/motion";
 import type { ProfessionalState } from "@/utils/professional";
 import { useLanguage, type Language } from "@/lib/i18n/LanguageContext";
 import { en } from "@/lib/i18n/en";
@@ -151,18 +152,18 @@ export function BecomeProfessionalCta({
               : t("landing.proCtaEyebrow")}
           </span>
         </div>
-        <h2>
+        <RevealText as="h2" mode="words" trigger="view">
           {isRejected
             ? t("landing.proCtaRejectedTitle")
             : t("landing.proCtaTitle")}
-        </h2>
-        <p>
+        </RevealText>
+        <RevealText as="p" mode="block" trigger="view" delay={80}>
           {isRejected
             ? reviewNote
               ? t("landing.proCtaRejectedFeedback", { note: reviewNote })
               : t("landing.proCtaRejectedDesc")
             : t("landing.proCtaDesc")}
-        </p>
+        </RevealText>
         <div className="closing-track-actions">
           <Link
             href={href}

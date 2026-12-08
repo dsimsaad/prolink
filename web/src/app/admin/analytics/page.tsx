@@ -110,8 +110,6 @@ export default function AdminAnalyticsPage() {
       <PageHeader
         title="Analytics"
         titleKey="admin.analytics.title"
-        description="Platform KPIs, user and revenue growth, conversion funnel, category rankings, and geographic job demand."
-        descriptionKey="admin.analytics.description"
         primaryAction={{
           label: "Platform insights",
           labelKey: "admin.insights.title",
@@ -135,10 +133,7 @@ export default function AdminAnalyticsPage() {
       ) : (
         <>
           <Card className="space-y-4">
-            <CardHeader
-              title="Job conversion funnel"
-              description="Progression from job creation to offers, assignment, and completion"
-            />
+            <CardHeader title="Job conversion funnel" />
             {funnel && (
               <HorizontalBarChart
                 items={[
@@ -202,10 +197,7 @@ export default function AdminAnalyticsPage() {
           </div>
 
           <Card className="space-y-4">
-            <CardHeader
-              title="Jobs per day (last 30 days)"
-              description="Daily job volume across all categories"
-            />
+            <CardHeader title="Jobs per day (last 30 days)" />
             {dailyChartData.length === 0 ? (
               <p className="text-sm text-[var(--text-muted)]">
                 No daily data available.

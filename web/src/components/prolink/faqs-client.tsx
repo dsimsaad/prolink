@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronDown } from "lucide-react";
+import { RevealGroup, RevealText } from "@/components/motion";
 import { siteConfig } from "@/config/site";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 
@@ -153,13 +154,15 @@ export function FaqsClient() {
     <>
       <section className="faqs-hero">
         <div className="container">
-          <h1>{t("faqs.eyebrow")}</h1>
-          <p>
+          <RevealText as="h1" mode="words" trigger="intro">
+            {t("faqs.eyebrow")}
+          </RevealText>
+          <RevealText as="p" mode="block" trigger="intro" delay={120}>
             {pick(
               `Straightforward answers about posting jobs in ${siteConfig.city}, comparing itemised offers, privacy, and applying as a professional.`,
               `${city} میں کام پوسٹ کرنے، تفصیلی پیشکشوں کا موازنہ کرنے، پرائیویسی اور بطور پروفیشنل درخواست دینے کے بارے میں واضح جوابات۔`
             )}
-          </p>
+          </RevealText>
         </div>
       </section>
 
@@ -186,7 +189,7 @@ export function FaqsClient() {
           ))}
         </div>
 
-        <div className="faqs-accordion-group">
+        <RevealGroup trigger="view" stagger={60} className="faqs-accordion-group">
           {filteredFaqs.map((faq) => {
             const isOpen = openId === faq.id;
             return (
@@ -212,16 +215,18 @@ export function FaqsClient() {
               </div>
             );
           })}
-        </div>
+        </RevealGroup>
 
         <div className="faqs-support-cta-box">
-          <h2>{t("faqs.stillHaveQuestions")}</h2>
-          <p>
+          <RevealText as="h2" mode="words" trigger="view">
+            {t("faqs.stillHaveQuestions")}
+          </RevealText>
+          <RevealText as="p" mode="block" trigger="view" delay={80}>
             {pick(
               `Send a message to our team in ${siteConfig.city} for help with your account, job requests, or professional application.`,
               `اپنے اکاؤنٹ، کام کی درخواستوں یا پروفیشنل اپلی کیشن میں مدد کے لیے ${city} میں ہماری ٹیم کو پیغام بھیجیں۔`
             )}
-          </p>
+          </RevealText>
           <div className="faqs-cta-actions">
             <Link href="/contact" className="button outline">
               {t("nav.contactUs")}{" "}

@@ -11,6 +11,7 @@ import {
   BarChart3,
   Briefcase,
   Calendar,
+  ChevronDown,
   Compass,
   Flame,
   Info,
@@ -18,6 +19,7 @@ import {
   MapPin,
   Minus,
   PieChart as PieChartIcon,
+  SlidersHorizontal,
   TrendingUp,
   Users,
 } from "lucide-react";
@@ -53,7 +55,6 @@ import {
   AnalyticsKpiCard,
   AnalyticsLegend,
   AnalyticsSectionHeader,
-  AnalyticsSegmentedFilter,
   AnalyticsTooltip,
   formatNumberPk,
   formatPkrCompact,
@@ -211,9 +212,6 @@ export function InsightsView({
         "Selected category");
 
   const topDemand = vm.topDemandCategories[0] ?? null;
-  const topRevenue = vm.topRevenueCategories[0] ?? null;
-  const topTrending = vm.trendingCategories[0] ?? null;
-  const topUnderserved = vm.underservedCategories[0] ?? null;
   const rangeLabel = TIMEFRAME_LABELS[timeframe];
 
   // Forecast comparison chart data:
@@ -307,9 +305,6 @@ export function InsightsView({
     <div className="space-y-8">
       <PageHeader
         title={isAdmin ? t("admin.insights.title") : t("pro.insights.title")}
-        description={
-          isAdmin ? t("admin.insights.description") : t("pro.insights.description")
-        }
         primaryAction={
           isAdmin
             ? {
@@ -338,224 +333,148 @@ export function InsightsView({
       )}
 
       {/* Filter Bar */}
-      <div className="flex flex-col justify-between gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[0_6px_22px_-10px_color-mix(in_srgb,_var(--ink)_6%,_transparent)] sm:flex-row sm:items-center">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-xs sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2.5">
             <label
               htmlFor="insights-category-filter"
-              className="text-xs font-medium text-[var(--text-muted)]"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600"
             >
-              Trade focus:
+              <SlidersHorizontal
+                className="h-3.5 w-3.5 text-slate-400"
+                aria-hidden="true"
+              />
+              Trade focus
             </label>
-            <select
-              id="insights-category-filter"
-              value={
-                selectedCategory === "all" ? "all" : String(selectedCategory)
-              }
-              onChange={(e) => {
-                const v = e.target.value;
-                setSelectedCategory(v === "all" ? "all" : Number(v));
-              }}
-              className="h-9 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--text)] transition-colors hover:border-[var(--border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
-            >
-              <option value="all">All service categories</option>
-              {payload.categories.map((cat) => (
-                <option key={cat.id} value={String(cat.id)}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
+            <div className="relative">
+              <select
+                id="insights-category-filter"
+                value={
+                  selectedCategory === "all" ? "all" : String(selectedCategory)
+                }
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setSelectedCategory(v === "all" ? "all" : Number(v));
+                }}
+                className="h-9 appearance-none rounded-full border border-slate-200/90 bg-slate-50/80 pl-3.5 pr-8 text-xs font-medium text-slate-800 transition-colors hover:border-slate-300 hover:bg-slate-100/70 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20"
+              >
+                <option value="all">All service categories</option>
+                {payload.categories.map((cat) => (
+                  <option key={cat.id} value={String(cat.id)}>
+                    {cat.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                aria-hidden="true"
+              />
+            </div>
           </div>
-          <span className="hidden text-xs text-[var(--text-muted)] md:inline">
+          <p className="text-[11px] leading-snug text-slate-500">
             Showing{" "}
-            <span className="font-semibold text-[var(--text)]">
+            <span className="font-semibold text-slate-700">
               {selectedCategoryName}
             </span>{" "}
             ({rangeLabel})
-          </span>
+          </p>
         </div>
 
-        <AnalyticsSegmentedFilter
-          ariaLabel="Insights timeframe"
-          options={TIMEFRAME_OPTIONS}
-          value={timeframe}
-          onChange={setTimeframe}
-        />
+        <div
+          role="group"
+          aria-label="Insights timeframe"
+          className="inline-flex w-fit items-center rounded-full border border-slate-200/70 bg-slate-100 p-1"
+        >
+          {TIMEFRAME_OPTIONS.map((option) => {
+            const active = timeframe === option.key;
+            return (
+              <button
+                key={option.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setTimeframe(option.key)}
+                className={cn(
+                  "min-h-[30px] rounded-full px-3.5 text-xs whitespace-nowrap transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]",
+                  active
+                    ? "bg-white font-semibold text-[#1D4ED8] shadow-xs"
+                    : "font-medium text-slate-600 hover:text-slate-900"
+                )}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Top KPI Strip */}
-      <section
-        aria-label="Market overview key metrics"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
-      >
-        {isAdmin ? (
-          <>
-            <AnalyticsKpiCard
-              label="Platform job demand"
-              value={formatNumberPk(vm.filteredTotalJobs)}
-              subtitle={`${formatNumberPk(
-                vm.filteredOpenJobs
-              )} open · ${formatNumberPk(
-                vm.filteredCompletedJobs
-              )} completed (${rangeLabel})`}
-              icon={<Briefcase className="h-5 w-5" />}
-              accent="emerald"
-            />
+      {isAdmin && (
+        <section
+          aria-label="Market overview key metrics"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        >
+          <AnalyticsKpiCard
+            label="Platform job demand"
+            value={formatNumberPk(vm.filteredTotalJobs)}
+            subtitle={`${formatNumberPk(
+              vm.filteredOpenJobs
+            )} open · ${formatNumberPk(
+              vm.filteredCompletedJobs
+            )} completed (${rangeLabel})`}
+            icon={<Briefcase className="h-5 w-5" />}
+            accent="emerald"
+          />
 
-            <AnalyticsKpiCard
-              label="Platform agreed value"
-              value={formatPkrExact(vm.filteredRevenuePkr)}
-              subtitle={
-                vm.filteredCompletedJobs > 0
-                  ? `Platform-wide total · Avg ${formatPkrExact(
-                      vm.filteredAvgJobValuePkr
-                    )} / job`
-                  : "Platform-wide completed job value"
-              }
-              icon={<Banknote className="h-5 w-5" />}
-              accent="teal"
-            />
+          <AnalyticsKpiCard
+            label="Platform agreed value"
+            value={formatPkrExact(vm.filteredRevenuePkr)}
+            subtitle={
+              vm.filteredCompletedJobs > 0
+                ? `Platform-wide total · Avg ${formatPkrExact(
+                    vm.filteredAvgJobValuePkr
+                  )} / job`
+                : "Platform-wide completed job value"
+            }
+            icon={<Banknote className="h-5 w-5" />}
+            accent="teal"
+          />
 
-            <AnalyticsKpiCard
-              label="Most requested trade"
-              value={
-                topDemand ? (
-                  <span className="block truncate text-[22px] sm:text-[24px]">
-                    {truncateLabel(topDemand.categoryName, 18)}
-                  </span>
-                ) : (
-                  "—"
-                )
-              }
-              subtitle={
-                topDemand
-                  ? `${formatNumberPk(topDemand.totalJobs)} requests (${
-                      topDemand.demandSharePct
-                    }% of demand)`
-                  : "No category requests recorded yet"
-              }
-              icon={<Flame className="h-5 w-5" />}
-              accent="amber"
-            />
+          <AnalyticsKpiCard
+            label="Most requested trade"
+            value={
+              topDemand ? (
+                <span className="block truncate text-[22px] sm:text-[24px]">
+                  {truncateLabel(topDemand.categoryName, 18)}
+                </span>
+              ) : (
+                "—"
+              )
+            }
+            subtitle={
+              topDemand
+                ? `${formatNumberPk(topDemand.totalJobs)} requests (${
+                    topDemand.demandSharePct
+                  }% of demand)`
+                : "No category requests recorded yet"
+            }
+            icon={<Flame className="h-5 w-5" />}
+            accent="amber"
+          />
 
-            <AnalyticsKpiCard
-              label="Marketplace fill rate"
-              value={
-                vm.filteredTotalJobs > 0 ? `${vm.filteredFillRatePct}%` : "—"
-              }
-              subtitle={`${formatNumberPk(
-                payload.totals.totalAvailablePros
-              )} of ${formatNumberPk(
-                payload.totals.totalApprovedPros
-              )} verified pros available`}
-              icon={<Users className="h-5 w-5" />}
-              accent="sky"
-            />
-          </>
-        ) : (
-          <>
-            <AnalyticsKpiCard
-              label="Most in-demand trade"
-              value={
-                topDemand ? (
-                  <span className="block truncate text-[20px] sm:text-[22px]">
-                    {truncateLabel(topDemand.categoryName, 18)}
-                  </span>
-                ) : (
-                  "—"
-                )
-              }
-              subtitle={
-                topDemand
-                  ? `${topDemand.demandSharePct}% share of platform demand (${rangeLabel})`
-                  : "No category demand recorded yet"
-              }
-              icon={<Flame className="h-5 w-5" />}
-              accent="emerald"
-            />
-
-            <AnalyticsKpiCard
-              label="Top revenue share trade"
-              value={
-                topRevenue ? (
-                  <span className="block truncate text-[20px] sm:text-[22px]">
-                    {truncateLabel(topRevenue.categoryName, 18)}
-                  </span>
-                ) : (
-                  "—"
-                )
-              }
-              subtitle={
-                topRevenue
-                  ? `${topRevenue.revenueSharePct}% of platform value · ${topRevenue.earningsTier}`
-                  : "Builds from completed marketplace work"
-              }
-              icon={<Banknote className="h-5 w-5" />}
-              accent="teal"
-            />
-
-            <AnalyticsKpiCard
-              label="Fastest-trending trade"
-              value={
-                topTrending ? (
-                  <span className="block truncate text-[20px] sm:text-[22px]">
-                    {truncateLabel(topTrending.categoryName, 18)}
-                  </span>
-                ) : (
-                  "Steady"
-                )
-              }
-              subtitle={
-                topTrending && topTrending.growthPct !== null
-                  ? `+${topTrending.growthPct}% recent demand momentum`
-                  : "Tracking multi-month trend shifts"
-              }
-              icon={<TrendingUp className="h-5 w-5" />}
-              accent="amber"
-            />
-
-            <AnalyticsKpiCard
-              label="Best opportunity trade"
-              value={
-                topUnderserved ? (
-                  <span className="block truncate text-[20px] sm:text-[22px]">
-                    {truncateLabel(topUnderserved.categoryName, 18)}
-                  </span>
-                ) : (
-                  "—"
-                )
-              }
-              subtitle={
-                topUnderserved
-                  ? `${topUnderserved.competitionLevel} competition · ${topUnderserved.demandSharePct}% demand share`
-                  : "Comparing demand vs. supply mix"
-              }
-              icon={<Layers className="h-5 w-5" />}
-              accent="violet"
-            />
-          </>
-        )}
-      </section>
-
-      {/* Pro-mode clarity banner: relative trends vs personal performance */}
-      {!isAdmin && (
-        <div className="flex flex-col justify-between gap-3 rounded-[var(--radius-surface)] border border-[var(--brand-soft-border)] bg-[var(--surface)] px-5 py-3.5 shadow-[0_6px_20px_-10px_color-mix(in_srgb,_var(--ink)_6%,_transparent)] sm:flex-row sm:items-center">
-          <p className="text-[13px] leading-relaxed text-[var(--text-muted)]">
-            <span className="font-semibold text-[var(--text)]">
-              Relative market intelligence:
-            </span>{" "}
-            Charts below reflect anonymized platform shares (%), normalized
-            0–100 demand indices, and competition tiers rather than raw site
-            totals.
-          </p>
-          <Link
-            href="/pro/performance"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-muted)]/60 px-3.5 py-1.5 text-xs font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--primary-soft)]"
-          >
-            My exact earnings & stats
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-        </div>
+          <AnalyticsKpiCard
+            label="Marketplace fill rate"
+            value={
+              vm.filteredTotalJobs > 0 ? `${vm.filteredFillRatePct}%` : "—"
+            }
+            subtitle={`${formatNumberPk(
+              payload.totals.totalAvailablePros
+            )} of ${formatNumberPk(
+              payload.totals.totalApprovedPros
+            )} verified pros available`}
+            icon={<Users className="h-5 w-5" />}
+            accent="sky"
+          />
+        </section>
       )}
 
       {/* ================================================================ */}
@@ -570,11 +489,6 @@ export function InsightsView({
             isAdmin
               ? "Actionable marketplace recommendations"
               : "Actionable business recommendations"
-          }
-          subtitle={
-            isAdmin
-              ? "Data-backed priorities for professional recruitment, category focus, and geographic expansion."
-              : "What current demand shares, competition levels, and seasonal trends mean for your service strategy."
           }
         />
 
@@ -652,7 +566,7 @@ export function InsightsView({
           subtitle={
             isAdmin
               ? `Customer request volume, category demand share, and period-over-period momentum (${rangeLabel}).`
-              : `Relative demand intensity, category distribution, and rising vs. slowing trade momentum (${rangeLabel}).`
+              : undefined
           }
         />
 
@@ -801,7 +715,7 @@ export function InsightsView({
             subtitle={
               isAdmin
                 ? "Ranked by total customer job requests with trend momentum"
-                : "Ranked by percentage share of customer demand with trend momentum"
+                : undefined
             }
             className="lg:col-span-7"
           >
@@ -906,7 +820,6 @@ export function InsightsView({
           {/* Demand Distribution Donut */}
           <AnalyticsChartCard
             title="Job demand distribution"
-            subtitle="Percentage share of each trade across total customer demand"
             className="lg:col-span-5"
           >
             {vm.topDemandCategories.length === 0 ? (
@@ -1198,7 +1111,6 @@ export function InsightsView({
           {/* Revenue Distribution Donut */}
           <AnalyticsChartCard
             title="Revenue share by service"
-            subtitle="Percentage breakdown of completed value across categories"
             className="lg:col-span-5"
           >
             {vm.topRevenueCategories.length === 0 ? (
@@ -1469,7 +1381,6 @@ export function InsightsView({
       >
         <AnalyticsSectionHeader
           title="Future demand, seasonal cycles & market opportunities"
-          subtitle="Directional forecasts derived from historical demand patterns paired with supply-demand balance."
           action={
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--surface-cream)] px-3 py-1 text-xs font-medium text-[var(--warning)]">
               <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -1935,14 +1846,7 @@ export function InsightsView({
       {/* SECTION E: Geographic Service Demand & Supply                    */}
       {/* ================================================================ */}
       <section aria-label="Geographic demand distribution" className="space-y-5">
-        <AnalyticsSectionHeader
-          title="Geographic demand hotspots"
-          subtitle={
-            isAdmin
-              ? "Service areas ranked by job volume alongside verified professional coverage."
-              : "Lahore service areas ranked by share of customer demand and local competition level."
-          }
-        />
+        <AnalyticsSectionHeader title="Geographic demand hotspots" />
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <AnalyticsChartCard
@@ -1950,11 +1854,6 @@ export function InsightsView({
               isAdmin
                 ? "Demand vs. professionals by service area"
                 : "Top service areas by demand share"
-            }
-            subtitle={
-              isAdmin
-                ? "Top service areas comparing total job requests against verified professionals"
-                : "Share of customer requests (%) across Lahore neighborhoods"
             }
             className="lg:col-span-7"
             headerRight={
@@ -2057,7 +1956,7 @@ export function InsightsView({
             subtitle={
               isAdmin
                 ? "Recent 90-day demand, open jobs, and pro coverage"
-                : "Highest-demand neighborhoods and local competition level"
+                : undefined
             }
             className="lg:col-span-5"
           >
@@ -2159,7 +2058,6 @@ export function InsightsView({
 
           <AnalyticsChartCard
             title="Customer vs. professional monthly signups"
-            subtitle="Tracks how platform demand (customers) scales alongside service supply (approved professionals)"
             headerRight={
               <AnalyticsLegend
                 items={[

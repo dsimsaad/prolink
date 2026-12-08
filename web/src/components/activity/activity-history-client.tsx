@@ -388,11 +388,6 @@ export function ActivityHistoryClient({
       <PageHeader
         title="Activity history"
         titleKey="activity.title"
-        description={
-          portal === "customer"
-            ? t("activity.description.customer")
-            : t("activity.description.professional")
-        }
         primaryAction={{
           label: t("activity.export.button"),
           icon: <Download className="h-4 w-4 shrink-0" aria-hidden="true" />,

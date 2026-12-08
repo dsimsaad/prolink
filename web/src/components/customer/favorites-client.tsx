@@ -214,7 +214,6 @@ export function FavoritesClient({
       <PageHeader
         title="Favorite professionals"
         titleKey="favorites.title"
-        descriptionKey="favorites.description"
         primaryAction={{
           label: t("shell.nav.findProfessionals"),
           href: "/dashboard/professionals",

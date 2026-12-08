@@ -454,3 +454,26 @@ Review every route and interactive state below across **`375px`**, **`768px`**, 
 - [ ] **Color-independent status chips**: Confirm every status chip remains distinguishable without color via explicit text labels alongside its status dot.
 - [ ] **Keyboard focus rings**: Tab through every control on light and dark/footer/gradient surfaces and verify a crisp `2px` focus ring (`--brand` on light, `--brand-highlight` on dark) with `2px` offset.
 - [ ] **Automated contrast & Lighthouse**: Run `node web/scripts/check-contrast.mjs` (`63/63 PASS`) and run Lighthouse on `/` (mobile preset) confirming **Accessibility >= 90** and **Performance >= 90**.
+
+
+---
+
+## 16. Public Brand Preloader & Text Reveal Verification Checklist
+
+Use a **fresh Private / Incognito window** for first-load checks, and append **`?intro=1`** in development (`npm run dev`) to force the preloader on demand regardless of `sessionStorage` or reload state.
+
+### A. Brand Preloader (`/`, `/services`, `/features`, `/about`, `/faqs`, `/contact`, `/privacy-policy`)
+- [ ] **First hard load (Private window)**: Open `/` in a new Private window; confirm the full-viewport Lahore Blue gradient panel with centered white logo and 3px saffron progress bar appears before first paint and lifts out smoothly within ~1.3s.
+- [ ] **Reload & same-session suppression**: Reload `/` (`F5` / `Cmd+R`) and confirm the preloader does **not** appear. Open `/services` or `/about` in the same session and confirm it does **not** appear.
+- [ ] **Client-side navigation**: Click navbar links across `/`, `/services`, `/features`, `/about`, `/faqs`, `/contact`, `/privacy-policy` and confirm the preloader never re-triggers.
+- [ ] **Dev `?intro=1` helper**: In `npm run dev`, visit `/?intro=1` and `/about?intro=1` to test the timeline repeatedly; confirm `intro=1` is absent from production builds (`npm run build`).
+- [ ] **Excluded routes (first load in Private window)**: Open `/sign-in`, `/sign-up`, `/forgot-password`, `/become-professional`, `/dashboard`, `/pro`, `/admin`, and an invalid 404 URL as the first load in a fresh Private window; confirm the preloader never appears.
+- [ ] **Reduced motion, Save-Data & JS disabled**: Enable `prefers-reduced-motion: reduce`, or `Save-Data`, or disable JavaScript in DevTools; confirm the preloader never appears and all page text is immediately visible.
+- [ ] **CSS failsafe (2.2s)**: Block client JS after the `<head>` script runs and confirm the overlay automatically hides (`visibility: hidden; pointer-events: none`) by 2.2s.
+- [ ] **Layout stability & focus**: Confirm the page underneath does not scroll, resize, or shift (`CLS = 0`), and `Tab` focus is never trapped by the `aria-hidden="true"` overlay.
+
+### B. Text & Block Reveals + Urdu RTL
+- [ ] **Landing hero & below-the-fold**: Confirm hero H1 reveals word-by-word right after the preloader exits (or immediately when skipped), the saffron underline draws from reading-direction start, lead copy/chips/buttons stagger cleanly, and below-the-fold sections animate once on scroll.
+- [ ] **Public subpages & Auth headings**: Confirm headings and cards reveal cleanly on `/about`, `/services`, `/features`, `/faqs` (accordion open/close unaffected), `/contact` (form fields do not animate), `/privacy-policy` (only H1 and first paragraph animate; legal text stays static), and `/sign-in` / `/sign-up` / `/forgot-password` (headings only; forms do not animate).
+- [ ] **Urdu RTL & language switch**: Switch to Urdu (`اردو`) and confirm zero clipped glyphs, right-to-left stagger and underline direction, and no re-animation when toggling English/Urdu (`data-reveal="skip"`).
+- [ ] **Screen reader**: Verify VoiceOver/NVDA reads each word-revealed heading as a single uninterrupted sentence (via `aria-label` on the heading and `aria-hidden="true"` on animated word spans).

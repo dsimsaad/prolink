@@ -450,7 +450,6 @@ export function ProAnalyticsSection({
         {/* Service Distribution (Donut Chart) */}
         <AnalyticsChartCard
           title="Service distribution"
-          subtitle="Completed jobs breakdown by service category"
           className={variant === "full" ? "lg:col-span-5" : "lg:col-span-5"}
         >
           {!hasServiceDistribution ? (
@@ -548,7 +547,6 @@ export function ProAnalyticsSection({
         {variant === "full" && (
           <AnalyticsChartCard
             title="Most profitable service categories"
-            subtitle="Total PKR earnings and average agreed value per completed job"
             className="lg:col-span-7"
           >
             {mostProfitableCategories.length === 0 ? (
@@ -664,7 +662,6 @@ export function ProAnalyticsSection({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <AnalyticsChartCard
           title="Offer conversion funnel"
-          subtitle="Progression from quotes sent to hired and completed jobs"
           className={variant === "full" ? "lg:col-span-6" : "lg:col-span-12"}
         >
           {!hasFunnelActivity ? (
@@ -752,7 +749,6 @@ export function ProAnalyticsSection({
         {variant === "full" && (
           <AnalyticsChartCard
             title="Job completion vs. cancellation"
-            subtitle="Lifecycle outcomes across all jobs assigned to you"
             className="lg:col-span-6"
           >
             {totalOutcomeCount === 0 ? (
@@ -829,12 +825,6 @@ export function ProAnalyticsSection({
                     </div>
                   ))}
                 </div>
-
-                <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-                  Completion rate compares confirmed completed jobs against
-                  resolved jobs (completed, cancelled, or disputed). Active jobs
-                  currently in progress are excluded until finished.
-                </p>
               </div>
             )}
           </AnalyticsChartCard>

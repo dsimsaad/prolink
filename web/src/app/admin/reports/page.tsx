@@ -220,8 +220,6 @@ export default function AdminReportsPage() {
       <PageHeader
         title="Reports"
         titleKey="admin.reports.title"
-        description="Investigate user-submitted reports regarding users or jobs and record moderation decisions."
-        descriptionKey="admin.reports.description"
       />
 
       <Tabs

@@ -935,24 +935,18 @@ export function OpportunitiesClient({
       {popularJobsCarousel}
 
       <section aria-labelledby="pro-recent-jobs-heading" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h2
-              id="pro-recent-jobs-heading"
-              className="text-lg font-semibold text-[var(--text)]"
-            >
-              {selectedCategoryName
-                ? `${selectedCategoryName} jobs`
-                : "Recent jobs"}
-            </h2>
-            <span className="inline-flex h-6 items-center rounded-full bg-[var(--surface-muted)] px-2.5 text-xs font-medium tabular-nums text-[var(--text-muted)]">
-              {filteredJobs.length}
-            </span>
-          </div>
-          <p className="text-[13px] text-[var(--text-muted)]">
-            Filter by price, nearest distance, area, or urgency — click any card
-            to open the job.
-          </p>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h2
+            id="pro-recent-jobs-heading"
+            className="text-lg font-semibold text-[var(--text)]"
+          >
+            {selectedCategoryName
+              ? `${selectedCategoryName} jobs`
+              : "Recent jobs"}
+          </h2>
+          <span className="inline-flex h-6 items-center rounded-full bg-[var(--surface-muted)] px-2.5 text-xs font-medium tabular-nums text-[var(--text-muted)]">
+            {filteredJobs.length}
+          </span>
         </div>
 
         <Card>{toolbar}</Card>

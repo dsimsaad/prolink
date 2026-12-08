@@ -3,6 +3,8 @@ import { cookies } from "next/headers";
 import { IBM_Plex_Sans_Arabic, Inter } from "next/font/google";
 import "./globals.css";
 import { SiteShell } from "@/components/prolink/site-shell";
+import { INTRO_HEAD_SCRIPT } from "@/components/intro/intro-script";
+import { IntroController } from "@/components/intro/intro-controller";
 import { siteConfig } from "@/config/site";
 import {
   LANG_COOKIE_NAME,
@@ -85,12 +87,17 @@ export default async function RootLayout({
       className={`${inter.variable} ${ibmPlexSansArabic.variable}`}
     >
       <head>
+        <script dangerouslySetInnerHTML={{ __html: INTRO_HEAD_SCRIPT }} />
+        <noscript>
+          <style>{".intro-overlay{display:none!important}"}</style>
+        </noscript>
         <link rel="icon" href="/icon.png?v=6" type="image/png" sizes="any" />
         <link rel="icon" href="/favicon.ico?v=6" sizes="any" />
         <link rel="shortcut icon" href="/icon.png?v=6" type="image/png" />
         <link rel="apple-touch-icon" href="/apple-icon.png?v=6" />
       </head>
       <body>
+        <IntroController />
         <SiteShell initialLang={initialLang}>{children}</SiteShell>
       </body>
     </html>

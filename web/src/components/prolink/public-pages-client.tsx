@@ -15,6 +15,7 @@ import {
   UserCheck,
   Wrench,
 } from "lucide-react";
+import { RevealBlock, RevealGroup, RevealText } from "@/components/motion";
 import { SiteFooter } from "@/components/prolink/site-footer";
 import { ContactForm } from "@/components/prolink/contact-form";
 import { siteConfig } from "@/config/site";
@@ -92,13 +93,15 @@ export function AboutPageView() {
       <main id="main">
         <section className="about-hero">
           <div className="container">
-            <h1>{pick(`About ${siteConfig.name}`, `${siteConfig.name} کے بارے میں`)}</h1>
-            <p>
+            <RevealText as="h1" mode="words" trigger="intro">
+              {pick(`About ${siteConfig.name}`, `${siteConfig.name} کے بارے میں`)}
+            </RevealText>
+            <RevealText as="p" mode="block" trigger="intro" delay={120}>
               {pick(
                 `Connecting households in ${siteConfig.city} with local skilled professionals through clear offers, private contact sharing, and straightforward coordination.`,
                 `${city} کے گھرانوں کو واضح پیشکشوں، محفوظ رابطے اور آسان رابطہ کاری کے ذریعے مقامی ہنر مند ماہرین سے جوڑنا۔`
               )}
-            </p>
+            </RevealText>
           </div>
         </section>
 
@@ -109,32 +112,37 @@ export function AboutPageView() {
                 <span className="eyebrow">
                   {pick("Why We Built ProLink", "ہم نے ProLink کیوں بنایا")}
                 </span>
-                <h2>
+                <RevealText as="h2" mode="words" trigger="view">
                   {pick(
                     "A clearer way to find and hire local tradespeople",
                     "مقامی ہنر مند ماہرین تلاش کرنے کا ایک شفاف طریقہ"
                   )}
-                </h2>
-                <p>
+                </RevealText>
+                <RevealText as="p" mode="block" trigger="view" delay={60}>
                   {pick(
                     "Finding an electrician, plumber, painter, or AC technician often means calling through old phone numbers, waiting without updates, and negotiating unclear prices at the door.",
                     "الیکٹریشن، پلمبر، پینٹر یا اے سی ٹیکنیشن ڈھونڈنے کے لیے اکثر پرانے نمبروں پر کالز، بے یقینی کا انتظار اور موقع پر ریٹس کی بحث کا سامنا کرنا پڑتا ہے۔"
                   )}
-                </p>
-                <p>
+                </RevealText>
+                <RevealText as="p" mode="block" trigger="view" delay={120}>
                   {pick(
                     `${siteConfig.name} is a university semester project built to make everyday home maintenance more structured in ${siteConfig.city}. Customers describe their repair and compare itemised offers from local professionals, while tradespeople reach nearby jobs without middlemen.`,
                     `${siteConfig.name} ایک یونیورسٹی سمسٹر پروجیکٹ ہے جو ${city} میں روزمرہ گھریلو مرمت کو منظم بنانے کے لیے تیار کیا گیا ہے۔ صارفین اپنا کام بیان کر کے مقامی ماہرین کی پیشکشوں کا موازنہ کرتے ہیں، اور ماہرین بغیر کسی درمیانی واسطے کے قریبی کام حاصل کرتے ہیں۔`
                   )}
-                </p>
+                </RevealText>
               </div>
 
               <div
                 className="about-facts-panel"
                 aria-label={pick("How ProLink works today", "ProLink کیسے کام کرتا ہے")}
               >
-                {honestFacts.map((fact) => (
-                  <div key={fact.label} className="about-fact-item">
+                {honestFacts.map((fact, idx) => (
+                  <RevealBlock
+                    key={fact.label}
+                    trigger="view"
+                    delay={Math.min(idx, 5) * 80}
+                    className="about-fact-item"
+                  >
                     <span className={`icon-tile ${fact.tileHue}`}>
                       <fact.IconComponent className="h-5 w-5" aria-hidden="true" />
                     </span>
@@ -142,7 +150,7 @@ export function AboutPageView() {
                       <strong>{fact.label}</strong>
                       <span className="about-fact-detail">{fact.detail}</span>
                     </div>
-                  </div>
+                  </RevealBlock>
                 ))}
               </div>
             </div>
@@ -152,18 +160,18 @@ export function AboutPageView() {
         <section className="about-values-section">
           <div className="about-main-container">
             <div className="about-values-header">
-              <h2>
+              <RevealText as="h2" mode="words" trigger="view">
                 {pick(`What guides ${siteConfig.name}`, `${siteConfig.name} کے بنیادی اصول`)}
-              </h2>
-              <p>
+              </RevealText>
+              <RevealText as="p" mode="block" trigger="view" delay={80}>
                 {pick(
                   "Practical design choices focused on clear expectations for households and fair opportunity for local tradespeople.",
                   "عملی اصول جو گھرانوں کے لیے واضح توقعات اور مقامی ماہرین کے لیے منصفانہ مواقع یقینی بناتے ہیں۔"
                 )}
-              </p>
+              </RevealText>
             </div>
 
-            <div className="about-values-grid">
+            <RevealGroup trigger="view" stagger={80} className="about-values-grid">
               {coreValues.map((val) => (
                 <article key={val.title} className="about-value-card">
                   <span className={`icon-tile ${val.tileHue}`}>
@@ -173,22 +181,22 @@ export function AboutPageView() {
                   <p>{val.description}</p>
                 </article>
               ))}
-            </div>
+            </RevealGroup>
 
             <div className="about-cta-banner">
               <div>
-                <h2>
+                <RevealText as="h2" mode="words" trigger="view">
                   {pick(
                     "Connect with local professionals near you.",
                     "اپنے قریبی مقامی ماہرین سے جڑیں۔"
                   )}
-                </h2>
-                <p>
+                </RevealText>
+                <RevealText as="p" mode="block" trigger="view" delay={80}>
                   {pick(
                     `Post a household repair in ${siteConfig.city} or apply to offer your trade skills to nearby customers.`,
                     `${city} میں گھریلو مرمت کا کام پوسٹ کریں یا قریبی صارفین کو اپنی خدمات فراہم کرنے کے لیے اپلائی کریں۔`
                   )}
-                </p>
+                </RevealText>
               </div>
               <div className="about-cta-buttons">
                 <Link href="/dashboard/jobs/new" className="button outline">
@@ -283,13 +291,15 @@ export function FeaturesPageView() {
       <main id="main">
         <section className="features-hero">
           <div className="container">
-            <h1>{t("features.eyebrow")}</h1>
-            <p>
+            <RevealText as="h1" mode="words" trigger="intro">
+              {t("features.eyebrow")}
+            </RevealText>
+            <RevealText as="p" mode="block" trigger="intro" delay={120}>
               {pick(
                 `See how ${siteConfig.name} connects households in ${siteConfig.city} with local electricians, plumbers, painters, carpenters, and technicians through clear quotes and private contact controls.`,
                 `دیکھیں ${siteConfig.name} کس طرح ${city} کے گھرانوں کو واضح ریٹس اور محفوظ رابطے کے ساتھ مقامی الیکٹریشن، پلمبر، پینٹر، کارپینٹر اور ٹیکنیشنز سے جوڑتا ہے۔`
               )}
-            </p>
+            </RevealText>
           </div>
         </section>
 
@@ -299,21 +309,21 @@ export function FeaturesPageView() {
               <span className="eyebrow">
                 {pick("How It Fits Together", "یہ سب کیسے کام کرتا ہے")}
               </span>
-              <h2>
+              <RevealText as="h2" mode="words" trigger="view">
                 {pick(
                   "Practical tools for hiring with clarity",
                   "اعتماد اور وضاحت کے ساتھ خدمات حاصل کرنے کے عملی ذرائع"
                 )}
-              </h2>
-              <p>
+              </RevealText>
+              <RevealText as="p" mode="block" trigger="view" delay={80}>
                 {pick(
                   "Designed around upfront quotes, area-aware matching, and privacy by default.",
                   "شفاف ریٹس، علاقے کے مطابق میچنگ اور مکمل پرائیویسی کو مدنظر رکھتے ہوئے ڈیزائن کیا گیا۔"
                 )}
-              </p>
+              </RevealText>
             </div>
 
-            <div className="features-cards-grid">
+            <RevealGroup trigger="view" stagger={80} className="features-cards-grid">
               {platformFeatures.map((feat) => (
                 <article key={feat.title} className="feature-item-card">
                   <div className="flex items-center justify-between gap-3">
@@ -326,22 +336,22 @@ export function FeaturesPageView() {
                   <p>{feat.description}</p>
                 </article>
               ))}
-            </div>
+            </RevealGroup>
 
             <div className="features-cta-banner">
               <div>
-                <h2>
+                <RevealText as="h2" mode="words" trigger="view">
                   {pick(
                     "Connect with local professionals near you.",
                     "اپنے قریبی مقامی ماہرین سے جڑیں۔"
                   )}
-                </h2>
-                <p>
+                </RevealText>
+                <RevealText as="p" mode="block" trigger="view" delay={80}>
                   {pick(
                     `Post a household repair in ${siteConfig.city} or browse our ${siteConfig.categories.length} trade categories.`,
                     `${city} میں گھریلو مرمت کا کام پوسٹ کریں یا ہماری ${siteConfig.categories.length} سروس کیٹیگریز دیکھیں۔`
                   )}
-                </p>
+                </RevealText>
               </div>
               <div className="features-cta-buttons">
                 <Link href="/dashboard/jobs/new" className="button outline">
@@ -370,32 +380,32 @@ export function ContactPageView() {
       <main id="main">
         <section className="contact-hero">
           <div className="container">
-            <h1>
+            <RevealText as="h1" mode="words" trigger="intro">
               {pick(
                 `Contact ${siteConfig.name} Support`,
                 `${siteConfig.name} سپورٹ سے رابطہ کریں`
               )}
-            </h1>
-            <p>
+            </RevealText>
+            <RevealText as="p" mode="block" trigger="intro" delay={120}>
               {pick(
                 `Have a question about posting a job, your account, or professional applications? Send our team in ${siteConfig.city} a direct inquiry.`,
                 `کام پوسٹ کرنے، اپنے اکاؤنٹ یا پروفیشنل درخواست کے بارے میں کوئی سوال ہے؟ ${city} میں ہماری ٹیم کو براہِ راست پیغام بھیجیں۔`
               )}
-            </p>
+            </RevealText>
           </div>
         </section>
 
         <section className="contact-main-container">
           <div className="contact-layout-grid">
-            <div className="contact-form-column">
+            <RevealBlock trigger="view" className="contact-form-column">
               <ContactForm />
-            </div>
+            </RevealBlock>
 
             <aside
               className="contact-info-stack"
               aria-label={pick("Support Information", "سپورٹ کی معلومات")}
             >
-              <div className="contact-card contact-card-highlight">
+              <RevealBlock trigger="view" delay={0} className="contact-card contact-card-highlight">
                 <span className="icon-tile tile-hue-coral">
                   <Mail className="h-5 w-5" aria-hidden="true" />
                 </span>
@@ -420,9 +430,9 @@ export function ContactPageView() {
                     )}
                   </div>
                 </div>
-              </div>
+              </RevealBlock>
 
-              <div className="contact-card">
+              <RevealBlock trigger="view" delay={80} className="contact-card">
                 <span className="icon-tile tile-hue-sky">
                   <Clock className="h-5 w-5" aria-hidden="true" />
                 </span>
@@ -441,9 +451,9 @@ export function ContactPageView() {
                     )}
                   </div>
                 </div>
-              </div>
+              </RevealBlock>
 
-              <div className="contact-card">
+              <RevealBlock trigger="view" delay={160} className="contact-card">
                 <span className="icon-tile tile-hue-sage">
                   <MapPin className="h-5 w-5" aria-hidden="true" />
                 </span>
@@ -455,9 +465,9 @@ export function ContactPageView() {
                     {pick(`${siteConfig.city}, Pakistan`, `${city}، پاکستان`)}
                   </p>
                 </div>
-              </div>
+              </RevealBlock>
 
-              <div className="contact-card">
+              <RevealBlock trigger="view" delay={240} className="contact-card">
                 <span className="icon-tile tile-hue-saffron">
                   <ShieldCheck className="h-5 w-5" aria-hidden="true" />
                 </span>
@@ -470,7 +480,7 @@ export function ContactPageView() {
                     )}
                   </p>
                 </div>
-              </div>
+              </RevealBlock>
             </aside>
           </div>
         </section>

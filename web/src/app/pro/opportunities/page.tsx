@@ -30,8 +30,6 @@ export default async function ProfessionalOpportunitiesPage() {
       <PageHeader
         title="Find Jobs"
         titleKey="pro.opportunities.title"
-        description="Explore popular trade categories, browse recent customer requests in Lahore, and filter by price or nearest location."
-        descriptionKey="pro.opportunities.description"
       />
 
       <OpportunitiesClient

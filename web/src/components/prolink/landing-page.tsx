@@ -27,7 +27,7 @@ import {
   LandingSignInModal,
   type LandingSignInTarget,
 } from "./landing-sign-in-modal";
-import { Reveal } from "./reveal";
+import { RevealBlock, RevealGroup, RevealText } from "@/components/motion";
 import { SiteFooter } from "./site-footer";
 import { useNavigationAccount } from "./use-navigation-account";
 import { siteConfig } from "@/config/site";
@@ -397,20 +397,31 @@ export function LandingPage() {
           </div>
 
           <div className="container tr-hero-inner">
-            <h1 className="tr-hero-title">
+            <RevealText
+              as="h1"
+              mode="words"
+              trigger="intro"
+              className="tr-hero-title"
+            >
               {pick("Find the right ", "ہر کام کے لیے درست اور قابلِ اعتماد ")}
-              <span className="hero-highlight">
+              <span className="hero-highlight hero-highlight-underline">
                 {pick("professional", "ماہر")}
               </span>{" "}
               {pick("for every job.", "آسانی سے تلاش کریں۔")}
-            </h1>
+            </RevealText>
 
-            <p className="tr-hero-desc">
+            <RevealText
+              as="p"
+              mode="block"
+              trigger="intro"
+              delay={120}
+              className="tr-hero-desc"
+            >
               {pick(
                 `Describe what needs fixing at home and receive custom offers from local electricians, plumbers, AC technicians and painters in ${siteConfig.city}.`,
                 `گھر میں جو کام کروانا ہے اس کی تفصیل لکھیں اور ${city} کے مقامی الیکٹریشن، پلمبر، اے سی ٹیکنیشن اور پینٹرز سے واضح پیشکشیں حاصل کریں۔`
               )}
-            </p>
+            </RevealText>
 
             {/* Interactive Pill Search Bar showing Top 5 Matching Professionals + Total Count */}
             <div className="tr-search-wrap" ref={searchWrapRef}>
@@ -663,7 +674,11 @@ export function LandingPage() {
 
             {/* Popular Queries + Existing ProLink Quick Actions */}
             <div className="tr-hero-subrow">
-              <div className="tr-hero-popular">
+              <RevealBlock
+                trigger="intro"
+                delay={200}
+                className="tr-hero-popular"
+              >
                 <span>{t("landing.popularLabel")}</span>
                 {popularQueries.map((label) => (
                   <button
@@ -681,9 +696,13 @@ export function LandingPage() {
                     {label}
                   </button>
                 ))}
-              </div>
+              </RevealBlock>
 
-              <div className="tr-hero-quicklinks">
+              <RevealBlock
+                trigger="intro"
+                delay={280}
+                className="tr-hero-quicklinks"
+              >
                 <Link className="button small" href="/dashboard/jobs/new">
                   {t("landing.postAJob")}{" "}
                   <ArrowRight
@@ -698,7 +717,7 @@ export function LandingPage() {
                     aria-hidden="true"
                   />
                 </Link>
-              </div>
+              </RevealBlock>
             </div>
 
             {/* 8-Item Horizontal Category Icon Strip */}
@@ -748,7 +767,10 @@ export function LandingPage() {
           aria-label={pick("Featured service showcase", "نمایاں سروس شوکیس")}
         >
           <div className="container">
-            <div
+            <RevealBlock
+              trigger="intro"
+              fadeOnly
+              delay={120}
               className={`tr-showcase-frame tr-showcase-tone-${activeCategory.tileHue}`}
             >
               <div className="tr-showcase-photo">
@@ -834,109 +856,125 @@ export function LandingPage() {
                   </button>
                 </div>
               </div>
-            </div>
+            </RevealBlock>
           </div>
         </section>
 
         {/* POPULAR SERVICES IN LAHORE */}
         <section id="services" className="section section-white">
           <div className="container">
-            <Reveal>
-              <div className="section-heading">
-                <div>
-                  <span className="eyebrow">
-                    {pick("Explore Services", "خدمات دریافت کریں")}
-                  </span>
-                  <h2>
-                    {pick(
-                      `Popular services in ${siteConfig.city}`,
-                      `${city} میں مقبول خدمات`
-                    )}
-                  </h2>
-                </div>
-                <Link className="text-link" href="/services">
+            <div className="section-heading">
+              <div>
+                <RevealText
+                  as="span"
+                  mode="block"
+                  trigger="view"
+                  className="eyebrow"
+                >
+                  {pick("Explore Services", "خدمات دریافت کریں")}
+                </RevealText>
+                <RevealText as="h2" mode="words" trigger="view">
                   {pick(
-                    `View all ${siteConfig.categories.length} services`,
-                    `تمام ${siteConfig.categories.length} خدمات دیکھیں`
-                  )}{" "}
-                  <ArrowRight className="rtl-flip h-4 w-4" aria-hidden="true" />
-                </Link>
+                    `Popular services in ${siteConfig.city}`,
+                    `${city} میں مقبول خدمات`
+                  )}
+                </RevealText>
               </div>
-            </Reveal>
+              <Link className="text-link" href="/services">
+                {pick(
+                  `View all ${siteConfig.categories.length} services`,
+                  `تمام ${siteConfig.categories.length} خدمات دیکھیں`
+                )}{" "}
+                <ArrowRight className="rtl-flip h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
 
-            <div className="tr-projects-grid">
-              {popularServices.map((category, idx) => {
+            <RevealGroup
+              trigger="view"
+              stagger={60}
+              className="tr-projects-grid"
+            >
+              {popularServices.map((category) => {
                 const imgSrc =
                   SHOWCASE_IMAGE_BY_SLUG[category.slug] ?? category.image;
                 return (
-                  <Reveal key={category.slug} delayMs={idx * 35}>
-                    <Link href={category.href} className="tr-project-card h-full">
-                      <div className="tr-project-media">
-                        <Image
-                          src={imgSrc}
-                          alt={category.imageAlt}
-                          fill
-                          sizes="(max-width: 640px) 92vw, (max-width: 960px) 46vw, 30vw"
-                        />
-                      </div>
-                      <div className="tr-project-body">
-                        <div className="tr-project-head">
-                          <span
-                            className={`tr-project-icon tile-hue-${category.tileHue}`}
-                          >
-                            <CategoryIcon
-                              iconKey={category.iconKey}
-                              className="h-4 w-4"
-                            />
-                          </span>
-                          <h3>{translateCategory(category.name)}</h3>
-                        </div>
-                        <p>{t("category.localProfessionals")}</p>
-                        <span className="service-link">
-                          {pick("Explore service", "تفصیلات دیکھیں")}{" "}
-                          <ArrowRight
-                            className="service-link-arrow rtl-flip h-4 w-4"
-                            aria-hidden="true"
+                  <Link
+                    key={category.slug}
+                    href={category.href}
+                    className="tr-project-card h-full"
+                  >
+                    <div className="tr-project-media">
+                      <Image
+                        src={imgSrc}
+                        alt={category.imageAlt}
+                        fill
+                        sizes="(max-width: 640px) 92vw, (max-width: 960px) 46vw, 30vw"
+                      />
+                    </div>
+                    <div className="tr-project-body">
+                      <div className="tr-project-head">
+                        <span
+                          className={`tr-project-icon tile-hue-${category.tileHue}`}
+                        >
+                          <CategoryIcon
+                            iconKey={category.iconKey}
+                            className="h-4 w-4"
                           />
                         </span>
+                        <h3>{translateCategory(category.name)}</h3>
                       </div>
-                    </Link>
-                  </Reveal>
+                      <p>{t("category.localProfessionals")}</p>
+                      <span className="service-link">
+                        {pick("Explore service", "تفصیلات دیکھیں")}{" "}
+                        <ArrowRight
+                          className="service-link-arrow rtl-flip h-4 w-4"
+                          aria-hidden="true"
+                        />
+                      </span>
+                    </div>
+                  </Link>
                 );
               })}
-            </div>
+            </RevealGroup>
           </div>
         </section>
 
         {/* TRUST SECTION (Open Typographic 3-Column Rhythm) */}
         <section id="trust" className="section section-white tr-trust-section">
           <div className="container">
-            <Reveal>
-              <span className="eyebrow">{t("landing.trustEyebrow")}</span>
-              <h2>
-                {pick(
-                  "What to expect when you hire",
-                  "خدمات حاصل کرتے وقت آپ کیا توقع رکھ سکتے ہیں"
-                )}
-              </h2>
-            </Reveal>
+            <RevealText
+              as="span"
+              mode="block"
+              trigger="view"
+              className="eyebrow"
+            >
+              {t("landing.trustEyebrow")}
+            </RevealText>
+            <RevealText as="h2" mode="words" trigger="view">
+              {pick(
+                "What to expect when you hire",
+                "خدمات حاصل کرتے وقت آپ کیا توقع رکھ سکتے ہیں"
+              )}
+            </RevealText>
 
-            <div className="tr-trust-grid">
-              {trustItems.map((item, idx) => (
-                <Reveal key={item.title} delayMs={idx * 45}>
-                  <article className="tr-trust-item">
-                    <span className={`icon-tile ${item.tileHue}`}>
-                      <item.IconComponent
-                        className="h-5 w-5"
-                        aria-hidden="true"
-                      />
-                    </span>
-                    <h3>{item.title}</h3>
-                    <p>{item.description}</p>
-                  </article>
-                </Reveal>
+            <RevealGroup
+              trigger="view"
+              stagger={60}
+              className="tr-trust-grid"
+            >
+              {trustItems.map((item) => (
+                <article key={item.title} className="tr-trust-item">
+                  <span className={`icon-tile ${item.tileHue}`}>
+                    <item.IconComponent
+                      className="h-5 w-5"
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <h3>{item.title}</h3>
+                  <p>{item.description}</p>
+                </article>
               ))}
-            </div>
+            </RevealGroup>
           </div>
         </section>
 
@@ -966,45 +1004,57 @@ export function LandingPage() {
           </svg>
 
           <div className="container">
-            <Reveal>
-              <div className="tr-how-stage">
-                <div className="tr-how-photo">
-                  <Image
-                    src="/images/home-hero.webp"
-                    alt={pick(
-                      "Electrician in a dark t-shirt using a cordless driver to wire an indoor circuit breaker distribution panel",
-                      "الیکٹریشن سرکٹ بریکر پینل کی وائرنگ درست کرتے ہوئے"
-                    )}
-                    fill
-                    sizes="(max-width: 960px) 92vw, 760px"
-                  />
-                </div>
+            <div className="tr-how-stage">
+              <RevealBlock trigger="view" fadeOnly className="tr-how-photo">
+                <Image
+                  src="/images/home-hero.webp"
+                  alt={pick(
+                    "Electrician in a dark t-shirt using a cordless driver to wire an indoor circuit breaker distribution panel",
+                    "الیکٹریشن سرکٹ بریکر پینل کی وائرنگ درست کرتے ہوئے"
+                  )}
+                  fill
+                  sizes="(max-width: 960px) 92vw, 760px"
+                />
+              </RevealBlock>
 
-                <div className="tr-how-card">
-                  <h2>{t("landing.howEyebrow")}</h2>
-                  <p className="tr-how-intro">
-                    {pick(
-                      "From posting a household repair to choosing an offer, in four clear steps.",
-                      "گھریلو مرمت کا کام پوسٹ کرنے سے پیشکش منتخب کرنے تک، چار آسان مراحل میں۔"
-                    )}
-                  </p>
+              <div className="tr-how-card">
+                <RevealText as="h2" mode="words" trigger="view">
+                  {t("landing.howEyebrow")}
+                </RevealText>
+                <RevealText
+                  as="p"
+                  mode="block"
+                  trigger="view"
+                  delay={80}
+                  className="tr-how-intro"
+                >
+                  {pick(
+                    "From posting a household repair to choosing an offer, in four clear steps.",
+                    "گھریلو مرمت کا کام پوسٹ کرنے سے پیشکش منتخب کرنے تک، چار آسان مراحل میں۔"
+                  )}
+                </RevealText>
 
-                  <ol className="tr-how-list">
-                    {steps.map((step) => (
-                      <li key={step.number} className="tr-how-item">
-                        <span className={`tr-how-badge ${step.hueClass}`}>
-                          {step.number}
-                        </span>
-                        <div>
-                          <h3>{step.title}</h3>
-                          <p>{step.description}</p>
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
+                <ol className="tr-how-list">
+                  {steps.map((step, idx) => (
+                    <RevealBlock
+                      as="li"
+                      key={step.number}
+                      trigger="view"
+                      delay={Math.min(idx, 5) * 60}
+                      className="tr-how-item"
+                    >
+                      <span className={`tr-how-badge ${step.hueClass}`}>
+                        {step.number}
+                      </span>
+                      <div>
+                        <h3>{step.title}</h3>
+                        <p>{step.description}</p>
+                      </div>
+                    </RevealBlock>
+                  ))}
+                </ol>
               </div>
-            </Reveal>
+            </div>
           </div>
         </section>
 
@@ -1016,55 +1066,51 @@ export function LandingPage() {
                 showProCta ? "" : " closing-split--single"
               }`}
             >
-              <Reveal>
-                <div className="closing-track closing-track--homeowner">
-                  <div className="closing-track-kicker">
-                    <span className="icon-tile tile-hue-cobalt closing-track-icon">
-                      <ClipboardList className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <span className="closing-track-eyebrow">
-                      {pick("For homeowners", "گھریلو صارفین کے لیے")}
-                    </span>
-                  </div>
-                  <h2>
-                    {pick(
-                      "Ready to get your job done?",
-                      "اپنا کام کروانے کے لیے تیار ہیں؟"
-                    )}
-                  </h2>
-                  <p>
-                    {pick(
-                      "Post your request in minutes and compare itemised quotes from local professionals near you.",
-                      "چند منٹوں میں اپنا کام پوسٹ کریں اور اپنے قریبی مقامی ماہرین کی تفصیلی پیشکشوں کا موازنہ کریں۔"
-                    )}
-                  </p>
-                  <div className="closing-track-actions">
-                    <Link href="/dashboard/jobs/new" className="button">
-                      {t("landing.postAJob")}{" "}
-                      <ArrowRight
-                        className="rtl-flip h-4 w-4"
-                        aria-hidden="true"
-                      />
-                    </Link>
-                    <Link href="/services" className="text-link">
-                      {pick("Explore Services", "خدمات دیکھیں")}{" "}
-                      <ArrowRight
-                        className="rtl-flip h-4 w-4"
-                        aria-hidden="true"
-                      />
-                    </Link>
-                  </div>
+              <div className="closing-track closing-track--homeowner">
+                <div className="closing-track-kicker">
+                  <span className="icon-tile tile-hue-cobalt closing-track-icon">
+                    <ClipboardList className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span className="closing-track-eyebrow">
+                    {pick("For homeowners", "گھریلو صارفین کے لیے")}
+                  </span>
                 </div>
-              </Reveal>
+                <RevealText as="h2" mode="words" trigger="view">
+                  {pick(
+                    "Ready to get your job done?",
+                    "اپنا کام کروانے کے لیے تیار ہیں؟"
+                  )}
+                </RevealText>
+                <RevealText as="p" mode="block" trigger="view" delay={80}>
+                  {pick(
+                    "Post your request in minutes and compare itemised quotes from local professionals near you.",
+                    "چند منٹوں میں اپنا کام پوسٹ کریں اور اپنے قریبی مقامی ماہرین کی تفصیلی پیشکشوں کا موازنہ کریں۔"
+                  )}
+                </RevealText>
+                <div className="closing-track-actions">
+                  <Link href="/dashboard/jobs/new" className="button">
+                    {t("landing.postAJob")}{" "}
+                    <ArrowRight
+                      className="rtl-flip h-4 w-4"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                  <Link href="/services" className="text-link">
+                    {pick("Explore Services", "خدمات دیکھیں")}{" "}
+                    <ArrowRight
+                      className="rtl-flip h-4 w-4"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </div>
+              </div>
 
               {showProCta && (
-                <Reveal delayMs={70}>
-                  <BecomeProfessionalCta
-                    variant="landing-section"
-                    state={proState}
-                    reviewNote={reviewNote}
-                  />
-                </Reveal>
+                <BecomeProfessionalCta
+                  variant="landing-section"
+                  state={proState}
+                  reviewNote={reviewNote}
+                />
               )}
             </div>
           </div>

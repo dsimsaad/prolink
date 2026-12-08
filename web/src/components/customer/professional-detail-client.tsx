@@ -507,10 +507,7 @@ export function ProfessionalDetailClient({
           </Card>
 
           <Card className="space-y-3">
-            <CardHeader
-              title="How direct requests work"
-              description="Uses ProLink's standard quote and hiring flow"
-            />
+            <CardHeader title="How direct requests work" />
             <ol className="space-y-2 text-[13px] text-[var(--text-muted)]">
               <li className="flex items-start gap-2">
                 <CheckCircle2

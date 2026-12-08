@@ -40,8 +40,6 @@ export default async function ProfessionalOffersPage({
       <PageHeader
         title="My offers"
         titleKey="pro.offers.title"
-        description="Edit or withdraw pending offers before a customer makes a decision."
-        descriptionKey="pro.offers.description"
       />
 
       <OffersClient initialOffers={offers} initialTab={validTab} />

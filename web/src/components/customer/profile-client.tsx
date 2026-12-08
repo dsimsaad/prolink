@@ -431,10 +431,6 @@ export function ProfileClient({
             <Card className="space-y-5 lg:col-span-7">
               <CardHeader
                 title={pick("Personal and contact details", "ذاتی اور رابطے کی تفصیلات")}
-                description={pick(
-                  "Your verified customer account information and saved Lahore location.",
-                  "آپ کے اکاؤنٹ کی تفصیلات اور لاہور میں محفوظ کردہ مقام۔"
-                )}
               />
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -569,10 +565,6 @@ export function ProfileClient({
             <Card className="space-y-4 lg:col-span-5">
               <CardHeader
                 title={pick("Account overview and privacy", "اکاؤنٹ اور پرائیویسی")}
-                description={pick(
-                  "How your contact details are protected on ProLink.",
-                  "ProLink پر آپ کے رابطے کی تفصیلات کیسے محفوظ رہتی ہیں۔"
-                )}
               />
 
               <KeyValueList

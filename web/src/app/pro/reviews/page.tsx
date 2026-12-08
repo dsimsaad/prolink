@@ -32,8 +32,6 @@ export default async function ProfessionalReviewsPage() {
       <PageHeader
         title="Reviews"
         titleKey="pro.reviews.title"
-        description="Ratings left by customers after confirming job completion."
-        descriptionKey="pro.reviews.description"
       />
 
       <section

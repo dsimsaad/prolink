@@ -241,8 +241,6 @@ export default function AdminJobsPage() {
       <PageHeader
         title="Jobs"
         titleKey="admin.jobs.title"
-        description="Filter marketplace jobs by status, category, area, urgency, or date range."
-        descriptionKey="admin.jobs.description"
       />
 
       <DataTable

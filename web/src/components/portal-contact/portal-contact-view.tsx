@@ -98,10 +98,6 @@ export function PortalContactView({
     <div className="portal-contact-shell space-y-8">
       <PageHeader
         title={pick(`Contact ${siteConfig.name} Support`, `${siteConfig.name} سپورٹ سے رابطہ کریں`)}
-        description={pick(
-          `Have a question about posting a job, your account, or professional applications? Send our team in ${siteConfig.city} a direct inquiry.`,
-          `کام پوسٹ کرنے، اپنے اکاؤنٹ یا پروفیشنل درخواست کے بارے میں کوئی سوال ہے؟ ${city} میں ہماری ٹیم کو براہِ راست پیغام بھیجیں۔`
-        )}
       />
 
       <section
@@ -203,12 +199,6 @@ export function PortalContactView({
           >
             {t("faqs.eyebrow")}
           </h2>
-          <p className="portal-contact-faqs-intro">
-            {pick(
-              `Quick answers from our main FAQ guide about jobs, itemised quotes, privacy, and accounts in ${siteConfig.city}.`,
-              `${city} میں کاموں، تفصیلی پیشکشوں، پرائیویسی اور اکاؤنٹس سے متعلق عام سوالات کے مختصر جوابات۔`
-            )}
-          </p>
         </div>
 
         <div className="portal-faqs-accordion-group">

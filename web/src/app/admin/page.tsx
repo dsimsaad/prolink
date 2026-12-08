@@ -164,7 +164,6 @@ export default function AdminOverviewPage() {
     <div className="space-y-6">
       <PageHeader
         title={t("admin.overview.title")}
-        description={t("admin.overview.description")}
         primaryAction={{
           label: t("admin.overview.sendAnnouncement"),
           icon: <Megaphone className="h-4 w-4" aria-hidden="true" />,

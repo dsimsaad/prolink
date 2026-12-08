@@ -24,8 +24,6 @@ export default async function CustomerNotificationsPage() {
       <PageHeader
         title="Notifications"
         titleKey="customer.notifications.title"
-        description="Updates on new offers and job status changes."
-        descriptionKey="customer.notifications.description"
       />
 
       <NotificationsClient initialItems={notifications} />

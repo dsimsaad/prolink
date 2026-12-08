@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Brand } from "./brand";
 import { AuthVisualPanel } from "./auth-visual-panel";
+import { RevealText } from "@/components/motion";
 import { LanguageToggle } from "@/components/ui/language-toggle";
 import {
   syncStoredLanguageClient,
@@ -290,13 +291,34 @@ export function SignInForm({
               <span className="h-1 w-1.5 rounded-full bg-[var(--accent)]" />
             </div>
             {mode === "signin" && (
-              <h1 className="prolink-auth-title">{t("auth.signInTitle")}</h1>
+              <RevealText
+                as="h1"
+                mode="words"
+                trigger="intro"
+                className="prolink-auth-title"
+              >
+                {t("auth.signInTitle")}
+              </RevealText>
             )}
             {mode === "signup" && (
-              <h1 className="prolink-auth-title">{t("auth.signUpTitle")}</h1>
+              <RevealText
+                as="h1"
+                mode="words"
+                trigger="intro"
+                className="prolink-auth-title"
+              >
+                {t("auth.signUpTitle")}
+              </RevealText>
             )}
             {mode === "forgot" && (
-              <h1 className="prolink-auth-title">{t("auth.forgotTitle")}</h1>
+              <RevealText
+                as="h1"
+                mode="words"
+                trigger="intro"
+                className="prolink-auth-title"
+              >
+                {t("auth.forgotTitle")}
+              </RevealText>
             )}
           </div>
 

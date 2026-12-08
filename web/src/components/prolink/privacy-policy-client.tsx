@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   UserCheck,
 } from "lucide-react";
+import { RevealText } from "@/components/motion";
 import { SiteFooter } from "@/components/prolink/site-footer";
 import { siteConfig } from "@/config/site";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
@@ -193,16 +194,27 @@ export function PrivacyPolicyClient() {
                 <span>{pick("Privacy & Trust", "رازداری اور اعتماد")}</span>
               </span>
 
-              <h1 className="mt-4 text-3xl font-bold tracking-tight text-[var(--text)] sm:text-4xl">
+              <RevealText
+                as="h1"
+                mode="words"
+                trigger="intro"
+                className="mt-4 text-3xl font-bold tracking-tight text-[var(--text)] sm:text-4xl"
+              >
                 {pick("Privacy Policy", "پرائیویسی پالیسی")}
-              </h1>
+              </RevealText>
 
-              <p className="mt-3 text-base leading-relaxed text-[var(--text-muted)]">
+              <RevealText
+                as="p"
+                mode="block"
+                trigger="intro"
+                delay={120}
+                className="mt-3 text-base leading-relaxed text-[var(--text-muted)]"
+              >
                 {pick(
                   `How ${siteConfig.name} collects, protects, and uses your information when you hire or offer local home services in ${siteConfig.city}.`,
                   `${city} میں گھریلو خدمات حاصل کرتے یا فراہم کرتے وقت ${siteConfig.name} آپ کی معلومات کو کس طرح جمع، محفوظ اور استعمال کرتا ہے۔`
                 )}
-              </p>
+              </RevealText>
 
               <p className="mt-3 text-xs font-medium text-[var(--text-muted)]">
                 {pick("Last updated: December 2026", "آخری تازہ کاری: دسمبر 2026")}

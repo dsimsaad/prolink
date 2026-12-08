@@ -47,8 +47,6 @@ export default async function NewJobPage() {
       <PageHeader
         title="Post a job"
         titleKey="customer.jobs.newTitle"
-        description="Save as a draft or publish right away to notify matching professionals in Lahore."
-        descriptionKey="customer.jobs.newDesc"
         breadcrumbs={[
           { label: "My jobs", labelKey: "customer.jobs.title", href: "/dashboard/jobs" },
           { label: "Post a job", labelKey: "customer.overview.postJob" },

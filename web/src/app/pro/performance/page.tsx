@@ -49,8 +49,6 @@ export default async function ProfessionalPerformancePage() {
       <PageHeader
         title="Performance"
         titleKey="pro.performance.title"
-        description="Detailed breakdown of your completed services, monthly workload, earnings by trade, and quote conversion."
-        descriptionKey="pro.performance.description"
         primaryAction={{
           label: "Market insights",
           labelKey: "pro.insights.title",
@@ -65,7 +63,6 @@ export default async function ProfessionalPerformancePage() {
         <Card className="space-y-3 lg:col-span-5">
           <CardHeader
             title="Agreed value of completed jobs"
-            description="Direct settlement disclosure"
             action={
               <Wallet
                 className="h-5 w-5 text-[var(--primary)]"
@@ -87,10 +84,7 @@ export default async function ProfessionalPerformancePage() {
         </Card>
 
         <Card className="space-y-4 lg:col-span-7">
-          <CardHeader
-            title="Weekly quoting cadence"
-            description="Offers submitted per week over the last 8 weeks"
-          />
+          <CardHeader title="Weekly quoting cadence" />
 
           {weeklyChartData.length === 0 ||
           weeklyChartData.every((d) => d.value === 0) ? (

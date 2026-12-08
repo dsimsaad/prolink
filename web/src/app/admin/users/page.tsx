@@ -252,8 +252,6 @@ export default function AdminUsersPage() {
       <PageHeader
         title="Users"
         titleKey="admin.users.title"
-        description="Search user accounts and manage account suspensions."
-        descriptionKey="admin.users.description"
         primaryAction={{
           label: "Send announcement",
           labelKey: "admin.overview.sendAnnouncement",

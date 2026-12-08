@@ -27,8 +27,6 @@ export default async function ProfessionalProfilePage() {
       <PageHeader
         title="Profile"
         titleKey="pro.profile.title"
-        description="Your unified Customer and Professional profile — manage your bio, trade skills, Lahore location and coverage, contact phone, and account security."
-        descriptionKey="pro.profile.description"
       />
 
       <ProProfileClient

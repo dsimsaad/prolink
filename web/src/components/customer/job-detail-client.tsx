@@ -710,10 +710,6 @@ export function JobDetailClient({
           <JobImagesGallery
             images={job.images ?? []}
             title={pick("Problem photos", "مسئلے کی تصاویر")}
-            description={pick(
-              "Photos shared with professionals to help them understand the issue.",
-              "ماہرین کو مسئلہ سمجھنے میں مدد کے لیے شیئر کی گئی تصاویر۔"
-            )}
           />
 
           {job.status === "Completed" && (
@@ -1010,10 +1006,7 @@ export function JobDetailClient({
           </Card>
 
           <Card className="space-y-4">
-            <CardHeader
-              title="Status timeline"
-              description="Recorded history from job creation to completion"
-            />
+            <CardHeader title="Status timeline" />
             {events.length === 0 ? (
               <p className="py-4 text-sm text-[var(--text-muted)]">
                 No status events recorded yet.

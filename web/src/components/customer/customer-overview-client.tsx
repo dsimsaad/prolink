@@ -125,7 +125,6 @@ export function CustomerOverviewClient({
     <div className="space-y-6">
       <PageHeader
         title={t("customer.overview.title")}
-        description={t("customer.overview.description")}
         secondaryAction={{
           label: t("customer.overview.findProfessionals"),
           href: "/dashboard/professionals",
@@ -197,7 +196,6 @@ export function CustomerOverviewClient({
           <Card className="lg:col-span-7">
             <CardHeader
               title={t("customer.needsAttention.title")}
-              description={t("customer.needsAttention.desc")}
               action={
                 <Link
                   href="/dashboard/jobs"
@@ -259,10 +257,7 @@ export function CustomerOverviewClient({
           </Card>
 
           <Card className="lg:col-span-5">
-            <CardHeader
-              title={t("customer.recentActivity.title")}
-              description={t("customer.recentActivity.desc")}
-            />
+            <CardHeader title={t("customer.recentActivity.title")} />
 
             {recentEvents.length === 0 ? (
               <EmptyState

@@ -43,7 +43,22 @@ function readStoredLanguage(): Language {
   }
 }
 
+let revealSkipTimer: number | null = null;
+
+function suppressRevealsForLanguageSwitch() {
+  if (typeof window === "undefined") return;
+  document.documentElement.dataset.reveal = "skip";
+  if (revealSkipTimer !== null) {
+    window.clearTimeout(revealSkipTimer);
+  }
+  revealSkipTimer = window.setTimeout(() => {
+    delete document.documentElement.dataset.reveal;
+    revealSkipTimer = null;
+  }, 1000);
+}
+
 export function syncStoredLanguageClient(next: Language) {
+  suppressRevealsForLanguageSwitch();
   writeLanguageCookie(next);
   try {
     window.localStorage.setItem(STORAGE_KEY, next);

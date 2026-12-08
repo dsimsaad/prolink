@@ -470,17 +470,10 @@ export function ProJobDetailClient({
           <JobImagesGallery
             images={job.images ?? []}
             title={pick("Customer photos", "صارف کی تصاویر")}
-            description={pick(
-              "Photos uploaded by the customer showing the issue.",
-              "صارف کی جانب سے مسئلہ دکھانے کے لیے اپ لوڈ کی گئی تصاویر۔"
-            )}
           />
 
           <Card className="space-y-4">
-            <CardHeader
-              title="Customer review"
-              description={`Feedback submitted by ${job.customer_name} after job completion`}
-            />
+            <CardHeader title="Customer review" />
 
             {job.status !== "Completed" ? (
               <p className="py-4 text-sm text-[var(--text-muted)]">
@@ -509,10 +502,7 @@ export function ProJobDetailClient({
           </Card>
 
           <Card className="space-y-4">
-            <CardHeader
-              title="Status timeline"
-              description="Recorded events from job creation to completion"
-            />
+            <CardHeader title="Status timeline" />
 
             {events.length === 0 ? (
               <p className="py-4 text-sm text-[var(--text-muted)]">

@@ -155,8 +155,6 @@ export default function AdminProfilePage() {
       <PageHeader
         title="Profile"
         titleKey="admin.profile.title"
-        description="View your administrator profile and update your contact phone or password when needed."
-        descriptionKey="admin.profile.description"
       />
 
       {error && <InlineAlert tone="danger">{error}</InlineAlert>}
@@ -197,10 +195,7 @@ export default function AdminProfilePage() {
           {/* Full-width 2-Column Display-Only Details Grid */}
           <div className="grid gap-6 lg:grid-cols-12">
             <Card className="space-y-5 lg:col-span-7">
-              <CardHeader
-                title="Administrator details"
-                description="Account details associated with your ProLink admin portal."
-              />
+              <CardHeader title="Administrator details" />
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="flex items-start gap-3 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--bg)]/60 p-4">
@@ -274,10 +269,7 @@ export default function AdminProfilePage() {
             </Card>
 
             <Card className="space-y-4 lg:col-span-5">
-              <CardHeader
-                title="Access and security"
-                description="Current administrator permissions and authentication status."
-              />
+              <CardHeader title="Access and security" />
 
               <KeyValueList
                 items={[
@@ -364,10 +356,7 @@ export default function AdminProfilePage() {
           </Card>
 
           <Card className="space-y-4 lg:col-span-5">
-            <CardHeader
-              title="Security"
-              description="Update the password for your administrator account."
-            />
+            <CardHeader title="Security" />
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>

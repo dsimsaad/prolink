@@ -131,7 +131,6 @@ export function ProOverviewClient({
     <div className="space-y-6">
       <PageHeader
         title={t("pro.overview.title")}
-        description={t("pro.overview.description")}
         primaryAction={{
           label: t("pro.overview.browseOpportunities"),
           href: "/pro/opportunities",

@@ -300,10 +300,7 @@ export function ProLevelClient({
 
       {/* Rank Badges Grid */}
       <Card className="space-y-4">
-        <CardHeader
-          title={t("levels.badgesTitle")}
-          description={t("levels.badgesDesc")}
-        />
+        <CardHeader title={t("levels.badgesTitle")} />
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {LEVEL_RANK_MILESTONES.map((milestone) => {
@@ -384,10 +381,7 @@ export function ProLevelClient({
       {/* Challenges Section */}
       <Card className="space-y-4">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <CardHeader
-            title={t("levels.challengesTitle")}
-            description={t("levels.challengesDesc")}
-          />
+          <CardHeader title={t("levels.challengesTitle")} />
 
           <div className="flex flex-wrap items-center gap-1.5">
             {tabs.map((tab) => {

@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check, Search } from "lucide-react";
 import { CategoryIcon } from "./category-icon";
+import { RevealGroup, RevealText } from "@/components/motion";
 import { siteConfig, type TradeCategory } from "@/config/site";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 
@@ -139,13 +140,15 @@ export function ServicesClient() {
     <div className="services-content-wrapper">
       <section className="services-hero">
         <div className="container">
-          <h1>{pick("Household Services Directory", "گھریلو خدمات کی فہرست")}</h1>
-          <p>
+          <RevealText as="h1" mode="words" trigger="intro">
+            {pick("Household Services Directory", "گھریلو خدمات کی فہرست")}
+          </RevealText>
+          <RevealText as="p" mode="block" trigger="intro" delay={120}>
             {pick(
               `Browse the ${siteConfig.categories.length} trade categories available in ${siteConfig.city}. Post what needs fixing and compare itemised offers from local professionals before you decide.`,
               `${city} میں دستیاب تمام ${siteConfig.categories.length} بنیادی خدمات دیکھیں۔ جو کام کروانا ہے وہ پوسٹ کریں اور فیصلہ کرنے سے پہلے مقامی ماہرین کی تفصیلی پیشکشوں کا موازنہ کریں۔`
             )}
-          </p>
+          </RevealText>
 
           <div className="services-search-bar">
             <Search className="services-search-icon" aria-hidden="true" />
@@ -229,7 +232,7 @@ export function ServicesClient() {
             </button>
           </div>
         ) : (
-          <div className="services-grid-layout">
+          <RevealGroup trigger="view" stagger={80} className="services-grid-layout">
             {filteredServices.map((service) => {
               const urDetail = UR_CATEGORY_DETAILS[service.slug];
               const localizedName = translateCategory(service.name);
@@ -303,23 +306,23 @@ export function ServicesClient() {
                 </article>
               );
             })}
-          </div>
+          </RevealGroup>
         )}
 
         <div className="services-help-banner">
           <div>
-            <h3>
+            <RevealText as="h3" mode="words" trigger="view">
               {pick(
                 "Not sure which category fits your repair?",
                 "سمجھ نہیں آ رہا آپ کا کام کس کیٹیگری میں آتا ہے؟"
               )}
-            </h3>
-            <p>
+            </RevealText>
+            <RevealText as="p" mode="block" trigger="view" delay={80}>
               {pick(
                 `Describe what needs attention when you post a job and local professionals in ${siteConfig.city} can send itemised offers for you to compare.`,
                 `کام پوسٹ کرتے وقت مسئلے کی تفصیل لکھ دیں، ${city} کے مقامی ماہرین آپ کو تفصیلی پیشکشیں بھیج دیں گے۔`
               )}
-            </p>
+            </RevealText>
           </div>
           <div className="services-help-actions">
             <Link href="/dashboard/jobs/new" className="button outline">

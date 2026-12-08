@@ -1,0 +1,409 @@
+/* ==========================================================================
+   ProLink Motion Tokens, Brand Preloader & Text Reveal System
+   Rules: transform + opacity only, no infinite loops, respects reduced motion
+   ========================================================================== */
+
+:root {
+  /* Motion durations */
+  --motion-duration-150: 150ms;
+  --motion-duration-250: 250ms;
+  --motion-duration-300: 300ms;
+  --motion-duration-400: 400ms;
+  --motion-duration-500: 500ms;
+  --motion-duration-600: 600ms;
+
+  /* Motion easings */
+  --motion-ease-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --motion-ease-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* ==========================================================================
+   Phase 1: Brand Preloader (.intro-overlay)
+   Hidden by default; shown only when synchronous head script sets
+   html[data-intro="on"] on first hard load of allowed public pages.
+   ========================================================================== */
+
+.intro-overlay {
+  display: none;
+}
+
+html[data-intro="on"] .intro-overlay {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: auto;
+  /* Pure-CSS failsafe: overlay can never remain on screen if JS fails */
+  animation: intro-failsafe 0.01s linear 2.2s forwards;
+}
+
+.intro-panel {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: calc(100% + 8vw);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-block-end: 8vw;
+  background: linear-gradient(160deg, var(--brand-deep) 0%, var(--brand) 100%);
+  border-radius: 0 0 50% 50% / 0 0 8vw 8vw;
+  transform: translate3d(0, 0, 0);
+  transition: transform var(--motion-duration-500)
+    var(--motion-ease-emphasized-accelerate);
+  will-change: transform;
+}
+
+.intro-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  transition:
+    opacity var(--motion-duration-400) var(--motion-ease-emphasized-accelerate),
+    transform var(--motion-duration-400) var(--motion-ease-emphasized-accelerate);
+}
+
+.intro-logo {
+  display: block;
+  width: 160px;
+  height: auto;
+  opacity: 0;
+  transform: scale(0.96);
+  animation: intro-logo-in var(--motion-duration-300)
+    var(--motion-ease-emphasized-decelerate) forwards;
+}
+
+@media (min-width: 768px) {
+  .intro-logo {
+    width: 200px;
+  }
+}
+
+.intro-progress-track {
+  width: 160px;
+  height: 3px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+}
+
+.intro-progress-fill {
+  width: 100%;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0% 50%;
+  transform: scaleX(0);
+  animation: intro-progress-fill 700ms ease-out 100ms forwards;
+}
+
+html[dir="rtl"] .intro-progress-fill {
+  transform-origin: 100% 50%;
+}
+
+/* Curtain-lift exit state */
+.intro-overlay.is-exiting {
+  pointer-events: none;
+}
+
+.intro-overlay.is-exiting .intro-panel {
+  transform: translate3d(0, -100%, 0);
+}
+
+.intro-overlay.is-exiting .intro-brand {
+  opacity: 0;
+  transform: translate3d(0, -16px, 0);
+}
+
+@keyframes intro-logo-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes intro-progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes intro-failsafe {
+  to {
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-intro-force="1"]) .intro-overlay,
+  html:not([data-intro-force="1"])[data-intro="on"] .intro-overlay {
+    display: none !important;
+  }
+}
+
+@media (scripting: none) {
+  .intro-overlay {
+    display: none !important;
+  }
+}
+
+@media print {
+  .intro-overlay {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   Phase 2: Text & Block Reveal System (.reveal-words, .reveal-block, .reveal-fade)
+   - Never uses visibility:hidden or display:none (opacity + transform only).
+   - Initial hidden state applies ONLY when html.js is active.
+   - Urdu/RTL safe: logical inset/padding/margin, generous 0.14em vertical clip.
+   ========================================================================== */
+
+.reveal-word-clip {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding-block: 0.14em;
+  margin-block: -0.14em;
+}
+
+.reveal-word-inner {
+  display: inline-block;
+}
+
+/* Single highlighter underline under the hero key word */
+.hero-highlight-underline {
+  position: relative;
+  display: inline-block;
+}
+
+.hero-highlight-underline::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0.04em;
+  height: 0.14em;
+  border-radius: 9999px;
+  background: var(--accent);
+  opacity: 0.72;
+  transform-origin: 0% 50%;
+  transform: scaleX(1);
+  pointer-events: none;
+}
+
+html[dir="rtl"] .hero-highlight-underline::after {
+  transform-origin: 100% 50%;
+}
+
+/* --- Intro Mode (above-the-fold, CSS-only, zero hydration delay) --- */
+
+html.js:not([data-reveal="skip"]):not([data-save-data="1"])[data-intro="on"]
+  .reveal-intro
+  .reveal-word-inner {
+  opacity: 0;
+  transform: translate3d(0, 105%, 0);
+}
+
+html.js:not([data-reveal="skip"]):not([data-save-data="1"])[data-intro="on"]
+  .reveal-block.reveal-intro {
+  opacity: 0;
+  transform: translate3d(0, 12px, 0);
+}
+
+html.js:not([data-reveal="skip"]):not([data-save-data="1"])[data-intro="on"]
+  .reveal-fade.reveal-intro {
+  opacity: 0;
+}
+
+html.js:not([data-reveal="skip"]):not([data-save-data="1"])[data-intro="on"]
+  .reveal-intro
+  .hero-highlight-underline::after {
+  transform: scaleX(0);
+}
+
+html.js:not([data-reveal="skip"]):not([data-save-data="1"])[data-intro="done"]
+  .reveal-intro
+  .reveal-word-inner,
+html.js:not([data-reveal="skip"]):not([data-save-data="1"])[data-intro="off"]
+  .reveal-intro
+  .reveal-word-inner {
+  animation: reveal-word-in var(--motion-duration-600)
+    var(--motion-ease-emphasized-decelerate) var(--reveal-delay, 0ms) both;
+}
+
+html.js:not([data-reveal="skip"]):not([data-save-data="1"])[data-intro="done"]
+  .reveal-block.reveal-intro,
+html.js:not([data-reveal="skip"]):not([data-save-data="1"])[data-intro="off"]
+  .reveal-block.reveal-intro {
+  animation: reveal-block-in var(--motion-duration-500)
+    var(--motion-ease-emphasized-decelerate) var(--reveal-delay, 0ms) both;
+}
+
+html.js:not([data-reveal="skip"]):not([data-save-data="1"])[data-intro="done"]
+  .reveal-fade.reveal-intro,
+html.js:not([data-reveal="skip"]):not([data-save-data="1"])[data-intro="off"]
+  .reveal-fade.reveal-intro {
+  animation: reveal-fade-in var(--motion-duration-400)
+    var(--motion-ease-emphasized-decelerate) var(--reveal-delay, 0ms) both;
+}
+
+html.js:not([data-reveal="skip"]):not([data-save-data="1"])[data-intro="done"]
+  .reveal-intro
+  .hero-highlight-underline::after,
+html.js:not([data-reveal="skip"]):not([data-save-data="1"])[data-intro="off"]
+  .reveal-intro
+  .hero-highlight-underline::after {
+  animation: reveal-underline-in var(--motion-duration-500)
+    var(--motion-ease-emphasized-decelerate) var(--underline-delay, 520ms) both;
+}
+
+/* --- View Mode (below-the-fold, single shared IntersectionObserver) --- */
+
+html.js:not([data-reveal="skip"]):not([data-save-data="1"])
+  [data-reveal-trigger="view"]:not([data-reveal-state="visible"])
+  .reveal-word-inner {
+  opacity: 0;
+  transform: translate3d(0, 105%, 0);
+}
+
+html.js:not([data-reveal="skip"]):not([data-save-data="1"])
+  .reveal-block[data-reveal-trigger="view"]:not([data-reveal-state="visible"]) {
+  opacity: 0;
+  transform: translate3d(0, 12px, 0);
+}
+
+html.js:not([data-reveal="skip"]):not([data-save-data="1"])
+  .reveal-fade[data-reveal-trigger="view"]:not([data-reveal-state="visible"]) {
+  opacity: 0;
+}
+
+html.js:not([data-reveal="skip"]):not([data-save-data="1"])
+  [data-reveal-trigger="view"][data-reveal-state="visible"]
+  .reveal-word-inner {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    opacity var(--motion-duration-600) var(--motion-ease-emphasized-decelerate)
+      var(--reveal-delay, 0ms),
+    transform var(--motion-duration-600) var(--motion-ease-emphasized-decelerate)
+      var(--reveal-delay, 0ms);
+}
+
+html.js:not([data-reveal="skip"]):not([data-save-data="1"])
+  .reveal-block[data-reveal-trigger="view"][data-reveal-state="visible"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    opacity var(--motion-duration-500) var(--motion-ease-emphasized-decelerate)
+      var(--reveal-delay, 0ms),
+    transform var(--motion-duration-500) var(--motion-ease-emphasized-decelerate)
+      var(--reveal-delay, 0ms);
+}
+
+html.js:not([data-reveal="skip"]):not([data-save-data="1"])
+  .reveal-fade[data-reveal-trigger="view"][data-reveal-state="visible"] {
+  opacity: 1;
+  transition: opacity var(--motion-duration-400)
+    var(--motion-ease-emphasized-decelerate) var(--reveal-delay, 0ms);
+}
+
+@keyframes reveal-word-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 105%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes reveal-block-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes reveal-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes reveal-underline-in {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Reduced motion, Save-Data, Language-switch skip, JS-off, and Print */
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-intro-force="1"]) .reveal-word-inner,
+  html:not([data-intro-force="1"]) .reveal-block,
+  html:not([data-intro-force="1"]) .reveal-fade,
+  html:not([data-intro-force="1"]) .hero-highlight-underline::after {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+html[data-save-data="1"] .reveal-word-inner,
+html[data-save-data="1"] .reveal-block,
+html[data-save-data="1"] .reveal-fade,
+html[data-save-data="1"] .hero-highlight-underline::after,
+html[data-reveal="skip"] .reveal-word-inner,
+html[data-reveal="skip"] .reveal-block,
+html[data-reveal="skip"] .reveal-fade,
+html[data-reveal="skip"] .hero-highlight-underline::after {
+  animation: none !important;
+  transition: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+@media (scripting: none) {
+  .reveal-word-inner,
+  .reveal-block,
+  .reveal-fade,
+  .hero-highlight-underline::after {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+@media print {
+  .reveal-word-inner,
+  .reveal-block,
+  .reveal-fade,
+  .hero-highlight-underline::after {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
