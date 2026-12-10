@@ -407,3 +407,74 @@ To run against the deployed site: `node scripts/perf-smoke.mjs https://prolink-h
   - Keeps the surrounding page interactive with zero full-screen blockers, zero fake progress bars, and existing Supabase fallbacks intact.
 - **Navigation, Shells & Button Feedback:** Confirmed `loading.tsx` route skeletons across all 27 customer/pro/admin/chat segments, persistent shared layouts (`AppShell`), `<Suspense>` streaming on `/dashboard` and `/pro`, and active/loading button states (`active:scale-[0.99]`, disabled + spinner `loading` prop) in `components/ui/button.tsx`.
 
+---
+
+## Phase 8 Final Verification, Security Review & Non-Changes
+
+### 8.1 Consolidated Web Build & Bundle Sizes (Before Phase 0 vs. Final Phase 8)
+
+| Route | Phase 0 First-Load JS (Raw / Gz) | Phase 8 First-Load JS (Raw / Gz) | Delta | Render Mode (Phase 0 -> Final) |
+| :--- | :---: | :---: | :---: | :--- |
+| `/` | `1000.3 KB` / `292.9 KB` | **`639.1 KB` / `189.0 KB`** | **`-361.2 KB (-36.1%)`** | `ƒ Dynamic` -> **`○ Static`** |
+| `/services` | `976.6 KB` / `286.6 KB` | **`616.2 KB` / `183.0 KB`** | **`-360.4 KB (-36.9%)`** | `ƒ Dynamic` -> **`○ Static`** |
+| `/sign-in` | `975.3 KB` / `285.8 KB` | **`867.3 KB` / `248.1 KB`** | **`-108.0 KB (-11.1%)`** | `ƒ Dynamic` -> **`○ Static`** |
+| `/dashboard` | `1130.0 KB` / `330.5 KB` | **`1017.8 KB` / `291.3 KB`** | **`-112.2 KB (-9.9%)`** | `ƒ Dynamic` (+ `<Suspense>`) |
+| `/dashboard/jobs/new` | `1164.6 KB` / `342.2 KB` | **`1049.3 KB` / `302.4 KB`** | **`-115.3 KB (-9.9%)`** | `ƒ Dynamic` (Leaflet lazy) |
+| `/dashboard/messages` | `1233.0 KB` / `361.0 KB` | **`1115.0 KB` / `320.2 KB`** | **`-118.0 KB (-9.6%)`** | `ƒ Dynamic` |
+| `/pro` | `1671.9 KB` / `484.3 KB` | **`1016.8 KB` / `291.2 KB`** | **`-655.1 KB (-39.2%)`** | `ƒ Dynamic` (`recharts` lazy) |
+| `/pro/opportunities` | `1151.5 KB` / `336.9 KB` | **`1035.3 KB` / `296.4 KB`** | **`-116.2 KB (-10.1%)`** | `ƒ Dynamic` |
+| `/admin` | `1732.9 KB` / `502.1 KB` | **`1058.8 KB` / `304.4 KB`** | **`-674.1 KB (-38.9%)`** | `ƒ Dynamic` (`recharts` lazy) |
+| `/admin/analytics` | `1721.4 KB` / `498.5 KB` | **`1043.3 KB` / `300.2 KB`** | **`-678.1 KB (-39.4%)`** | `ƒ Dynamic` (`recharts` lazy) |
+
+### 8.2 Consolidated `scripts/perf-smoke.mjs` (`http://localhost:3000`, `next start`)
+
+| Path | Phase 0 TTFB / Cache / Imgs | Phase 8 TTFB / Cache / Imgs | Status |
+| :--- | :--- | :--- | :---: |
+| `/` | `458.9 ms` / `private, no-store` / `18` imgs (`12.3K`) | **`118.3 ms`** / **`s-maxage=31536000`** / `11` imgs (`12.1K`) | `200` |
+| `/services` | `63.6 ms` / `private, no-store` / `11` imgs (`11.0K`) | **`22.4 ms`** / **`s-maxage=31536000`** / `11` imgs (`11.2K`) | `200` |
+| `/features` | `66.4 ms` / `private, no-store` (`8.1K`) | **`21.2 ms`** / **`s-maxage=31536000`** (`7.8K`) | `200` |
+| `/about` | `49.0 ms` / `private, no-store` (`8.3K`) | **`19.0 ms`** / **`s-maxage=31536000`** (`8.0K`) | `200` |
+| `/faqs` | `39.5 ms` / `private, no-store` (`7.5K`) | **`18.6 ms`** / **`s-maxage=31536000`** (`7.2K`) | `200` |
+| `/contact` | `23.3 ms` / `private, no-store` (`8.2K`) | **`18.5 ms`** / **`s-maxage=31536000`** (`7.9K`) | `200` |
+| `/privacy-policy` | `33.5 ms` / `private, no-store` (`9.4K`) | **`18.0 ms`** / **`s-maxage=31536000`** (`9.6K`) | `200` |
+| `/sign-in` | `29.1 ms` / `private, no-store` (`7.0K`) | **`17.9 ms`** / **`s-maxage=31536000`** (`3.8K`) | `200` |
+| `/sign-up` | `20.0 ms` / `private, no-store` (`7.1K`) | **`17.9 ms`** / **`s-maxage=31536000`** (`3.8K`) | `200` |
+
+### 8.3 Lighthouse Mobile Slow-4G Summary
+
+| Route | Phase 0 (Baseline) | Phase 1 (Clean Quiet Host) | Phase 8 Re-Run (`lh-final-*`) | Deterministically Verified Transfer Delta |
+| :--- | :--- | :--- | :--- | :--- |
+| `/` | Perf `99`, LCP `1067 ms`, Total `2567.0 KB` (`40` reqs, `9` fonts `242.1K`, `10` imgs `1691.2K`) | Perf `97`, LCP `1125 ms`, TBT `183 ms`, CLS `0.0000` | LCP `3061 ms`, CLS `0.0000` (`NO_TTI_CPU_IDLE_PERIOD` under local CPU contention) | **`490.9 KB` (`-80.9%`)**, `31` reqs, **`1` font (`47.4K`)**, **`7` imgs (`141.7K`, `-91.6%`)** |
+| `/services` | Perf `100`, LCP `1212 ms`, Total `2382.5 KB` (`34` reqs, `9` fonts, `6` imgs `1517.2K`) | Perf **`100`**, LCP `1212 ms`, TBT `52 ms`, CLS `0.0000` | Perf `67`, LCP `4188 ms`, TBT `531 ms`, CLS `0.0000` | **`434.8 KB` (`-81.8%`)**, `26` reqs, **`1` font (`47.4K`)**, **`6` imgs (`93.6K`, `-93.8%`)** |
+| `/sign-in` | Perf **`75`**, LCP **`8274 ms`**, Total `2321.5 KB` (`29` reqs, `9` fonts, `2` imgs `1462.9K`) | Perf **`95`**, LCP **`2598 ms`**, TBT `158 ms`, CLS `0.0000` | Perf `72`, LCP `4673 ms`, TBT `39 ms`, CLS `0.0002` | **`424.2 KB` (`-81.7%`)**, `22` reqs, **`1` font (`47.4K`)**, **`2` imgs (`26.9K`, `-98.2%`)** |
+
+### 8.4 Security & Privacy Review (Verified)
+- **No user-specific data in shared caches:** Public `unstable_cache(..., { revalidate: 300 })` (`web/src/lib/reference/reference-data.ts`) and static public pages contain only public `categories`, `areas`, and landing directory fields. Per-user caches (`React.cache()` in `server-viewer.ts`, C# `AdminRoleCache`) are either request-scoped or keyed by `Guid userId`.
+- **Authenticated routes `Cache-Control: private, no-store`:** Enforced via `web/next.config.ts` headers on `/dashboard/:path*`, `/pro/:path*`, `/admin/:path*`, `/become-professional/:path*`, `/api/:path*`, `/auth/:path*` AND by C# API middleware on every endpoint except `/health`.
+- **Authoritative auth & RLS preserved:** `getVerifiedUser()` (`supabase.auth.getUser()`) kept for `/admin/layout.tsx` and server actions/mutations; `auth.getClaims()` local ES256 JWKS verification used only for read-only `/dashboard` & `/pro` navigation checks. All RLS policies in draft migration `038` preserve identical access predicates (zero weakening). Zero secrets printed or committed.
+- **Logged-Out Protected Route Verification (`http://localhost:3000`, `redirect: "manual"`):**
+  - `/dashboard` -> `307` -> `/sign-in?next=/dashboard` (`Cache-Control: private, no-store`)
+  - `/dashboard/jobs` -> `307` -> `/sign-in?next=/dashboard` (`Cache-Control: private, no-store`)
+  - `/dashboard/messages` -> `307` -> `/sign-in?next=/dashboard` (`Cache-Control: private, no-store`)
+  - `/pro` -> `307` -> `/sign-in?next=/pro` (`Cache-Control: private, no-store`)
+  - `/pro/opportunities` -> `307` -> `/sign-in?next=/pro` (`Cache-Control: private, no-store`)
+  - `/pro/messages` -> `307` -> `/sign-in?next=/pro` (`Cache-Control: private, no-store`)
+  - `/admin` -> `307` -> `/sign-in?next=/admin` (`Cache-Control: private, no-store`)
+  - `/admin/applications` -> `307` -> `/sign-in?next=/admin` (`Cache-Control: private, no-store`)
+  - `/become-professional` -> `307` -> `/become-professional/sign-in` (`Cache-Control: private, no-cache, no-store, max-age=0, must-revalidate`)
+
+### 8.5 What Was Intentionally NOT Changed & Why
+- **No Edge runtime switch:** Kept Node.js serverless runtime because Supabase SSR cookie helpers, Next `unstable_cache`, and Node APIs work predictably with zero Edge compatibility surprises.
+- **No service worker / offline cache on authenticated pages:** Excluded per strict security rules so private customer/pro/chat data is never persisted across browser sessions or shared devices.
+- **No list virtualization:** Every bounded list (`<= 100` rows/messages initial page, `300` live chat cap) stays well under the `~500` rendered rows threshold.
+- **No IL trimming in `api/Dockerfile`:** Kept `PublishReadyToRun=true` + `InvariantGlobalization=true` without IL trimming to avoid breaking reflection in Minimal API endpoints, JWT bearer validation, and Npgsql.
+- **No materialized views, partitions, or legacy index drops in `038`:** Current data volume is served cleanly by composite/partial indexes without stale MV refresh lag or risky schema drops.
+- **Preserved `insight/app/db.py` pagination behavior:** `fetch_training_jobs()` offset stepping is asserted directly by `insight/tests/test_db.py`.
+
+### 8.6 Consolidated `unverified` Items (Environment Boundaries)
+1. **C# `.NET 8` (`api/`):** `dotnet build`, `dotnet test`, `ProLink.Bench`, and Render container / Release cold-start `/health` timing (`no .NET SDK` or `docker` installed on this workstation).
+2. **PostgreSQL / Supabase (`db/`):** Live execution of `db/perf/explain.sql`, `db/migrations/038_performance_indexes_rls_and_overviews.sql`, and `db/tests/rls_tests.sql` (`read-only SQL files only`, never connected to any database).
+3. **Python (`insight/`):** Full `pytest` test suite and live Supabase classifier training/warmup timing (`pytest`, `faker`, `supabase` packages not installed locally; `main.health()` and `rank_professionals()` smoke-verified cleanly on Python `3.14`).
+4. **Live production deployment:** End-to-end tests from a real phone on mobile 4G in Pakistan (Vercel CDN edge hit ratio `x-vercel-cache`, cross-region RTT to Supabase/Render, authenticated `/dashboard`, `/pro`, and realtime chat delivery).
+
+

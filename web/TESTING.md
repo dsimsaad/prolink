@@ -477,3 +477,24 @@ Use a **fresh Private / Incognito window** for first-load checks, and append **`
 - [ ] **Public subpages & Auth headings**: Confirm headings and cards reveal cleanly on `/about`, `/services`, `/features`, `/faqs` (accordion open/close unaffected), `/contact` (form fields do not animate), `/privacy-policy` (only H1 and first paragraph animate; legal text stays static), and `/sign-in` / `/sign-up` / `/forgot-password` (headings only; forms do not animate).
 - [ ] **Urdu RTL & language switch**: Switch to Urdu (`اردو`) and confirm zero clipped glyphs, right-to-left stagger and underline direction, and no re-animation when toggling English/Urdu (`data-reveal="skip"`).
 - [ ] **Screen reader**: Verify VoiceOver/NVDA reads each word-revealed heading as a single uninterrupted sentence (via `aria-label` on the heading and `aria-hidden="true"` on animated word spans).
+
+---
+
+## 17. Performance & Mobile Slow-4G Verification Checklist
+
+Use a real phone over mobile data (4G/LTE in Pakistan) after deploying all changes (`web/`, migration `038`, C# `api/`, and Python `insight/`):
+
+### A. Cold Mobile Load & Caching Verification
+- [ ] **Run production smoke script:** Run `node scripts/perf-smoke.mjs https://<your-vercel-domain>` from your terminal and confirm all public routes (`/`, `/services`, `/features`, `/about`, `/faqs`, `/contact`, `/privacy-policy`, `/sign-in`, `/sign-up`) return `200`, `Cache-Control: s-maxage=31536000` (or framework static cache), and `x-vercel-cache: HIT` on the second request.
+- [ ] **Cold load on phone mobile data:** Open a fresh Private tab over cellular data on `/` (landing hero + search), `/sign-in` (small WebP logo, no 1.4 MB PNG download), `/dashboard` (Customer Overview), `/pro` (Pro Overview), and `/dashboard/messages` (Chat); confirm shells/skeletons appear immediately during route transitions and no blank screens appear.
+- [ ] **Static header auth state without flash:** While signed in, hard-refresh `/` and confirm the top navbar resolves your signed-in avatar/portal pill cleanly via the client session island without shifting layout (`CLS = 0`).
+
+### B. Selective Font & Script Loading
+- [ ] **English default skips Urdu font:** Open Chrome DevTools -> Network -> Font filter on `/` in English mode and confirm **only 1 Latin font (`Plus Jakarta Sans`)** downloads (`IBM Plex Sans Arabic` is **not** requested).
+- [ ] **Urdu mode loads Arabic font on demand:** Toggle the language switch to Urdu (`اردو`) and confirm `IBM Plex Sans Arabic` downloads only at that point with zero broken glyphs or RTL overflow.
+
+### C. Protected Redirects, Realtime & Cold-Start Waking UX
+- [ ] **Logged-out redirects & privacy headers:** In a logged-out browser, verify `/dashboard`, `/dashboard/jobs`, `/dashboard/messages`, `/pro`, `/pro/opportunities`, `/pro/messages`, `/admin`, `/admin/applications`, and `/become-professional` all redirect immediately (`307`) to sign-in and carry `Cache-Control: private, no-store`.
+- [ ] **Realtime delivery & optimistic UI:** Send a chat message from a second session, mark notifications read, and toggle pro availability (`/pro/profile`); verify live badge/message delivery without opening duplicate `inbox:` WebSocket channels and instant UI updates with clean error rollback on offline failure.
+- [ ] **Sleeping backend resilience:** Trigger a job creation or offer mutation while the Render C# service is asleep (`> 3s` cold start); verify the non-blocking inline `"The server is waking up. This can take up to a minute."` banner appears after 3 seconds, retries once automatically, and completes or falls back cleanly without blocking the rest of the page.
+
