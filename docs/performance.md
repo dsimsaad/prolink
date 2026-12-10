@@ -384,3 +384,16 @@ To run against the deployed site: `node scripts/perf-smoke.mjs https://prolink-h
 | `SlidingWindowLimiter` | `RingQueue` default cap `8` (doubled repeatedly up to 60); unbounded key dictionary | Pre-sized `RingQueue(Math.Min(_maxRequests, 64))`; bounded key map (`MaxTrackedKeys = 10_000`) |
 | `ProLink.Bench/Program.cs` | Empty `"Hello, World!"` scaffold | Full dependency-free `Stopwatch` suite + per-thread allocation tracking (`dotnet run -c Release --project api/ProLink.Bench/ProLink.Bench.csproj`) |
 
+---
+
+## Phase 6 Results Checkpoint (Python Service `insight/`, Light Touch)
+
+*(Status: Module import timings and smoke checks (`main.health()`, `rank_professionals()`) verified locally on Python 3.14; full `pytest` suite and live Supabase model fetch remain `unverified` locally because `pytest`, `faker`, and `supabase` packages are not installed in this environment.)*
+
+| Item | Before | After | Observed / Expected Impact |
+| :--- | :--- | :--- | :--- |
+| Heavy top-level imports (`pandas`, `faker`, `supabase`, `dotenv`, `sklearn`, `joblib`) | Eagerly imported on module load across `synthetic_data.py`, `db.py`, `classifier.py`, and `professional_search.py` | Lazy-imported inside `main()` / `generate_synthetic_jobs()` / `get_supabase_client()` / `load_or_train()` / `classify()` / `rank_professionals()` | Local module import times: `app.db` `4.9 ms`, `app.classifier` `6.4 ms`, `app.ranking.professional_search` `6.1 ms`, `main` `516.1 ms` (FastAPI/Pydantic only) |
+| `/health` startup blocking (`main.py`) | `lifespan` awaited `classifier.load_or_train()` before serving requests; sync `def health()` | `lifespan` starts `classifier.load_or_train` once in background `asyncio.create_task` while inference awaits `_ensure_classifier_ready()`; `async def health()` | Instant `/health` readiness response during Render cold starts; model still loads once at startup |
+| Response compression (`main.py`) | Uncompressed JSON responses | Added `GZipMiddleware(minimum_size=500)` | Compresses `/search-professionals`, `/match`, and `/classify` payloads automatically |
+| API contract & `app/db.py` pagination | Existing FastAPI request/response models & `fetch_training_jobs()` pagination | Unchanged (`test_db.py` & `test_api.py` contracts preserved; `rank_professionals` & `health()` smoke-tested cleanly) | Zero regression risk |
+

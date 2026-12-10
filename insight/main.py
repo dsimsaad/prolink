@@ -8,6 +8,7 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel
 
 from app.classifier import JobClassifier
@@ -21,16 +22,32 @@ from app.schemas import (
 )
 
 
+async def _ensure_classifier_ready(application: FastAPI) -> JobClassifier:
+    """Wait once for the startup warmup task if inference arrives before it finishes."""
+    ready_task: asyncio.Task[None] | None = getattr(application.state, "classifier_ready_task", None)
+    if ready_task is not None and not ready_task.done():
+        await ready_task
+    return application.state.classifier
+
+
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
-    """Initialize the shared model before requests, without blocking the event loop."""
+    """Start model loading once in the background so /health answers immediately on cold start."""
     classifier = JobClassifier()
-    await asyncio.to_thread(classifier.load_or_train)
     application.state.classifier = classifier
+    ready_task = asyncio.create_task(asyncio.to_thread(classifier.load_or_train))
+    application.state.classifier_ready_task = ready_task
     try:
         yield
     finally:
+        if not ready_task.done():
+            ready_task.cancel()
+            try:
+                await ready_task
+            except asyncio.CancelledError:
+                pass
         del application.state.classifier
+        del application.state.classifier_ready_task
 
 
 load_environment()
@@ -42,6 +59,7 @@ origins = [
     if origin.strip()
 ] or ["http://localhost:3000"]
 
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
@@ -67,30 +85,30 @@ class Job(BaseModel):
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
-    """Report readiness after the classifier's startup initialization."""
+async def health() -> dict[str, str]:
+    """Answer immediately on the event loop even while startup model warmup is running."""
     return {"status": "ok", "service": "insight"}
 
 
 @app.post("/classify", response_model=ClassifyResponse)
-def classify_job(job: ClassifyRequest, request: Request) -> ClassifyResponse:
+async def classify_job(job: ClassifyRequest, request: Request) -> ClassifyResponse:
     """Suggest a job category, abstaining when the confidence is below 0.35."""
-    classifier: JobClassifier = request.app.state.classifier
-    return classifier.classify(job.title, job.description)
+    classifier = await _ensure_classifier_ready(request.app)
+    return await asyncio.to_thread(classifier.classify, job.title, job.description)
 
 
 @app.post("/search-professionals", response_model=ProfessionalSearchResponse)
-def search_professionals(
+async def search_professionals(
     payload: ProfessionalSearchRequest,
     request: Request,
 ) -> ProfessionalSearchResponse:
     """Rank professionals using TF-IDF similarity, domain synonyms, and job intent."""
-    classifier: JobClassifier | None = getattr(request.app.state, "classifier", None)
-    return rank_professionals(payload.query, payload.candidates, classifier)
+    classifier = await _ensure_classifier_ready(request.app)
+    return await asyncio.to_thread(rank_professionals, payload.query, payload.candidates, classifier)
 
 
 @app.post("/match")
-def match_professionals(job: Job) -> dict[str, Any]:
+async def match_professionals(job: Job) -> dict[str, Any]:
     """Preserve the existing category, rating, and distance matching behavior."""
     results = []
 

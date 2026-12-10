@@ -1,22 +1,19 @@
 """TF-IDF / logistic regression classification with local model persistence."""
 
+from __future__ import annotations
+
 import logging
 import os
 import tempfile
 from pathlib import Path
-from typing import Any
-
-import joblib
-import numpy as np
-import sklearn
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.linear_model import LogisticRegression
-from sklearn.pipeline import Pipeline
-from sklearn.utils.validation import check_is_fitted
+from typing import TYPE_CHECKING, Any
 
 from app.db import fetch_training_jobs
 from app.schemas import ClassifyResponse
 from generator.synthetic_data import generate_synthetic_jobs
+
+if TYPE_CHECKING:
+    from sklearn.pipeline import Pipeline
 
 LOGGER = logging.getLogger(__name__)
 MODEL_PATH = Path(__file__).resolve().parents[1] / "models/classifier.pkl"
@@ -42,6 +39,13 @@ class JobClassifier:
         """Load a compatible fitted artifact; otherwise train and persist it."""
         if self.pipeline is not None:
             return
+        import joblib
+        import sklearn
+        from sklearn.feature_extraction.text import TfidfVectorizer
+        from sklearn.linear_model import LogisticRegression
+        from sklearn.pipeline import Pipeline
+        from sklearn.utils.validation import check_is_fitted
+
         if self.model_path.is_file():
             try:
                 artifact: Any = joblib.load(self.model_path)
@@ -105,6 +109,9 @@ class JobClassifier:
 
     def _save(self) -> None:
         """Atomically replace the artifact; stay usable if storage is read-only."""
+        import joblib
+        import sklearn
+
         temporary_path: Path | None = None
         try:
             self.model_path.parent.mkdir(parents=True, exist_ok=True)
@@ -132,6 +139,8 @@ class JobClassifier:
         """Return the best category, abstaining below 0.35 or on unknown text."""
         if self.pipeline is None:
             raise RuntimeError("Classifier must be initialized before inference")
+        import numpy as np
+
         text = f"{title} {description}"
         features = self.pipeline.named_steps["tfidf"].transform([text])
         if features.nnz == 0:

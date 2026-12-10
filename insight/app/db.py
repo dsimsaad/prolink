@@ -1,16 +1,19 @@
 """Server-only Supabase access and root-level environment configuration."""
 
+from __future__ import annotations
+
 import logging
 import os
 from functools import lru_cache
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from dotenv import dotenv_values
 from pydantic import ValidationError
-from supabase import Client, create_client
-from supabase.client import ClientOptions
 
 from app.schemas import TrainingJob
+
+if TYPE_CHECKING:
+    from supabase import Client
 
 LOGGER = logging.getLogger(__name__)
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -18,6 +21,10 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 
 def load_environment(root: Path = ROOT_DIR) -> None:
     """Load .env, then .env.local; process environment always takes priority."""
+    try:
+        from dotenv import dotenv_values
+    except ImportError:
+        return
     values = {
         **dotenv_values(root / ".env"),
         **dotenv_values(root / ".env.local"),
@@ -40,6 +47,9 @@ def get_supabase_client() -> Client | None:
     if not url or not key:
         LOGGER.warning("Supabase credentials missing; synthetic training is available.")
         return None
+    from supabase import create_client
+    from supabase.client import ClientOptions
+
     return create_client(
         url,
         key,

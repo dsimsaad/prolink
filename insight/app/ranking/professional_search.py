@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
+from typing import TYPE_CHECKING
 
-from app.classifier import JobClassifier
 from app.schemas import (
     ProfessionalSearchHit,
     ProfessionalSearchResponse,
     SearchProfessionalCandidate,
 )
+
+if TYPE_CHECKING:
+    from app.classifier import JobClassifier
 
 QUERY_SYNONYMS: dict[str, list[str]] = {
     "plumber": ["plumbing", "pipe", "leak", "drain", "faucet", "tap", "geyser", "sink"],
@@ -65,6 +65,10 @@ def rank_professionals(
             intent_confidence=0.0,
             hits=[],
         )
+
+    import numpy as np
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.metrics.pairwise import cosine_similarity
 
     detected_intent: str | None = None
     intent_confidence = 0.0

@@ -3,9 +3,6 @@
 import argparse
 from pathlib import Path
 
-import pandas as pd
-from faker import Faker
-
 from app.schemas import TrainingJob
 
 # Labels match db/seed/001_categories_areas.sql exactly. Category-specific
@@ -66,6 +63,8 @@ def generate_synthetic_jobs(samples_per_category: int = 80, seed: int = 42) -> l
     """Return balanced, deterministic samples with no real customer information."""
     if samples_per_category < 1:
         raise ValueError("samples_per_category must be positive")
+    from faker import Faker
+
     fake = Faker("en_GB")
     fake.seed_instance(seed)
     jobs: list[TrainingJob] = []
@@ -92,6 +91,8 @@ def main() -> None:
     args = parser.parse_args()
     records = generate_synthetic_jobs(args.samples_per_category, args.seed)
     args.output.parent.mkdir(parents=True, exist_ok=True)
+    import pandas as pd
+
     pd.DataFrame([job.model_dump() for job in records]).to_csv(args.output, index=False)
     print(f"Wrote {len(records)} synthetic jobs to {args.output}")
 
