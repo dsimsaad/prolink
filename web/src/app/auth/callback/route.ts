@@ -24,12 +24,37 @@ export async function GET(request: Request) {
   const hasExplicit = hasExplicitSignInDestination(rawNext, rawRole);
   const explicitDestination = getSignInDestination(rawNext, rawRole);
 
-  const forwardedHost = request.headers.get("x-forwarded-host");
+  const forwardedHost = request.headers
+    .get("x-forwarded-host")
+    ?.split(",")[0]
+    ?.trim();
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  const requestHostname = (forwardedHost || new URL(request.url).hostname)
+    .replace(/:\d+$/, "")
+    .toLowerCase();
+  const isLocalHost =
+    requestHostname === "localhost" ||
+    requestHostname === "127.0.0.1" ||
+    requestHostname === "[::1]" ||
+    requestHostname === "::1" ||
+    requestHostname === "0.0.0.0";
   const isLocalEnv = process.env.NODE_ENV === "development";
 
   function buildTarget(path: string): string {
-    if (isLocalEnv) return `${origin}${path}`;
-    if (forwardedHost) return `https://${forwardedHost}${path}`;
+    if (isLocalEnv || isLocalHost) {
+      const safeLocalOrigin = origin.startsWith("http://")
+        ? origin
+        : `http://${forwardedHost || new URL(request.url).host}`;
+      return `${safeLocalOrigin}${path}`;
+    }
+    if (forwardedHost) {
+      const proto = forwardedProto === "http" ? "http" : "https";
+      return `${proto}://${forwardedHost}${path}`;
+    }
     return `${origin}${path}`;
   }
 
