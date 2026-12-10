@@ -223,7 +223,8 @@ export function AppShellFrame({
             alt="ProLink"
             width={168}
             height={64}
-            unoptimized
+            sizes="168px"
+            quality={75}
             className="h-11 w-auto object-contain"
           />
         }

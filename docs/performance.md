@@ -278,3 +278,20 @@ To run against the deployed site: `node scripts/perf-smoke.mjs https://prolink-h
 | **P1** | Web Realtime & Chat | Fix `inbox:${userId}` channel collision, decouple `replyTargets` from thread WebSocket effect, remove `MessageToolbar` N-intervals, `O(N)` Map merge in `useThread`, memoize rows/tables/contexts | Stop WebSocket churn, 9-query notification refetch storms, and 100× 30s timers | Medium | Low | Phase 3 |
 | **P2** | Python `insight/` | Lazy-import `pandas`/`faker`, non-blocking background model load so `/health` is instant, add `GZipMiddleware` | Faster Render cold starts & instant `/health` probe | Low | Low | Phase 6 |
 | **P2** | Perceived Speed | Unify 3s "server waking up" banner + single auto-retry across C#/Python API clients; verify route `loading.tsx` skeletons & Suspense | Smooth cold-start UX when Render free tier sleeps | Low | Low | Phase 7 |
+
+---
+
+## Phase 1 Results Checkpoint (Quick Wins in Web)
+
+| Metric | Baseline (Phase 0) | After Phase 1 | Delta |
+| :--- | :--- | :--- | :--- |
+| Static public routes | `0` (`all ƒ Dynamic`) | **`15 ○ Static`** (`/`, `/services`, `/features`, `/about`, `/faqs`, `/contact`, `/privacy-policy`, `/sign-in`, `/sign-up`, `/forgot-password`, `/onboarding`, `/status`, aliases) | All public pages CDN-cacheable (`s-maxage=31536000`) |
+| `/` First-Load JS | `1000.3 KB` (`292.9 KB` gz) | **`749.0 KB`** (`227.7 KB` gz) | **`-251.3 KB`** raw (`-65.2 KB` gz) |
+| `/pro` First-Load JS | `1671.9 KB` (`484.3 KB` gz) | **`1123.0 KB`** (`330.0 KB` gz) | **`-548.9 KB`** raw (`-154.3 KB` gz) |
+| `/admin` First-Load JS | `1732.9 KB` (`502.1 KB` gz) | **`1164.7 KB`** (`343.1 KB` gz) | **`-568.2 KB`** raw (`-159.0 KB` gz) |
+| `/` `perf-smoke` TTFB / Cache | `458.9 ms` / `private, no-store` | **`201.9 ms`** / `s-maxage=31536000` | `-257.0 ms` locally, CDN-ready |
+| `/` Lighthouse Transfer / Fonts / Imgs | `2567.0 KB` / `9` (`242.1K`) / `10` (`1691.2K`) | **`560.1 KB`** / **`1`** (`47.4K`) / `8` (`210.9K`) | **`-2006.9 KB (-78%)`** |
+| `/services` Lighthouse Transfer / Imgs | `2382.5 KB` / `6` (`1517.2K`) | **`434.8 KB`** / `6` (`93.7K`) | **`-1947.7 KB (-82%)`** |
+| `/sign-in` Lighthouse Perf / LCP / Transfer | `75` / `8274 ms` / `2321.5 KB` | **`95`** / **`2598 ms`** / **`424.2 KB`** | **`+20 pts`**, **`-5.68 s` LCP**, **`-1897 KB`** |
+| Protected routes (`/dashboard`, `/pro`, `/admin`) | Dynamic | `307` redirect when logged out + `Cache-Control: private, no-store` | Verified |
+

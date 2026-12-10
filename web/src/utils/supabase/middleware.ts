@@ -11,7 +11,7 @@ const supabaseKey =
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-export const createClient = async (request: NextRequest) => {
+export const refreshSession = async (request: NextRequest) => {
   let supabaseResponse = NextResponse.next({
     request: {
       headers: request.headers,
@@ -56,5 +56,10 @@ export const createClient = async (request: NextRequest) => {
     });
   }
 
-  return supabaseResponse;
+  return { response: supabaseResponse, supabase, user };
+};
+
+export const createClient = async (request: NextRequest) => {
+  const { response } = await refreshSession(request);
+  return response;
 };

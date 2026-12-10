@@ -25,7 +25,8 @@ export function Brand({
           alt="ProLink logo"
           width={168}
           height={64}
-          unoptimized
+          sizes="(max-width: 768px) 132px, 168px"
+          quality={75}
           className="h-9 md:h-10 w-auto object-contain"
           style={{
             height: "auto",
@@ -49,8 +50,9 @@ export function Brand({
         alt="ProLink logo"
         width={168}
         height={64}
-        preload={priority}
-        unoptimized
+        priority={priority}
+        sizes="(max-width: 768px) 132px, 168px"
+        quality={75}
         className="h-9 md:h-10 w-auto object-contain"
         style={{ height: "auto", width: "auto", maxHeight: "44px" }}
       />

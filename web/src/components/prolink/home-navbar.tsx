@@ -24,7 +24,7 @@ const navigation: { href: string; labelKey: TranslationKey }[] = [
 ];
 
 export function HomeNavbar() {
-  const { isLoggedIn, isAdmin, proState, userName, handleSignOut } =
+  const { isLoggedIn, isChecking, isAdmin, proState, userName, handleSignOut } =
     useNavigationAccount();
   const { t } = useLanguage();
   const pathname = usePathname();
@@ -103,109 +103,112 @@ export function HomeNavbar() {
           })}
         </nav>
 
-        {/* Desktop Action Area */}
-        <div className="hidden items-center gap-2.5 lg:flex">
+        {/* Header Actions: single LanguageToggle + Desktop Auth/CTA + Mobile Hamburger */}
+        <div className="flex items-center gap-2 lg:gap-2.5">
           <LanguageToggle size="compact" />
 
-          {isLoggedIn ? (
-            <div className="user-menu-container" ref={userMenuRef}>
-              <button
-                type="button"
-                className="user-menu-button"
-                aria-expanded={userMenuOpen}
-                aria-haspopup="true"
-                onClick={() => setUserMenuOpen(!userMenuOpen)}
-              >
-                <span className="user-avatar-pill">
-                  {userName ? userName.charAt(0).toUpperCase() : "U"}
-                </span>
-                <span className="user-name-text">{userName}</span>
-                <span className="ms-0.5 text-[9px] opacity-70">▼</span>
-              </button>
-              {userMenuOpen && (
-                <div className="user-dropdown-panel" role="menu">
-                  <div className="user-dropdown-header">
-                    <strong>{userName}</strong>
-                    <small>
-                      {isAdmin
-                        ? t("nav.role.admin")
-                        : proState === "approved"
-                          ? t("nav.role.approvedPro")
-                          : proState === "pending"
-                            ? t("nav.role.pendingPro")
-                            : proState === "rejected"
-                              ? t("nav.role.rejectedPro")
-                              : proState === "suspended"
-                                ? t("nav.role.suspendedPro")
-                                : t("nav.role.customer")}
-                    </small>
-                  </div>
-                  <Link
-                    href={isAdmin ? "/admin" : "/dashboard"}
-                    role="menuitem"
-                    onClick={() => setUserMenuOpen(false)}
-                  >
-                    {isAdmin ? t("nav.adminPortal") : t("nav.myDashboard")}
-                  </Link>
-                  {!isAdmin && (
-                    <BecomeProfessionalCta
-                      variant="menu-item"
-                      state={proState}
+          <div className="hidden items-center gap-2.5 lg:flex">
+            {isChecking ? (
+              <span
+                aria-hidden="true"
+                className="inline-block h-[38px] w-[88px] rounded-full border border-[var(--border)] bg-[var(--surface-muted)]/70"
+              />
+            ) : isLoggedIn ? (
+              <div className="user-menu-container" ref={userMenuRef}>
+                <button
+                  type="button"
+                  className="user-menu-button"
+                  aria-expanded={userMenuOpen}
+                  aria-haspopup="true"
+                  onClick={() => setUserMenuOpen(!userMenuOpen)}
+                >
+                  <span className="user-avatar-pill">
+                    {userName ? userName.charAt(0).toUpperCase() : "U"}
+                  </span>
+                  <span className="user-name-text">{userName}</span>
+                  <span className="ms-0.5 text-[9px] opacity-70">▼</span>
+                </button>
+                {userMenuOpen && (
+                  <div className="user-dropdown-panel" role="menu">
+                    <div className="user-dropdown-header">
+                      <strong>{userName}</strong>
+                      <small>
+                        {isAdmin
+                          ? t("nav.role.admin")
+                          : proState === "approved"
+                            ? t("nav.role.approvedPro")
+                            : proState === "pending"
+                              ? t("nav.role.pendingPro")
+                              : proState === "rejected"
+                                ? t("nav.role.rejectedPro")
+                                : proState === "suspended"
+                                  ? t("nav.role.suspendedPro")
+                                  : t("nav.role.customer")}
+                      </small>
+                    </div>
+                    <Link
+                      href={isAdmin ? "/admin" : "/dashboard"}
+                      role="menuitem"
                       onClick={() => setUserMenuOpen(false)}
-                    />
-                  )}
-                  <button
-                    type="button"
-                    className="sign-out-btn"
-                    role="menuitem"
-                    onClick={async () => {
-                      await handleSignOut();
-                      setUserMenuOpen(false);
-                      setMenuOpen(false);
-                    }}
-                  >
-                    {t("nav.signOut")}
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : (
-            <Link
-              href="/sign-in"
-              className="inline-flex items-center rounded-full border border-[var(--brand)] bg-white px-5 py-2 text-sm font-semibold text-[var(--brand)] transition-all duration-200 hover:bg-[var(--surface-tint)] hover:border-[var(--brand-hover)] hover:text-[var(--brand-hover)]"
-            >
-              {t("nav.signIn")}
-            </Link>
-          )}
+                    >
+                      {isAdmin ? t("nav.adminPortal") : t("nav.myDashboard")}
+                    </Link>
+                    {!isAdmin && (
+                      <BecomeProfessionalCta
+                        variant="menu-item"
+                        state={proState}
+                        onClick={() => setUserMenuOpen(false)}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      className="sign-out-btn"
+                      role="menuitem"
+                      onClick={async () => {
+                        await handleSignOut();
+                        setUserMenuOpen(false);
+                        setMenuOpen(false);
+                      }}
+                    >
+                      {t("nav.signOut")}
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <Link
+                href="/sign-in"
+                className="inline-flex items-center rounded-full border border-[var(--brand)] bg-white px-5 py-2 text-sm font-semibold text-[var(--brand)] transition-all duration-200 hover:bg-[var(--surface-tint)] hover:border-[var(--brand-hover)] hover:text-[var(--brand-hover)]"
+              >
+                {t("nav.signIn")}
+              </Link>
+            )}
 
-          {/* Become a Professional Button (hidden for admins) */}
-          {!isAdmin && (
-            <Link
-              href={
-                isLoggedIn
-                  ? proState === "approved"
-                    ? "/pro"
-                    : "/become-professional"
-                  : "/become-professional/sign-in?mode=signup"
-              }
-              className="inline-flex items-center gap-2 rounded-full border border-white bg-[var(--brand)] px-5 py-2 text-sm font-semibold !text-white text-white shadow-xs transition-all duration-200 hover:bg-[var(--brand-hover)] active:scale-[0.98]"
-            >
-              <span>
-                {isLoggedIn && proState === "approved"
-                  ? t("nav.proDashboard")
-                  : t("nav.becomeProfessional")}
-              </span>
-              <ArrowUpRight className="rtl-flip h-4 w-4 text-white" aria-hidden="true" />
-            </Link>
-          )}
-        </div>
+            {/* Become a Professional Button (hidden for admins) */}
+            {!isAdmin && (
+              <Link
+                href={
+                  isLoggedIn
+                    ? proState === "approved"
+                      ? "/pro"
+                      : "/become-professional"
+                    : "/become-professional/sign-in?mode=signup"
+                }
+                className="inline-flex items-center gap-2 rounded-full border border-white bg-[var(--brand)] px-5 py-2 text-sm font-semibold !text-white text-white shadow-xs transition-all duration-200 hover:bg-[var(--brand-hover)] active:scale-[0.98]"
+              >
+                <span>
+                  {isLoggedIn && proState === "approved"
+                    ? t("nav.proDashboard")
+                    : t("nav.becomeProfessional")}
+                </span>
+                <ArrowUpRight className="rtl-flip h-4 w-4 text-white" aria-hidden="true" />
+              </Link>
+            )}
+          </div>
 
-        {/* Mobile Actions: Language Toggle + Hamburger Toggle */}
-        <div className="flex items-center gap-2 lg:hidden">
-          <LanguageToggle size="compact" />
           <button
             type="button"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[var(--border)] p-2.5 text-[var(--ink)] transition hover:bg-[var(--surface-tint)]"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[var(--border)] p-2.5 text-[var(--ink)] transition hover:bg-[var(--surface-tint)] lg:hidden"
             onClick={() => setMenuOpen((v) => !v)}
             aria-expanded={menuOpen}
             aria-label={
@@ -284,20 +287,12 @@ export function HomeNavbar() {
                     {t("nav.signIn")}
                   </Link>
                   <Link
-                    href={
-                      isLoggedIn
-                        ? proState === "approved"
-                          ? "/pro"
-                          : "/become-professional"
-                        : "/become-professional/sign-in?mode=signup"
-                    }
+                    href="/become-professional/sign-in?mode=signup"
                     className="mobile-become-pro-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-white bg-[var(--brand)] px-4 py-3 text-center text-sm font-semibold !text-white text-white shadow-xs transition hover:bg-[var(--brand-hover)]"
                     onClick={() => setMenuOpen(false)}
                   >
                     <span className="!text-white text-white">
-                      {isLoggedIn && proState === "approved"
-                        ? t("nav.proDashboard")
-                        : t("nav.becomeProfessional")}
+                      {t("nav.becomeProfessional")}
                     </span>
                     <ArrowUpRight className="rtl-flip h-4 w-4 !text-white text-white" aria-hidden="true" />
                   </Link>

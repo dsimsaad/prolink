@@ -125,9 +125,11 @@ function interpolate(
 
 export function LanguageProvider({
   initialLang = "en",
+  urduFontClassName,
   children,
 }: {
   initialLang?: Language;
+  urduFontClassName?: string;
   children: ReactNode;
 }) {
   // Hydration-safe external store: SSR and first hydration pass both use `initialLang`
@@ -149,6 +151,14 @@ export function LanguageProvider({
     document.documentElement.dir = dir;
     document.documentElement.lang = lang;
     document.documentElement.dataset.lang = lang;
+    // Load the Urdu font variable class only when Urdu is active
+    if (urduFontClassName) {
+      if (lang === "ur") {
+        document.documentElement.classList.add(urduFontClassName);
+      } else {
+        document.documentElement.classList.remove(urduFontClassName);
+      }
+    }
     // Keep cookie and localStorage aligned with the active language
     if (readLanguageCookieClient() !== lang) {
       writeLanguageCookie(lang);
@@ -160,7 +170,7 @@ export function LanguageProvider({
     } catch {
       // Ignore restricted storage.
     }
-  }, [lang]);
+  }, [lang, urduFontClassName]);
 
   const setLang = useCallback((next: Language) => {
     writeStoredLanguage(next);

@@ -95,10 +95,12 @@ export function NavIcon({
 export function SidebarNavList({
   config,
   collapsed = false,
+  responsive = false,
   onSelect,
 }: {
   config: PortalConfig;
   collapsed?: boolean;
+  responsive?: boolean;
   onSelect?: () => void;
 }) {
   const pathname = usePathname();
@@ -118,7 +120,12 @@ export function SidebarNavList({
       {config.navGroups.map((group, idx) => (
         <div key={group.label ?? idx} className="space-y-1">
           {showGroupLabels && (group.labelKey || group.label) && (
-            <p className="px-3 pb-1 pt-2 text-xs font-medium text-[var(--sidebar-muted)]">
+            <p
+              className={cn(
+                "px-3 pb-1 pt-2 text-xs font-medium text-[var(--sidebar-muted)]",
+                responsive && "hidden lg:block"
+              )}
+            >
               {group.labelKey ? t(group.labelKey) : group.label}
             </p>
           )}
@@ -134,10 +141,15 @@ export function SidebarNavList({
                 <Link
                   href={item.href}
                   onClick={onSelect}
+                  title={responsive ? itemLabel : undefined}
                   aria-current={active ? "page" : undefined}
                   className={cn(
                     "group relative flex h-10 items-center rounded-full text-sm transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
-                    collapsed ? "mx-auto w-10 justify-center px-0" : "gap-3 px-3.5",
+                    responsive
+                      ? "mx-auto w-10 justify-center px-0 lg:mx-0 lg:w-full lg:justify-start lg:gap-3 lg:px-3.5"
+                      : collapsed
+                        ? "mx-auto w-10 justify-center px-0"
+                        : "gap-3 px-3.5",
                     active
                       ? "bg-[var(--brand-soft)] font-semibold text-[var(--brand)] ring-1 ring-[var(--brand)]/15 shadow-xs"
                       : "font-medium text-[var(--sidebar-text)] ltr:hover:translate-x-0.5 rtl:hover:-translate-x-0.5 hover:bg-[var(--surface-muted)] hover:text-[var(--brand)]"
@@ -152,12 +164,20 @@ export function SidebarNavList({
                         : "text-[var(--sidebar-muted)] group-hover:text-[var(--brand)]"
                     )}
                   />
-                  {!collapsed && <span className="truncate">{itemLabel}</span>}
+                  {!collapsed && (
+                    <span className={cn("truncate", responsive && "hidden lg:inline")}>
+                      {itemLabel}
+                    </span>
+                  )}
                   {!collapsed && badgeCount > 0 && (
                     <CountBadge
                       count={badgeCount}
                       label={t("shell.unreadMessages", { count: badgeCount })}
-                      className="ms-auto"
+                      className={cn(
+                        "ms-auto",
+                        responsive &&
+                          "absolute -end-0.5 -top-0.5 scale-90 lg:static lg:ms-auto lg:scale-100"
+                      )}
                     />
                   )}
                   {collapsed && badgeCount > 0 && (
@@ -216,8 +236,8 @@ export function Sidebar({ config }: { config: PortalConfig }) {
                 alt="ProLink"
                 width={185}
                 height={72}
-                priority
-                unoptimized
+                sizes="185px"
+                quality={75}
                 className="h-12 w-auto object-contain"
               />
             </span>
@@ -229,22 +249,17 @@ export function Sidebar({ config }: { config: PortalConfig }) {
                 alt="ProLink"
                 width={42}
                 height={42}
-                priority
-                unoptimized
+                sizes="42px"
+                quality={75}
                 className="h-10 w-10 rounded-full object-contain"
               />
             </span>
           </Link>
         </div>
 
-        {/* Navigation list */}
+        {/* Navigation list (single responsive DOM tree) */}
         <div className="flex-1 overflow-y-auto px-3 py-4">
-          <div className="hidden lg:block">
-            <SidebarNavList config={config} collapsed={false} />
-          </div>
-          <div className="block lg:hidden">
-            <SidebarNavList config={config} collapsed={true} />
-          </div>
+          <SidebarNavList config={config} responsive />
         </div>
       </div>
     </aside>

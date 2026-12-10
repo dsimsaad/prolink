@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { LineChart, MapPin } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
@@ -16,8 +17,23 @@ import type {
   RankedGroupCountDto,
 } from "@/lib/admin/types";
 import type { GeoArea, MapDemandCircle } from "@/lib/geo/helpers";
-import { AdminAnalyticsSection } from "@/components/analytics/admin-analytics-section";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
+
+const AdminAnalyticsSection = dynamic(
+  () =>
+    import("@/components/analytics/admin-analytics-section").then(
+      (m) => m.AdminAnalyticsSection
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        aria-hidden="true"
+        className="h-[340px] rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)]"
+      />
+    ),
+  }
+);
 import { PageHeader } from "@/components/shell/page-header";
 import { BarChart, HorizontalBarChart } from "@/components/ui/bar-chart";
 import { Button } from "@/components/ui/button";

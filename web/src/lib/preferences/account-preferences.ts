@@ -1,10 +1,16 @@
 "use client";
 
-import { createClient } from "@/utils/supabase/client";
-import type {
-  LanguagePreference,
-  PortalModePreference,
+import {
+  hasSupabaseAuthCookieClient,
+  type LanguagePreference,
+  type PortalModePreference,
 } from "@/lib/preferences/cookies";
+
+async function loadSupabaseIfAuthenticated() {
+  if (!hasSupabaseAuthCookieClient()) return null;
+  const { createClient } = await import("@/utils/supabase/client");
+  return createClient();
+}
 
 /**
  * Persists language preference on the currently signed-in user's account
@@ -18,7 +24,8 @@ export async function persistAccountLanguage(
   lang: LanguagePreference
 ): Promise<void> {
   try {
-    const supabase = createClient();
+    const supabase = await loadSupabaseIfAuthenticated();
+    if (!supabase) return;
     const {
       data: { session },
     } = await supabase.auth.getSession();
@@ -51,7 +58,8 @@ export async function seedAccountLanguageIfUnset(
   lang: LanguagePreference
 ): Promise<void> {
   try {
-    const supabase = createClient();
+    const supabase = await loadSupabaseIfAuthenticated();
+    if (!supabase) return;
     const {
       data: { session },
     } = await supabase.auth.getSession();
@@ -83,7 +91,8 @@ export async function persistAccountMode(
   mode: PortalModePreference
 ): Promise<void> {
   try {
-    const supabase = createClient();
+    const supabase = await loadSupabaseIfAuthenticated();
+    if (!supabase) return;
     const {
       data: { session },
     } = await supabase.auth.getSession();

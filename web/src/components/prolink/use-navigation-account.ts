@@ -1,83 +1,188 @@
 "use client";
 
-import { createContext, createElement, useContext, useEffect, useState, type ReactNode } from 'react';
-import { createClient } from '@/utils/supabase/client';
-import type { ProfessionalState } from '@/utils/professional';
-import { clearOAuthDestination, finishOAuthNavigation, recoverOAuthCallback } from '@/utils/oauth-navigation';
+import {
+  createContext,
+  createElement,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import type { ProfessionalState } from "@/utils/professional";
+import { hasSupabaseAuthCookieClient } from "@/lib/preferences/cookies";
+import {
+  clearOAuthDestination,
+  finishOAuthNavigation,
+  recoverOAuthCallback,
+} from "@/utils/oauth-navigation";
 
 interface Account {
   isLoggedIn: boolean;
+  isChecking: boolean;
   isAdmin: boolean;
   proState: ProfessionalState;
   userName: string;
   reviewNote: string | null;
 }
 
-const signedOut: Account = { isLoggedIn: false, isAdmin: false, proState: 'logged_out', userName: 'User', reviewNote: null };
-const AccountContext = createContext<(Account & { handleSignOut: () => Promise<void>; refreshAccount: () => void }) | null>(null);
+const signedOut: Account = {
+  isLoggedIn: false,
+  isChecking: false,
+  isAdmin: false,
+  proState: "logged_out",
+  userName: "User",
+  reviewNote: null,
+};
+
+const AccountContext = createContext<
+  (Account & { handleSignOut: () => Promise<void>; refreshAccount: () => void }) | null
+>(null);
+
+const hasSupabaseConfig =
+  Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+  Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  );
 
 export function NavigationAccountProvider({ children }: { children: ReactNode }) {
-  const [account, setAccount] = useState<Account>(signedOut);
+  const [account, setAccount] = useState<Account>(() => ({
+    ...signedOut,
+    isChecking: hasSupabaseConfig && hasSupabaseAuthCookieClient(),
+  }));
   const [refreshVersion, setRefreshVersion] = useState(0);
 
   useEffect(() => {
     if (recoverOAuthCallback()) return;
-    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)) return;
 
-    const supabase = createClient();
     let active = true;
+    // Avoid pulling @supabase/supabase-js into anonymous public-page visits.
+    if (!hasSupabaseConfig || !hasSupabaseAuthCookieClient()) {
+      queueMicrotask(() => {
+        if (active) setAccount((prev) => (prev.isLoggedIn || prev.isChecking ? signedOut : prev));
+      });
+      return () => {
+        active = false;
+      };
+    }
+
     let revision = 0;
     let currentUserId: string | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let subscription: { unsubscribe: () => void } | null = null;
 
-    // Account requests run after the shell is visible and once per account change,
-    // rather than blocking page navigation on server queries.
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (!active) return;
-      const user = session?.user;
-      if (user && (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') && finishOAuthNavigation()) return;
-      if (user && user.id === currentUserId && event !== 'USER_UPDATED') return;
-      currentUserId = user?.id || null;
-      const requestRevision = ++revision;
-      clearTimeout(timer);
-      if (!user) {
-        setAccount(signedOut);
-        return;
-      }
-      const userName = user.user_metadata?.full_name || user.email?.split('@')[0] || 'User';
+    void import("@/utils/supabase/client")
+      .then(({ createClient }) => {
+        if (!active) return;
+        const supabase = createClient();
 
-      // Leave the auth callback before making Supabase queries.
-      timer = setTimeout(() => {
-        void Promise.all([
-          supabase.from('profiles').select('full_name, role').eq('id', user.id).maybeSingle(),
-          supabase.from('professional_profiles').select('status, review_note').eq('profile_id', user.id).maybeSingle(),
-        ]).then(([profile, professional]) => {
-          if (!active || requestRevision !== revision) return;
-          const status = professional.data?.status;
-          const proState: ProfessionalState = status === 'pending' || status === 'approved' || status === 'rejected' || status === 'suspended' ? status : 'none';
-          const isAdmin = profile.data?.role === 'admin';
-          setAccount({ isLoggedIn: true, isAdmin, proState, userName: profile.data?.full_name || userName, reviewNote: professional.data?.review_note || null });
-        }).catch(() => {
-          if (!active || requestRevision !== revision) return;
-          setAccount({ isLoggedIn: true, isAdmin: false, proState: 'none', userName, reviewNote: null });
+        const {
+          data: { subscription: authSub },
+        } = supabase.auth.onAuthStateChange((event, session) => {
+          if (!active) return;
+          const user = session?.user;
+          if (
+            user &&
+            (event === "INITIAL_SESSION" || event === "SIGNED_IN") &&
+            finishOAuthNavigation()
+          ) {
+            return;
+          }
+          if (user && user.id === currentUserId && event !== "USER_UPDATED") return;
+          currentUserId = user?.id || null;
+          const requestRevision = ++revision;
+          clearTimeout(timer);
+          if (!user) {
+            setAccount(signedOut);
+            return;
+          }
+          const userName =
+            user.user_metadata?.full_name || user.email?.split("@")[0] || "User";
+
+          // Leave the auth callback before making Supabase queries.
+          timer = setTimeout(() => {
+            void Promise.all([
+              supabase
+                .from("profiles")
+                .select("full_name, role")
+                .eq("id", user.id)
+                .maybeSingle(),
+              supabase
+                .from("professional_profiles")
+                .select("status, review_note")
+                .eq("profile_id", user.id)
+                .maybeSingle(),
+            ])
+              .then(([profile, professional]) => {
+                if (!active || requestRevision !== revision) return;
+                const status = professional.data?.status;
+                const proState: ProfessionalState =
+                  status === "pending" ||
+                  status === "approved" ||
+                  status === "rejected" ||
+                  status === "suspended"
+                    ? status
+                    : "none";
+                const isAdmin = profile.data?.role === "admin";
+                setAccount({
+                  isLoggedIn: true,
+                  isChecking: false,
+                  isAdmin,
+                  proState,
+                  userName: profile.data?.full_name || userName,
+                  reviewNote: professional.data?.review_note || null,
+                });
+              })
+              .catch(() => {
+                if (!active || requestRevision !== revision) return;
+                setAccount({
+                  isLoggedIn: true,
+                  isChecking: false,
+                  isAdmin: false,
+                  proState: "none",
+                  userName,
+                  reviewNote: null,
+                });
+              });
+          }, 0);
         });
-      }, 0);
-    });
 
-    return () => { active = false; ++revision; clearTimeout(timer); subscription.unsubscribe(); };
+        subscription = authSub;
+      })
+      .catch(() => {
+        if (active) setAccount(signedOut);
+      });
+
+    return () => {
+      active = false;
+      ++revision;
+      clearTimeout(timer);
+      subscription?.unsubscribe();
+    };
   }, [refreshVersion]);
 
-  const handleSignOut = async () => {
+  const handleSignOut = useCallback(async () => {
     clearOAuthDestination();
     setAccount(signedOut);
-    window.location.replace('/auth/sign-out');
-  };
+    window.location.replace("/auth/sign-out");
+  }, []);
 
-  return createElement(AccountContext.Provider, { value: { ...account, handleSignOut, refreshAccount: () => setRefreshVersion(version => version + 1) } }, children);
+  const refreshAccount = useCallback(() => {
+    setRefreshVersion((version) => version + 1);
+  }, []);
+
+  const contextValue = useMemo(
+    () => ({ ...account, handleSignOut, refreshAccount }),
+    [account, handleSignOut, refreshAccount]
+  );
+
+  return createElement(AccountContext.Provider, { value: contextValue }, children);
 }
 
 export function useNavigationAccount() {
   const account = useContext(AccountContext);
-  if (!account) throw new Error('Navigation requires NavigationAccountProvider');
+  if (!account) throw new Error("Navigation requires NavigationAccountProvider");
   return account;
 }

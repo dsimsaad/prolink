@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -19,7 +20,22 @@ import type {
   ReviewQueueItemDto,
 } from "@/lib/admin/types";
 import { SendAnnouncementDialog } from "@/components/admin/announcement-dialog";
-import { AdminAnalyticsSection } from "@/components/analytics/admin-analytics-section";
+
+const AdminAnalyticsSection = dynamic(
+  () =>
+    import("@/components/analytics/admin-analytics-section").then(
+      (m) => m.AdminAnalyticsSection
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        aria-hidden="true"
+        className="h-[340px] rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)]"
+      />
+    ),
+  }
+);
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

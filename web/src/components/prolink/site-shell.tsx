@@ -69,9 +69,11 @@ function SkipToContentLink() {
 
 export function SiteShell({
   initialLang = "en",
+  urduFontClassName,
   children,
 }: {
   initialLang?: Language;
+  urduFontClassName?: string;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -92,18 +94,34 @@ export function SiteShell({
     pathname === "/privacy-policy" ||
     pathname === "/privacy";
 
+  const needsNavigationAccount =
+    isPublicPage ||
+    pathname === "/become-professional" ||
+    pathname?.startsWith("/become-professional/");
+
+  const content = (
+    <>
+      <TopProgressBar />
+      <DashboardBackTrap pathname={pathname} />
+      <SkipToContentLink />
+      {isPublicPage && <HomeNavbar />}
+      <div id="page-content" tabIndex={-1}>
+        {children}
+      </div>
+      {isPublicPage && <ScrollToTop />}
+    </>
+  );
+
   return (
-    <LanguageProvider initialLang={initialLang}>
-      <NavigationAccountProvider>
-        <TopProgressBar />
-        <DashboardBackTrap pathname={pathname} />
-        <SkipToContentLink />
-        {isPublicPage && <HomeNavbar />}
-        <div id="page-content" tabIndex={-1}>
-          {children}
-        </div>
-        {isPublicPage && <ScrollToTop />}
-      </NavigationAccountProvider>
+    <LanguageProvider
+      initialLang={initialLang}
+      urduFontClassName={urduFontClassName}
+    >
+      {needsNavigationAccount ? (
+        <NavigationAccountProvider>{content}</NavigationAccountProvider>
+      ) : (
+        content
+      )}
     </LanguageProvider>
   );
 }

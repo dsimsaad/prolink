@@ -1,15 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { cookies } from "next/headers";
 import { IBM_Plex_Sans_Arabic, Inter } from "next/font/google";
 import "./globals.css";
 import { SiteShell } from "@/components/prolink/site-shell";
 import { INTRO_HEAD_SCRIPT } from "@/components/intro/intro-script";
 import { IntroController } from "@/components/intro/intro-controller";
 import { siteConfig } from "@/config/site";
-import {
-  LANG_COOKIE_NAME,
-  parseLanguageCookie,
-} from "@/lib/preferences/cookies";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -28,10 +23,11 @@ const inter = Inter({
 });
 
 const ibmPlexSansArabic = IBM_Plex_Sans_Arabic({
-  subsets: ["arabic", "latin"],
+  subsets: ["arabic"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-urdu",
   display: "swap",
+  preload: false,
   fallback: [
     "Noto Sans Arabic",
     "Tahoma",
@@ -69,25 +65,29 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function RootLayout({
+function buildLanguageHeadScript(urduFontClass: string): string {
+  const safeClass = JSON.stringify(urduFontClass);
+  return `(function(){try{var c=document.cookie.match(/(?:^|; )prolink_lang=([^;]*)/);var l=c?decodeURIComponent(c[1]):localStorage.getItem("prolink_lang");if(l==="ur"){var r=document.documentElement;r.lang="ur";r.dir="rtl";r.dataset.lang="ur";r.classList.add(${safeClass});}}catch(e){}})();`;
+}
+
+export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const cookieStore = await cookies();
-  const initialLang = parseLanguageCookie(
-    cookieStore.get(LANG_COOKIE_NAME)?.value
-  );
-  const initialDir = initialLang === "ur" ? "rtl" : "ltr";
-
   return (
     <html
-      lang={initialLang}
-      dir={initialDir}
-      data-lang={initialLang}
+      lang="en"
+      dir="ltr"
+      data-lang="en"
       suppressHydrationWarning
-      className={`${inter.variable} ${ibmPlexSansArabic.variable}`}
+      className={inter.variable}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: INTRO_HEAD_SCRIPT }} />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: buildLanguageHeadScript(ibmPlexSansArabic.variable),
+          }}
+        />
         <noscript>
           <style>{".intro-overlay{display:none!important}"}</style>
         </noscript>
@@ -98,7 +98,9 @@ export default async function RootLayout({
       </head>
       <body>
         <IntroController />
-        <SiteShell initialLang={initialLang}>{children}</SiteShell>
+        <SiteShell urduFontClassName={ibmPlexSansArabic.variable}>
+          {children}
+        </SiteShell>
       </body>
     </html>
   );

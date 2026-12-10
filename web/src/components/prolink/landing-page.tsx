@@ -170,9 +170,21 @@ export function LandingPage() {
 
   useEffect(() => {
     if (isLoggedIn) {
-      window.location.replace(isAdmin ? "/admin" : "/dashboard");
+      if (isAdmin) {
+        window.location.replace("/admin");
+        return;
+      }
+      const modeCookie = document.cookie
+        .split("; ")
+        .find((c) => c.startsWith("prolink_mode="))
+        ?.split("=")[1];
+      if (proState === "approved" && modeCookie === "work") {
+        window.location.replace("/pro");
+        return;
+      }
+      window.location.replace("/dashboard");
     }
-  }, [isLoggedIn, isAdmin]);
+  }, [isLoggedIn, isAdmin, proState]);
 
   // Close search dropdown on outside pointer click
   useEffect(() => {
@@ -599,7 +611,9 @@ export function LandingPage() {
                               alt={pro.full_name}
                               width={36}
                               height={36}
-                              unoptimized
+                              sizes="36px"
+                              quality={72}
+                              unoptimized={pro.image_url.startsWith("http")}
                               className="tr-pro-avatar"
                             />
 
@@ -774,24 +788,19 @@ export function LandingPage() {
               className={`tr-showcase-frame tr-showcase-tone-${activeCategory.tileHue}`}
             >
               <div className="tr-showcase-photo">
-                {siteConfig.categories.map((cat, idx) => {
-                  const imgSrc =
-                    SHOWCASE_IMAGE_BY_SLUG[cat.slug] ?? cat.image;
-                  const isCurrent = cat.slug === activeCategory.slug;
-                  return (
-                    <Image
-                      key={cat.slug}
-                      src={imgSrc}
-                      alt={cat.imageAlt}
-                      fill
-                      priority={idx === 0}
-                      sizes="(max-width: 960px) 92vw, 880px"
-                      className={`tr-showcase-img-layer ${
-                        isCurrent ? "is-active" : ""
-                      }`}
-                    />
-                  );
-                })}
+                <Image
+                  key={activeCategory.slug}
+                  src={
+                    SHOWCASE_IMAGE_BY_SLUG[activeCategory.slug] ??
+                    activeCategory.image
+                  }
+                  alt={activeCategory.imageAlt}
+                  fill
+                  priority
+                  quality={72}
+                  sizes="(max-width: 960px) 92vw, 880px"
+                  className="tr-showcase-img-layer is-active"
+                />
               </div>
 
               <div className="tr-showcase-card">
@@ -908,6 +917,7 @@ export function LandingPage() {
                         src={imgSrc}
                         alt={category.imageAlt}
                         fill
+                        quality={72}
                         sizes="(max-width: 640px) 92vw, (max-width: 960px) 46vw, 30vw"
                       />
                     </div>
@@ -1013,6 +1023,7 @@ export function LandingPage() {
                     "الیکٹریشن سرکٹ بریکر پینل کی وائرنگ درست کرتے ہوئے"
                   )}
                   fill
+                  quality={72}
                   sizes="(max-width: 960px) 92vw, 760px"
                 />
               </RevealBlock>

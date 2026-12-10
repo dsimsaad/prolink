@@ -122,7 +122,9 @@ export function LandingSignInModal({
               alt={target.professional.full_name}
               width={48}
               height={48}
-              unoptimized
+              sizes="48px"
+              quality={72}
+              unoptimized={target.professional.image_url.startsWith("http")}
               className="tr-modal-pro-avatar"
             />
             <div className="min-w-0 flex-1">

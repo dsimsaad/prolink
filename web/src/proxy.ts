@@ -1,14 +1,12 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { createClient } from "@/utils/supabase/middleware";
+import { refreshSession } from "@/utils/supabase/middleware";
 import {
   AUTH_COOKIE_OPTIONS,
   LAST_ACTIVE_COOKIE_NAME,
   SESSION_IDLE_MAX_AGE_MS,
   SESSION_IDLE_MAX_AGE_SECONDS,
 } from "@/utils/supabase/session-config";
-import { MODE_COOKIE_NAME } from "@/lib/preferences/cookies";
-import { resolveDefaultPortalDestination } from "@/lib/preferences/server-mode";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseKey =
@@ -32,7 +30,6 @@ function clearAllAuthCookies(request: NextRequest, response: NextResponse) {
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
-  // Allow server-side sign-out route to clear cookies and redirect to "/" directly
   if (pathname === "/auth/sign-out") {
     return NextResponse.next();
   }
@@ -92,9 +89,10 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // Protect landing page, customer dashboard, professional dashboard, and become-professional routes against role mismatches
+  // Refresh session once for protected/session-aware routes
+  const { response, supabase, user } = await refreshSession(request);
+
   const isCustomerOrProPath =
-    pathname === "/" ||
     pathname === "/dashboard" ||
     pathname.startsWith("/dashboard/") ||
     pathname === "/pro" ||
@@ -104,100 +102,40 @@ export async function proxy(request: NextRequest) {
     pathname === "/become-professional" ||
     pathname.startsWith("/become-professional/");
 
-  if (isCustomerOrProPath) {
-    if (hasAuthCookie && supabaseUrl && supabaseKey) {
-      const supabase = createServerClient(supabaseUrl, supabaseKey, {
-        cookieOptions: AUTH_COOKIE_OPTIONS,
-        cookies: {
-          getAll() {
-            return request.cookies.getAll();
-          },
-          setAll() {},
-        },
+  if (isCustomerOrProPath && user) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (profile?.role === "admin") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/admin";
+      const res = NextResponse.redirect(url);
+      res.cookies.set(LAST_ACTIVE_COOKIE_NAME, String(Date.now()), {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: SESSION_IDLE_MAX_AGE_SECONDS,
       });
-
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      if (user) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("role")
-          .eq("id", user.id)
-          .maybeSingle();
-
-        const isAdmin = profile?.role === "admin";
-
-        // Admin must only ever see the admin portal
-        if (isAdmin) {
-          const url = request.nextUrl.clone();
-          url.pathname = "/admin";
-          const res = NextResponse.redirect(url);
-          res.cookies.set(LAST_ACTIVE_COOKIE_NAME, String(Date.now()), {
-            httpOnly: true,
-            sameSite: "lax",
-            secure: process.env.NODE_ENV === "production",
-            path: "/",
-            maxAge: SESSION_IDLE_MAX_AGE_SECONDS,
-          });
-          return res;
-        }
-
-        // Standard logged-in user hitting the root landing page
-        if (pathname === "/") {
-          const url = request.nextUrl.clone();
-          url.pathname = await resolveDefaultPortalDestination(
-            supabase,
-            user.id,
-            request.cookies.get(MODE_COOKIE_NAME)?.value
-          );
-          const res = NextResponse.redirect(url);
-          res.cookies.set(LAST_ACTIVE_COOKIE_NAME, String(Date.now()), {
-            httpOnly: true,
-            sameSite: "lax",
-            secure: process.env.NODE_ENV === "production",
-            path: "/",
-            maxAge: SESSION_IDLE_MAX_AGE_SECONDS,
-          });
-          return res;
-        }
-      }
-    }
-
-    if (pathname === "/") {
-      return NextResponse.next();
+      return res;
     }
   }
 
-  // Public UI pages that can be viewed without forced authentication
-  if (
-    pathname === "/sign-in" ||
-    pathname === "/sign-up" ||
-    pathname === "/forgot-password" ||
-    pathname === "/become-professional/sign-in" ||
-    pathname === "/contact" ||
-    pathname === "/contact-us" ||
-    pathname === "/faqs" ||
-    pathname === "/faq" ||
-    pathname === "/privacy-policy" ||
-    pathname === "/privacy"
-  ) {
-    return NextResponse.next();
-  }
-
-  return await createClient(request);
+  return response;
 }
 
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * Feel free to modify this pattern to include more paths.
-     */
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/dashboard/:path*",
+    "/pro/:path*",
+    "/admin/:path*",
+    "/user/:path*",
+    "/onboarding/:path*",
+    "/become-professional",
+    "/become-professional/submitted",
+    "/auth/callback",
   ],
 };

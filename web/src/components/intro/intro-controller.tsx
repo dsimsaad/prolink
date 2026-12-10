@@ -107,7 +107,7 @@ export function IntroController() {
         <div className="intro-brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/images/logo-white.png"
+            src="/images/logo-white.png?v=6"
             alt=""
             width={200}
             height={78}

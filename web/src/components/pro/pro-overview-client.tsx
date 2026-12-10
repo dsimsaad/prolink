@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Compass } from "lucide-react";
 import type {
@@ -9,7 +10,22 @@ import type {
   ProfessionalProfileFullData,
 } from "@/lib/pro/types";
 import type { ProAnalyticsData } from "@/lib/analytics/types";
-import { ProAnalyticsSection } from "@/components/analytics/pro-analytics-section";
+
+const ProAnalyticsSection = dynamic(
+  () =>
+    import("@/components/analytics/pro-analytics-section").then(
+      (m) => m.ProAnalyticsSection
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        aria-hidden="true"
+        className="h-[320px] rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)]"
+      />
+    ),
+  }
+);
 import { formatPkr } from "@/lib/customer/format";
 import { PageHeader } from "@/components/shell/page-header";
 import { ButtonLink } from "@/components/ui/button";

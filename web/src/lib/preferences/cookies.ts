@@ -54,3 +54,11 @@ export function writeModeCookie(mode: PortalModePreference): void {
   if (typeof document === "undefined") return;
   document.cookie = `${MODE_COOKIE_NAME}=${encodeURIComponent(mode)}; path=/; max-age=${PREFERENCE_COOKIE_MAX_AGE}; SameSite=Lax`;
 }
+
+export function hasSupabaseAuthCookieClient(): boolean {
+  if (typeof document === "undefined") return false;
+  return document.cookie.split(";").some((part) => {
+    const key = part.trim().split("=")[0];
+    return key.startsWith("sb-") && key.includes("auth-token");
+  });
+}

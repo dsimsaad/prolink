@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Brand } from "./brand";
 import { AuthVisualPanel } from "./auth-visual-panel";
 import { RevealText } from "@/components/motion";
@@ -11,7 +11,10 @@ import {
   syncStoredLanguageClient,
   useLanguage,
 } from "@/lib/i18n/LanguageContext";
-import { writeModeCookie } from "@/lib/preferences/cookies";
+import {
+  hasSupabaseAuthCookieClient,
+  writeModeCookie,
+} from "@/lib/preferences/cookies";
 import {
   GENDER_VALUES,
   getGenderTranslationKey,
@@ -89,6 +92,39 @@ export function SignInForm({
   const rawRole = searchParams.get("role");
   const hasExplicitDest = hasExplicitSignInDestination(rawNext, rawRole);
   const safeNext = getSignInDestination(rawNext, rawRole);
+
+  useEffect(() => {
+    if (queryError || defaultMode === "forgot") return;
+    if (!hasSupabaseAuthCookieClient()) return;
+
+    let cancelled = false;
+    const supabase = createClient();
+    void supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (cancelled || !user) return;
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("role, is_suspended, suspended_reason")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (cancelled) return;
+
+      if (profile?.is_suspended) {
+        await supabase.auth.signOut();
+        const msg = profile.suspended_reason
+          ? `Your account has been suspended: ${profile.suspended_reason}`
+          : "Your account has been suspended.";
+        setMessage(msg);
+        setIsSuccessMessage(false);
+        return;
+      }
+
+      window.location.replace(profile?.role === "admin" ? "/admin" : "/dashboard");
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [queryError, defaultMode]);
 
   async function handleGoogleSignIn() {
     setSpinCount((prev) => prev + 1);

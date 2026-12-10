@@ -16,13 +16,22 @@ import { useThread } from "@/lib/chat/use-thread";
 import type { ChatAttachment, ChatMessage } from "@/lib/chat/types";
 import { ConversationList } from "@/components/chat/conversation-list";
 import { DetailsPanel } from "@/components/chat/details-panel";
-import { ImageLightbox } from "@/components/chat/image-lightbox";
 import { MessageComposer } from "@/components/chat/message-composer";
 import { MessageList } from "@/components/chat/message-list";
-import { ReportDialog } from "@/components/chat/report-dialog";
 import { ThreadHeader } from "@/components/chat/thread-header";
 import { ThreadSearch } from "@/components/chat/thread-search";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+
+const ImageLightbox = dynamic(
+  () =>
+    import("@/components/chat/image-lightbox").then((m) => m.ImageLightbox),
+  { ssr: false }
+);
+
+const ReportDialog = dynamic(
+  () => import("@/components/chat/report-dialog").then((m) => m.ReportDialog),
+  { ssr: false }
+);
 
 const DIAGNOSTICS_ENABLED = process.env.NEXT_PUBLIC_CHAT_DIAGNOSTICS === "1";
 

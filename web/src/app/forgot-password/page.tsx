@@ -1,8 +1,5 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
-import { createClient } from "@/utils/supabase/server";
 import { SignInForm } from "@/components/prolink/sign-in-form";
 import { siteConfig } from "@/config/site";
 
@@ -21,17 +18,7 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function ForgotPasswordPage() {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (user) {
-    redirect("/dashboard");
-  }
-
+export default function ForgotPasswordPage() {
   return (
     <Suspense fallback={null}>
       <SignInForm defaultMode="forgot" />
