@@ -321,3 +321,22 @@ To run against the deployed site: `node scripts/perf-smoke.mjs https://prolink-h
 - **Prefetching Audit:** Preserved Next.js default prefetch on primary sidebar nav links; set `prefetch={false}` on high-cardinality row/card detail links in `opportunities-client.tsx`, `offers-client.tsx`, `professionals-directory-client.tsx`, and `admin/page.tsx`.
 - **Verification:** `npm --prefix web run lint` **0 errors, 0 warnings**; `npm --prefix web run build` succeeded (`2.2s` compile, `4.0s` TS, **15 `○ Static` routes** preserved).
 
+---
+
+## Phase 3 Results Checkpoint (Client Runtime & Algorithms)
+
+| Component / Hook | Before Complexity / Behavior | After Complexity / Behavior | Expected Impact |
+| :--- | :--- | :--- | :--- |
+| `use-thread.ts` (`mergeMessages`, WS channel) | `O(N · M)` nested `findIndex` + unconditional `O((N+M) log (N+M))` sort + unbounded array; `replyTargets` state inside WS effect | `O(N + M)` `Map` (`byId`, `byClientId`) + monotonic-append `O(1)` sort skip + `300` message live cap (`loadOlder` exempt); `replyTargetsRef` | Zero quadratic chat merges, no WS channel churn when replying/hydrating |
+| `message-toolbar.tsx` | `N` independent `setInterval(..., 30_000)` timers mounted across messages | `1` shared module-level `useSyncExternalStore` clock subscribed only for editable own messages + `React.memo` | `N → 1` background timer per chat room |
+| `message-list.tsx` | Unmemoized rows re-rendering on `otherTyping` / `otherOnline` updates; unthrottled `onScroll` | `React.memo(MessageRow)` with primitive flags (`isSeen`, `showSeenLabel`, `isDelivered`, `isHighlighted`, `touchOpen`), `useMemo` grouping/callbacks, `requestAnimationFrame` scroll throttle | Isolates typing/presence ticks from message list DOM |
+| Overviews (`customer-overview-client.tsx`, `pro-overview-client.tsx`) | `9` and `6+` separate `.filter()` passes per render | Single-pass `O(N)` `useMemo` aggregations | Eliminates repeated per-render array scans |
+| `DataTable` columns (`jobs-list-client`, `pro-jobs-client`, `admin/page`, `admin/applications`, `admin/audit`) | Inline `columns` array + cell lambdas (and `chartData`) recreated every render | `useMemo` column definitions + memoized `chartData` | Prevents spurious table re-renders on sibling state changes |
+| `professional-application-wizard.tsx` | Repeated `.find()` / `.filter()` loops per render; branch filters duplicated | Precomputed `Map` lookups inside unconditional `useMemo` above early returns | `O(C + A)` -> `O(1)` lookups |
+| `toast.tsx` & `shell-context.tsx` | Unmemoized context provider object literals | `useMemo` context values | Prevents cascading subtree re-renders on unrelated state updates |
+| `popover.tsx` (`Popover`, `ActionMenu`) | Unthrottled `scroll` & `resize` position listeners | `requestAnimationFrame`-throttled passive listeners (`{ passive: true }` / `{ capture: true, passive: true }`) | Eliminates forced layout reads per scroll frame |
+| `professionals-directory-client.tsx` | Continuous marquee `requestAnimationFrame` loop even offscreen / hidden tab / reduced motion | Paused automatically via `IntersectionObserver`, `document.visibilitychange`, and `prefers-reduced-motion` | Eliminates offscreen idle CPU/battery drain on mobile |
+| `top-progress-bar.tsx` & `globals.css` | Width layout animation (`width: ${progress}%`); animated `filter: blur(...)` keyframes | GPU-composited `transform: scaleX(...)` + `translate3d`; static blur + `opacity`/`transform` glow keyframes | Eliminates layout & paint thrash during navigation/auth animations |
+
+- **Verification:** `npm --prefix web run lint` **0 errors, 0 warnings**; `npm --prefix web run build` passed (`2.7s` compile, `6.8s` TS, **15 `○ Static` routes**).
+

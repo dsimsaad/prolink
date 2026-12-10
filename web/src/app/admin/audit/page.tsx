@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ScrollText } from "lucide-react";
 import { getAdminAuditLog, getAdminAuditSummary } from "@/lib/api/admin";
 import type {
@@ -70,7 +70,8 @@ export default function AdminAuditPage() {
     setPage(1);
   }
 
-  const columns: DataTableColumn<AuditLogItemDto>[] = [
+  const columns: DataTableColumn<AuditLogItemDto>[] = useMemo(
+    () => [
     {
       key: "timestamp",
       header: "Timestamp",
@@ -113,13 +114,19 @@ export default function AdminAuditPage() {
         </span>
       ),
     },
-  ];
+  ],
+  []
+);
 
-  const chartData = dailySummary.map((d) => ({
-    label: d.date.slice(5),
-    fullLabel: d.date,
-    value: d.count,
-  }));
+  const chartData = useMemo(
+    () =>
+      dailySummary.map((d) => ({
+        label: d.date.slice(5),
+        fullLabel: d.date,
+        value: d.count,
+      })),
+    [dailySummary]
+  );
 
   return (
     <div className="space-y-6">

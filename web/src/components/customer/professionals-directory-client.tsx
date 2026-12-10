@@ -625,17 +625,34 @@ export function ProfessionalsDirectoryClient({
   const trimmedQuery = searchQuery.trim();
   const isSearching = trimmedQuery.length > 0;
 
-  // Smooth continuous right-to-left glide with pause-on-hover and manual arrow stepping
+  // Smooth continuous right-to-left glide with pause-on-hover, visibility, intersection, and reduced-motion guards
   useEffect(() => {
     if (isSearching || marqueeBoxes.length === 0) {
       return;
     }
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    const viewportEl = marqueeViewportRef.current;
+    if (!viewportEl) return;
 
     let frameId = 0;
     let lastTime = performance.now();
     let fractional = 0;
+    let isInViewport = true;
+    let isTabVisible =
+      typeof document === "undefined" || document.visibilityState === "visible";
 
     const tick = (now: number) => {
+      frameId = 0;
+      if (!isInViewport || !isTabVisible) {
+        return;
+      }
+
       const delta = Math.min(now - lastTime, 100);
       lastTime = now;
 
@@ -660,9 +677,43 @@ export function ProfessionalsDirectoryClient({
       frameId = window.requestAnimationFrame(tick);
     };
 
-    frameId = window.requestAnimationFrame(tick);
+    const syncLoop = () => {
+      if (isInViewport && isTabVisible) {
+        if (frameId === 0) {
+          lastTime = performance.now();
+          frameId = window.requestAnimationFrame(tick);
+        }
+      } else if (frameId !== 0) {
+        window.cancelAnimationFrame(frameId);
+        frameId = 0;
+      }
+    };
+
+    const observer =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(
+            (entries) => {
+              isInViewport = entries.some((entry) => entry.isIntersecting);
+              syncLoop();
+            },
+            { threshold: 0.05 }
+          )
+        : null;
+    observer?.observe(viewportEl);
+
+    const handleVisibility = () => {
+      isTabVisible = document.visibilityState === "visible";
+      syncLoop();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    syncLoop();
     return () => {
-      window.cancelAnimationFrame(frameId);
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibility);
+      if (frameId !== 0) {
+        window.cancelAnimationFrame(frameId);
+      }
     };
   }, [isSearching, marqueeBoxes.length]);
 

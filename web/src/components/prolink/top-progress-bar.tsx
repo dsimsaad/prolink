@@ -158,7 +158,7 @@ export function TopProgressBar() {
       <div
         className="top-progress-bar"
         style={{
-          width: `${progress}%`,
+          transform: `scaleX(${Math.max(0, Math.min(1, progress / 100))})`,
           opacity: progress >= 100 ? 0 : 1,
         }}
       />

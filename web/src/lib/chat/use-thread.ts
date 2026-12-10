@@ -11,6 +11,7 @@ import {
   CHAT_DIAGNOSTICS_POLL_INTERVAL_MS,
   CHAT_DIAGNOSTICS_SAMPLE_SIZE,
   CHAT_JUMP_WINDOW,
+  CHAT_MAX_MESSAGES_IN_MEMORY,
   CHAT_PAGE_SIZE,
   CHAT_READ_RECEIPT_DEBOUNCE_MS,
   CHAT_RETRY_BASE_MS,
@@ -136,32 +137,70 @@ function sortMessagesBySeq(items: ChatMessage[]): ChatMessage[] {
   return [...items].sort((a, b) => a.seq - b.seq);
 }
 
+/**
+ * Merges incoming messages in O(N + M) via Map index lookups, avoids redundant sorts on monotonic
+ * appends, and bounds live history to CHAT_MAX_MESSAGES_IN_MEMORY unless loading older pages.
+ */
 function mergeMessages(
   existing: ChatMessage[],
-  incoming: ChatMessage[]
+  incoming: ChatMessage[],
+  options?: { trimToCap?: boolean }
 ): ChatMessage[] {
   if (incoming.length === 0) return existing;
-  const result = [...existing];
 
-  for (const inc of incoming) {
-    const idx = result.findIndex(
-      (m) => m.id === inc.id || (inc.client_id && m.client_id === inc.client_id)
-    );
-    if (idx >= 0) {
-      const prev = result[idx];
-      result[idx] = {
-        ...inc,
-        reactions:
-          inc.reactions.length > 0
-            ? inc.reactions
-            : prev.reactions,
-      };
-    } else {
-      result.push(inc);
+  const result = [...existing];
+  const byId = new Map<string, number>();
+  const byClientId = new Map<string, number>();
+
+  for (let i = 0; i < result.length; i += 1) {
+    const item = result[i];
+    byId.set(item.id, i);
+    if (item.client_id) {
+      byClientId.set(item.client_id, i);
     }
   }
 
-  return sortMessagesBySeq(result);
+  let needsSort = false;
+  let lastSeq = result.length > 0 ? result[result.length - 1].seq : -Infinity;
+
+  for (const inc of incoming) {
+    let idx = byId.get(inc.id);
+    if (idx === undefined && inc.client_id) {
+      idx = byClientId.get(inc.client_id);
+    }
+
+    if (idx !== undefined) {
+      const prev = result[idx];
+      if (prev.seq !== inc.seq) {
+        needsSort = true;
+      }
+      result[idx] = {
+        ...inc,
+        reactions: inc.reactions.length > 0 ? inc.reactions : prev.reactions,
+      };
+      byId.set(inc.id, idx);
+      if (inc.client_id) byClientId.set(inc.client_id, idx);
+    } else {
+      const newIdx = result.length;
+      result.push(inc);
+      byId.set(inc.id, newIdx);
+      if (inc.client_id) byClientId.set(inc.client_id, newIdx);
+      if (inc.seq < lastSeq) {
+        needsSort = true;
+      } else {
+        lastSeq = inc.seq;
+      }
+    }
+  }
+
+  const ordered = needsSort ? sortMessagesBySeq(result) : result;
+  if (
+    options?.trimToCap !== false &&
+    ordered.length > CHAT_MAX_MESSAGES_IN_MEMORY
+  ) {
+    return ordered.slice(ordered.length - CHAT_MAX_MESSAGES_IN_MEMORY);
+  }
+  return ordered;
 }
 
 function computeBackoffMs(attempt: number): number {
@@ -213,6 +252,7 @@ export function useThread(
   const [replyTargets, setReplyTargets] = useState<Record<string, ChatMessage>>(
     {}
   );
+  const replyTargetsRef = useRef<Record<string, ChatMessage>>({});
   const [jobEvents, setJobEvents] = useState<ChatJobEvent[]>([]);
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
 
@@ -278,6 +318,10 @@ export function useThread(
     detailRef.current = detail;
   }, [detail]);
 
+  useEffect(() => {
+    replyTargetsRef.current = replyTargets;
+  }, [replyTargets]);
+
   const diagnosticsEnabled = Boolean(options?.diagnosticsEnabled);
 
   const hydrateAttachments = useCallback(async (msgs: ChatMessage[]) => {
@@ -299,13 +343,14 @@ export function useThread(
   const hydrateMissingReplies = useCallback(
     async (msgs: ChatMessage[]) => {
       const presentIds = new Set(msgs.map((m) => m.id));
+      const knownTargets = replyTargetsRef.current;
       const missingIds = Array.from(
         new Set(
           msgs
             .map((m) => m.reply_to_id)
             .filter(
               (id): id is string =>
-                Boolean(id) && !presentIds.has(id!) && !replyTargets[id!]
+                Boolean(id) && !presentIds.has(id!) && !knownTargets[id!]
             )
         )
       );
@@ -331,7 +376,7 @@ export function useThread(
         });
       }
     },
-    [conversationId, replyTargets]
+    [conversationId]
   );
 
   const loadReactionsForIds = useCallback(
@@ -686,7 +731,7 @@ export function useThread(
         normalizeServerMessage(r, reactionMap.get(String(r.id)) ?? [])
       );
 
-      setMessages((prev) => mergeMessages(prev, older));
+      setMessages((prev) => mergeMessages(prev, older, { trimToCap: false }));
       setHasOlder((data ?? []).length >= CHAT_PAGE_SIZE);
       void hydrateAttachments(older);
       void hydrateMissingReplies(older);

@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
   Megaphone,
@@ -132,7 +132,8 @@ export default function AdminOverviewPage() {
     }
   }
 
-  const queueColumns: DataTableColumn<ReviewQueueItemDto>[] = [
+  const queueColumns: DataTableColumn<ReviewQueueItemDto>[] = useMemo(
+    () => [
     {
       key: "type",
       header: t("admin.queue.colType"),
@@ -179,7 +180,9 @@ export default function AdminOverviewPage() {
         </Link>
       ),
     },
-  ];
+  ],
+  [t]
+);
 
   return (
     <div className="space-y-6">

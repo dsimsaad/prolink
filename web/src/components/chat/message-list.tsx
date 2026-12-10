@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -101,6 +102,419 @@ function formatSystemEventLabel(ev: ChatJobEvent): string {
       return `${ev.to_status} · ${formatChatTime(ev.at)}`;
   }
 }
+
+interface MessageRowProps {
+  message: ChatMessage;
+  showHeader: boolean;
+  replyOrigin: ChatMessage | null;
+  signedUrls: Record<string, string>;
+  userId: string;
+  userName: string;
+  otherUserName: string;
+  isSeen: boolean;
+  showSeenLabel: boolean;
+  isDelivered: boolean;
+  isHighlighted: boolean;
+  touchOpen: boolean;
+  isDisputed: boolean;
+  isClosed: boolean;
+  registerMessageRef: (id: string, el: HTMLElement | null) => void;
+  onTouchStartMsg: (id: string) => void;
+  onTouchEndMsg: () => void;
+  onCloseTouch: () => void;
+  onJumpToMessage: (messageId: string, seq?: number) => Promise<void>;
+  onReact: (messageId: string, emoji: string) => void;
+  onReply: (message: ChatMessage) => void;
+  onEdit: (message: ChatMessage) => void;
+  onRequestDelete: (message: ChatMessage) => void;
+  onRetryFailed: (clientId: string) => void;
+  onDiscardFailed: (clientId: string) => void;
+  onReportMessage: (message: ChatMessage) => void;
+  onOpenLightbox: (
+    items: { attachment: ChatAttachment; url: string }[],
+    index: number
+  ) => void;
+}
+
+const MessageRow = memo(function MessageRow({
+  message: msg,
+  showHeader,
+  replyOrigin,
+  signedUrls,
+  userId,
+  userName,
+  otherUserName,
+  isSeen,
+  showSeenLabel,
+  isDelivered,
+  isHighlighted,
+  touchOpen,
+  isDisputed,
+  isClosed,
+  registerMessageRef,
+  onTouchStartMsg,
+  onTouchEndMsg,
+  onCloseTouch,
+  onJumpToMessage,
+  onReact,
+  onReply,
+  onEdit,
+  onRequestDelete,
+  onRetryFailed,
+  onDiscardFailed,
+  onReportMessage,
+  onOpenLightbox,
+}: MessageRowProps) {
+  const isOwn = msg.sender_id === userId;
+  const senderDisplayName = isOwn ? userName : otherUserName;
+  const isDeleted = Boolean(msg.deleted_at);
+
+  const reactionGroups = useMemo(() => {
+    const groups = new Map<string, { count: number; mine: boolean }>();
+    for (const r of msg.reactions) {
+      const cur = groups.get(r.emoji) ?? { count: 0, mine: false };
+      cur.count += 1;
+      if (r.user_id === userId) cur.mine = true;
+      groups.set(r.emoji, cur);
+    }
+    return groups;
+  }, [msg.reactions, userId]);
+
+  const { audioEntries, imageEntries, galleryItems } = useMemo(() => {
+    const audios: Array<{ att: ChatAttachment; idx: number }> = [];
+    const images: Array<{ att: ChatAttachment; idx: number }> = [];
+    for (let idx = 0; idx < msg.attachments.length; idx += 1) {
+      const att = msg.attachments[idx];
+      if (isChatAudioMime(att.mime)) {
+        audios.push({ att, idx });
+      } else {
+        images.push({ att, idx });
+      }
+    }
+    const gallery = images
+      .map(({ att, idx }) => ({
+        attachment: att,
+        url:
+          (att.path ? signedUrls[att.path] : null) ??
+          msg.local_pending_attachments?.[idx]?.previewUrl ??
+          "",
+      }))
+      .filter((item) => Boolean(item.url));
+    return { audioEntries: audios, imageEntries: images, galleryItems: gallery };
+  }, [msg.attachments, msg.local_pending_attachments, signedUrls]);
+
+  return (
+    <article
+      ref={(el) => registerMessageRef(msg.id, el)}
+      tabIndex={0}
+      onTouchStart={() => onTouchStartMsg(msg.id)}
+      onTouchEnd={onTouchEndMsg}
+      className={cn(
+        "group/msg relative flex items-start gap-2.5 rounded-[12px] px-2 py-0.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--md-primary)]",
+        isOwn ? "flex-row-reverse justify-start" : "justify-start",
+        showHeader && "mt-3 pt-1.5",
+        isHighlighted && "bg-[var(--md-primary-container)]/50"
+      )}
+    >
+      {!isOwn && (
+        <div className="w-8 shrink-0 pt-0.5">
+          {showHeader ? (
+            <Avatar name={senderDisplayName} className="h-8 w-8 text-xs" />
+          ) : (
+            <span className="hidden text-[11px] leading-5 tabular-nums text-[var(--md-on-surface-variant)] group-hover/msg:inline">
+              {formatChatTime(msg.created_at)}
+            </span>
+          )}
+        </div>
+      )}
+
+      <div
+        className={cn(
+          "flex min-w-0 max-w-[78%] sm:max-w-[70%] flex-col space-y-1",
+          isOwn ? "items-end" : "items-start"
+        )}
+      >
+        {showHeader && (
+          <div
+            className={cn(
+              "flex flex-wrap items-baseline gap-2 px-1",
+              isOwn && "flex-row-reverse"
+            )}
+          >
+            <span className="text-sm font-medium leading-5 text-[var(--md-on-surface)]">
+              {senderDisplayName}
+            </span>
+            <span className="text-xs leading-4 tabular-nums text-[var(--md-on-surface-variant)]">
+              {formatChatTime(msg.created_at)}
+            </span>
+          </div>
+        )}
+
+        {!isDeleted && msg.reply_to_id && (
+          <button
+            type="button"
+            onClick={() => {
+              void onJumpToMessage(msg.reply_to_id!, replyOrigin?.seq);
+            }}
+            className="chat-state-layer flex max-w-full items-center gap-2 rounded-[8px] border-l-2 border-[var(--md-primary)] bg-[var(--md-surface-container-high)] px-2.5 py-1 text-left text-xs"
+          >
+            <span className="shrink-0 font-medium text-[var(--md-on-surface)]">
+              {replyOrigin
+                ? replyOrigin.sender_id === userId
+                  ? "You"
+                  : otherUserName
+                : "Original message"}
+            </span>
+            <span className="truncate text-[var(--md-on-surface-variant)]">
+              {replyOrigin
+                ? replyOrigin.deleted_at
+                  ? "Message deleted"
+                  : replyOrigin.body ||
+                    (replyOrigin.attachments.some((a) => isChatAudioMime(a.mime))
+                      ? "Voice message"
+                      : "Photo attachment")
+                : "Jump to message"}
+            </span>
+          </button>
+        )}
+
+        {isDeleted ? (
+          <div className="rounded-[16px] bg-[var(--md-surface-container)] px-3.5 py-2">
+            <p className="text-sm leading-5 italic text-[var(--md-on-surface-variant)]">
+              Message deleted
+            </p>
+          </div>
+        ) : (
+          <>
+            {(msg.body || msg.edited_at) && (
+              <div
+                className={cn(
+                  "rounded-[16px] px-3.5 py-2 text-sm leading-5 text-[var(--md-on-surface)] whitespace-pre-wrap break-words",
+                  isOwn
+                    ? "bg-[var(--md-primary-container)]"
+                    : "bg-[var(--md-surface-container-high)]"
+                )}
+              >
+                {msg.body && renderMessageText(msg.body)}
+                {msg.edited_at && (
+                  <span
+                    className={cn(
+                      "text-xs leading-4 text-[var(--md-on-surface-variant)]",
+                      msg.body && "ml-1.5"
+                    )}
+                  >
+                    (edited)
+                  </span>
+                )}
+              </div>
+            )}
+
+            {audioEntries.length > 0 && (
+              <div className="mt-1 flex flex-col gap-1.5">
+                {audioEntries.map(({ att, idx }) => {
+                  const pendingPreview =
+                    msg.local_pending_attachments?.[idx]?.previewUrl;
+                  const url =
+                    (att.path ? signedUrls[att.path] : null) ??
+                    pendingPreview ??
+                    null;
+                  return (
+                    <VoiceMessagePlayer
+                      key={`${att.path || att.name}-${idx}`}
+                      src={url}
+                      durationSeconds={att.duration_seconds}
+                      isOwn={isOwn}
+                    />
+                  );
+                })}
+              </div>
+            )}
+
+            {imageEntries.length > 0 && (
+              <div
+                className={cn(
+                  "mt-1 grid max-w-md gap-2",
+                  imageEntries.length === 1
+                    ? "grid-cols-1 max-w-xs"
+                    : imageEntries.length === 2
+                      ? "grid-cols-2"
+                      : "grid-cols-3"
+                )}
+              >
+                {imageEntries.map(({ att, idx }) => {
+                  const pendingPreview =
+                    msg.local_pending_attachments?.[idx]?.previewUrl;
+                  const url =
+                    (att.path ? signedUrls[att.path] : null) ??
+                    pendingPreview ??
+                    null;
+                  const ratio =
+                    (att.width ?? 0) > 0 && (att.height ?? 0) > 0
+                      ? `${att.width} / ${att.height}`
+                      : "4 / 3";
+                  const galleryIdx = galleryItems.findIndex(
+                    (item) =>
+                      item.attachment.path === att.path &&
+                      item.attachment.name === att.name
+                  );
+
+                  return (
+                    <div
+                      key={`${att.path || att.name}-${idx}`}
+                      style={{ aspectRatio: ratio }}
+                      className="overflow-hidden rounded-[12px] border border-[var(--md-outline-variant)] bg-[var(--md-surface-container-high)]"
+                    >
+                      {url ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenLightbox(galleryItems, Math.max(0, galleryIdx))
+                          }
+                          aria-label={`Open image ${att.name}`}
+                          className="h-full w-full block focus-visible:outline-2 focus-visible:outline-[var(--md-primary)]"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={url}
+                            alt={att.name}
+                            className="h-full w-full object-cover"
+                          />
+                        </button>
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center p-2 text-xs text-[var(--md-on-surface-variant)]">
+                          Loading photo...
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+
+        {!isDeleted && reactionGroups.size > 0 && (
+          <div
+            className={cn(
+              "mt-0.5 flex flex-wrap items-center gap-1.5",
+              isOwn && "justify-end"
+            )}
+          >
+            {Array.from(reactionGroups.entries()).map(([emoji, info]) => (
+              <button
+                key={emoji}
+                type="button"
+                aria-pressed={info.mine}
+                aria-label={`${emoji} reaction, ${info.count}`}
+                onClick={() => onReact(msg.id, emoji)}
+                className={cn(
+                  "chat-state-layer inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs leading-4 font-medium tabular-nums",
+                  info.mine
+                    ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] ring-1 ring-[var(--md-primary)]/25"
+                    : "bg-[var(--md-surface-container-high)] text-[var(--md-on-surface)]"
+                )}
+              >
+                <span>{emoji}</span>
+                <span>{info.count}</span>
+              </button>
+            ))}
+            <button
+              type="button"
+              aria-label="Add another reaction"
+              onClick={() => onReact(msg.id, REACTION_EMOJIS[0].emoji)}
+              className="chat-state-layer inline-flex h-7 w-7 items-center justify-center rounded-full border border-[var(--md-outline-variant)] text-[var(--md-on-surface-variant)]"
+            >
+              <SmilePlus className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {isOwn && (
+          <div className="flex flex-wrap items-center justify-end gap-1.5 px-1 text-xs leading-4 text-[var(--md-on-surface-variant)]">
+            {!showHeader && (
+              <span className="hidden text-[11px] tabular-nums group-hover/msg:inline">
+                {formatChatTime(msg.created_at)}
+              </span>
+            )}
+
+            {msg.delivery_status === "sending" && (
+              <span className="inline-flex items-center gap-1">
+                <Clock className="h-3 w-3" aria-hidden="true" />
+                <span>Sending</span>
+              </span>
+            )}
+
+            {msg.delivery_status === "failed" && (
+              <span className="inline-flex flex-wrap items-center gap-2 text-[var(--md-error)]">
+                <span className="inline-flex items-center gap-1">
+                  <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    Failed
+                    {msg.error_message ? ` · ${msg.error_message}` : ""}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onRetryFailed(msg.client_id)}
+                  className="inline-flex items-center gap-1 font-medium underline"
+                >
+                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                  <span>Retry</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDiscardFailed(msg.client_id)}
+                  className="inline-flex items-center gap-1 font-medium underline"
+                >
+                  <Trash2 className="h-3 w-3" aria-hidden="true" />
+                  <span>Discard</span>
+                </button>
+              </span>
+            )}
+
+            {msg.delivery_status === "sent" && isSeen && (
+              <span
+                aria-label="Seen"
+                className="inline-flex items-center gap-1 text-[var(--md-primary)]"
+              >
+                <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                {showSeenLabel && <span className="font-medium">Seen</span>}
+              </span>
+            )}
+
+            {isDelivered && (
+              <span aria-label="Delivered" className="inline-flex items-center">
+                <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+            )}
+
+            {msg.delivery_status === "sent" && !isSeen && !isDelivered && (
+              <span aria-label="Sent" className="inline-flex items-center">
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="shrink-0 self-start">
+        <MessageToolbar
+          message={msg}
+          isOwn={isOwn}
+          isDisputed={isDisputed}
+          isClosed={isClosed}
+          touchOpen={touchOpen}
+          onCloseTouch={onCloseTouch}
+          onReact={onReact}
+          onReply={onReply}
+          onEdit={onEdit}
+          onRequestDelete={onRequestDelete}
+          onReportMessage={onReportMessage}
+        />
+      </div>
+    </article>
+  );
+});
 
 export function MessageList({
   messages,
@@ -389,20 +803,69 @@ export function MessageList({
     }
   }, [jumpTargetId, messages, onJumpDone]);
 
-  function handleScroll() {
-    const el = scrollRef.current;
-    if (!el) return;
-    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    const isNear = distanceFromBottom <= 120;
-    setNearBottom(isNear);
-    if (isNear) {
-      setShowNewPill(false);
-    }
+  const scrollRafRef = useRef<number | null>(null);
 
-    if (el.scrollTop < 60 && hasOlder && !loadingOlder) {
-      prevScrollHeightRef.current = el.scrollHeight;
-      void onLoadOlder();
+  const registerMessageRef = useCallback(
+    (id: string, el: HTMLElement | null) => {
+      if (el) {
+        messageRefs.current.set(id, el);
+      } else {
+        messageRefs.current.delete(id);
+      }
+    },
+    []
+  );
+
+  const handleTouchStartMsg = useCallback((id: string) => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
     }
+    longPressTimerRef.current = setTimeout(() => {
+      setTouchToolbarId((cur) => (cur === id ? null : id));
+    }, 450);
+  }, []);
+
+  const handleTouchEndMsg = useCallback(() => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+    }
+  }, []);
+
+  const handleCloseTouch = useCallback(() => {
+    setTouchToolbarId(null);
+  }, []);
+
+  const handleRequestDelete = useCallback((target: ChatMessage) => {
+    setDeleteTarget(target);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (scrollRafRef.current !== null) {
+        cancelAnimationFrame(scrollRafRef.current);
+      }
+    };
+  }, []);
+
+  function handleScroll() {
+    if (scrollRafRef.current !== null) return;
+    scrollRafRef.current = requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      const el = scrollRef.current;
+      if (!el) return;
+      const distanceFromBottom =
+        el.scrollHeight - el.scrollTop - el.clientHeight;
+      const isNear = distanceFromBottom <= 120;
+      setNearBottom(isNear);
+      if (isNear) {
+        setShowNewPill(false);
+      }
+
+      if (el.scrollTop < 60 && hasOlder && !loadingOlder) {
+        prevScrollHeightRef.current = el.scrollHeight;
+        void onLoadOlder();
+      }
+    });
   }
 
   async function handleConfirmDelete() {
@@ -507,444 +970,50 @@ export function MessageList({
 
               const msg = entry.message;
               const isOwn = msg.sender_id === userId;
-              const senderDisplayName = isOwn ? userName : otherUserName;
               const replyOrigin = msg.reply_to_id
                 ? messageMap.get(msg.reply_to_id) ?? null
                 : null;
-              const isHighlighted = highlightedId === msg.id;
-
-              // Aggregate reactions by emoji
-              const reactionGroups = new Map<
-                string,
-                { count: number; mine: boolean }
-              >();
-              for (const r of msg.reactions) {
-                const cur = reactionGroups.get(r.emoji) ?? {
-                  count: 0,
-                  mine: false,
-                };
-                cur.count += 1;
-                if (r.user_id === userId) cur.mine = true;
-                reactionGroups.set(r.emoji, cur);
-              }
-
-              const isDeleted = Boolean(msg.deleted_at);
               const isSeen =
                 isOwn &&
                 msg.delivery_status === "sent" &&
                 otherLastReadSeq >= msg.seq;
-              const showSeenLabel = isSeen && msg.id === myLastSeenMessageId;
+              const isDelivered =
+                isOwn &&
+                msg.delivery_status === "sent" &&
+                !isSeen &&
+                otherOnline;
 
               return (
-                <article
+                <MessageRow
                   key={entry.key}
-                  ref={(el) => {
-                    if (el) {
-                      messageRefs.current.set(msg.id, el);
-                    } else {
-                      messageRefs.current.delete(msg.id);
-                    }
-                  }}
-                  tabIndex={0}
-                  onTouchStart={() => {
-                    if (longPressTimerRef.current) {
-                      clearTimeout(longPressTimerRef.current);
-                    }
-                    longPressTimerRef.current = setTimeout(() => {
-                      setTouchToolbarId((cur) =>
-                        cur === msg.id ? null : msg.id
-                      );
-                    }, 450);
-                  }}
-                  onTouchEnd={() => {
-                    if (longPressTimerRef.current) {
-                      clearTimeout(longPressTimerRef.current);
-                    }
-                  }}
-                  className={cn(
-                    "group/msg relative flex items-start gap-2.5 rounded-[12px] px-2 py-0.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--md-primary)]",
-                    isOwn ? "flex-row-reverse justify-start" : "justify-start",
-                    entry.showHeader && "mt-3 pt-1.5",
-                    isHighlighted && "bg-[var(--md-primary-container)]/50"
-                  )}
-                >
-                  {/* Left-side 32px avatar column for the other participant */}
-                  {!isOwn && (
-                    <div className="w-8 shrink-0 pt-0.5">
-                      {entry.showHeader ? (
-                        <Avatar
-                          name={senderDisplayName}
-                          className="h-8 w-8 text-xs"
-                        />
-                      ) : (
-                        <span className="hidden text-[11px] leading-5 tabular-nums text-[var(--md-on-surface-variant)] group-hover/msg:inline">
-                          {formatChatTime(msg.created_at)}
-                        </span>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Message column: right-aligned for own messages, left-aligned for the other person */}
-                  <div
-                    className={cn(
-                      "flex min-w-0 max-w-[78%] sm:max-w-[70%] flex-col space-y-1",
-                      isOwn ? "items-end" : "items-start"
-                    )}
-                  >
-                    {entry.showHeader && (
-                      <div
-                        className={cn(
-                          "flex flex-wrap items-baseline gap-2 px-1",
-                          isOwn && "flex-row-reverse"
-                        )}
-                      >
-                        <span className="text-sm font-medium leading-5 text-[var(--md-on-surface)]">
-                          {senderDisplayName}
-                        </span>
-                        <span className="text-xs leading-4 tabular-nums text-[var(--md-on-surface-variant)]">
-                          {formatChatTime(msg.created_at)}
-                        </span>
-                      </div>
-                    )}
-
-                    {/* Reply quote */}
-                    {!isDeleted && msg.reply_to_id && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void onJumpToMessage(
-                            msg.reply_to_id!,
-                            replyOrigin?.seq
-                          );
-                        }}
-                        className="chat-state-layer flex max-w-full items-center gap-2 rounded-[8px] border-l-2 border-[var(--md-primary)] bg-[var(--md-surface-container-high)] px-2.5 py-1 text-left text-xs"
-                      >
-                        <span className="shrink-0 font-medium text-[var(--md-on-surface)]">
-                          {replyOrigin
-                            ? replyOrigin.sender_id === userId
-                              ? "You"
-                              : otherUserName
-                            : "Original message"}
-                        </span>
-                        <span className="truncate text-[var(--md-on-surface-variant)]">
-                          {replyOrigin
-                            ? replyOrigin.deleted_at
-                              ? "Message deleted"
-                              : replyOrigin.body ||
-                                (replyOrigin.attachments.some((a) =>
-                                  isChatAudioMime(a.mime)
-                                )
-                                  ? "Voice message"
-                                  : "Photo attachment")
-                            : "Jump to message"}
-                        </span>
-                      </button>
-                    )}
-
-                    {/* Message bubble or deleted placeholder */}
-                    {isDeleted ? (
-                      <div className="rounded-[16px] bg-[var(--md-surface-container)] px-3.5 py-2">
-                        <p className="text-sm leading-5 italic text-[var(--md-on-surface-variant)]">
-                          Message deleted
-                        </p>
-                      </div>
-                    ) : (
-                      <>
-                        {(msg.body || msg.edited_at) && (
-                          <div
-                            className={cn(
-                              "rounded-[16px] px-3.5 py-2 text-sm leading-5 text-[var(--md-on-surface)] whitespace-pre-wrap break-words",
-                              isOwn
-                                ? "bg-[var(--md-primary-container)]"
-                                : "bg-[var(--md-surface-container-high)]"
-                            )}
-                          >
-                            {msg.body && renderMessageText(msg.body)}
-                            {msg.edited_at && (
-                              <span
-                                className={cn(
-                                  "text-xs leading-4 text-[var(--md-on-surface-variant)]",
-                                  msg.body && "ml-1.5"
-                                )}
-                              >
-                                (edited)
-                              </span>
-                            )}
-                          </div>
-                        )}
-
-                        {/* Voice message attachments */}
-                        {(() => {
-                          const audioEntries = msg.attachments
-                            .map((att, idx) => ({ att, idx }))
-                            .filter(({ att }) => isChatAudioMime(att.mime));
-                          if (audioEntries.length === 0) return null;
-                          return (
-                            <div className="mt-1 flex flex-col gap-1.5">
-                              {audioEntries.map(({ att, idx }) => {
-                                const pendingPreview =
-                                  msg.local_pending_attachments?.[idx]
-                                    ?.previewUrl;
-                                const url =
-                                  (att.path ? signedUrls[att.path] : null) ??
-                                  pendingPreview ??
-                                  null;
-                                return (
-                                  <VoiceMessagePlayer
-                                    key={`${att.path || att.name}-${idx}`}
-                                    src={url}
-                                    durationSeconds={att.duration_seconds}
-                                    isOwn={isOwn}
-                                  />
-                                );
-                              })}
-                            </div>
-                          );
-                        })()}
-
-                        {/* Image attachments (1 to 3) */}
-                        {(() => {
-                          const imageEntries = msg.attachments
-                            .map((att, idx) => ({ att, idx }))
-                            .filter(({ att }) => !isChatAudioMime(att.mime));
-                          if (imageEntries.length === 0) return null;
-
-                          const galleryItems = imageEntries
-                            .map(({ att, idx }) => ({
-                              attachment: att,
-                              url:
-                                (att.path ? signedUrls[att.path] : null) ??
-                                msg.local_pending_attachments?.[idx]
-                                  ?.previewUrl ??
-                                "",
-                            }))
-                            .filter((item) => Boolean(item.url));
-
-                          return (
-                            <div
-                              className={cn(
-                                "mt-1 grid max-w-md gap-2",
-                                imageEntries.length === 1
-                                  ? "grid-cols-1 max-w-xs"
-                                  : imageEntries.length === 2
-                                    ? "grid-cols-2"
-                                    : "grid-cols-3"
-                              )}
-                            >
-                              {imageEntries.map(({ att, idx }) => {
-                                const pendingPreview =
-                                  msg.local_pending_attachments?.[idx]
-                                    ?.previewUrl;
-                                const url =
-                                  (att.path ? signedUrls[att.path] : null) ??
-                                  pendingPreview ??
-                                  null;
-                                const ratio =
-                                  (att.width ?? 0) > 0 && (att.height ?? 0) > 0
-                                    ? `${att.width} / ${att.height}`
-                                    : "4 / 3";
-                                const galleryIdx = galleryItems.findIndex(
-                                  (item) =>
-                                    item.attachment.path === att.path &&
-                                    item.attachment.name === att.name
-                                );
-
-                                return (
-                                  <div
-                                    key={`${att.path || att.name}-${idx}`}
-                                    style={{ aspectRatio: ratio }}
-                                    className="overflow-hidden rounded-[12px] border border-[var(--md-outline-variant)] bg-[var(--md-surface-container-high)]"
-                                  >
-                                    {url ? (
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          onOpenLightbox(
-                                            galleryItems,
-                                            Math.max(0, galleryIdx)
-                                          )
-                                        }
-                                        aria-label={`Open image ${att.name}`}
-                                        className="h-full w-full block focus-visible:outline-2 focus-visible:outline-[var(--md-primary)]"
-                                      >
-                                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img
-                                          src={url}
-                                          alt={att.name}
-                                          className="h-full w-full object-cover"
-                                        />
-                                      </button>
-                                    ) : (
-                                      <div className="flex h-full w-full items-center justify-center p-2 text-xs text-[var(--md-on-surface-variant)]">
-                                        Loading photo...
-                                      </div>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          );
-                        })()}
-                      </>
-                    )}
-
-                    {/* Reaction chips */}
-                    {!isDeleted && reactionGroups.size > 0 && (
-                      <div
-                        className={cn(
-                          "mt-0.5 flex flex-wrap items-center gap-1.5",
-                          isOwn && "justify-end"
-                        )}
-                      >
-                        {Array.from(reactionGroups.entries()).map(
-                          ([emoji, info]) => (
-                            <button
-                              key={emoji}
-                              type="button"
-                              aria-pressed={info.mine}
-                              aria-label={`${emoji} reaction, ${info.count}`}
-                              onClick={() => onReact(msg.id, emoji)}
-                              className={cn(
-                                "chat-state-layer inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs leading-4 font-medium tabular-nums",
-                                info.mine
-                                  ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] ring-1 ring-[var(--md-primary)]/25"
-                                  : "bg-[var(--md-surface-container-high)] text-[var(--md-on-surface)]"
-                              )}
-                            >
-                              <span>{emoji}</span>
-                              <span>{info.count}</span>
-                            </button>
-                          )
-                        )}
-                        <button
-                          type="button"
-                          aria-label="Add another reaction"
-                          onClick={() => {
-                            const nextEmoji = REACTION_EMOJIS[0].emoji;
-                            onReact(msg.id, nextEmoji);
-                          }}
-                          className="chat-state-layer inline-flex h-7 w-7 items-center justify-center rounded-full border border-[var(--md-outline-variant)] text-[var(--md-on-surface-variant)]"
-                        >
-                          <SmilePlus className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      </div>
-                    )}
-
-                    {/* Delivery status on my messages: 1 tick (not active), 2 ticks (active), 2 green ticks + Seen (seen) */}
-                    {isOwn && (
-                      <div className="flex flex-wrap items-center justify-end gap-1.5 px-1 text-xs leading-4 text-[var(--md-on-surface-variant)]">
-                        {!entry.showHeader && (
-                          <span className="hidden text-[11px] tabular-nums group-hover/msg:inline">
-                            {formatChatTime(msg.created_at)}
-                          </span>
-                        )}
-
-                        {msg.delivery_status === "sending" && (
-                          <span className="inline-flex items-center gap-1">
-                            <Clock className="h-3 w-3" aria-hidden="true" />
-                            <span>Sending</span>
-                          </span>
-                        )}
-
-                        {msg.delivery_status === "failed" && (
-                          <span className="inline-flex flex-wrap items-center gap-2 text-[var(--md-error)]">
-                            <span className="inline-flex items-center gap-1">
-                              <AlertCircle
-                                className="h-3.5 w-3.5"
-                                aria-hidden="true"
-                              />
-                              <span>
-                                Failed
-                                {msg.error_message
-                                  ? ` · ${msg.error_message}`
-                                  : ""}
-                              </span>
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => onRetryFailed(msg.client_id)}
-                              className="inline-flex items-center gap-1 font-medium underline"
-                            >
-                              <RotateCcw
-                                className="h-3 w-3"
-                                aria-hidden="true"
-                              />
-                              <span>Retry</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onDiscardFailed(msg.client_id)}
-                              className="inline-flex items-center gap-1 font-medium underline"
-                            >
-                              <Trash2 className="h-3 w-3" aria-hidden="true" />
-                              <span>Discard</span>
-                            </button>
-                          </span>
-                        )}
-
-                        {msg.delivery_status === "sent" && isSeen && (
-                          <span
-                            aria-label="Seen"
-                            className="inline-flex items-center gap-1 text-[var(--md-primary)]"
-                          >
-                            <CheckCheck
-                              className="h-3.5 w-3.5"
-                              aria-hidden="true"
-                            />
-                            {showSeenLabel && (
-                              <span className="font-medium">Seen</span>
-                            )}
-                          </span>
-                        )}
-
-                        {msg.delivery_status === "sent" &&
-                          !isSeen &&
-                          otherOnline && (
-                            <span
-                              aria-label="Delivered"
-                              className="inline-flex items-center"
-                            >
-                              <CheckCheck
-                                className="h-3.5 w-3.5"
-                                aria-hidden="true"
-                              />
-                            </span>
-                          )}
-
-                        {msg.delivery_status === "sent" &&
-                          !isSeen &&
-                          !otherOnline && (
-                            <span
-                              aria-label="Sent"
-                              className="inline-flex items-center"
-                            >
-                              <Check
-                                className="h-3.5 w-3.5"
-                                aria-hidden="true"
-                              />
-                            </span>
-                          )}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Hover / focus / touch toolbar */}
-                  <div className="shrink-0 self-start">
-                    <MessageToolbar
-                      message={msg}
-                      isOwn={isOwn}
-                      isDisputed={isDisputed}
-                      isClosed={isClosed}
-                      touchOpen={touchToolbarId === msg.id}
-                      onCloseTouch={() => setTouchToolbarId(null)}
-                      onReact={onReact}
-                      onReply={onReply}
-                      onEdit={onEdit}
-                      onRequestDelete={(target) => setDeleteTarget(target)}
-                      onReportMessage={onReportMessage}
-                    />
-                  </div>
-                </article>
+                  message={msg}
+                  showHeader={entry.showHeader}
+                  replyOrigin={replyOrigin}
+                  signedUrls={signedUrls}
+                  userId={userId}
+                  userName={userName}
+                  otherUserName={otherUserName}
+                  isSeen={isSeen}
+                  showSeenLabel={isSeen && msg.id === myLastSeenMessageId}
+                  isDelivered={isDelivered}
+                  isHighlighted={highlightedId === msg.id}
+                  touchOpen={touchToolbarId === msg.id}
+                  isDisputed={isDisputed}
+                  isClosed={isClosed}
+                  registerMessageRef={registerMessageRef}
+                  onTouchStartMsg={handleTouchStartMsg}
+                  onTouchEndMsg={handleTouchEndMsg}
+                  onCloseTouch={handleCloseTouch}
+                  onJumpToMessage={onJumpToMessage}
+                  onReact={onReact}
+                  onReply={onReply}
+                  onEdit={onEdit}
+                  onRequestDelete={handleRequestDelete}
+                  onRetryFailed={onRetryFailed}
+                  onDiscardFailed={onDiscardFailed}
+                  onReportMessage={onReportMessage}
+                  onOpenLightbox={onOpenLightbox}
+                />
               );
             })}
           </div>

@@ -135,7 +135,8 @@ export function JobsListClient({
     setPage(1);
   }
 
-  const columns: DataTableColumn<CustomerJobRow>[] = [
+  const columns: DataTableColumn<CustomerJobRow>[] = useMemo(
+    () => [
     {
       key: "title",
       header: pick("Job", "کام"),
@@ -221,7 +222,9 @@ export function JobsListClient({
           />
         ) : null,
     },
-  ];
+  ],
+  [pick, t, translateCategory]
+);
 
   function rowActions(job: CustomerJobRow): MenuItem[] {
     const canEdit =

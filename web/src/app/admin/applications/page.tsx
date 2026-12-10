@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckSquare } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import {
@@ -120,7 +120,8 @@ export default function AdminApplicationsPage() {
     }
   }
 
-  const columns: DataTableColumn<AdminApplicationRow>[] = [
+  const columns: DataTableColumn<AdminApplicationRow>[] = useMemo(
+    () => [
     {
       key: "applicant",
       header: "Applicant",
@@ -187,7 +188,9 @@ export default function AdminApplicationsPage() {
         </span>
       ),
     },
-  ];
+  ],
+  []
+);
 
   function rowActions(row: AdminApplicationRow): MenuItem[] {
     const items: MenuItem[] = [];

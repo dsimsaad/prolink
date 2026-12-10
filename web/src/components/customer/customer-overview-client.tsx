@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -40,86 +41,125 @@ export function CustomerOverviewClient({
   const { t } = useLanguage();
   const { navigateToPostJob } = useCustomerProfileGate();
 
-  const activeJobsCount = jobs.filter((j) =>
-    ["Open", "Offers received", "Assigned", "In progress"].includes(j.status)
-  ).length;
+  const {
+    activeJobsCount,
+    offersWaitingCount,
+    inProgressCount,
+    completedCount,
+    attentionItems,
+  } = useMemo(() => {
+    let active = 0;
+    let offersWaiting = 0;
+    let inProgress = 0;
+    let completed = 0;
 
-  const offersWaitingCount = jobs
-    .filter((j) => j.status === "Open" || j.status === "Offers received")
-    .reduce((acc, j) => acc + j.pending_offer_count, 0);
+    const markedDone: Array<{
+      id: string;
+      title: string;
+      status: string;
+      statusLabel: string;
+      reason: string;
+      ctaLabel: string;
+      href: string;
+    }> = [];
+    const offersPending: typeof markedDone = [];
+    const underway: typeof markedDone = [];
+    const reviewPending: typeof markedDone = [];
+    const drafts: typeof markedDone = [];
 
-  const inProgressCount = jobs.filter(
-    (j) => j.status === "Assigned" || j.status === "In progress"
-  ).length;
+    for (const j of jobs) {
+      if (
+        j.status === "Open" ||
+        j.status === "Offers received" ||
+        j.status === "Assigned" ||
+        j.status === "In progress"
+      ) {
+        active += 1;
+      }
+      if (j.status === "Open" || j.status === "Offers received") {
+        offersWaiting += j.pending_offer_count;
+        if (j.pending_offer_count > 0) {
+          offersPending.push({
+            id: `offers-${j.id}`,
+            title: j.title,
+            status: j.status,
+            statusLabel:
+              j.pending_offer_count === 1
+                ? t("customer.attention.offerSingular")
+                : t("customer.attention.offerPlural", {
+                    count: j.pending_offer_count,
+                  }),
+            reason: t("customer.attention.offersReason"),
+            ctaLabel: t("common.review"),
+            href: `/dashboard/jobs/${j.id}`,
+          });
+        }
+      }
+      if (j.status === "Assigned" || j.status === "In progress") {
+        inProgress += 1;
+      }
+      if (j.status === "In progress") {
+        if (j.professional_marked_done_at) {
+          markedDone.push({
+            id: `marked-done-${j.id}`,
+            title: j.title,
+            status: "In progress",
+            statusLabel: t("customer.attention.markedDone"),
+            reason: t("customer.attention.markedDoneReason"),
+            ctaLabel: t("common.confirm"),
+            href: `/dashboard/jobs/${j.id}`,
+          });
+        } else {
+          underway.push({
+            id: `progress-${j.id}`,
+            title: j.title,
+            status: j.status,
+            statusLabel: t("status.In progress"),
+            reason: t("customer.attention.inProgressReason"),
+            ctaLabel: t("common.open"),
+            href: `/dashboard/jobs/${j.id}`,
+          });
+        }
+      } else if (j.status === "Completed") {
+        completed += 1;
+        if (!j.has_review) {
+          reviewPending.push({
+            id: `review-${j.id}`,
+            title: j.title,
+            status: j.status,
+            statusLabel: t("customer.attention.reviewPending"),
+            reason: t("customer.attention.reviewReason"),
+            ctaLabel: t("common.review"),
+            href: `/dashboard/jobs/${j.id}`,
+          });
+        }
+      } else if (j.status === "Draft") {
+        drafts.push({
+          id: `draft-${j.id}`,
+          title: j.title,
+          status: j.status,
+          statusLabel: t("status.Draft"),
+          reason: t("customer.attention.draftReason"),
+          ctaLabel: t("common.edit"),
+          href: `/dashboard/jobs/${j.id}/edit`,
+        });
+      }
+    }
 
-  const completedCount = jobs.filter((j) => j.status === "Completed").length;
-
-  const attentionItems = [
-    ...jobs
-      .filter((j) => j.status === "In progress" && j.professional_marked_done_at)
-      .map((j) => ({
-        id: `marked-done-${j.id}`,
-        title: j.title,
-        status: "In progress",
-        statusLabel: t("customer.attention.markedDone"),
-        reason: t("customer.attention.markedDoneReason"),
-        ctaLabel: t("common.confirm"),
-        href: `/dashboard/jobs/${j.id}`,
-      })),
-    ...jobs
-      .filter(
-        (j) =>
-          (j.status === "Open" || j.status === "Offers received") &&
-          j.pending_offer_count > 0
-      )
-      .map((j) => ({
-        id: `offers-${j.id}`,
-        title: j.title,
-        status: j.status,
-        statusLabel:
-          j.pending_offer_count === 1
-            ? t("customer.attention.offerSingular")
-            : t("customer.attention.offerPlural", {
-                count: j.pending_offer_count,
-              }),
-        reason: t("customer.attention.offersReason"),
-        ctaLabel: t("common.review"),
-        href: `/dashboard/jobs/${j.id}`,
-      })),
-    ...jobs
-      .filter((j) => j.status === "In progress" && !j.professional_marked_done_at)
-      .map((j) => ({
-        id: `progress-${j.id}`,
-        title: j.title,
-        status: j.status,
-        statusLabel: t("status.In progress"),
-        reason: t("customer.attention.inProgressReason"),
-        ctaLabel: t("common.open"),
-        href: `/dashboard/jobs/${j.id}`,
-      })),
-    ...jobs
-      .filter((j) => j.status === "Completed" && !j.has_review)
-      .map((j) => ({
-        id: `review-${j.id}`,
-        title: j.title,
-        status: j.status,
-        statusLabel: t("customer.attention.reviewPending"),
-        reason: t("customer.attention.reviewReason"),
-        ctaLabel: t("common.review"),
-        href: `/dashboard/jobs/${j.id}`,
-      })),
-    ...jobs
-      .filter((j) => j.status === "Draft")
-      .map((j) => ({
-        id: `draft-${j.id}`,
-        title: j.title,
-        status: j.status,
-        statusLabel: t("status.Draft"),
-        reason: t("customer.attention.draftReason"),
-        ctaLabel: t("common.edit"),
-        href: `/dashboard/jobs/${j.id}/edit`,
-      })),
-  ];
+    return {
+      activeJobsCount: active,
+      offersWaitingCount: offersWaiting,
+      inProgressCount: inProgress,
+      completedCount: completed,
+      attentionItems: [
+        ...markedDone,
+        ...offersPending,
+        ...underway,
+        ...reviewPending,
+        ...drafts,
+      ],
+    };
+  }, [jobs, t]);
 
   return (
     <div className="space-y-6">

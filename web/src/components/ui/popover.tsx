@@ -103,22 +103,31 @@ export function Popover({
         onOpenChange(false);
       }
     }
+    let frameId = 0;
+    const schedulePosition = () => {
+      if (frameId !== 0) return;
+      frameId = window.requestAnimationFrame(() => {
+        frameId = 0;
+        updatePosition();
+      });
+    };
     function handleScroll(e: Event) {
       const popover = popoverRef.current;
       if (popover && e.target instanceof Node && popover.contains(e.target)) {
         return;
       }
-      updatePosition();
+      schedulePosition();
     }
     function handleResize() {
-      updatePosition();
+      schedulePosition();
     }
 
     document.addEventListener("pointerdown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("scroll", handleScroll, true);
-    window.addEventListener("resize", handleResize);
+    window.addEventListener("scroll", handleScroll, { capture: true, passive: true });
+    window.addEventListener("resize", handleResize, { passive: true });
     return () => {
+      if (frameId !== 0) window.cancelAnimationFrame(frameId);
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("scroll", handleScroll, true);
@@ -257,22 +266,31 @@ export function ActionMenu({
         setOpen(false);
       }
     }
+    let frameId = 0;
+    const schedulePosition = () => {
+      if (frameId !== 0) return;
+      frameId = window.requestAnimationFrame(() => {
+        frameId = 0;
+        updatePosition();
+      });
+    };
     function handleScroll(e: Event) {
       const menu = menuRef.current;
       if (menu && e.target instanceof Node && menu.contains(e.target)) {
         return;
       }
-      updatePosition();
+      schedulePosition();
     }
     function handleResize() {
-      updatePosition();
+      schedulePosition();
     }
 
     document.addEventListener("pointerdown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("scroll", handleScroll, true);
-    window.addEventListener("resize", handleResize);
+    window.addEventListener("scroll", handleScroll, { capture: true, passive: true });
+    window.addEventListener("resize", handleResize, { passive: true });
     return () => {
+      if (frameId !== 0) window.cancelAnimationFrame(frameId);
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("scroll", handleScroll, true);

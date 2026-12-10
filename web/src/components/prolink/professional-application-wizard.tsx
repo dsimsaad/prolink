@@ -494,16 +494,35 @@ export function ProfessionalApplicationWizard({
     }
   }
 
+  const { isOtherCategorySelected, selectedCategoryNames, selectedAreaNames } =
+    useMemo(() => {
+      const catById = new Map(categories.map((c) => [c.id, c.name]));
+      const areaById = new Map(areas.map((a) => [a.id, a.name]));
+      const selectedCatNames: string[] = [];
+      let isOther = false;
+      for (const id of selectedCategories) {
+        const name = catById.get(id);
+        if (name) {
+          selectedCatNames.push(name);
+          if (name.toLowerCase() === "others") isOther = true;
+        }
+      }
+      const selectedAreaList: string[] = [];
+      for (const id of selectedAreas) {
+        const name = areaById.get(id);
+        if (name) selectedAreaList.push(name);
+      }
+      return {
+        isOtherCategorySelected: isOther,
+        selectedCategoryNames: selectedCatNames,
+        selectedAreaNames: selectedAreaList,
+      };
+    }, [categories, areas, selectedCategories, selectedAreas]);
+
   // ---------------------------------------------------------------------------
   // Status Views for Pending & Suspended Applications
   // ---------------------------------------------------------------------------
   if (initialData.state === "pending") {
-    const selectedCategoryNames = categories
-      .filter((c) => selectedCategories.includes(c.id))
-      .map((c) => c.name);
-    const selectedAreaNames = areas
-      .filter((a) => selectedAreas.includes(a.id))
-      .map((a) => a.name);
 
     return (
       <div className="status-card-box text-center">
@@ -1104,15 +1123,6 @@ export function ProfessionalApplicationWizard({
   ];
 
   const primaryCategoryId = selectedCategories[0] ?? "";
-  const isOtherCategorySelected = selectedCategories.some(
-    (id) => categories.find((category) => category.id === id)?.name.toLowerCase() === "others"
-  );
-  const selectedCategoryNames = categories
-    .filter((c) => selectedCategories.includes(c.id))
-    .map((c) => c.name);
-  const selectedAreaNames = areas
-    .filter((a) => selectedAreas.includes(a.id))
-    .map((a) => a.name);
 
   return (
     <div className="pro-form-card">

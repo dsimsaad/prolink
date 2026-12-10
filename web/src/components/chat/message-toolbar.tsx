@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   Copy,
   Edit3,
@@ -17,6 +17,43 @@ import { CHAT_EDIT_WINDOW_MS } from "@/lib/chat/config";
 import { REACTION_EMOJIS } from "@/lib/chat/emoji";
 import type { ChatMessage } from "@/lib/chat/types";
 
+// Single shared 30s clock for editable message toolbars (avoids 1 setInterval per message row)
+const clockSubscribers = new Set<() => void>();
+let sharedClockTimer: number | null = null;
+let sharedClockNow = Date.now();
+
+function subscribeSharedEditClock(listener: () => void): () => void {
+  clockSubscribers.add(listener);
+  if (sharedClockTimer === null && typeof window !== "undefined") {
+    sharedClockNow = Date.now();
+    sharedClockTimer = window.setInterval(() => {
+      sharedClockNow = Date.now();
+      for (const cb of clockSubscribers) {
+        cb();
+      }
+    }, 30_000);
+  }
+  return () => {
+    clockSubscribers.delete(listener);
+    if (clockSubscribers.size === 0 && sharedClockTimer !== null) {
+      window.clearInterval(sharedClockTimer);
+      sharedClockTimer = null;
+    }
+  };
+}
+
+function subscribeNoop(): () => void {
+  return () => {};
+}
+
+function getSharedClockSnapshot(): number {
+  return sharedClockNow;
+}
+
+function getServerClockSnapshot(): number {
+  return 0;
+}
+
 interface MessageToolbarProps {
   message: ChatMessage;
   isOwn: boolean;
@@ -31,7 +68,7 @@ interface MessageToolbarProps {
   onReportMessage: (message: ChatMessage) => void;
 }
 
-export function MessageToolbar({
+export const MessageToolbar = memo(function MessageToolbar({
   message,
   isOwn,
   isDisputed,
@@ -46,13 +83,20 @@ export function MessageToolbar({
 }: MessageToolbarProps) {
   const { toast } = useToast();
   const [reactionPickerOpen, setReactionPickerOpen] = useState(false);
-  const [nowMs, setNowMs] = useState(() => Date.now());
   const pickerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const interval = setInterval(() => setNowMs(Date.now()), 30_000);
-    return () => clearInterval(interval);
-  }, []);
+  const createdMs = new Date(message.created_at).getTime();
+  const canTrackEditWindow =
+    isOwn &&
+    !isDisputed &&
+    !message.deleted_at &&
+    message.delivery_status === "sent";
+
+  const nowMs = useSyncExternalStore(
+    canTrackEditWindow ? subscribeSharedEditClock : subscribeNoop,
+    getSharedClockSnapshot,
+    getServerClockSnapshot
+  );
 
   useEffect(() => {
     if (!reactionPickerOpen) return;
@@ -79,7 +123,7 @@ export function MessageToolbar({
   }
 
   const withinEditWindow =
-    nowMs - new Date(message.created_at).getTime() <= CHAT_EDIT_WINDOW_MS;
+    nowMs > 0 ? nowMs - createdMs <= CHAT_EDIT_WINDOW_MS : false;
   const canEdit = isOwn && !isDisputed && withinEditWindow;
   const canDelete = isOwn && !isDisputed;
 
@@ -207,4 +251,4 @@ export function MessageToolbar({
       )}
     </div>
   );
-}
+});

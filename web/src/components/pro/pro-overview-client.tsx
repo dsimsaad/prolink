@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useMemo } from "react";
 import { ArrowRight, CheckCircle2, Compass } from "lucide-react";
 import type {
   OpportunityJobRow,
@@ -51,83 +52,100 @@ export function ProOverviewClient({
 }) {
   const { t, translateCategory } = useLanguage();
 
-  const myCategorySet = new Set(profile.category_ids);
-  const myAreaSet = new Set(profile.area_ids);
+  const {
+    matchingOpportunitiesCount,
+    pendingOffersCount,
+    activeJobsCount,
+    completedJobsCount,
+    missingItems,
+    completedChecklistSteps,
+    totalChecklistSteps,
+    attentionItems,
+  } = useMemo(() => {
+    const myCategorySet = new Set(profile.category_ids);
+    const myAreaSet = new Set(profile.area_ids);
 
-  const matchingNewOpportunities = opportunities.filter(
-    (o) =>
-      !o.my_offer &&
-      (myCategorySet.size === 0 || myCategorySet.has(o.category_id)) &&
-      (myAreaSet.size === 0 || myAreaSet.has(o.area_id))
-  );
+    const matched: OpportunityJobRow[] = [];
+    for (const o of opportunities) {
+      if (
+        !o.my_offer &&
+        (myCategorySet.size === 0 || myCategorySet.has(o.category_id)) &&
+        (myAreaSet.size === 0 || myAreaSet.has(o.area_id))
+      ) {
+        matched.push(o);
+      }
+    }
 
-  const pendingOffers = offers.filter((o) => o.status === "pending");
-  const activeJobs = assignedJobs.filter(
-    (j) => j.status === "Assigned" || j.status === "In progress"
-  );
-  const completedJobs = assignedJobs.filter((j) => j.status === "Completed");
+    let pendingCount = 0;
+    for (const o of offers) {
+      if (o.status === "pending") pendingCount += 1;
+    }
 
-  const missingItems: string[] = [];
-  if (!profile.gender) {
-    missingItems.push(t("gender.checklistItem"));
-  }
-  if (profile.bio.trim().length < 30) {
-    missingItems.push(t("pro.checklist.bio"));
-  }
-  if (profile.category_ids.length === 0) {
-    missingItems.push(t("pro.checklist.category"));
-  }
-  if (profile.area_ids.length === 0) {
-    missingItems.push(t("pro.checklist.area"));
-  }
-  if (!profile.base_location) {
-    missingItems.push(t("pro.checklist.location"));
-  }
-  if (!profile.phone.trim()) {
-    missingItems.push(t("pro.checklist.phone"));
-  }
+    let activeCount = 0;
+    let completedCount = 0;
+    const readyToStart: Array<{
+      id: string;
+      title: string;
+      status: string;
+      statusLabel: string;
+      reason: string;
+      ctaLabel: string;
+      href: string;
+    }> = [];
+    const inProgress: typeof readyToStart = [];
 
-  const totalChecklistSteps = 6;
-  const completedChecklistSteps = totalChecklistSteps - missingItems.length;
+    for (const j of assignedJobs) {
+      if (j.status === "Assigned") {
+        activeCount += 1;
+        readyToStart.push({
+          id: `start-${j.id}`,
+          title: j.title,
+          status: "Assigned",
+          statusLabel: t("pro.attention.readyToStart"),
+          reason: t("pro.attention.acceptedReason", {
+            name: j.customer_name,
+            price: j.agreed_price
+              ? t("pro.attention.acceptedPrice", {
+                  price: formatPkr(j.agreed_price),
+                })
+              : "",
+          }),
+          ctaLabel: t("pro.attention.openJob"),
+          href: `/pro/jobs/${j.id}`,
+        });
+      } else if (j.status === "In progress") {
+        activeCount += 1;
+        inProgress.push({
+          id: `progress-${j.id}`,
+          title: j.title,
+          status: "In progress",
+          statusLabel: j.professional_marked_done_at
+            ? t("pro.attention.awaitingConfirmation")
+            : t("status.In progress"),
+          reason: j.professional_marked_done_at
+            ? t("pro.attention.markedDoneReason")
+            : t("pro.attention.underwayReason", {
+                name: j.customer_name,
+                area: j.area_name,
+              }),
+          ctaLabel: t("common.manage"),
+          href: `/pro/jobs/${j.id}`,
+        });
+      } else if (j.status === "Completed") {
+        completedCount += 1;
+      }
+    }
 
-  const attentionItems = [
-    ...assignedJobs
-      .filter((j) => j.status === "Assigned")
-      .map((j) => ({
-        id: `start-${j.id}`,
-        title: j.title,
-        status: "Assigned",
-        statusLabel: t("pro.attention.readyToStart"),
-        reason: t("pro.attention.acceptedReason", {
-          name: j.customer_name,
-          price: j.agreed_price
-            ? t("pro.attention.acceptedPrice", {
-                price: formatPkr(j.agreed_price),
-              })
-            : "",
-        }),
-        ctaLabel: t("pro.attention.openJob"),
-        href: `/pro/jobs/${j.id}`,
-      })),
-    ...assignedJobs
-      .filter((j) => j.status === "In progress")
-      .map((j) => ({
-        id: `progress-${j.id}`,
-        title: j.title,
-        status: "In progress",
-        statusLabel: j.professional_marked_done_at
-          ? t("pro.attention.awaitingConfirmation")
-          : t("status.In progress"),
-        reason: j.professional_marked_done_at
-          ? t("pro.attention.markedDoneReason")
-          : t("pro.attention.underwayReason", {
-              name: j.customer_name,
-              area: j.area_name,
-            }),
-        ctaLabel: t("common.manage"),
-        href: `/pro/jobs/${j.id}`,
-      })),
-    ...matchingNewOpportunities.slice(0, 3).map((opp) => ({
+    const missing: string[] = [];
+    if (!profile.gender) missing.push(t("gender.checklistItem"));
+    if (profile.bio.trim().length < 30) missing.push(t("pro.checklist.bio"));
+    if (profile.category_ids.length === 0) missing.push(t("pro.checklist.category"));
+    if (profile.area_ids.length === 0) missing.push(t("pro.checklist.area"));
+    if (!profile.base_location) missing.push(t("pro.checklist.location"));
+    if (!profile.phone.trim()) missing.push(t("pro.checklist.phone"));
+
+    const totalSteps = 6;
+    const matchItems = matched.slice(0, 3).map((opp) => ({
       id: `match-${opp.id}`,
       title: opp.title,
       status: "Open",
@@ -138,8 +156,19 @@ export function ProOverviewClient({
       }),
       ctaLabel: t("common.view"),
       href: `/pro/opportunities/${opp.id}`,
-    })),
-  ];
+    }));
+
+    return {
+      matchingOpportunitiesCount: matched.length,
+      pendingOffersCount: pendingCount,
+      activeJobsCount: activeCount,
+      completedJobsCount: completedCount,
+      missingItems: missing,
+      completedChecklistSteps: totalSteps - missing.length,
+      totalChecklistSteps: totalSteps,
+      attentionItems: [...readyToStart, ...inProgress, ...matchItems],
+    };
+  }, [profile, opportunities, offers, assignedJobs, t, translateCategory]);
 
   const isFirstTimePro = offers.length === 0 && assignedJobs.length === 0;
 
@@ -182,7 +211,7 @@ export function ProOverviewClient({
       >
         <StatCard
           label={t("pro.stat.newOpportunities")}
-          value={matchingNewOpportunities.length}
+          value={matchingOpportunitiesCount}
           caption={t("pro.stat.newOpportunitiesCaption")}
           href="/pro/opportunities"
           accent="emerald"
@@ -190,7 +219,7 @@ export function ProOverviewClient({
         />
         <StatCard
           label={t("pro.stat.pendingOffers")}
-          value={pendingOffers.length}
+          value={pendingOffersCount}
           caption={t("pro.stat.pendingOffersCaption")}
           href="/pro/offers"
           accent="amber"
@@ -198,7 +227,7 @@ export function ProOverviewClient({
         />
         <StatCard
           label={t("pro.stat.activeJobs")}
-          value={activeJobs.length}
+          value={activeJobsCount}
           caption={t("pro.stat.activeJobsCaption")}
           href="/pro/jobs"
           accent="sky"
@@ -206,7 +235,7 @@ export function ProOverviewClient({
         />
         <StatCard
           label={t("pro.stat.completedJobs")}
-          value={completedJobs.length}
+          value={completedJobsCount}
           caption={t("pro.stat.completedJobsCaption")}
           href="/pro/jobs?tab=completed"
           accent="teal"

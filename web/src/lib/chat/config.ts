@@ -6,6 +6,7 @@
 
 export const CHAT_PAGE_SIZE = 30;
 export const CHAT_INBOX_PAGE_SIZE = 30;
+export const CHAT_MAX_MESSAGES_IN_MEMORY = 300;
 export const CHAT_SEARCH_LIMIT = 50;
 export const CHAT_JUMP_WINDOW = 20;
 

@@ -52,15 +52,18 @@ export function ProJobsClient({
     [initialJobs]
   );
 
-  const tabItems = [
-    { key: "active" as JobTabKey, label: t("status.active"), count: activeJobs.length },
-    {
-      key: "completed" as JobTabKey,
-      label: t("status.Completed"),
-      count: completedJobs.length,
-    },
-    { key: "closed" as JobTabKey, label: pick("Closed", "بند شدہ"), count: closedJobs.length },
-  ];
+  const tabItems = useMemo(
+    () => [
+      { key: "active" as JobTabKey, label: t("status.active"), count: activeJobs.length },
+      {
+        key: "completed" as JobTabKey,
+        label: t("status.Completed"),
+        count: completedJobs.length,
+      },
+      { key: "closed" as JobTabKey, label: pick("Closed", "بند شدہ"), count: closedJobs.length },
+    ],
+    [activeJobs.length, completedJobs.length, closedJobs.length, t, pick]
+  );
 
   const visibleJobs =
     activeTab === "active"
@@ -76,7 +79,8 @@ export function ProJobsClient({
     safePage * PAGE_SIZE
   );
 
-  const columns: DataTableColumn<ProfessionalAssignedJobRow>[] = [
+  const columns: DataTableColumn<ProfessionalAssignedJobRow>[] = useMemo(
+    () => [
     {
       key: "title",
       header: pick("Job", "کام"),
@@ -149,7 +153,9 @@ export function ProJobsClient({
           </div>
         ) : null,
     },
-  ];
+  ],
+  [pick, t, translateCategory]
+);
 
   return (
     <div className="space-y-4">
