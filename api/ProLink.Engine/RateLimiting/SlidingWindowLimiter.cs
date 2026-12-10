@@ -55,7 +55,7 @@ public sealed class SlidingWindowLimiter
             DateTimeOffset cutoff = now - _window;
 
             _opsSinceSweep++;
-            if (_opsSinceSweep >= 256)
+            if (_opsSinceSweep >= 256 || _queues.Count > 10_000)
             {
                 SweepIdleKeys(cutoff);
                 _opsSinceSweep = 0;
@@ -63,7 +63,7 @@ public sealed class SlidingWindowLimiter
 
             if (!_queues.TryGetValue(key, out var queue))
             {
-                queue = new RingQueue<DateTimeOffset>();
+                queue = new RingQueue<DateTimeOffset>(Math.Min(_maxRequests, 64));
                 _queues[key] = queue;
             }
 

@@ -52,7 +52,13 @@ public static class PostgresUriParser
             Username = user,
             SslMode = SslMode.Require,
             Pooling = true,
-            MaxPoolSize = 20,
+            // Tuned to Supabase free-tier Session Pooler limits so multiple workers never exhaust connections
+            MinPoolSize = 0,
+            MaxPoolSize = 10,
+            Timeout = 10,
+            CommandTimeout = 15,
+            ConnectionIdleLifetime = 60,
+            ConnectionPruningInterval = 10,
         };
 
         if (!string.IsNullOrEmpty(secretSegment))

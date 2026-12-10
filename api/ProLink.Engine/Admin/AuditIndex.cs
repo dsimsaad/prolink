@@ -40,22 +40,48 @@ public sealed class AuditIndex
             throw new ArgumentNullException(nameof(entries));
         }
 
-        var copy = new AuditEntry[entries.Count];
-        for (int i = 0; i < entries.Count; i++)
+        int n = entries.Count;
+        var copy = new AuditEntry[n];
+
+        // SQL queries return audit rows ordered newest-first (CreatedAt DESC).
+        // Detect descending order in O(n) and reverse in place instead of O(n log n) MergeSort.
+        bool isStrictlyAscending = true;
+        bool isStrictlyDescending = true;
+
+        for (int i = 0; i < n; i++)
         {
-            copy[i] = entries[i];
+            var cur = entries[i];
+            if (i > 0)
+            {
+                int cmp = CompareAudit(entries[i - 1], cur);
+                if (cmp > 0) isStrictlyAscending = false;
+                if (cmp < 0) isStrictlyDescending = false;
+            }
+            copy[i] = cur;
         }
 
-        var comparer = MergeSort.ChainComparers<AuditEntry>(
-            (a, b) => a.CreatedAt.CompareTo(b.CreatedAt),
-            (a, b) => string.CompareOrdinal(a.Id, b.Id));
-
-        MergeSort.Sort(copy, comparer);
+        if (!isStrictlyAscending)
+        {
+            if (isStrictlyDescending && n > 1)
+            {
+                Array.Reverse(copy);
+            }
+            else if (n > 1)
+            {
+                MergeSort.Sort(copy, CompareAudit);
+            }
+        }
 
         lock (_sync)
         {
             _sorted = copy;
         }
+    }
+
+    private static int CompareAudit(AuditEntry a, AuditEntry b)
+    {
+        int cmp = a.CreatedAt.CompareTo(b.CreatedAt);
+        return cmp != 0 ? cmp : string.CompareOrdinal(a.Id, b.Id);
     }
 
     public int CountBetween(DateTimeOffset from, DateTimeOffset to)
@@ -142,13 +168,17 @@ public sealed class AuditIndex
         var result = new DailyAuditCount[safeDays];
         DateTime todayUtc = nowUtc.UtcDateTime.Date;
 
-        for (int i = 0; i < safeDays; i++)
+        // Acquire _sync once for all daily binary searches instead of 60x lock/unlock cycles
+        lock (_sync)
         {
-            DateTime dayDate = todayUtc.AddDays(-(safeDays - 1 - i));
-            var dayStart = new DateTimeOffset(dayDate, TimeSpan.Zero);
-            var dayEnd = dayStart.AddDays(1).AddTicks(-1);
-            int count = CountBetween(dayStart, dayEnd);
-            result[i] = new DailyAuditCount(dayDate.ToString("yyyy-MM-dd"), count);
+            for (int i = 0; i < safeDays; i++)
+            {
+                DateTime dayDate = todayUtc.AddDays(-(safeDays - 1 - i));
+                var dayStart = new DateTimeOffset(dayDate, TimeSpan.Zero);
+                var dayEnd = dayStart.AddDays(1).AddTicks(-1);
+                var (start, endExclusive) = GetWindowBounds(_sorted, dayStart, dayEnd);
+                result[i] = new DailyAuditCount(dayDate.ToString("yyyy-MM-dd"), endExclusive - start);
+            }
         }
 
         return result;

@@ -29,6 +29,31 @@ public interface IAdminRepository
 
     Task<bool> IsActiveCategoryAsync(long categoryId, CancellationToken ct = default);
     Task<bool> AreaExistsAsync(long areaId, CancellationToken ct = default);
+
+    // Batch variants with safe fallback defaults for in-memory test fakes
+    async Task<long?> FindInvalidActiveCategoryAsync(IReadOnlyList<long> categoryIds, CancellationToken ct = default)
+    {
+        for (int i = 0; i < categoryIds.Count; i++)
+        {
+            if (!await IsActiveCategoryAsync(categoryIds[i], ct))
+            {
+                return categoryIds[i];
+            }
+        }
+        return null;
+    }
+
+    async Task<long?> FindMissingAreaAsync(IReadOnlyList<long> areaIds, CancellationToken ct = default)
+    {
+        for (int i = 0; i < areaIds.Count; i++)
+        {
+            if (!await AreaExistsAsync(areaIds[i], ct))
+            {
+                return areaIds[i];
+            }
+        }
+        return null;
+    }
     Task<IReadOnlyList<ActiveCategoryRecord>> GetActiveCategoriesAsync(CancellationToken ct = default);
     Task<CustomerJobRecord?> GetCustomerJobAsync(Guid jobId, Guid customerId, CancellationToken ct = default);
 

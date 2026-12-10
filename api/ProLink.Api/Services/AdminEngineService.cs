@@ -58,13 +58,9 @@ public sealed class AdminEngineService
         {
             await RefreshReviewQueueAsync(ct);
         }
-        else
-        {
-            _reviewQueue.RecalculatePriorities(now);
-        }
 
         int safeLimit = limit < 1 ? 20 : (limit > 100 ? 100 : limit);
-        var items = _reviewQueue.Peek(safeLimit);
+        var items = _reviewQueue.Peek(safeLimit, now);
         return (items, _reviewQueue.Count, _reviewQueueLoadedAt);
     }
 
@@ -212,21 +208,22 @@ public sealed class AdminEngineService
                 _analyticsCache.Clear();
             }
 
+            var queueTask = BuildReviewQueueItemsAsync(ct);
+            var auditsTask = _repository.GetRecentAuditEntriesAsync(5000, ct);
+            var usersTask = _repository.GetAllUsersForSearchAsync(ct);
+            var jobsTask = _repository.GetAllJobsForSearchAsync(ct);
+            await Task.WhenAll(queueTask, auditsTask, usersTask, jobsTask);
+
             DateTimeOffset now = _clock.UtcNow;
 
-            var queueItems = await BuildReviewQueueItemsAsync(ct);
-            _reviewQueue.Load(queueItems, now);
+            _reviewQueue.Load(await queueTask, now);
             _reviewQueueLoadedAt = now;
 
-            var audits = await _repository.GetRecentAuditEntriesAsync(5000, ct);
-            _auditIndex.Load(audits);
+            _auditIndex.Load(await auditsTask);
             _auditLoadedAt = now;
 
-            var users = await _repository.GetAllUsersForSearchAsync(ct);
-            _userSearchIndex.Load(users);
-
-            var jobs = await _repository.GetAllJobsForSearchAsync(ct);
-            _jobSearchIndex.Load(jobs);
+            _userSearchIndex.Load(await usersTask);
+            _jobSearchIndex.Load(await jobsTask);
             _searchLoadedAt = now;
 
             long nextVersion = Interlocked.Increment(ref _engineVersion);
@@ -260,9 +257,8 @@ public sealed class AdminEngineService
             (a, b) => b.JobCount.CompareTo(a.JobCount),
             (a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
 
-        var topK = MinHeap<GroupJobCountRecord>.TopK(groups, n, comparer);
-        MergeSort.Sort(topK, comparer);
-        return topK;
+        // MinHeap.TopK already extracts items ordered by comparer
+        return MinHeap<GroupJobCountRecord>.TopK(groups, n, comparer);
     }
 
     private async Task EnsureAuditLoadedAsync(CancellationToken ct)
@@ -305,11 +301,12 @@ public sealed class AdminEngineService
                 return;
             }
 
-            var users = await _repository.GetAllUsersForSearchAsync(ct);
-            _userSearchIndex.Load(users);
+            var usersTask = _repository.GetAllUsersForSearchAsync(ct);
+            var jobsTask = _repository.GetAllJobsForSearchAsync(ct);
+            await Task.WhenAll(usersTask, jobsTask);
 
-            var jobs = await _repository.GetAllJobsForSearchAsync(ct);
-            _jobSearchIndex.Load(jobs);
+            _userSearchIndex.Load(await usersTask);
+            _jobSearchIndex.Load(await jobsTask);
 
             _searchLoadedAt = _clock.UtcNow;
         }
@@ -321,9 +318,14 @@ public sealed class AdminEngineService
 
     private async Task<List<ReviewQueueItem>> BuildReviewQueueItemsAsync(CancellationToken ct)
     {
-        var pendingApps = await _repository.GetPendingApplicationsAsync(ct);
-        var openReports = await _repository.GetOpenReportsAsync(ct);
-        var disputedJobs = await _repository.GetDisputedJobsAsync(ct);
+        var pendingAppsTask = _repository.GetPendingApplicationsAsync(ct);
+        var openReportsTask = _repository.GetOpenReportsAsync(ct);
+        var disputedJobsTask = _repository.GetDisputedJobsAsync(ct);
+        await Task.WhenAll(pendingAppsTask, openReportsTask, disputedJobsTask);
+
+        var pendingApps = await pendingAppsTask;
+        var openReports = await openReportsTask;
+        var disputedJobs = await disputedJobsTask;
 
         var items = new List<ReviewQueueItem>(pendingApps.Count + openReports.Count + disputedJobs.Count);
 

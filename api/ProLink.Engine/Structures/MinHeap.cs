@@ -199,10 +199,7 @@ public sealed class MinHeap<T>
         }
 
         var next = new T[newCapacity];
-        for (int i = 0; i < _count; i++)
-        {
-            next[i] = _items[i];
-        }
+        Array.Copy(_items, 0, next, 0, _count);
         _items = next;
     }
 }

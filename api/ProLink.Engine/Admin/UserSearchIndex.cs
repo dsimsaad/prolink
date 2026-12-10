@@ -93,22 +93,19 @@ public sealed class UserSearchIndex
     {
         lock (_sync)
         {
-            string[] exactIntersectionIds = _invertedIndex.Search(query);
-            var exactSet = new Dictionary<string, bool>(exactIntersectionIds.Length);
-            for (int i = 0; i < exactIntersectionIds.Length; i++)
+            Dictionary<string, int> tokenCounts = _invertedIndex.CountTokenMatchesWithQueryCount(query, out int queryTokenCount);
+            if (tokenCounts.Count == 0 || queryTokenCount == 0)
             {
-                exactSet[exactIntersectionIds[i]] = true;
+                return Array.Empty<UserSearchHit>();
             }
 
-            Dictionary<string, int> tokenCounts = _invertedIndex.CountTokenMatches(query);
-            var candidates = new List<(UserSearchEntry Entry, int MatchedTokens, bool AllTokensMatched)>();
+            var candidates = new List<(UserSearchEntry Entry, int MatchedTokens, bool AllTokensMatched)>(tokenCounts.Count);
 
             foreach (var pair in tokenCounts)
             {
                 if (_usersById.TryGetValue(pair.Key, out var entry))
                 {
-                    bool allMatched = exactSet.ContainsKey(pair.Key);
-                    candidates.Add((entry, pair.Value, allMatched));
+                    candidates.Add((entry, pair.Value, pair.Value == queryTokenCount));
                 }
             }
 

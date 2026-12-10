@@ -100,8 +100,7 @@ public static class Dijkstra
             return byMinutes != 0 ? byMinutes : a.AreaId.CompareTo(b.AreaId);
         }
 
-        var top = MinHeap<AreaDistance>.TopK(eligible, maxResults, CompareDistance);
-        MergeSort.Sort(top, CompareDistance);
-        return top;
+        // MinHeap.TopK already extracts items ordered by CompareDistance
+        return MinHeap<AreaDistance>.TopK(eligible, maxResults, CompareDistance);
     }
 }

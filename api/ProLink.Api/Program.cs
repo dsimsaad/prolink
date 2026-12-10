@@ -1,8 +1,10 @@
+using System.IO.Compression;
 using System.IO.Pipelines;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.IdentityModel.Tokens;
 using ProLink.Api.Auth;
 using ProLink.Api.Data;
@@ -24,6 +26,15 @@ if (!string.IsNullOrWhiteSpace(port))
 var origins = (builder.Configuration["ALLOWED_ORIGINS"] ?? "http://localhost:3000")
     .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
+builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
+
 builder.Services.AddCors(o => o.AddPolicy("web", p => p
     .WithOrigins(origins)
     .WithHeaders("Authorization", "Content-Type")
@@ -33,6 +44,7 @@ var supabaseUrl = (builder.Configuration["SUPABASE_URL"] ?? "").TrimEnd('/');
 var issuer = $"{supabaseUrl}/auth/v1";
 var keys = new SupabaseKeys($"{issuer}/.well-known/jwks.json",
                             builder.Configuration["SUPABASE_JWT_SECRET"]);
+builder.Services.AddSingleton(keys);
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(o =>
@@ -69,6 +81,7 @@ builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ProLinkAuth
 builder.Services.AddSingleton<IJobMatcher, FallbackMatcher>();
 builder.Services.AddSingleton<GeoService>();
 builder.Services.AddSingleton<AdminEngineService>();
+builder.Services.AddHostedService<EngineWarmupService>();
 
 builder.Services.AddSingleton(sp =>
 {
@@ -99,6 +112,8 @@ builder.Services.AddAuthorizationBuilder()
         policy.AddRequirements(new ApprovedProfessionalRequirement());
     });
 
+var sharedErrorJsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+
 var app = builder.Build();
 
 app.UseExceptionHandler(errApp =>
@@ -108,8 +123,21 @@ app.UseExceptionHandler(errApp =>
         context.Response.StatusCode = StatusCodes.Status500InternalServerError;
         context.Response.ContentType = "application/json";
         var payload = new ApiErrorResponse("internal_error", "An unexpected server error occurred.");
-        await context.Response.WriteAsync(JsonSerializer.Serialize(payload));
+        await context.Response.WriteAsync(JsonSerializer.Serialize(payload, sharedErrorJsonOptions));
     });
+});
+
+app.UseResponseCompression();
+
+app.Use(async (context, next) =>
+{
+    if (!context.Request.Path.Equals("/health", StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.Headers.CacheControl = "private, no-store";
+        context.Response.Headers.Pragma = "no-cache";
+    }
+
+    await next();
 });
 
 app.Use(async (context, next) =>

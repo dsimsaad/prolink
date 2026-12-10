@@ -40,10 +40,7 @@ public static class MergeSort
         }
 
         var array = new T[items.Count];
-        for (int i = 0; i < items.Count; i++)
-        {
-            array[i] = items[i];
-        }
+        items.CopyTo(array, 0);
 
         Sort(array, comparison);
 
@@ -84,6 +81,13 @@ public static class MergeSort
         int mid = left + ((right - left) / 2);
         SortRange(items, buffer, left, mid, comparison);
         SortRange(items, buffer, mid + 1, right, comparison);
+
+        // Already ordered across the midpoint (turns pre-sorted inputs into O(n))
+        if (comparison(items[mid], items[mid + 1]) <= 0)
+        {
+            return;
+        }
+
         MergeHalves(items, buffer, left, mid, right, comparison);
     }
 
@@ -109,23 +113,19 @@ public static class MergeSort
             k++;
         }
 
-        while (i <= mid)
+        if (i <= mid)
         {
-            buffer[k] = items[i];
-            i++;
-            k++;
+            int rem = (mid - i) + 1;
+            Array.Copy(items, i, buffer, k, rem);
+            k += rem;
+        }
+        else if (j <= right)
+        {
+            int rem = (right - j) + 1;
+            Array.Copy(items, j, buffer, k, rem);
+            k += rem;
         }
 
-        while (j <= right)
-        {
-            buffer[k] = items[j];
-            j++;
-            k++;
-        }
-
-        for (int idx = left; idx <= right; idx++)
-        {
-            items[idx] = buffer[idx];
-        }
+        Array.Copy(buffer, left, items, left, (right - left) + 1);
     }
 }

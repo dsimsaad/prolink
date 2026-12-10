@@ -10,6 +10,7 @@ public sealed class IndexedPriorityQueue<TKey, TPriority>
 {
     private readonly Comparison<TPriority> _priorityComparison;
     private readonly Comparison<PriorityEntry<TKey, TPriority>> _entryComparison;
+    private readonly Action<int, int> _onSwap;
     private readonly Dictionary<TKey, int> _positions;
     private PriorityEntry<TKey, TPriority>[] _heap;
     private int _count;
@@ -18,6 +19,7 @@ public sealed class IndexedPriorityQueue<TKey, TPriority>
     {
         _priorityComparison = priorityComparison ?? throw new ArgumentNullException(nameof(priorityComparison));
         _entryComparison = (left, right) => _priorityComparison(left.Priority, right.Priority);
+        _onSwap = UpdatePositionsOnSwap;
         int capacity = initialCapacity < 1 ? 16 : initialCapacity;
         _heap = new PriorityEntry<TKey, TPriority>[capacity];
         _positions = new Dictionary<TKey, int>(capacity);
@@ -53,7 +55,7 @@ public sealed class IndexedPriorityQueue<TKey, TPriority>
         _positions[key] = index;
         _count++;
 
-        HeapCore.SiftUp(_heap, index, _entryComparison, UpdatePositionsOnSwap);
+        HeapCore.SiftUp(_heap, index, _entryComparison, _onSwap);
     }
 
     public PriorityEntry<TKey, TPriority> PeekMin()
@@ -90,11 +92,11 @@ public sealed class IndexedPriorityQueue<TKey, TPriority>
         int cmp = _priorityComparison(newPriority, oldPriority);
         if (cmp < 0)
         {
-            HeapCore.SiftUp(_heap, index, _entryComparison, UpdatePositionsOnSwap);
+            HeapCore.SiftUp(_heap, index, _entryComparison, _onSwap);
         }
         else if (cmp > 0)
         {
-            HeapCore.SiftDown(_heap, _count, index, _entryComparison, UpdatePositionsOnSwap);
+            HeapCore.SiftDown(_heap, _count, index, _entryComparison, _onSwap);
         }
     }
 
@@ -136,10 +138,10 @@ public sealed class IndexedPriorityQueue<TKey, TPriority>
         _heap[index] = moved;
         _positions[moved.Key] = index;
 
-        int afterUp = HeapCore.SiftUp(_heap, index, _entryComparison, UpdatePositionsOnSwap);
+        int afterUp = HeapCore.SiftUp(_heap, index, _entryComparison, _onSwap);
         if (afterUp == index)
         {
-            HeapCore.SiftDown(_heap, _count, index, _entryComparison, UpdatePositionsOnSwap);
+            HeapCore.SiftDown(_heap, _count, index, _entryComparison, _onSwap);
         }
     }
 
@@ -163,10 +165,7 @@ public sealed class IndexedPriorityQueue<TKey, TPriority>
         }
 
         var next = new PriorityEntry<TKey, TPriority>[newCapacity];
-        for (int i = 0; i < _count; i++)
-        {
-            next[i] = _heap[i];
-        }
+        Array.Copy(_heap, 0, next, 0, _count);
         _heap = next;
     }
 }

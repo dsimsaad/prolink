@@ -148,26 +148,26 @@ public static class ProfessionalEndpoints
             return ValidationError("Please select between 1 and 5 trade categories.");
         }
 
-        foreach (long categoryId in categoryIds)
-        {
-            if (!await repo.IsActiveCategoryAsync(categoryId, ct))
-            {
-                return ValidationError($"Category {categoryId} does not exist or is inactive.");
-            }
-        }
-
         long[] areaIds = (request.AreaIds ?? Array.Empty<long>()).Distinct().ToArray();
         if (areaIds.Length < 1 || areaIds.Length > 12)
         {
             return ValidationError("Please select between 1 and 12 service areas.");
         }
 
-        foreach (long areaId in areaIds)
+        var invalidCategoryTask = repo.FindInvalidActiveCategoryAsync(categoryIds, ct);
+        var missingAreaTask = repo.FindMissingAreaAsync(areaIds, ct);
+        await Task.WhenAll(invalidCategoryTask, missingAreaTask);
+
+        long? invalidCategoryId = await invalidCategoryTask;
+        if (invalidCategoryId.HasValue)
         {
-            if (!await repo.AreaExistsAsync(areaId, ct))
-            {
-                return ValidationError($"Service area {areaId} does not exist.");
-            }
+            return ValidationError($"Category {invalidCategoryId.Value} does not exist or is inactive.");
+        }
+
+        long? missingAreaId = await missingAreaTask;
+        if (missingAreaId.HasValue)
+        {
+            return ValidationError($"Service area {missingAreaId.Value} does not exist.");
         }
 
         string? cleanPhone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim();

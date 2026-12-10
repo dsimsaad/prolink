@@ -353,3 +353,34 @@ To run against the deployed site: `node scripts/perf-smoke.mjs https://prolink-h
   - **Function & Overview Optimizations:** Rewrote `my_conversations()` and `unread_message_count()` to evaluate `auth.uid()` once and short-circuit already-read threads (`last_message_seq <= my_last_read_seq`) without scanning `messages`; removed `to_jsonb()` / `customer_id::text` index blockers in `get_public_landing_professionals()` and `can_see_job_image()`; enabled partial-index usage in `admin_overview()`; and added `SECURITY INVOKER` `customer_overview()` & `professional_overview()` RPCs (paired with JS `analytics` hydration in `web/src/lib/pro/queries.ts`).
 - **Docs Updated:** Updated [db/README.md](file:///c:/Users/DELL/.gemini/antigravity/scratch/prolink-work/db/README.md) to catalog migrations `023`–`038` and `db/perf/`.
 
+---
+
+## Phase 5 Results Checkpoint (C# API & Hand-Written Engine)
+
+*(Status: `unverified` locally for `dotnet build`, `dotnet test`, `ProLink.Bench`, and container startup — no `.NET SDK` or `docker` is installed on this workstation; only `Microsoft.NETCore.App` runtimes exist. All engine algorithms remain 100% hand-written with zero framework sort, `PriorityQueue`, or LINQ `OrderBy`.)*
+
+### 5.1 API Infrastructure, Startup & Database Batching
+
+| Optimization | Before | After | Expected Impact |
+| :--- | :--- | :--- | :--- |
+| Cold-start & `/health` warmup | Lazy load on first admin request under global `_loadLock`; sync-over-async JWKS resolve | `EngineWarmupService` (`BackgroundService`) warms `SupabaseKeys` (`WarmAsync`), `GeoService` (`WarmAsync`), and `AdminEngineService` (`Task.WhenAll`) after `/health` is listening; volatile lock-free JWKS snapshot read | `/health` stays instant; admin/geo snapshots warm asynchronously on boot |
+| `Dockerfile` & Publish flags | Single `COPY . .` invalidating NuGet cache; default JIT publish; default Server GC | Cached `COPY *.csproj` + `dotnet restore`; `--no-restore -p:PublishReadyToRun=true -p:InvariantGlobalization=true -p:TieredPGO=false -p:TieredCompilationQuickJitForLoops=true`; `DOTNET_gcServer=0 DOTNET_GCConserveMemory=5` on `aspnet:8.0` (trimmed skipped to avoid reflection breakage); removed unused OpenAPI/Swagger packages | Faster Docker rebuilds, lower cold-start JIT spike, safer memory footprint inside 512 MB Render container |
+| `NpgsqlDataSource` & Pool settings | `new NpgsqlConnection(_connectionString)` per call; `MaxPoolSize = 20`, no timeouts | Singleton `NpgsqlDataSource` (`IDisposable`/`IAsyncDisposable`); `MaxPoolSize = 10`, `MinPoolSize = 0`, `Timeout = 10s`, `CommandTimeout = 15s`, `ConnectionIdleLifetime = 60s` | Tuned to Supabase free Session Pooler limits |
+| N+1 & Sequential DB Queries | `PUT /pro/profile` up to 17 sequential checks; `InsertJobMatchNotificationsAsync` up to 100 sequential `INSERT`s; `AcceptOfferAsync` `K` rejected-pro `INSERT`s; sequential `BuildReviewQueueItemsAsync` / `ReloadAllAsync` | Single `unnest(@ids)` batch checks (`FindInvalidActiveCategoryAsync`, `FindMissingAreaAsync`), single `unnest(@userIds)` batch `INSERT`s (`1` query each), `Task.WhenAll` parallel snapshots | Up to `100 → 1` query on job-match notifications & `17 → 2` parallel queries on profile update |
+| Compression, JSON & Cache Headers | No HTTP response compression; per-403 `new JsonSerializerOptions`; missing `Cache-Control` | Brotli + GZip `AddResponseCompression` (`Fastest`, HTTPS enabled); shared static `JsonSerializerOptions`; `Cache-Control: private, no-store` on all routes except `/health` | ~60–75% smaller JSON payloads + privacy compliance |
+
+### 5.2 Hand-Written `ProLink.Engine` Complexity & Allocation Improvements
+
+| Component | Before | After |
+| :--- | :--- | :--- |
+| `InvertedIndex` (`Add`, `Search`, `CountTokenMatchesWithQueryCount`) | `O(N² · T)` via `InsertSortedUnique` shifts on random UUIDs; `List<string>` + array copy per intersection step | `O(N · T log N)` amortized via `O(1)` unsorted append + lazy one-time `SortUniqueInPlace`; two alternating scratch arrays (`IntersectTwoSortedInPlace`) |
+| `UserSearchIndex.Search` & `JobSearchIndex.Search` | Double pass (`_invertedIndex.Search` + `_invertedIndex.CountTokenMatches` + `exactSet` dict) | Single pass via `CountTokenMatchesWithQueryCount` (`pair.Value == queryTokenCount` proves exact match mathematically on deduped lists) |
+| `Trie` (`Insert`, `InsertString`) | Always re-tokenized single-word inputs; `O(k²)` linear duplicate scan on popular prefixes | Skips re-tokenizing single tokens; upgrades `TrieNode.Ids` to `HashSet<string>` when `> 8` IDs; `results.ToArray()` |
+| `MergeSort` | Manual element-by-element array copy loops; sorted already-sorted subranges in `O(n log n)` | `Array.Copy` / `List.CopyTo`; midpoint order check skips merge on sorted runs (`O(n)` best case) |
+| `IndexedPriorityQueue` | Allocated `new Action<int, int>(UpdatePositionsOnSwap)` delegate on every `Insert`, `UpdatePriority`, `RemoveAt` inside Dijkstra | Cached `_onSwap` delegate initialized once in constructor (`0` delegate allocations per heap op); `Array.Copy` resize |
+| `Dijkstra.ReachableWithin` & `AdminEngineService.RankTopGroups` | Called `MinHeap.TopK` then redundantly sorted output with `MergeSort.Sort` | Removed redundant `MergeSort.Sort` (`MinHeap.TopK` already returns items in exact sorted order) |
+| `ReviewQueue.Peek(n, asOf)` | Cache-hit requests ran `O(n log n)` `RecalculatePriorities(now)` rebuilding entire heap | Elapsed wall time shifts all items equally (`-Δhours`); heap order is invariant so cache hits adjust only the `k` returned items in `O(k log n)` |
+| `AuditIndex` (`Load`, `CountPerDay`) | Ran `O(n log n)` `MergeSort` even on SQL `ORDER BY created_at DESC` rows; acquired `lock (_sync)` 60× per summary call | `O(n)` monotonic ASC/DESC fast path with `Array.Reverse`; single `lock (_sync)` around all daily binary searches |
+| `SlidingWindowLimiter` | `RingQueue` default cap `8` (doubled repeatedly up to 60); unbounded key dictionary | Pre-sized `RingQueue(Math.Min(_maxRequests, 64))`; bounded key map (`MaxTrackedKeys = 10_000`) |
+| `ProLink.Bench/Program.cs` | Empty `"Hello, World!"` scaffold | Full dependency-free `Stopwatch` suite + per-thread allocation tracking (`dotnet run -c Release --project api/ProLink.Bench/ProLink.Bench.csproj`) |
+

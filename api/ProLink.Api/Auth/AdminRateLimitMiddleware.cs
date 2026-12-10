@@ -7,6 +7,7 @@ namespace ProLink.Api.Auth;
 // Applies SlidingWindowLimiter to all /admin/* and /jobs/* endpoints, keyed by authenticated user ID or client IP.
 public sealed class AdminRateLimitMiddleware
 {
+    private static readonly JsonSerializerOptions CamelCaseJson = new(JsonSerializerDefaults.Web);
     private readonly RequestDelegate _next;
     private readonly SlidingWindowLimiter _limiter;
 
@@ -47,7 +48,7 @@ public sealed class AdminRateLimitMiddleware
             retryAfterSeconds,
         };
 
-        await context.Response.WriteAsync(JsonSerializer.Serialize(payload));
+        await context.Response.WriteAsync(JsonSerializer.Serialize(payload, CamelCaseJson));
     }
 
     private static string ResolveCallerKey(HttpContext context)

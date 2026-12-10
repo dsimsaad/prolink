@@ -77,7 +77,9 @@ public sealed class ReviewQueue
     // How this works: a binary heap only exposes the single minimum at the root, so we extract the minimum
     // up to n times into a temporary buffer (O(n log N)) and immediately re-insert those extracted entries
     // back into the IndexedPriorityQueue before returning the snapshot.
-    public ReviewQueueItem[] Peek(int n)
+    public ReviewQueueItem[] Peek(int n) => Peek(n, null);
+
+    public ReviewQueueItem[] Peek(int n, DateTimeOffset? asOf)
     {
         if (n <= 0)
         {
@@ -99,7 +101,17 @@ public sealed class ReviewQueue
             {
                 var entry = _queue.ExtractMin();
                 extracted[i] = entry;
-                result[i] = _items[entry.Key];
+                var item = _items[entry.Key];
+                // Priority shift from elapsed wall time is identical across waiting items;
+                // update display score on only the k returned items in O(k) instead of O(n log n) re-heaping.
+                if (asOf.HasValue)
+                {
+                    item = item with
+                    {
+                        PriorityScore = Math.Round(ComputePriority(item.Kind, item.CreatedAt, asOf.Value), 2),
+                    };
+                }
+                result[i] = item;
             }
 
             for (int i = 0; i < take; i++)

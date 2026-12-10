@@ -31,6 +31,11 @@ public sealed class GeoService
         }
     }
 
+    public async Task WarmAsync(CancellationToken ct = default)
+    {
+        await Task.WhenAll(GetServiceAreaAsync(ct), GetAreaGraphAsync(ct));
+    }
+
     public async Task<(bool Ok, JobLocationWrite? Location, IResult? Error)> ValidateJobLocationAsync(
         JobLocationInput input,
         CancellationToken ct = default)

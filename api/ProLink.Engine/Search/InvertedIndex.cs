@@ -4,11 +4,17 @@ using ProLink.Engine.Structures;
 namespace ProLink.Engine.Search;
 
 // Inverted index mapping each normalized token to a sorted GrowableArray of document IDs.
-// Needed by both UserSearchIndex (user names) and JobSearchIndex (job titles and descriptions).
-// Complexity: Add is O(T * log P + P) per document; Search intersects sorted posting lists with a two-pointer merge in O(sum of posting list lengths).
+// Appends postings in O(1) amortized during bulk indexing and sorts+deduplicates lazily once on first read (O(N * T log N) total).
+// Intersects sorted posting lists starting from the shortest list with a zero-extra-list two-pointer merge.
 public sealed class InvertedIndex
 {
-    private readonly Dictionary<string, GrowableArray<string>> _postings = new();
+    private sealed class PostingBucket
+    {
+        public readonly GrowableArray<string> Docs = new(4);
+        public bool NeedsSort;
+    }
+
+    private readonly Dictionary<string, PostingBucket> _postings = new();
 
     public int TokenCount => _postings.Count;
 
@@ -23,67 +29,107 @@ public sealed class InvertedIndex
         for (int i = 0; i < tokens.Length; i++)
         {
             string token = tokens[i];
-            if (!_postings.TryGetValue(token, out var list))
+            if (!_postings.TryGetValue(token, out var bucket))
             {
-                list = new GrowableArray<string>();
-                _postings[token] = list;
+                bucket = new PostingBucket();
+                _postings[token] = bucket;
             }
 
-            InsertSortedUnique(list, id);
+            int count = bucket.Docs.Count;
+            if (count > 0)
+            {
+                int cmp = string.CompareOrdinal(bucket.Docs[count - 1], id);
+                if (cmp == 0)
+                {
+                    continue;
+                }
+                if (cmp > 0)
+                {
+                    bucket.NeedsSort = true;
+                }
+            }
+
+            bucket.Docs.Add(id);
         }
     }
 
     // Intersects the posting lists for all tokens in the query using a two-pointer merge, starting from the shortest posting list.
     public string[] Search(string? query)
     {
-        string[] rawTokens = TextNormalizer.Tokenize(query);
-        if (rawTokens.Length == 0)
+        string[] uniqueTokens = ExtractUniqueTokens(query);
+        if (uniqueTokens.Length == 0)
         {
             return Array.Empty<string>();
         }
 
-        var uniqueTokens = DeduplicateTokens(rawTokens);
         var lists = new GrowableArray<string>[uniqueTokens.Length];
 
         for (int i = 0; i < uniqueTokens.Length; i++)
         {
-            if (!_postings.TryGetValue(uniqueTokens[i], out var posting) || posting.Count == 0)
+            if (!_postings.TryGetValue(uniqueTokens[i], out var bucket) || bucket.Docs.Count == 0)
             {
                 return Array.Empty<string>();
             }
-            lists[i] = posting;
+            EnsureSorted(bucket);
+            lists[i] = bucket.Docs;
         }
 
-        // Order posting lists from shortest to longest so intermediate intersections shrink as early as possible
+        if (lists.Length == 1)
+        {
+            return lists[0].ToArray();
+        }
+
+        // Order posting lists from shortest to longest so intermediate intersections shrink earliest
         MergeSort.Sort(lists, (a, b) => a.Count.CompareTo(b.Count));
 
         string[] current = lists[0].ToArray();
-        for (int i = 1; i < lists.Length && current.Length > 0; i++)
+        int currentLen = current.Length;
+        string[] scratch = new string[currentLen];
+
+        for (int i = 1; i < lists.Length && currentLen > 0; i++)
         {
-            current = IntersectTwoSorted(current, lists[i]);
+            currentLen = IntersectTwoSortedInPlace(current, currentLen, lists[i], scratch);
+            (current, scratch) = (scratch, current);
         }
 
-        return current;
+        if (currentLen == 0)
+        {
+            return Array.Empty<string>();
+        }
+        if (currentLen == current.Length)
+        {
+            return current;
+        }
+
+        var result = new string[currentLen];
+        Array.Copy(current, 0, result, 0, currentLen);
+        return result;
     }
 
-    // Counts how many distinct query tokens appear in each matching document for multi-keyword ranking.
-    public Dictionary<string, int> CountTokenMatches(string? query)
+    // Counts how many distinct query tokens appear in each matching document in one pass.
+    // Because posting lists are strictly deduplicated, matchedCount == uniqueTokenCount implies exact intersection.
+    public Dictionary<string, int> CountTokenMatches(string? query) =>
+        CountTokenMatchesWithQueryCount(query, out _);
+
+    public Dictionary<string, int> CountTokenMatchesWithQueryCount(string? query, out int uniqueTokenCount)
     {
+        string[] uniqueTokens = ExtractUniqueTokens(query);
+        uniqueTokenCount = uniqueTokens.Length;
         var counts = new Dictionary<string, int>();
-        string[] rawTokens = TextNormalizer.Tokenize(query);
-        if (rawTokens.Length == 0)
+        if (uniqueTokenCount == 0)
         {
             return counts;
         }
 
-        string[] uniqueTokens = DeduplicateTokens(rawTokens);
         for (int i = 0; i < uniqueTokens.Length; i++)
         {
-            if (!_postings.TryGetValue(uniqueTokens[i], out var posting))
+            if (!_postings.TryGetValue(uniqueTokens[i], out var bucket) || bucket.Docs.Count == 0)
             {
                 continue;
             }
 
+            EnsureSorted(bucket);
+            var posting = bucket.Docs;
             for (int j = 0; j < posting.Count; j++)
             {
                 string docId = posting[j];
@@ -103,44 +149,34 @@ public sealed class InvertedIndex
 
     public void Clear() => _postings.Clear();
 
-    private static void InsertSortedUnique(GrowableArray<string> list, string id)
+    private static void EnsureSorted(PostingBucket bucket)
     {
-        int low = 0;
-        int high = list.Count;
-
-        while (low < high)
+        if (!bucket.NeedsSort)
         {
-            int mid = low + ((high - low) / 2);
-            int cmp = string.CompareOrdinal(list[mid], id);
-            if (cmp == 0)
-            {
-                return;
-            }
-            if (cmp < 0)
-            {
-                low = mid + 1;
-            }
-            else
-            {
-                high = mid;
-            }
+            return;
         }
 
-        list.InsertAt(low, id);
+        bucket.Docs.SortUniqueInPlace(string.CompareOrdinal);
+        bucket.NeedsSort = false;
     }
 
-    private static string[] IntersectTwoSorted(string[] left, GrowableArray<string> right)
+    private static int IntersectTwoSortedInPlace(
+        string[] left,
+        int leftLen,
+        GrowableArray<string> right,
+        string[] dest)
     {
-        var matched = new List<string>();
         int i = 0;
         int j = 0;
+        int write = 0;
+        int rightCount = right.Count;
 
-        while (i < left.Length && j < right.Count)
+        while (i < leftLen && j < rightCount)
         {
             int cmp = string.CompareOrdinal(left[i], right[j]);
             if (cmp == 0)
             {
-                matched.Add(left[i]);
+                dest[write++] = left[i];
                 i++;
                 j++;
             }
@@ -154,33 +190,28 @@ public sealed class InvertedIndex
             }
         }
 
-        var result = new string[matched.Count];
-        for (int k = 0; k < matched.Count; k++)
-        {
-            result[k] = matched[k];
-        }
-        return result;
+        return write;
     }
 
-    private static string[] DeduplicateTokens(string[] tokens)
+    private static string[] ExtractUniqueTokens(string? text)
     {
-        var seen = new Dictionary<string, bool>(tokens.Length);
-        var unique = new List<string>(tokens.Length);
-
-        for (int i = 0; i < tokens.Length; i++)
+        string[] rawTokens = TextNormalizer.Tokenize(text);
+        if (rawTokens.Length <= 1)
         {
-            if (!seen.ContainsKey(tokens[i]))
+            return rawTokens;
+        }
+
+        var seen = new HashSet<string>(rawTokens.Length, StringComparer.Ordinal);
+        var unique = new List<string>(rawTokens.Length);
+
+        for (int i = 0; i < rawTokens.Length; i++)
+        {
+            if (seen.Add(rawTokens[i]))
             {
-                seen[tokens[i]] = true;
-                unique.Add(tokens[i]);
+                unique.Add(rawTokens[i]);
             }
         }
 
-        var result = new string[unique.Count];
-        for (int i = 0; i < unique.Count; i++)
-        {
-            result[i] = unique[i];
-        }
-        return result;
+        return unique.ToArray();
     }
 }

@@ -196,6 +196,7 @@ public sealed class ApprovedProfessionalAuthorizationHandler : AuthorizationHand
 // Writes clear JSON error responses (with code "not_approved", "account_suspended", or "forbidden") on 403 Forbidden.
 public sealed class ProLinkAuthorizationResultHandler : IAuthorizationMiddlewareResultHandler
 {
+    private static readonly JsonSerializerOptions CamelCaseJson = new(JsonSerializerDefaults.Web);
     private readonly AuthorizationMiddlewareResultHandler _defaultHandler = new();
 
     public async Task HandleAsync(
@@ -229,10 +230,7 @@ public sealed class ProLinkAuthorizationResultHandler : IAuthorizationMiddleware
                     "Administrator privileges are required to access this endpoint.");
             }
 
-            await context.Response.WriteAsync(JsonSerializer.Serialize(payload, new JsonSerializerOptions
-            {
-                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            }));
+            await context.Response.WriteAsync(JsonSerializer.Serialize(payload, CamelCaseJson));
             return;
         }
 

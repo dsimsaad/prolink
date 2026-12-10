@@ -11,6 +11,7 @@ public sealed class Trie
     {
         public readonly Dictionary<char, TrieNode> Children = new();
         public readonly List<string> Ids = new();
+        public HashSet<string>? IdSet;
     }
 
     private readonly TrieNode _root = new();
@@ -29,6 +30,11 @@ public sealed class Trie
         }
 
         InsertString(normalized, id);
+
+        if (normalized.IndexOf(' ') < 0 && AllAsciiLetterOrDigit(normalized))
+        {
+            return;
+        }
 
         // Also index individual word tokens so typing a last name suggests the user too
         string[] tokens = TextNormalizer.Tokenize(normalized);
@@ -64,22 +70,30 @@ public sealed class Trie
             }
         }
 
-        var results = new List<string>();
-        var seen = new Dictionary<string, bool>();
+        var results = new List<string>(limit);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         CollectSubtree(current, limit, results, seen);
 
-        var array = new string[results.Count];
-        for (int i = 0; i < results.Count; i++)
-        {
-            array[i] = results[i];
-        }
-        return array;
+        return results.ToArray();
     }
 
     public void Clear()
     {
         _root.Children.Clear();
         _root.Ids.Clear();
+        _root.IdSet = null;
+    }
+
+    private static bool AllAsciiLetterOrDigit(string value)
+    {
+        for (int i = 0; i < value.Length; i++)
+        {
+            if (!char.IsLetterOrDigit(value[i]))
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void InsertString(string value, string id)
@@ -96,28 +110,42 @@ public sealed class Trie
             current = next;
         }
 
+        if (current.IdSet is not null)
+        {
+            if (!current.IdSet.Add(id))
+            {
+                return;
+            }
+            current.Ids.Add(id);
+            return;
+        }
+
         for (int i = 0; i < current.Ids.Count; i++)
         {
-            if (current.Ids[i] == id)
+            if (string.Equals(current.Ids[i], id, StringComparison.Ordinal))
             {
                 return;
             }
         }
+
         current.Ids.Add(id);
+        if (current.Ids.Count > 8)
+        {
+            current.IdSet = new HashSet<string>(current.Ids, StringComparer.Ordinal);
+        }
     }
 
     private static void CollectSubtree(
         TrieNode node,
         int limit,
         List<string> results,
-        Dictionary<string, bool> seen)
+        HashSet<string> seen)
     {
         for (int i = 0; i < node.Ids.Count && results.Count < limit; i++)
         {
             string id = node.Ids[i];
-            if (!seen.ContainsKey(id))
+            if (seen.Add(id))
             {
-                seen[id] = true;
                 results.Add(id);
             }
         }

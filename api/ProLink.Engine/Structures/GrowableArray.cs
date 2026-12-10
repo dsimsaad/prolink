@@ -52,9 +52,9 @@ public sealed class GrowableArray<T>
         }
 
         EnsureCapacity(_count + 1);
-        for (int i = _count; i > index; i--)
+        if (index < _count)
         {
-            _items[i] = _items[i - 1];
+            Array.Copy(_items, index, _items, index + 1, _count - index);
         }
 
         _items[index] = item;
@@ -63,12 +63,57 @@ public sealed class GrowableArray<T>
 
     public T[] ToArray()
     {
-        var result = new T[_count];
-        for (int i = 0; i < _count; i++)
+        if (_count == 0)
         {
-            result[i] = _items[i];
+            return Array.Empty<T>();
         }
+
+        var result = new T[_count];
+        Array.Copy(_items, 0, result, 0, _count);
         return result;
+    }
+
+    // Sorts and deduplicates in-place using hand-written MergeSort.
+    internal void SortUniqueInPlace(Comparison<T> comparison)
+    {
+        if (_count <= 1)
+        {
+            return;
+        }
+
+        bool alreadyStrictAscending = true;
+        for (int i = 1; i < _count; i++)
+        {
+            if (comparison(_items[i - 1], _items[i]) >= 0)
+            {
+                alreadyStrictAscending = false;
+                break;
+            }
+        }
+        if (alreadyStrictAscending)
+        {
+            return;
+        }
+
+        var slice = new T[_count];
+        Array.Copy(_items, 0, slice, 0, _count);
+        Algorithms.MergeSort.Sort(slice, comparison);
+
+        int write = 0;
+        for (int read = 0; read < slice.Length; read++)
+        {
+            if (write == 0 || comparison(_items[write - 1], slice[read]) != 0)
+            {
+                _items[write] = slice[read];
+                write++;
+            }
+        }
+
+        if (write < _count)
+        {
+            Array.Clear(_items, write, _count - write);
+            _count = write;
+        }
     }
 
     private void EnsureCapacity(int required)
@@ -85,10 +130,7 @@ public sealed class GrowableArray<T>
         }
 
         var next = new T[newCapacity];
-        for (int i = 0; i < _count; i++)
-        {
-            next[i] = _items[i];
-        }
+        Array.Copy(_items, 0, next, 0, _count);
         _items = next;
     }
 }

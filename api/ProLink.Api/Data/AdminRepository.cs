@@ -12,24 +12,33 @@ namespace ProLink.Api.Data;
 // which has BYPASSRLS privileges and bypasses PostgreSQL Row Level Security. Therefore, every /admin endpoint
 // MUST enforce authorization in C# via the "Admin" authorization policy before calling this repository.
 // All SQL statements use parameterized NpgsqlCommand queries with zero string concatenation.
-public sealed class AdminRepository : IAdminRepository
+public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDisposable
 {
     private static readonly JsonSerializerOptions WebJsonOptions = new(JsonSerializerDefaults.Web);
     private readonly string _connectionString;
+    private readonly NpgsqlDataSource? _dataSource;
 
     public AdminRepository(string connectionString)
     {
         _connectionString = connectionString ?? string.Empty;
+        if (!string.IsNullOrWhiteSpace(_connectionString))
+        {
+            _dataSource = new NpgsqlDataSourceBuilder(_connectionString).Build();
+        }
     }
 
     private NpgsqlConnection CreateConnection()
     {
-        if (string.IsNullOrWhiteSpace(_connectionString))
+        if (_dataSource is null)
         {
             throw new InvalidOperationException("DATABASE_URL is not configured.");
         }
-        return new NpgsqlConnection(_connectionString);
+        return _dataSource.CreateConnection();
     }
+
+    public void Dispose() => _dataSource?.Dispose();
+
+    public ValueTask DisposeAsync() => _dataSource is not null ? _dataSource.DisposeAsync() : ValueTask.CompletedTask;
 
     public async Task<AdminAuthRecord?> GetUserAuthRecordAsync(Guid userId, CancellationToken ct = default)
     {
@@ -496,6 +505,63 @@ public sealed class AdminRepository : IAdminRepository
         cmd.Parameters.AddWithValue("areaId", areaId);
         object? result = await cmd.ExecuteScalarAsync(ct);
         return result is true;
+    }
+
+    public async Task<long?> FindInvalidActiveCategoryAsync(IReadOnlyList<long> categoryIds, CancellationToken ct = default)
+    {
+        if (categoryIds.Count == 0)
+        {
+            return null;
+        }
+
+        const string sql = @"
+            SELECT req.id
+            FROM unnest(@ids::bigint[]) AS req(id)
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM public.categories c
+                WHERE c.id = req.id
+                  AND c.is_active = true
+            )
+            LIMIT 1;";
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.Add(new NpgsqlParameter("ids", NpgsqlDbType.Array | NpgsqlDbType.Bigint)
+        {
+            Value = categoryIds as long[] ?? categoryIds.ToArray(),
+        });
+        object? missing = await cmd.ExecuteScalarAsync(ct);
+        return missing is long id ? id : null;
+    }
+
+    public async Task<long?> FindMissingAreaAsync(IReadOnlyList<long> areaIds, CancellationToken ct = default)
+    {
+        if (areaIds.Count == 0)
+        {
+            return null;
+        }
+
+        const string sql = @"
+            SELECT req.id
+            FROM unnest(@ids::bigint[]) AS req(id)
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM public.areas a
+                WHERE a.id = req.id
+            )
+            LIMIT 1;";
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.Add(new NpgsqlParameter("ids", NpgsqlDbType.Array | NpgsqlDbType.Bigint)
+        {
+            Value = areaIds as long[] ?? areaIds.ToArray(),
+        });
+        object? missing = await cmd.ExecuteScalarAsync(ct);
+        return missing is long id ? id : null;
     }
 
     public async Task<IReadOnlyList<ActiveCategoryRecord>> GetActiveCategoriesAsync(CancellationToken ct = default)
@@ -1078,8 +1144,13 @@ public sealed class AdminRepository : IAdminRepository
             await notifCmd.ExecuteNonQueryAsync(ct);
         }
 
-        for (int i = 0; i < rejectedPros.Count; i++)
+        if (rejectedPros.Count > 0)
         {
+            const string insertRejectedBatchSql = @"
+                INSERT INTO public.notifications (user_id, type, payload, created_at)
+                SELECT u, 'job_status_changed', @payload::jsonb, now()
+                FROM unnest(@userIds::uuid[]) AS u;";
+
             string rejectedPayload = JsonSerializer.Serialize(new
             {
                 job_id = jobId,
@@ -1087,9 +1158,11 @@ public sealed class AdminRepository : IAdminRepository
                 status = "Offer not selected",
             });
 
-            await using var rejNotifCmd = new NpgsqlCommand(insertNotificationSql, conn, tx);
-            rejNotifCmd.Parameters.AddWithValue("userId", rejectedPros[i]);
-            rejNotifCmd.Parameters.AddWithValue("type", "job_status_changed");
+            await using var rejNotifCmd = new NpgsqlCommand(insertRejectedBatchSql, conn, tx);
+            rejNotifCmd.Parameters.Add(new NpgsqlParameter("userIds", NpgsqlDbType.Array | NpgsqlDbType.Uuid)
+            {
+                Value = rejectedPros.ToArray(),
+            });
             rejNotifCmd.Parameters.Add(new NpgsqlParameter("payload", NpgsqlDbType.Jsonb) { Value = rejectedPayload });
             await rejNotifCmd.ExecuteNonQueryAsync(ct);
         }
@@ -1380,13 +1453,14 @@ public sealed class AdminRepository : IAdminRepository
             WHERE j.id = @jobId
             LIMIT 1;";
 
-        const string insertSql = @"
+        const string insertBatchSql = @"
             INSERT INTO public.notifications (user_id, type, payload, created_at)
-            SELECT @userId, 'new_job_match', @payload::jsonb, now()
+            SELECT u, 'new_job_match', @payload::jsonb, now()
+            FROM unnest(@userIds::uuid[]) AS u
             WHERE NOT EXISTS (
                 SELECT 1
                 FROM public.notifications n
-                WHERE n.user_id = @userId
+                WHERE n.user_id = u
                   AND n.type = 'new_job_match'
                   AND n.payload->>'job_id' = @jobIdText
             );";
@@ -1417,18 +1491,14 @@ public sealed class AdminRepository : IAdminRepository
             area_name = areaName,
         });
 
-        await using var tx = await conn.BeginTransactionAsync(ct);
-
-        for (int i = 0; i < professionalIds.Count; i++)
+        await using var cmd = new NpgsqlCommand(insertBatchSql, conn);
+        cmd.Parameters.Add(new NpgsqlParameter("userIds", NpgsqlDbType.Array | NpgsqlDbType.Uuid)
         {
-            await using var cmd = new NpgsqlCommand(insertSql, conn, tx);
-            cmd.Parameters.AddWithValue("userId", professionalIds[i]);
-            cmd.Parameters.Add(new NpgsqlParameter("payload", NpgsqlDbType.Jsonb) { Value = payloadJson });
-            cmd.Parameters.AddWithValue("jobIdText", jobIdText);
-            await cmd.ExecuteNonQueryAsync(ct);
-        }
-
-        await tx.CommitAsync(ct);
+            Value = professionalIds as Guid[] ?? professionalIds.ToArray(),
+        });
+        cmd.Parameters.Add(new NpgsqlParameter("payload", NpgsqlDbType.Jsonb) { Value = payloadJson });
+        cmd.Parameters.AddWithValue("jobIdText", jobIdText);
+        await cmd.ExecuteNonQueryAsync(ct);
     }
 
     public async Task<CustomerJobRecord?> GetJobByIdAsync(Guid jobId, CancellationToken ct = default)
