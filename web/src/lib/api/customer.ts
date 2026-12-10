@@ -1,3 +1,7 @@
+import {
+  fetchWithColdStartHandling,
+  WAKING_SERVER_MESSAGE,
+} from "@/lib/api/http-client";
 import { createClient } from "@/utils/supabase/client";
 import type { JobStatus, JobUrgency } from "@/lib/customer/types";
 import type { JobImageMetadata } from "@/lib/jobs/images";
@@ -13,9 +17,6 @@ import {
   fallbackSuggestJobCategory,
   fallbackUpdateDraftJob,
 } from "@/lib/customer/engine-fallback";
-
-const REQUEST_TIMEOUT_MS = 60_000;
-const WAKING_NOTICE_DELAY_MS = 3_500;
 
 export class CustomerApiError extends Error {
   public readonly status: number;
@@ -172,7 +173,7 @@ function toFriendlyErrorMessage(status: number, code: string, fallback: string):
 async function customerRequest<T>(
   path: string,
   init: RequestInit = {},
-  options?: CustomerRequestOptions
+  options?: CustomerRequestOptions & { retryOnColdStart?: boolean; timeoutMs?: number }
 ): Promise<T> {
   const supabase = createClient();
   const {
@@ -184,12 +185,6 @@ async function customerRequest<T>(
     throw new CustomerApiError(401, "unauthenticated", "Please sign in to continue.");
   }
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  const wakingTimerId = setTimeout(() => {
-    options?.onWakingUp?.(true);
-  }, WAKING_NOTICE_DELAY_MS);
-
   try {
     const headers = new Headers(init.headers);
     headers.set("Authorization", `Bearer ${accessToken}`);
@@ -197,12 +192,15 @@ async function customerRequest<T>(
       headers.set("Content-Type", "application/json");
     }
 
-    const response = await fetch(`${getCoreEngineBaseUrl()}${path}`, {
-      ...init,
-      headers,
-      signal: controller.signal,
-      cache: "no-store",
-    });
+    const response = await fetchWithColdStartHandling(
+      `${getCoreEngineBaseUrl()}${path}`,
+      { ...init, headers },
+      {
+        onWakingUp: options?.onWakingUp,
+        retryOnColdStart: options?.retryOnColdStart,
+        timeoutMs: options?.timeoutMs,
+      }
+    );
 
     const text = await response.text();
     let parsed: unknown = null;
@@ -242,21 +240,13 @@ async function customerRequest<T>(
       throw err;
     }
     if (err instanceof DOMException && err.name === "AbortError") {
-      throw new CustomerApiError(
-        504,
-        "timeout",
-        "The server is waking up and took longer than 60 seconds to respond. Please try again."
-      );
+      throw new CustomerApiError(504, "timeout", WAKING_SERVER_MESSAGE);
     }
     throw new CustomerApiError(
       503,
       "network_error",
       "Could not reach the ProLink API server. It may still be waking up—please try again in a few seconds."
     );
-  } finally {
-    clearTimeout(timeoutId);
-    clearTimeout(wakingTimerId);
-    options?.onWakingUp?.(false);
   }
 }
 
@@ -518,7 +508,8 @@ export async function suggestJobCategory(
   try {
     return await customerRequest<CategorySuggestionResponse>(
       `/jobs/suggest-category?text=${encodeURIComponent(trimmed)}`,
-      { method: "GET" }
+      { method: "GET" },
+      { retryOnColdStart: false, timeoutMs: 5_000 }
     );
   } catch {
     return await fallbackSuggestJobCategory(trimmed);

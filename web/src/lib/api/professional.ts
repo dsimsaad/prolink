@@ -1,3 +1,7 @@
+import {
+  fetchWithColdStartHandling,
+  WAKING_SERVER_MESSAGE,
+} from "@/lib/api/http-client";
 import { createClient } from "@/utils/supabase/client";
 import type { JobStatus, OfferStatus } from "@/lib/customer/types";
 import { normalizeGender, type GenderValue } from "@/utils/gender";
@@ -12,9 +16,6 @@ import {
   fallbackUpdateUserGender,
   fallbackWithdrawProfessionalOffer,
 } from "@/lib/pro/engine-fallback";
-
-const REQUEST_TIMEOUT_MS = 60_000;
-const WAKING_NOTICE_DELAY_MS = 3_500;
 
 export class ProfessionalApiError extends Error {
   public readonly status: number;
@@ -194,12 +195,6 @@ async function professionalRequest<T>(
     );
   }
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  const wakingTimerId = setTimeout(() => {
-    options?.onWakingUp?.(true);
-  }, WAKING_NOTICE_DELAY_MS);
-
   try {
     const headers = new Headers(init.headers);
     headers.set("Authorization", `Bearer ${accessToken}`);
@@ -207,12 +202,11 @@ async function professionalRequest<T>(
       headers.set("Content-Type", "application/json");
     }
 
-    const response = await fetch(`${getCoreEngineBaseUrl()}${path}`, {
-      ...init,
-      headers,
-      signal: controller.signal,
-      cache: "no-store",
-    });
+    const response = await fetchWithColdStartHandling(
+      `${getCoreEngineBaseUrl()}${path}`,
+      { ...init, headers },
+      { onWakingUp: options?.onWakingUp }
+    );
 
     const text = await response.text();
     let parsed: unknown = null;
@@ -245,21 +239,13 @@ async function professionalRequest<T>(
       throw err;
     }
     if (err instanceof DOMException && err.name === "AbortError") {
-      throw new ProfessionalApiError(
-        504,
-        "timeout",
-        "The server is waking up and took longer than 60 seconds to respond. Please try again."
-      );
+      throw new ProfessionalApiError(504, "timeout", WAKING_SERVER_MESSAGE);
     }
     throw new ProfessionalApiError(
       503,
       "network_error",
       "Could not reach the ProLink API server. It may still be waking up—please try again in a few seconds."
     );
-  } finally {
-    clearTimeout(timeoutId);
-    clearTimeout(wakingTimerId);
-    options?.onWakingUp?.(false);
   }
 }
 

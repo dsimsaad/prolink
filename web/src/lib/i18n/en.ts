@@ -45,7 +45,7 @@ export const en = {
   "common.verified": "Verified",
   "common.backToHome": "Back to home",
   "common.unableToLoad": "Unable to load this view",
-  "common.serverWakingHint": "The server may be waking up. This can take up to a minute.",
+  "common.serverWakingHint": "The server is waking up. This can take up to a minute.",
   "common.wakingServer": "Waking up the server — this can take up to a minute on the first request.",
   "common.pkr": "PKR",
   "common.rs": "Rs",

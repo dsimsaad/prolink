@@ -397,3 +397,13 @@ To run against the deployed site: `node scripts/perf-smoke.mjs https://prolink-h
 | Response compression (`main.py`) | Uncompressed JSON responses | Added `GZipMiddleware(minimum_size=500)` | Compresses `/search-professionals`, `/match`, and `/classify` payloads automatically |
 | API contract & `app/db.py` pagination | Existing FastAPI request/response models & `fetch_training_jobs()` pagination | Unchanged (`test_db.py` & `test_api.py` contracts preserved; `rank_professionals` & `health()` smoke-tested cleanly) | Zero regression risk |
 
+---
+
+## Phase 7 Results Checkpoint (Perceived Speed)
+
+- **Unified Cold-Start Client (`web/src/lib/api/http-client.ts`):** Extracted duplicated fetch/timeout/timer boilerplate from `admin.ts`, `customer.ts`, and `professional.ts` into `fetchWithColdStartHandling`:
+  - Triggers the inline `WakingServerAlert` (`"The server is waking up. This can take up to a minute."` in `en.ts`, keeping `ur.ts` intact) after **3,000 ms** (standardized down from `3,500 ms`).
+  - Automatically retries **once** after `1,200 ms` on transient cold-start network errors or HTTP `502`/`503`/`504` gateway responses (`suggestJobCategory` keeps `retryOnColdStart: false` + 5s timeout for snappy typing fallback).
+  - Keeps the surrounding page interactive with zero full-screen blockers, zero fake progress bars, and existing Supabase fallbacks intact.
+- **Navigation, Shells & Button Feedback:** Confirmed `loading.tsx` route skeletons across all 27 customer/pro/admin/chat segments, persistent shared layouts (`AppShell`), `<Suspense>` streaming on `/dashboard` and `/pro`, and active/loading button states (`active:scale-[0.99]`, disabled + spinner `loading` prop) in `components/ui/button.tsx`.
+

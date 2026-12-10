@@ -1,3 +1,7 @@
+import {
+  fetchWithColdStartHandling,
+  WAKING_SERVER_MESSAGE,
+} from "@/lib/api/http-client";
 import { createClient } from "@/utils/supabase/client";
 import {
   fallbackForceCancelJob,
@@ -49,9 +53,6 @@ export interface AdminRequestOptions {
   signal?: AbortSignal;
 }
 
-const REQUEST_TIMEOUT_MS = 60_000;
-const SLOW_RESPONSE_THRESHOLD_MS = 3_500;
-
 function getApiBaseUrl(): string {
   const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
   return (configured && configured.length > 0 ? configured : "http://localhost:5080").replace(/\/+$/, "");
@@ -82,27 +83,13 @@ async function resolveAccessToken(explicitToken?: string): Promise<string> {
 }
 
 // Attaches the caller's Supabase access token as a Bearer header with a 60s timeout.
-// Never logs tokens or sensitive request bodies, and triggers onWakingUp if Render cold-start takes >3.5s.
+// Never logs tokens or sensitive request bodies, triggers onWakingUp after 3s, and retries once on cold start.
 async function requestAdminApi<T>(
   path: string,
   init: RequestInit = {},
   options: AdminRequestOptions = {}
 ): Promise<T> {
   const token = await resolveAccessToken(options.accessToken);
-  const controller = new AbortController();
-
-  const externalAbort = () => controller.abort();
-  if (options.signal) {
-    options.signal.addEventListener("abort", externalAbort, { once: true });
-  }
-
-  const timeoutId = setTimeout(() => {
-    controller.abort();
-  }, REQUEST_TIMEOUT_MS);
-
-  const slowTimerId = setTimeout(() => {
-    options.onWakingUp?.(true);
-  }, SLOW_RESPONSE_THRESHOLD_MS);
 
   try {
     const headers = new Headers(init.headers);
@@ -111,12 +98,14 @@ async function requestAdminApi<T>(
       headers.set("Content-Type", "application/json");
     }
 
-    const response = await fetch(`${getApiBaseUrl()}${path}`, {
-      ...init,
-      headers,
-      signal: controller.signal,
-      cache: "no-store",
-    });
+    const response = await fetchWithColdStartHandling(
+      `${getApiBaseUrl()}${path}`,
+      { ...init, headers },
+      {
+        onWakingUp: options.onWakingUp,
+        signal: options.signal,
+      }
+    );
 
     if (!response.ok) {
       let code = "api_error";
@@ -161,24 +150,13 @@ async function requestAdminApi<T>(
       throw err;
     }
     if (err instanceof DOMException && err.name === "AbortError") {
-      throw new AdminApiError(
-        "The server is waking up, this can take up to a minute. Please try again in a moment.",
-        504,
-        "timeout"
-      );
+      throw new AdminApiError(WAKING_SERVER_MESSAGE, 504, "timeout");
     }
     throw new AdminApiError(
       "Could not reach the C# Core Engine API. Ensure the backend service is running or waking up.",
       503,
       "network_error"
     );
-  } finally {
-    clearTimeout(timeoutId);
-    clearTimeout(slowTimerId);
-    options.onWakingUp?.(false);
-    if (options.signal) {
-      options.signal.removeEventListener("abort", externalAbort);
-    }
   }
 }
 
