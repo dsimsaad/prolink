@@ -1149,7 +1149,10 @@ export async function fetchProfessionalOverviewData(
 }> {
   if (professionalOverviewRpcAvailable !== false) {
     try {
-      const supabase = await getServerSupabase();
+      const [supabase, { categoryMap }] = await Promise.all([
+        getServerSupabase(),
+        getCachedReferenceMaps(),
+      ]);
       const { data, error } = await supabase.rpc("professional_overview");
       if (!error && data && typeof data === "object") {
         const payload = data as {
@@ -1158,21 +1161,50 @@ export async function fetchProfessionalOverviewData(
           offers?: ProfessionalOfferRow[];
           assigned_jobs?: ProfessionalAssignedJobRow[];
           analytics?: ProAnalyticsData;
+          review_ratings?: { rating: number | string }[];
         };
         if (
           payload.profile &&
           Array.isArray(payload.opportunities) &&
           Array.isArray(payload.offers) &&
-          Array.isArray(payload.assigned_jobs) &&
-          payload.analytics
+          Array.isArray(payload.assigned_jobs)
         ) {
+          const offers = payload.offers;
+          const assignedJobs = payload.assigned_jobs;
+          const analytics =
+            payload.analytics ??
+            computeProfessionalAnalyticsFromData({
+              offers: offers.map((o) => ({
+                id: o.id,
+                job_id: o.job_id,
+                price: o.price,
+                status: o.status,
+                created_at: o.created_at,
+              })),
+              jobs: assignedJobs.map((j) => ({
+                id: j.id,
+                category_id: j.category_id,
+                status: j.status,
+                professional_marked_done_at: j.professional_marked_done_at,
+                updated_at: j.updated_at,
+                created_at: j.created_at,
+              })),
+              reviews: Array.isArray(payload.review_ratings)
+                ? payload.review_ratings
+                : [],
+              categoryMap,
+            });
+          const hydratedProfile: ProfessionalProfileFullData = {
+            ...payload.profile,
+            email: payload.profile.email || email,
+          };
           professionalOverviewRpcAvailable = true;
           return {
-            profile: payload.profile,
-            opportunities: payload.opportunities,
-            offers: payload.offers,
-            assignedJobs: payload.assigned_jobs,
-            analytics: payload.analytics,
+            profile: hydratedProfile,
+            opportunities: sortOpportunities(payload.opportunities),
+            offers,
+            assignedJobs,
+            analytics,
           };
         }
       } else if (isMissingRpcError(error)) {

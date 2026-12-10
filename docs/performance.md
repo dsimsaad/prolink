@@ -340,3 +340,16 @@ To run against the deployed site: `node scripts/perf-smoke.mjs https://prolink-h
 
 - **Verification:** `npm --prefix web run lint` **0 errors, 0 warnings**; `npm --prefix web run build` passed (`2.7s` compile, `6.8s` TS, **15 `○ Static` routes**).
 
+---
+
+## Phase 4 Results Checkpoint (Database Performance — SQL Files Only)
+
+*(Live PostgreSQL execution, `EXPLAIN (ANALYZE, BUFFERS)` timings, and `db/tests/rls_tests.sql` remain `unverified` locally per task rules: SQL files were authored for human review without connecting to any live database.)*
+
+- **Diagnostics Added:** Created [db/perf/README.md](file:///c:/Users/DELL/.gemini/antigravity/scratch/prolink-work/db/perf/README.md) and read-only [db/perf/explain.sql](file:///c:/Users/DELL/.gemini/antigravity/scratch/prolink-work/db/perf/explain.sql) covering customer jobs list & detail, pro opportunity feed, pro offers, `my_conversations()`, `unread_message_count()`, notifications list & badge count, `get_public_landing_professionals()`, `admin_overview()`, moderation queues, C# engine snapshot queries, and the new overview RPCs under `SET LOCAL ROLE authenticated` inside `BEGIN; ... ROLLBACK;`.
+- **Draft Migration `038` (`db/migrations/038_performance_indexes_rls_and_overviews.sql`):**
+  - **17 New Composite / Partial / Participant Indexes:** Added participant sort indexes on `conversations` (`idx_conversations_customer_last_seq`, `idx_conversations_pro_last_seq`), covering partial index on active `messages` (`idx_messages_conv_seq_active`), unread & sorted `notifications` indexes (`idx_notifications_user_unread`, `idx_notifications_user_created_desc`), open-feed/assigned-pro/created-desc/category/area/disputed/contact-lookup indexes on `jobs`, pro/job/accepted indexes on `offers`, and sort/filter indexes on `professional_profiles`, `reviews`, and `reports`. Redundant single-column legacy indexes were documented in comments without dropping.
+  - **RLS InitPlan Rewrites:** Wrapped bare `auth.uid()` as `(SELECT auth.uid())` on all `031`/`032` policies and wrapped zero/constant-argument `STABLE` helpers (`(SELECT public.is_admin())`, `(SELECT public.is_approved_professional((SELECT auth.uid())))`) across 22 active policies without altering any access predicate.
+  - **Function & Overview Optimizations:** Rewrote `my_conversations()` and `unread_message_count()` to evaluate `auth.uid()` once and short-circuit already-read threads (`last_message_seq <= my_last_read_seq`) without scanning `messages`; removed `to_jsonb()` / `customer_id::text` index blockers in `get_public_landing_professionals()` and `can_see_job_image()`; enabled partial-index usage in `admin_overview()`; and added `SECURITY INVOKER` `customer_overview()` & `professional_overview()` RPCs (paired with JS `analytics` hydration in `web/src/lib/pro/queries.ts`).
+- **Docs Updated:** Updated [db/README.md](file:///c:/Users/DELL/.gemini/antigravity/scratch/prolink-work/db/README.md) to catalog migrations `023`–`038` and `db/perf/`.
+
