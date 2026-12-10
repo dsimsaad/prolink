@@ -106,6 +106,16 @@ const faqs: FaqItem[] = [
       "اس وقت ProLink کا فعال شہر لاہور ہے، جسے مختلف علاقوں اور سیکٹرز میں تقسیم کیا گیا ہے تاکہ ماہرین اپنے قریبی علاقے منتخب کر سکیں۔",
   },
   {
+    id: "platform-commission",
+    category: "payments",
+    question: "How much commission does ProLink take from each job?",
+    questionUr: "ProLink ہر کام پر کتنا کمیشن لیتا ہے؟",
+    answer:
+      "ProLink charges a flat 10% platform commission on the total revenue of each completed job. Professionals keep 90% as their net profit, and both gross revenue and net profit are tracked automatically in the Professional dashboard.",
+    answerUr:
+      "ProLink ہر مکمل شدہ کام کی کل آمدنی پر 10% پلیٹ فارم کمیشن لیتا ہے۔ پروفیشنلز کو 90% خالص منافع ملتا ہے، اور کل آمدنی و خالص منافع دونوں پروفیشنل ڈیش بورڈ میں واضح طور پر دکھائے جاتے ہیں۔",
+  },
+  {
     id: "payment-methods",
     category: "payments",
     question: "Does ProLink process online payments?",
@@ -228,12 +238,13 @@ export function FaqsClient() {
             )}
           </RevealText>
           <div className="faqs-cta-actions">
-            <Link href="/contact" className="button outline">
+            <Link href="/contact" className="button">
               {t("nav.contactUs")}{" "}
               <ArrowRight className="rtl-flip h-4 w-4" aria-hidden="true" />
             </Link>
-            <Link href="/dashboard/jobs/new" className="button outline">
-              {t("landing.postAJob")}
+            <Link href="/dashboard/jobs/new" className="text-link">
+              {t("landing.postAJob")}{" "}
+              <ArrowRight className="rtl-flip h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
         </div>

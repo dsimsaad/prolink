@@ -105,7 +105,7 @@ export async function resolvePostLoginAction(
     };
   }
 
-  // Default sign-in: prefer account-saved mode, then browser cookie, safely verified against pro role
+  // Default sign-in: professionals default to /pro (Work), customers default to /dashboard (Hire)
   const effectiveMode =
     preferredMode ?? cookieStore.get(MODE_COOKIE_NAME)?.value;
   const defaultDest = await resolveDefaultPortalDestination(
@@ -113,11 +113,21 @@ export async function resolvePostLoginAction(
     user.id,
     effectiveMode
   );
+  const resolvedMode: PortalModePreference | null =
+    defaultDest === "/pro" ? "work" : preferredMode;
+
+  if (resolvedMode) {
+    cookieStore.set(MODE_COOKIE_NAME, resolvedMode, {
+      path: "/",
+      maxAge: PREFERENCE_COOKIE_MAX_AGE,
+      sameSite: "lax",
+    });
+  }
 
   return {
     status: "ok",
     destination: defaultDest,
     preferredLanguage,
-    preferredMode,
+    preferredMode: resolvedMode,
   };
 }

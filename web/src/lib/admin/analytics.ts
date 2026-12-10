@@ -8,6 +8,10 @@ import type {
   PlatformGrowthPoint,
 } from "@/lib/analytics/types";
 import { ANALYTICS_COLORS } from "@/lib/analytics/format";
+import {
+  computeRevenueSplit,
+  PLATFORM_COMMISSION_PCT,
+} from "@/lib/revenue/commission";
 
 const DAY_MS = 86_400_000;
 const KARACHI_OFFSET_MS = 5 * 60 * 60 * 1000;
@@ -100,6 +104,8 @@ function buildLast12MonthBuckets(now: Date): {
       newJobs: 0,
       completedJobs: 0,
       gmvPkr: 0,
+      platformProfitPkr: 0,
+      proPayoutPkr: 0,
     };
     buckets.push(pt);
     byKey.set(monthKey, pt);
@@ -310,8 +316,10 @@ export async function fetchAdminAnalyticsServer(
   const jobsInRange = allJobs.filter((j) => isInRange(j.created_at));
   const postedJobsInRange = jobsInRange.filter((j) => j.status !== "Draft");
 
-  // 1. Total GMV (PKR), Fill Rate, Completion Rate & Category breakdown in range
+  // 1. Total GMV (PKR), Platform Profit (10%), Fill Rate, Completion Rate & Category breakdown in range
   let totalGmvPkr = 0;
+  let totalPlatformProfitPkr = 0;
+  let totalProPayoutPkr = 0;
   let completedJobsCount = 0;
   let filledJobsCount = 0;
 
@@ -324,6 +332,8 @@ export async function fetchAdminAnalyticsServer(
   const totalJobsByCategory = new Map<number, number>();
   const completedJobsByCategory = new Map<number, number>();
   const gmvByCategory = new Map<number, number>();
+  const platformProfitByCategory = new Map<number, number>();
+  const proPayoutByCategory = new Map<number, number>();
 
   for (const job of postedJobsInRange) {
     const status = job.status;
@@ -346,13 +356,25 @@ export async function fetchAdminAnalyticsServer(
       completedStatusCount += 1;
       completedJobsCount += 1;
       filledJobsCount += 1;
-      const jobGmv = acceptedPriceByJobId.get(String(job.id)) ?? 0;
-      totalGmvPkr += jobGmv;
+      const split = computeRevenueSplit(
+        acceptedPriceByJobId.get(String(job.id)) ?? 0
+      );
+      totalGmvPkr += split.grossPkr;
+      totalPlatformProfitPkr += split.platformFeePkr;
+      totalProPayoutPkr += split.netProfitPkr;
       completedJobsByCategory.set(
         catId,
         (completedJobsByCategory.get(catId) ?? 0) + 1
       );
-      gmvByCategory.set(catId, (gmvByCategory.get(catId) ?? 0) + jobGmv);
+      gmvByCategory.set(catId, (gmvByCategory.get(catId) ?? 0) + split.grossPkr);
+      platformProfitByCategory.set(
+        catId,
+        (platformProfitByCategory.get(catId) ?? 0) + split.platformFeePkr
+      );
+      proPayoutByCategory.set(
+        catId,
+        (proPayoutByCategory.get(catId) ?? 0) + split.netProfitPkr
+      );
     } else if (status === "Cancelled" || status === "Expired") {
       cancelledStatusCount += 1;
     }
@@ -369,6 +391,10 @@ export async function fetchAdminAnalyticsServer(
       : 0;
   const avgJobValuePkr =
     completedJobsCount > 0 ? Math.round(totalGmvPkr / completedJobsCount) : 0;
+  const avgPlatformProfitPerJobPkr =
+    completedJobsCount > 0
+      ? Math.round(totalPlatformProfitPkr / completedJobsCount)
+      : 0;
 
   let totalOffersOnPostedInRange = 0;
   for (const job of postedJobsInRange) {
@@ -517,10 +543,13 @@ export async function fetchAdminAnalyticsServer(
       if (compMk) {
         const pt = monthlyByKey.get(compMk);
         if (pt) {
-          pt.completedJobs += 1;
-          pt.gmvPkr += Math.round(
+          const split = computeRevenueSplit(
             acceptedPriceByJobId.get(String(job.id)) ?? 0
           );
+          pt.completedJobs += 1;
+          pt.gmvPkr += split.grossPkr;
+          pt.platformProfitPkr += split.platformFeePkr;
+          pt.proPayoutPkr += split.netProfitPkr;
         }
       }
     }
@@ -548,6 +577,8 @@ export async function fetchAdminAnalyticsServer(
         completedJobs: completedJobsByCategory.get(catId) ?? 0,
         verifiedPros: verifiedProsByCategory.get(catId)?.size ?? 0,
         gmvPkr: Math.round(gmvByCategory.get(catId) ?? 0),
+        platformProfitPkr: Math.round(platformProfitByCategory.get(catId) ?? 0),
+        proPayoutPkr: Math.round(proPayoutByCategory.get(catId) ?? 0),
       };
     })
     .filter(
@@ -592,8 +623,12 @@ export async function fetchAdminAnalyticsServer(
 
   return {
     range,
+    commissionRatePct: PLATFORM_COMMISSION_PCT,
     totalGmvPkr: Math.round(totalGmvPkr),
+    platformProfitPkr: Math.round(totalPlatformProfitPkr),
+    proPayoutPkr: Math.round(totalProPayoutPkr),
     avgJobValuePkr,
+    avgPlatformProfitPerJobPkr,
     completedJobsCount,
     jobFillRatePct,
     completionRatePct,

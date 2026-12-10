@@ -8,6 +8,7 @@ import {
   getServerSupabase,
 } from "@/lib/auth/server-viewer";
 import { AppShell } from "@/components/shell/app-shell";
+import { ProApplicationStatusView } from "@/components/pro/pro-application-status-view";
 import type { ProfessionalAvailability } from "@/lib/pro/types";
 import { fetchProfessionalLevelOverview } from "@/lib/levels/queries";
 import { siteConfig } from "@/config/site";
@@ -28,11 +29,10 @@ export default async function ProfessionalLayout({
     redirect("/sign-in?next=/pro");
   }
 
-  const [profileRow, proInfo, unreadCount, levelOverview] = await Promise.all([
+  const [profileRow, proInfo, unreadCount] = await Promise.all([
     getCachedProfileRow(user.id),
     getCachedProfessionalState(),
     getCachedUnreadNotificationsCount(user.id),
-    fetchProfessionalLevelOverview(user.id),
   ]);
 
   if (profileRow?.role === "admin" || proInfo.profile?.role === "admin") {
@@ -50,9 +50,17 @@ export default async function ProfessionalLayout({
     redirect(`/sign-in?error=${encodeURIComponent(message)}`);
   }
 
-  if (proInfo.state !== "approved") {
+  const isRestrictedApplication =
+    proInfo.state === "pending" || proInfo.state === "rejected";
+
+  if (proInfo.state !== "approved" && !isRestrictedApplication) {
     redirect("/become-professional");
   }
+
+  const levelOverview =
+    proInfo.state === "approved"
+      ? await fetchProfessionalLevelOverview(user.id)
+      : { xp: 0, level: 1 };
 
   const rawAvail = proInfo.professionalProfile?.availability;
   const initialAvailability: ProfessionalAvailability =
@@ -84,7 +92,19 @@ export default async function ProfessionalLayout({
       initialLevel={initialLevel}
       initialUnreadNotifications={unreadCount}
     >
-      {children}
+      {isRestrictedApplication ? (
+        <ProApplicationStatusView
+          userId={user.id}
+          state={proInfo.state === "rejected" ? "rejected" : "pending"}
+          userName={fullName}
+          userEmail={user.email ?? ""}
+          reviewNote={proInfo.reviewNote}
+          appliedAt={proInfo.professionalProfile?.applied_at ?? null}
+          reviewedAt={proInfo.professionalProfile?.reviewed_at ?? null}
+        />
+      ) : (
+        children
+      )}
     </AppShell>
   );
 }

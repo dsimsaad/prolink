@@ -17,6 +17,7 @@ import {
   formatKarachiDateTime,
   formatPkr,
 } from "@/lib/customer/format";
+import { computeRevenueSplit, PLATFORM_COMMISSION_PCT } from "@/lib/revenue/commission";
 import type { AreaOption, OpportunityJobRow } from "@/lib/pro/types";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
 import { PageHeader } from "@/components/shell/page-header";
@@ -522,6 +523,32 @@ export function OpportunityDetailClient({
                       />
                     )}
                   </FormField>
+
+                  {Number.isFinite(Number(priceInput)) && Number(priceInput) > 0 && (() => {
+                    const split = computeRevenueSplit(Number(priceInput));
+                    return (
+                      <div className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-muted)]/60 px-3.5 py-2.5 text-xs space-y-1">
+                        <div className="flex items-center justify-between text-[var(--text-muted)]">
+                          <span>Quoted revenue (100%)</span>
+                          <span className="font-medium tabular-nums text-[var(--text)]">
+                            {formatPkr(split.grossPkr)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-[var(--text-muted)]">
+                          <span>ProLink platform fee ({PLATFORM_COMMISSION_PCT}%)</span>
+                          <span className="font-medium tabular-nums text-[var(--warning)]">
+                            − {formatPkr(split.platformFeePkr)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between border-t border-[var(--border)] pt-1 font-semibold text-[var(--text)]">
+                          <span>Your estimated net profit (90%)</span>
+                          <span className="tabular-nums text-[var(--success)]">
+                            {formatPkr(split.netProfitPkr)}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   <FormField
                     label="Inspection fee"

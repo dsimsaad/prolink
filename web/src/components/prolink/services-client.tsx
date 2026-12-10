@@ -232,12 +232,13 @@ export function ServicesClient() {
             </RevealText>
           </div>
           <div className="services-help-actions">
-            <Link href="/dashboard/jobs/new" className="button outline">
+            <Link href="/dashboard/jobs/new" className="button">
               {t("landing.postAJob")}{" "}
               <ArrowRight className="rtl-flip h-4 w-4" aria-hidden="true" />
             </Link>
-            <Link href="/contact" className="button outline">
-              {pick("Ask a Question", "سوال پوچھیں")}
+            <Link href="/contact" className="text-link">
+              {pick("Ask a Question", "سوال پوچھیں")}{" "}
+              <ArrowRight className="rtl-flip h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
         </div>

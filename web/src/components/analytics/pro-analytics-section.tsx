@@ -13,6 +13,8 @@ import {
   Wallet,
 } from "lucide-react";
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -51,7 +53,7 @@ const WINDOW_OPTIONS: readonly { key: MonthWindow; label: string }[] = [
 ];
 
 const TREND_MODE_OPTIONS: readonly { key: TrendMode; label: string }[] = [
-  { key: "earnings", label: "Revenue & Jobs" },
+  { key: "earnings", label: "Revenue & Profit" },
   { key: "activity", label: "Activity & Offers" },
 ];
 
@@ -95,7 +97,23 @@ export function ProAnalyticsSection({
     [data.serviceDistribution]
   );
 
-  const topEarningCategory = mostProfitableCategories[0] ?? null;
+  const revenueSplitSlices = useMemo(
+    () => [
+      {
+        name: pick("Your Net Profit (90%)", "آپ کا خالص منافع (90%)"),
+        value: data.netProfitPkr,
+        pct: 90,
+        color: ANALYTICS_COLORS.positive,
+      },
+      {
+        name: pick("Platform Fee (10%)", "پلیٹ فارم کمیشن (10%)"),
+        value: data.platformFeePkr,
+        pct: data.commissionRatePct,
+        color: ANALYTICS_COLORS.amber,
+      },
+    ],
+    [data.netProfitPkr, data.platformFeePkr, data.commissionRatePct, pick]
+  );
 
   return (
     <section
@@ -106,58 +124,45 @@ export function ProAnalyticsSection({
       {variant === "full" && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <AnalyticsKpiCard
-            label={pick("Total earnings", "کل آمدنی")}
-            value={formatPkrExact(data.totalEarningsPkr)}
-            subtitle={
-              data.completedJobs === 0
-                ? pick("From completed jobs", "مکمل شدہ کاموں سے")
-                : pick(
-                    `${data.completedJobs} completed ${
-                      data.completedJobs === 1 ? "job" : "jobs"
-                    } · Avg ${formatPkrExact(data.avgEarningsPerJobPkr)}`,
-                    `${data.completedJobs} مکمل کام · اوسط ${formatPkrExact(
-                      data.avgEarningsPerJobPkr
-                    )}`
-                  )
-            }
-            icon={<Wallet className="h-5 w-5" />}
+            label={pick("Total revenue (100%)", "کل آمدنی (100%)")}
+            value={formatPkrExact(data.totalRevenuePkr)}
+            icon={<Banknote className="h-5 w-5" />}
             accent="emerald"
           />
 
           <AnalyticsKpiCard
-            label={pick("Offer win rate", "پیشکش منظوری کی شرح")}
-            value={`${data.offerWinRatePct}%`}
-            subtitle={pick(
-              `${formatNumberPk(data.offersAccepted)} of ${formatNumberPk(
-                data.offersSent
-              )} quotes accepted`,
-              `${formatNumberPk(data.offersSent)} میں سے ${formatNumberPk(
-                data.offersAccepted
-              )} پیشکشیں منظور`
-            )}
-            icon={<Percent className="h-5 w-5" />}
+            label={pick("Your net profit (90%)", "آپ کا خالص منافع (90%)")}
+            value={formatPkrExact(data.netProfitPkr)}
+            icon={<Wallet className="h-5 w-5" />}
             accent="teal"
           />
 
           <AnalyticsKpiCard
-            label={pick("Pending earnings", "متوقع آمدنی")}
-            value={formatPkrExact(data.pendingEarningsPkr)}
-            subtitle={
-              data.activeJobs === 0
-                ? pick("No active jobs right now", "فی الحال کوئی فعال کام نہیں")
-                : pick(
-                    `Across ${data.activeJobs} active ${
-                      data.activeJobs === 1 ? "job" : "jobs"
-                    }`,
-                    `${data.activeJobs} فعال کاموں سے`
-                  )
-            }
+            label={pick(
+              `Platform fee (${data.commissionRatePct}%)`,
+              `پلیٹ فارم کمیشن (${data.commissionRatePct}%)`
+            )}
+            value={formatPkrExact(data.platformFeePkr)}
+            icon={<Percent className="h-5 w-5" />}
+            accent="amber"
+          />
+
+          <AnalyticsKpiCard
+            label={pick("Pending net profit (90%)", "متوقع خالص منافع (90%)")}
+            value={formatPkrExact(data.pendingNetProfitPkr)}
             icon={<Clock className="h-5 w-5" />}
             accent="sky"
           />
 
           <AnalyticsKpiCard
-            label={pick("Average rating", "اوسط ریٹنگ")}
+            label={pick("Offer win rate", "پیشکش منظوری کی شرح")}
+            value={`${data.offerWinRatePct}%`}
+            icon={<TrendingUp className="h-5 w-5" />}
+            accent="violet"
+          />
+
+          <AnalyticsKpiCard
+            label={pick("Average rating & completion", "اوسط ریٹنگ اور تکمیل")}
             value={
               <span className="inline-flex items-center gap-1.5">
                 <span>
@@ -169,51 +174,12 @@ export function ProAnalyticsSection({
                   className="h-5 w-5 fill-[var(--accent-ink)] text-[var(--accent-ink)]"
                   aria-hidden="true"
                 />
+                {data.completedJobs + data.cancelledJobs + data.disputedJobs > 0 && (
+                  <span className="text-sm font-semibold text-[var(--text-muted)]">
+                    · {data.completionRatePct}%
+                  </span>
+                )}
               </span>
-            }
-            subtitle={
-              data.reviewCount === 0
-                ? pick("No customer reviews yet", "ابھی کوئی صارف ریویو نہیں")
-                : pick(
-                    `${formatNumberPk(data.reviewCount)} verified ${
-                      data.reviewCount === 1 ? "review" : "reviews"
-                    }`,
-                    `${formatNumberPk(data.reviewCount)} تصدیق شدہ ریویوز`
-                  )
-            }
-            icon={<Star className="h-5 w-5" />}
-            accent="amber"
-          />
-
-          <AnalyticsKpiCard
-            label="Avg. earnings per job"
-            value={formatPkrExact(data.avgEarningsPerJobPkr)}
-            subtitle={
-              topEarningCategory
-                ? `Top trade: ${topEarningCategory.categoryName}`
-                : "Based on completed jobs"
-            }
-            icon={<Banknote className="h-5 w-5" />}
-            accent="violet"
-          />
-
-          <AnalyticsKpiCard
-            label="Completion rate"
-            value={
-              data.completedJobs + data.cancelledJobs + data.disputedJobs > 0
-                ? `${data.completionRatePct}%`
-                : "—"
-            }
-            subtitle={
-              data.cancelledJobs + data.disputedJobs > 0
-                ? `${data.completedJobs} completed · ${data.cancelledJobs} cancelled${
-                    data.disputedJobs > 0
-                      ? ` · ${data.disputedJobs} disputed`
-                      : ""
-                  }`
-                : data.completedJobs > 0
-                  ? `${data.completedJobs} completed · 0 cancellations`
-                  : "No finished jobs yet"
             }
             icon={<CheckCircle2 className="h-5 w-5" />}
             accent={data.cancellationRatePct >= 25 ? "rose" : "emerald"}
@@ -221,20 +187,11 @@ export function ProAnalyticsSection({
         </div>
       )}
 
-      {/* Row 1: Monthly Activity & Earnings Trend (Full-width in 'full', 7+5 with Service Distribution in 'overview') */}
+      {/* Row 1: Monthly Revenue, Profit & Activity Trend + Revenue Split */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <AnalyticsChartCard
-          title="Monthly activity & job trends"
-          subtitle={
-            trendMode === "earnings"
-              ? `Monthly PKR earnings paired with completed jobs (${
-                  monthWindow === "6m" ? "last 6 months" : "last 12 months"
-                })`
-              : `Monthly quotes sent, completed jobs, and cancellations (${
-                  monthWindow === "6m" ? "last 6 months" : "last 12 months"
-                })`
-          }
-          className={variant === "full" ? "lg:col-span-12" : "lg:col-span-7"}
+          title={pick("Monthly revenue, profit & job trends", "ماہانہ آمدنی، خالص منافع اور کاموں کے رجحانات")}
+          className={variant === "full" ? "lg:col-span-8" : "lg:col-span-7"}
           headerRight={
             <div className="flex flex-wrap items-center gap-2">
               <AnalyticsSegmentedFilter
@@ -258,13 +215,18 @@ export function ProAnalyticsSection({
                   trendMode === "earnings"
                     ? [
                         {
-                          label: "Earnings (PKR)",
-                          color: ANALYTICS_COLORS.primary,
+                          label: pick("Your net profit (90%)", "آپ کا خالص منافع (90%)"),
+                          color: ANALYTICS_COLORS.positive,
                           shape: "square",
                         },
                         {
-                          label: "Completed jobs",
-                          color: ANALYTICS_COLORS.teal,
+                          label: pick("Platform fee (10%)", "پلیٹ فارم فیس (10%)"),
+                          color: ANALYTICS_COLORS.amber,
+                          shape: "square",
+                        },
+                        {
+                          label: pick("Completed jobs", "مکمل کام"),
+                          color: ANALYTICS_COLORS.primary,
                           shape: "circle",
                         },
                       ]
@@ -304,7 +266,7 @@ export function ProAnalyticsSection({
             <AnalyticsEmptyChart
               icon={<TrendingUp className="h-5 w-5" />}
               title="No monthly activity recorded yet"
-              description="Send quotes and complete customer jobs to unlock monthly workload, seasonal trends, and PKR revenue tracking."
+              description="Send quotes and complete customer jobs to unlock monthly gross revenue, 90% net profit, and 10% platform fee tracking."
             />
           ) : trendMode === "earnings" ? (
             <AnalyticsChartFrame height={variant === "full" ? 300 : 280}>
@@ -348,9 +310,13 @@ export function ProAnalyticsSection({
                         const match = visibleTrend.find(
                           (m) => m.monthLabel === String(lbl)
                         );
-                        return match?.fullLabel ?? String(lbl);
+                        return match
+                          ? `${match.fullLabel} · Total ${formatPkrExact(match.earningsPkr)}`
+                          : String(lbl);
                       }}
                       valueFormatter={(val, key) =>
+                        key === "netProfitPkr" ||
+                        key === "platformFeePkr" ||
                         key === "earningsPkr"
                           ? formatPkrExact(val)
                           : `${val} ${val === 1 ? "job" : "jobs"}`
@@ -360,9 +326,19 @@ export function ProAnalyticsSection({
                 />
                 <Bar
                   yAxisId="earnings"
-                  dataKey="earningsPkr"
-                  name="Earnings"
-                  fill={ANALYTICS_COLORS.primary}
+                  dataKey="netProfitPkr"
+                  stackId="revenue"
+                  name="Your net profit (90%)"
+                  fill={ANALYTICS_COLORS.positive}
+                  radius={[0, 0, 0, 0]}
+                  maxBarSize={36}
+                />
+                <Bar
+                  yAxisId="earnings"
+                  dataKey="platformFeePkr"
+                  stackId="revenue"
+                  name="Platform fee (10%)"
+                  fill={ANALYTICS_COLORS.amber}
                   radius={[6, 6, 0, 0]}
                   maxBarSize={36}
                 />
@@ -371,15 +347,15 @@ export function ProAnalyticsSection({
                   type="monotone"
                   dataKey="completedJobs"
                   name="Completed jobs"
-                  stroke={ANALYTICS_COLORS.teal}
+                  stroke={ANALYTICS_COLORS.primary}
                   strokeWidth={2.5}
                   dot={{
                     r: 4,
                     fill: "var(--surface-white)",
-                    stroke: ANALYTICS_COLORS.teal,
+                    stroke: ANALYTICS_COLORS.primary,
                     strokeWidth: 2,
                   }}
-                  activeDot={{ r: 5, fill: ANALYTICS_COLORS.teal }}
+                  activeDot={{ r: 5, fill: ANALYTICS_COLORS.primary }}
                 />
               </ComposedChart>
             </AnalyticsChartFrame>
@@ -446,6 +422,225 @@ export function ProAnalyticsSection({
             </AnalyticsChartFrame>
           )}
         </AnalyticsChartCard>
+
+        {/* Revenue vs. Net Profit Split Donut (90% Pro / 10% Platform) */}
+        <AnalyticsChartCard
+          title={pick("Revenue & profit split", "آمدنی اور منافع کی تقسیم")}
+          className={variant === "full" ? "lg:col-span-4" : "lg:col-span-5"}
+        >
+          {data.totalRevenuePkr <= 0 ? (
+            <AnalyticsEmptyChart
+              icon={<Percent className="h-5 w-5" />}
+              title={pick("No completed revenue yet", "ابھی کوئی مکمل آمدنی نہیں")}
+              description={pick(
+                `Once you complete jobs, you'll see your gross revenue, ${data.commissionRatePct}% platform fee, and 90% net profit split here.`,
+                `کام مکمل ہونے پر آپ کی کل آمدنی، ${data.commissionRatePct}% پلیٹ فارم فیس اور 90% خالص منافع یہاں ظاہر ہوگا۔`
+              )}
+              height={230}
+            />
+          ) : (
+            <div className="space-y-4">
+              <div className="relative">
+                <AnalyticsChartFrame height={215}>
+                  <PieChart>
+                    <Pie
+                      data={revenueSplitSlices}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={62}
+                      outerRadius={88}
+                      paddingAngle={3}
+                      strokeWidth={0}
+                    >
+                      {revenueSplitSlices.map((slice) => (
+                        <Cell key={slice.name} fill={slice.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      content={
+                        <AnalyticsTooltip
+                          valueFormatter={(val, _key, item) => {
+                            const row = item.payload as { pct?: number } | undefined;
+                            return `${formatPkrExact(val)} (${row?.pct ?? 0}%)`;
+                          }}
+                        />
+                      }
+                    />
+                  </PieChart>
+                </AnalyticsChartFrame>
+
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
+                >
+                  <span className="text-xl font-bold tracking-tight tabular-nums text-[var(--text)]">
+                    {formatPkrCompact(data.netProfitPkr)}
+                  </span>
+                  <span className="mt-0.5 text-[11px] font-medium text-[var(--text-muted)]">
+                    {pick("Your Profit", "خالص منافع")}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-2 border-t border-[var(--border)] pt-3 text-xs">
+                <div className="flex items-center justify-between rounded-[var(--radius-control)] bg-[var(--surface-muted)]/60 px-3 py-2">
+                  <span className="font-medium text-[var(--text-muted)]">
+                    {pick("Total revenue (100%)", "کل آمدنی (100%)")}
+                  </span>
+                  <span className="font-semibold tabular-nums text-[var(--text)]">
+                    {formatPkrExact(data.totalRevenuePkr)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between rounded-[var(--radius-control)] bg-[var(--surface-muted)]/60 px-3 py-2">
+                  <span className="flex items-center gap-2 font-medium text-[var(--text-muted)]">
+                    <span
+                      aria-hidden="true"
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: ANALYTICS_COLORS.amber }}
+                    />
+                    {pick(
+                      `Platform fee (${data.commissionRatePct}%)`,
+                      `پلیٹ فارم فیس (${data.commissionRatePct}%)`
+                    )}
+                  </span>
+                  <span className="font-semibold tabular-nums text-[var(--warning)]">
+                    − {formatPkrExact(data.platformFeePkr)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between rounded-[var(--radius-control)] border border-[var(--success-border)] bg-[var(--success-soft)]/50 px-3 py-2">
+                  <span className="flex items-center gap-2 font-semibold text-[var(--text)]">
+                    <span
+                      aria-hidden="true"
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: ANALYTICS_COLORS.positive }}
+                    />
+                    {pick("Your net profit (90%)", "آپ کا خالص منافع (90%)")}
+                  </span>
+                  <span className="font-bold tabular-nums text-[var(--success)]">
+                    {formatPkrExact(data.netProfitPkr)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+        </AnalyticsChartCard>
+
+        {/* Full-mode: Gross Revenue vs. Net Profit Comparison Area Chart */}
+        {variant === "full" && (
+          <AnalyticsChartCard
+            title={pick("Total revenue vs. your net profit", "کل آمدنی بمقابلہ آپ کا خالص منافع")}
+            className="lg:col-span-12"
+            headerRight={
+              <AnalyticsLegend
+                items={[
+                  {
+                    label: pick("Total revenue (100%)", "کل آمدنی (100%)"),
+                    color: ANALYTICS_COLORS.primary,
+                    shape: "circle",
+                  },
+                  {
+                    label: pick("Your net profit (90%)", "خالص منافع (90%)"),
+                    color: ANALYTICS_COLORS.positive,
+                    shape: "square",
+                  },
+                  {
+                    label: pick("Platform fee (10%)", "پلیٹ فارم فیس (10%)"),
+                    color: ANALYTICS_COLORS.amber,
+                    shape: "circle",
+                  },
+                ]}
+              />
+            }
+          >
+            {!hasMonthlyActivity ? (
+              <AnalyticsEmptyChart
+                icon={<Wallet className="h-5 w-5" />}
+                title="No revenue history yet"
+                description="Complete jobs to compare your monthly gross revenue against your 90% net profit and 10% platform commission."
+                height={240}
+              />
+            ) : (
+              <AnalyticsChartFrame height={260}>
+                <AreaChart
+                  data={visibleTrend}
+                  margin={{ top: 10, right: 12, left: -4, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient id="proNetProfitFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor={ANALYTICS_COLORS.positive} stopOpacity={0.28} />
+                      <stop offset="95%" stopColor={ANALYTICS_COLORS.positive} stopOpacity={0.02} />
+                    </linearGradient>
+                    <linearGradient id="proGrossRevFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor={ANALYTICS_COLORS.primary} stopOpacity={0.14} />
+                      <stop offset="95%" stopColor={ANALYTICS_COLORS.primary} stopOpacity={0.01} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    stroke={ANALYTICS_COLORS.grid}
+                  />
+                  <XAxis
+                    dataKey="monthLabel"
+                    tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tickFormatter={(val) => formatPkrCompact(Number(val))}
+                    tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={48}
+                  />
+                  <Tooltip
+                    content={
+                      <AnalyticsTooltip
+                        labelFormatter={(lbl) => {
+                          const match = visibleTrend.find(
+                            (m) => m.monthLabel === String(lbl)
+                          );
+                          return match?.fullLabel ?? String(lbl);
+                        }}
+                        valueFormatter={(val) => formatPkrExact(val)}
+                      />
+                    }
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="earningsPkr"
+                    name="Total revenue (100%)"
+                    stroke={ANALYTICS_COLORS.primary}
+                    strokeWidth={2}
+                    strokeDasharray="4 3"
+                    fill="url(#proGrossRevFill)"
+                    activeDot={{ r: 4, fill: ANALYTICS_COLORS.primary }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="netProfitPkr"
+                    name="Your net profit (90%)"
+                    stroke={ANALYTICS_COLORS.positive}
+                    strokeWidth={2.5}
+                    fill="url(#proNetProfitFill)"
+                    activeDot={{ r: 5, fill: ANALYTICS_COLORS.positive }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="platformFeePkr"
+                    name="Platform fee (10%)"
+                    stroke={ANALYTICS_COLORS.amber}
+                    strokeWidth={2}
+                    fillOpacity={0}
+                    activeDot={{ r: 4, fill: ANALYTICS_COLORS.amber }}
+                  />
+                </AreaChart>
+              </AnalyticsChartFrame>
+            )}
+          </AnalyticsChartCard>
+        )}
 
         {/* Service Distribution (Donut Chart) */}
         <AnalyticsChartCard
@@ -553,7 +748,7 @@ export function ProAnalyticsSection({
               <AnalyticsEmptyChart
                 icon={<Banknote className="h-5 w-5" />}
                 title="No category revenue recorded yet"
-                description="Complete jobs with accepted PKR quotes to compare which service categories generate the highest earnings."
+                description="Complete jobs with accepted PKR quotes to compare which service categories generate the highest net profit."
               />
             ) : (
               <div className="space-y-4">
@@ -592,29 +787,26 @@ export function ProAnalyticsSection({
                       cursor={{ fill: ANALYTICS_COLORS.hoverFill, opacity: 0.6 }}
                       content={
                         <AnalyticsTooltip
-                          valueFormatter={(val, _key, item) => {
-                            const row = item.payload as
-                              | { completedJobs?: number; avgEarningsPkr?: number }
-                              | undefined;
-                            return `${formatPkrExact(val)} (${
-                              row?.completedJobs ?? 0
-                            } jobs · avg ${formatPkrExact(
-                              row?.avgEarningsPkr ?? 0
-                            )})`;
-                          }}
+                          valueFormatter={(val) => formatPkrExact(val)}
                         />
                       }
                     />
                     <Bar
-                      dataKey="earningsPkr"
-                      name="Total earnings"
+                      dataKey="netProfitPkr"
+                      stackId="catRev"
+                      name="Your profit (90%)"
+                      fill={ANALYTICS_COLORS.positive}
+                      radius={[0, 0, 0, 0]}
+                      barSize={24}
+                    />
+                    <Bar
+                      dataKey="platformFeePkr"
+                      stackId="catRev"
+                      name="Platform fee (10%)"
+                      fill={ANALYTICS_COLORS.amber}
                       radius={[0, 8, 8, 0]}
                       barSize={24}
-                    >
-                      {mostProfitableCategories.map((entry) => (
-                        <Cell key={entry.categoryId} fill={entry.color} />
-                      ))}
-                    </Bar>
+                    />
                   </BarChart>
                 </AnalyticsChartFrame>
 
@@ -625,10 +817,13 @@ export function ProAnalyticsSection({
                         <th className="pb-2 font-medium">Category</th>
                         <th className="pb-2 text-right font-medium">Jobs</th>
                         <th className="pb-2 text-right font-medium">
-                          Avg / job
+                          Total rev.
                         </th>
                         <th className="pb-2 text-right font-medium">
-                          Total PKR
+                          10% fee
+                        </th>
+                        <th className="pb-2 text-right font-medium">
+                          Your profit
                         </th>
                       </tr>
                     </thead>
@@ -642,10 +837,13 @@ export function ProAnalyticsSection({
                             {item.completedJobs}
                           </td>
                           <td className="py-2 text-right tabular-nums text-[var(--text-muted)]">
-                            {formatPkrExact(item.avgEarningsPkr)}
-                          </td>
-                          <td className="py-2 text-right font-semibold tabular-nums text-[var(--text)]">
                             {formatPkrExact(item.earningsPkr)}
+                          </td>
+                          <td className="py-2 text-right tabular-nums text-[var(--warning)]">
+                            {formatPkrExact(item.platformFeePkr)}
+                          </td>
+                          <td className="py-2 text-right font-semibold tabular-nums text-[var(--success)]">
+                            {formatPkrExact(item.netProfitPkr)}
                           </td>
                         </tr>
                       ))}

@@ -353,6 +353,7 @@ export function ProfessionalSignInForm() {
                     name="gender"
                     required
                     value={gender}
+                    data-empty={gender === "" ? "true" : "false"}
                     onChange={(e) => {
                       setGender(e.target.value as GenderValue | "");
                       if (fieldErrors.gender) {

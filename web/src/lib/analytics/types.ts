@@ -2,7 +2,9 @@ export interface MonthlyEarningsPoint {
   monthKey: string;
   monthLabel: string;
   fullLabel: string;
-  earningsPkr: number;
+  earningsPkr: number; // Gross completed job revenue (100%)
+  platformFeePkr: number; // 10% ProLink platform commission
+  netProfitPkr: number; // 90% Professional net profit
   completedJobs: number;
   offersSent: number;
   cancelledJobs: number;
@@ -20,7 +22,9 @@ export interface ProCategoryBreakdownItem {
   categoryName: string;
   completedJobs: number;
   sharePct: number;
-  earningsPkr: number;
+  earningsPkr: number; // Gross revenue (100%)
+  platformFeePkr: number; // 10% platform fee
+  netProfitPkr: number; // 90% professional net profit
   avgEarningsPkr: number;
   color: string;
 }
@@ -33,9 +37,16 @@ export interface ProJobOutcomeSlice {
 }
 
 export interface ProAnalyticsData {
-  totalEarningsPkr: number;
-  pendingEarningsPkr: number;
-  avgEarningsPerJobPkr: number;
+  commissionRatePct: number;
+  totalEarningsPkr: number; // Gross revenue (100%)
+  totalRevenuePkr: number; // Alias for gross revenue (100%)
+  platformFeePkr: number; // 10% platform commission
+  netProfitPkr: number; // 90% professional net profit
+  pendingEarningsPkr: number; // Pending gross revenue
+  pendingPlatformFeePkr: number; // Pending 10% fee
+  pendingNetProfitPkr: number; // Pending 90% net profit
+  avgEarningsPerJobPkr: number; // Average gross revenue per job
+  avgNetProfitPerJobPkr: number; // Average net profit per job
   offersSent: number;
   offersAccepted: number;
   offerWinRatePct: number;
@@ -78,7 +89,9 @@ export interface AdminMonthlyGrowthPoint {
   newPros: number;
   newJobs: number;
   completedJobs: number;
-  gmvPkr: number;
+  gmvPkr: number; // Gross revenue (100%)
+  platformProfitPkr: number; // 10% ProLink platform profit
+  proPayoutPkr: number; // 90% professional profit share
 }
 
 export interface CategorySupplyDemandPoint {
@@ -89,6 +102,8 @@ export interface CategorySupplyDemandPoint {
   completedJobs: number;
   verifiedPros: number;
   gmvPkr: number;
+  platformProfitPkr: number;
+  proPayoutPkr: number;
 }
 
 export interface JobStatusSlice {
@@ -99,8 +114,12 @@ export interface JobStatusSlice {
 
 export interface AdminAnalyticsData {
   range: AdminAnalyticsRange;
+  commissionRatePct: number;
   totalGmvPkr: number;
+  platformProfitPkr: number; // 10% website profit from completed jobs
+  proPayoutPkr: number; // 90% professional share
   avgJobValuePkr: number;
+  avgPlatformProfitPerJobPkr: number;
   completedJobsCount: number;
   jobFillRatePct: number;
   completionRatePct: number;

@@ -3,6 +3,10 @@
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { normalizeGender, type GenderValue } from "@/utils/gender";
+import {
+  MODE_COOKIE_NAME,
+  PREFERENCE_COOKIE_MAX_AGE,
+} from "@/lib/preferences/cookies";
 
 export interface SubmitProfessionalApplicationInput {
   fullName: string;
@@ -330,10 +334,14 @@ export async function submitProfessionalApplicationAction(
     }
   }
 
-  // Ensure shared profiles.gender is updated even if an older RPC signature ran
+  // Ensure shared profiles.gender and default mode are updated even if an older RPC signature ran
   await supabase
     .from("profiles")
-    .update({ gender: cleanGender, updated_at: new Date().toISOString() })
+    .update({
+      gender: cleanGender,
+      preferred_mode: "work",
+      updated_at: new Date().toISOString(),
+    })
     .eq("id", user.id);
 
   // Persist structured metadata on the authenticated user record as well
@@ -341,6 +349,7 @@ export async function submitProfessionalApplicationAction(
     data: {
       full_name: cleanFullName,
       gender: cleanGender,
+      preferred_mode: "work",
       professional_application: {
         father_name: cleanFatherName,
         cnic: cleanCnic,
@@ -350,6 +359,12 @@ export async function submitProfessionalApplicationAction(
         notification_preference: input.notificationPreference,
       },
     },
+  });
+
+  cookieStore.set(MODE_COOKIE_NAME, "work", {
+    path: "/",
+    maxAge: PREFERENCE_COOKIE_MAX_AGE,
+    sameSite: "lax",
   });
 
   return { ok: true };

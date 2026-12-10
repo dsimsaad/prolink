@@ -26,11 +26,25 @@ interface SuccessNotice {
   mailtoUrl?: string;
 }
 
-export function ContactForm() {
+export interface ContactFormProps {
+  defaultFullName?: string;
+  defaultEmail?: string;
+  defaultTopic?: string;
+  heading?: string;
+  messagePlaceholder?: string;
+}
+
+export function ContactForm({
+  defaultFullName = "",
+  defaultEmail = "",
+  defaultTopic = "general",
+  heading,
+  messagePlaceholder,
+}: ContactFormProps = {}) {
   const { pick } = useLanguage();
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [topic, setTopic] = useState("general");
+  const [fullName, setFullName] = useState(defaultFullName);
+  const [email, setEmail] = useState(defaultEmail);
+  const [topic, setTopic] = useState(defaultTopic);
   const [message, setMessage] = useState("");
   const [hpField, setHpField] = useState("");
   const [renderedAt] = useState<number>(() => Date.now());
@@ -193,10 +207,10 @@ export function ContactForm() {
         mailtoUrl: data?.mailtoUrl,
       });
 
-      // Clear input values so the user sees the submission succeeded
-      setFullName("");
-      setEmail("");
-      setTopic("general");
+      // Clear message so the user sees the submission succeeded while keeping any prefilled identity
+      setFullName(defaultFullName);
+      setEmail(defaultEmail);
+      setTopic(defaultTopic);
       setMessage("");
 
       // Re-evaluate rate limit immediately
@@ -260,7 +274,7 @@ export function ContactForm() {
       <div className="contact-form-panel">
         <div className="contact-form-header">
           <div className="contact-header-copy">
-            <h2>{pick("Send us a message", "ہمیں پیغام بھیجیں")}</h2>
+            <h2>{heading || pick("Send us a message", "ہمیں پیغام بھیجیں")}</h2>
           </div>
 
           <div
@@ -471,10 +485,13 @@ export function ContactForm() {
               rows={5}
               required
               disabled={isRateLimited || loading}
-              placeholder={pick(
-                "Describe your inquiry, request, or issue in detail...",
-                "اپنا سوال، درخواست یا مسئلہ تفصیل سے لکھیں..."
-              )}
+              placeholder={
+                messagePlaceholder ||
+                pick(
+                  "Describe your inquiry, request, or issue in detail...",
+                  "اپنا سوال، درخواست یا مسئلہ تفصیل سے لکھیں..."
+                )
+              }
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               className="contact-textarea-input"

@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Icon } from "./brand";
 import { useNavigationAccount } from "./use-navigation-account";
 import { submitProfessionalApplicationAction } from "@/app/become-professional/actions";
+import { writeModeCookie } from "@/lib/preferences/cookies";
 import type { ProfessionalState } from "@/utils/professional";
 import {
   GENDER_VALUES,
@@ -217,7 +217,6 @@ export function ProfessionalApplicationWizard({
   categories,
   areas,
 }: ProfessionalApplicationWizardProps) {
-  const router = useRouter();
   const { t } = useLanguage();
   const { refreshAccount } = useNavigationAccount();
   const storageKey = `prolink_pro_app_draft_${initialData.userId}`;
@@ -1066,14 +1065,10 @@ export function ProfessionalApplicationWizard({
       });
 
       if (!result.ok) {
-        if (result.existingStatus === "pending") {
-          router.replace("/become-professional/submitted");
-          router.refresh();
-          return;
-        }
-        if (result.existingStatus === "approved") {
-          router.replace("/dashboard");
-          router.refresh();
+        if (result.existingStatus === "pending" || result.existingStatus === "approved") {
+          writeModeCookie("work");
+          refreshAccount();
+          window.location.replace("/pro");
           return;
         }
         setSubmitError(result.error);
@@ -1088,9 +1083,9 @@ export function ProfessionalApplicationWizard({
         // Ignore storage errors
       }
 
+      writeModeCookie("work");
       refreshAccount();
-      router.replace("/become-professional/submitted");
-      router.refresh();
+      window.location.replace("/pro");
     } catch (err) {
       setSubmitError(
         err instanceof Error

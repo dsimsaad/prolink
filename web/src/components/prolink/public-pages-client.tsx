@@ -199,15 +199,16 @@ export function AboutPageView() {
                 </RevealText>
               </div>
               <div className="about-cta-buttons">
-                <Link href="/dashboard/jobs/new" className="button outline">
+                <Link href="/dashboard/jobs/new" className="button">
                   {t("landing.postAJob")}{" "}
                   <ArrowRight className="rtl-flip h-4 w-4" aria-hidden="true" />
                 </Link>
                 <Link
                   href="/become-professional/sign-in"
-                  className="button outline"
+                  className="text-link"
                 >
-                  {t("becomePro.title")}
+                  {t("becomePro.title")}{" "}
+                  <ArrowRight className="rtl-flip h-4 w-4" aria-hidden="true" />
                 </Link>
               </div>
             </div>
@@ -354,12 +355,13 @@ export function FeaturesPageView() {
                 </RevealText>
               </div>
               <div className="features-cta-buttons">
-                <Link href="/dashboard/jobs/new" className="button outline">
+                <Link href="/dashboard/jobs/new" className="button">
                   {t("landing.postAJob")}{" "}
                   <ArrowRight className="rtl-flip h-4 w-4" aria-hidden="true" />
                 </Link>
-                <Link href="/services" className="button outline">
-                  {pick("Explore Services", "خدمات دیکھیں")}
+                <Link href="/services" className="text-link">
+                  {pick("Explore Services", "خدمات دیکھیں")}{" "}
+                  <ArrowRight className="rtl-flip h-4 w-4" aria-hidden="true" />
                 </Link>
               </div>
             </div>

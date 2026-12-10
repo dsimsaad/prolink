@@ -153,46 +153,34 @@
 
 .faqs-support-cta-box {
   margin-top: 56px;
-  background: var(--brand-deep);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-float);
-  padding: 40px 36px;
+  border-top: 1px solid var(--border);
+  padding: 48px 0 0;
   text-align: center;
 }
 
 .faqs-support-cta-box h2 {
-  font-size: clamp(22px, 2.5vw, 28px);
+  font-size: clamp(24px, 2.5vw, 32px);
   font-weight: 600;
-  color: var(--on-dark);
-  margin: 0 0 8px;
-  letter-spacing: -0.02em;
+  color: var(--ink);
+  line-height: 1.18;
+  margin: 0 0 10px;
+  letter-spacing: -0.025em;
 }
 
 .faqs-support-cta-box p {
-  font-size: 15px;
-  color: var(--on-dark-muted);
+  font-size: 15.5px;
+  color: var(--muted);
   max-width: 520px;
   margin: 0 auto 24px;
-  line-height: 1.65;
+  line-height: 1.7;
 }
 
 .faqs-cta-actions {
   display: flex;
-  gap: 12px;
+  gap: 18px;
+  align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-}
-
-.faqs-support-cta-box .button,
-.faqs-support-cta-box .button.outline {
-  background: transparent;
-  border-color: color-mix(in srgb, var(--surface-white) 45%, transparent);
-  color: var(--on-dark);
-}
-
-.faqs-support-cta-box .button:hover,
-.faqs-support-cta-box .button.outline:hover {
-  background: color-mix(in srgb, var(--surface-white) 14%, transparent);
 }
 
 @media (max-width: 640px) {
@@ -208,6 +196,6 @@
     font-size: 14px;
   }
   .faqs-support-cta-box {
-    padding: 30px 22px;
+    padding: 36px 0 0;
   }
 }

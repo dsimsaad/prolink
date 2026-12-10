@@ -58,7 +58,46 @@ export function writeModeCookie(mode: PortalModePreference): void {
 export function hasSupabaseAuthCookieClient(): boolean {
   if (typeof document === "undefined") return false;
   return document.cookie.split(";").some((part) => {
-    const key = part.trim().split("=")[0];
-    return key.startsWith("sb-") && key.includes("auth-token");
+    const eqIndex = part.indexOf("=");
+    if (eqIndex <= 0) return false;
+    const key = part.slice(0, eqIndex).trim();
+    const val = part.slice(eqIndex + 1).trim();
+    return (
+      val.length > 0 &&
+      key.startsWith("sb-") &&
+      key.includes("auth-token")
+    );
   });
+}
+
+/**
+ * Clears all client-accessible Supabase auth cookies and browser storage tokens
+ * before navigating to `/auth/sign-out` so no stale client session can trigger
+ * a bounce back to `/dashboard` -> `/sign-in`.
+ */
+export function clearClientAuthStorage(): void {
+  if (typeof document !== "undefined") {
+    for (const part of document.cookie.split(";")) {
+      const key = part.trim().split("=")[0];
+      if (
+        key &&
+        (key.startsWith("sb-") ||
+          key === MODE_COOKIE_NAME ||
+          key === "prolink_oauth_next")
+      ) {
+        document.cookie = `${key}=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`;
+      }
+    }
+  }
+  if (typeof window !== "undefined") {
+    try {
+      for (const key of Object.keys(window.localStorage)) {
+        if (key.startsWith("sb-")) {
+          window.localStorage.removeItem(key);
+        }
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }
 }

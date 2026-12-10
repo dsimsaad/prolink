@@ -4,13 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
   Banknote,
-  Briefcase,
   CheckCircle2,
   Layers,
+  Percent,
   PieChart as PieChartIcon,
   TrendingUp,
   UserCheck,
   Users,
+  Wallet,
 } from "lucide-react";
 import {
   Area,
@@ -56,12 +57,6 @@ const RANGE_OPTIONS: readonly { key: AdminAnalyticsRange; label: string }[] = [
   { key: "30d", label: "30D" },
   { key: "all", label: "All Time" },
 ];
-
-const RANGE_LABELS: Record<AdminAnalyticsRange, string> = {
-  "7d": "last 7 days",
-  "30d": "last 30 days",
-  all: "all time",
-};
 
 export function AdminAnalyticsSection({
   variant = "overview",
@@ -153,7 +148,34 @@ export function AdminAnalyticsSection({
   const nonZeroStatusSlices =
     data?.jobStatusBreakdown.filter((s) => s.count > 0) ?? [];
 
-  const rangeSubtitle = RANGE_LABELS[range];
+  const platformRevenueSplit =
+    data !== null
+      ? [
+          {
+            name: pick(
+              `ProLink Profit (${data.commissionRatePct}%)`,
+              `پلیٹ فارم منافع (${data.commissionRatePct}%)`
+            ),
+            value: data.platformProfitPkr,
+            pct: data.commissionRatePct,
+            color: ANALYTICS_COLORS.primary,
+          },
+          {
+            name: pick("Professional Profits (90%)", "پروفیشنلز کا حصہ (90%)"),
+            value: data.proPayoutPkr,
+            pct: 100 - data.commissionRatePct,
+            color: ANALYTICS_COLORS.positive,
+          },
+        ]
+      : [];
+
+  const topProfitCategories =
+    data !== null
+      ? [...data.supplyVsDemand]
+          .filter((c) => c.platformProfitPkr > 0)
+          .sort((a, b) => b.platformProfitPkr - a.platformProfitPkr)
+          .slice(0, 5)
+      : [];
 
   return (
     <section aria-label="Platform analytics" className="space-y-6">
@@ -204,43 +226,63 @@ export function AdminAnalyticsSection({
               loading ? "opacity-65" : "opacity-100"
             )}
           >
+            {/* Compact Platform Profit Summary Strip (shown on the Admin Overview page) */}
+            {variant === "overview" && (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <AnalyticsKpiCard
+                  label={pick(
+                    `ProLink profit (${data.commissionRatePct}% commission)`,
+                    `ProLink منافع (${data.commissionRatePct}% کمیشن)`
+                  )}
+                  value={formatPkrExact(data.platformProfitPkr)}
+                  icon={<Percent className="h-5 w-5" />}
+                  accent="emerald"
+                  href="/admin/analytics"
+                />
+
+                <AnalyticsKpiCard
+                  label={pick("Gross job revenue (GMV)", "کل کام کی آمدنی (GMV)")}
+                  value={formatPkrExact(data.totalGmvPkr)}
+                  icon={<Banknote className="h-5 w-5" />}
+                  accent="sky"
+                  href="/admin/analytics"
+                />
+
+                <AnalyticsKpiCard
+                  label={pick("Professional profits (90%)", "پروفیشنلز کا منافع (90%)")}
+                  value={formatPkrExact(data.proPayoutPkr)}
+                  icon={<Wallet className="h-5 w-5" />}
+                  accent="teal"
+                  href="/admin/analytics"
+                />
+              </div>
+            )}
+
             {/* Modern KPI Cards (shown only on the dedicated Analytics page) */}
             {variant === "analytics" && (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <AnalyticsKpiCard
-                  label={pick("Total GMV (PKR)", "کل حجم (روپے)")}
-                  value={formatPkrExact(data.totalGmvPkr)}
-                  subtitle={
-                    data.completedJobsCount > 0
-                      ? pick(
-                          `${formatNumberPk(data.completedJobsCount)} completed · Avg ${formatPkrExact(
-                            data.avgJobValuePkr
-                          )}`,
-                          `${formatNumberPk(data.completedJobsCount)} مکمل · اوسط ${formatPkrExact(
-                            data.avgJobValuePkr
-                          )}`
-                        )
-                      : pick(`0 completed jobs (${rangeSubtitle})`, "0 مکمل کام")
-                  }
-                  icon={<Banknote className="h-5 w-5" />}
+                  label={pick(
+                    `ProLink profit (${data.commissionRatePct}% fee)`,
+                    `ProLink منافع (${data.commissionRatePct}% کمیشن)`
+                  )}
+                  value={formatPkrExact(data.platformProfitPkr)}
+                  icon={<Percent className="h-5 w-5" />}
                   accent="emerald"
+                />
+
+                <AnalyticsKpiCard
+                  label={pick("Gross job revenue (GMV)", "کل آمدنی (GMV)")}
+                  value={formatPkrExact(data.totalGmvPkr)}
+                  icon={<Banknote className="h-5 w-5" />}
+                  accent="teal"
                 />
 
                 <AnalyticsKpiCard
                   label={pick("Job fill rate", "کام تفویض شرح")}
                   value={`${data.jobFillRatePct}%`}
-                  subtitle={pick(
-                    `${formatNumberPk(
-                      data.filledJobsCount
-                    )} of ${formatNumberPk(data.postedJobsCount)} posted filled · ${
-                      data.completionRatePct
-                    }% completed`,
-                    `${formatNumberPk(data.postedJobsCount)} میں سے ${formatNumberPk(
-                      data.filledJobsCount
-                    )} تفویض · ${data.completionRatePct}% مکمل`
-                  )}
                   icon={<CheckCircle2 className="h-5 w-5" />}
-                  accent="teal"
+                  accent="sky"
                 />
 
                 <AnalyticsKpiCard
@@ -258,14 +300,6 @@ export function AdminAnalyticsSection({
                       </span>
                     </span>
                   }
-                  subtitle={pick(
-                    `+${formatNumberPk(
-                      data.newUsersInRange
-                    )} signups (${data.newCustomersInRange} cust · ${
-                      data.newProsInRange
-                    } pros)`,
-                    `+${formatNumberPk(data.newUsersInRange)} نئے اکاؤنٹس`
-                  )}
                   icon={<Users className="h-5 w-5" />}
                   accent="sky"
                   href="/admin/users"
@@ -274,18 +308,6 @@ export function AdminAnalyticsSection({
                 <AnalyticsKpiCard
                   label={pick("Pending actions", "زیرِ التواء معاملات")}
                   value={formatNumberPk(data.pendingActionsCount)}
-                  subtitle={
-                    data.pendingActionsCount === 0
-                      ? pick("All moderation queues clear", "کوئی زیرِ التواء معاملہ نہیں")
-                      : pick(
-                          `${data.pendingVerificationsCount} applications · ${
-                            data.disputedJobsCount + data.openReportsCount
-                          } disputes/reports`,
-                          `${data.pendingVerificationsCount} درخواستیں · ${
-                            data.disputedJobsCount + data.openReportsCount
-                          } تنازعات/رپورٹس`
-                        )
-                  }
                   icon={<AlertTriangle className="h-5 w-5" />}
                   accent={data.pendingActionsCount > 0 ? "amber" : "emerald"}
                   href={
@@ -303,25 +325,10 @@ export function AdminAnalyticsSection({
                 />
 
                 <AnalyticsKpiCard
-                  label="Pro engagement"
+                  label={pick("Pro engagement", "ماہرین کی سرگرمی")}
                   value={formatNumberPk(data.activeQuotingProsCount)}
-                  subtitle={`Active quoting pros · Avg ${data.avgOffersPerJob} offers / posted job`}
                   icon={<UserCheck className="h-5 w-5" />}
                   accent="violet"
-                />
-
-                <AnalyticsKpiCard
-                  label="Avg. completed job value"
-                  value={
-                    data.completedJobsCount > 0
-                      ? formatPkrExact(data.avgJobValuePkr)
-                      : "—"
-                  }
-                  subtitle={`Across ${formatNumberPk(
-                    data.completedJobsCount
-                  )} completed jobs (${rangeSubtitle})`}
-                  icon={<Briefcase className="h-5 w-5" />}
-                  accent="emerald"
                 />
               </div>
             )}
@@ -332,11 +339,6 @@ export function AdminAnalyticsSection({
               {variant === "overview" && (
                 <AnalyticsChartCard
                   title="Platform growth trend"
-                  subtitle={
-                    data.growthTrendGranularity === "daily"
-                      ? "Daily new jobs posted and new user signups over the last 7 days"
-                      : "Weekly new jobs posted and new user signups across the platform"
-                  }
                   className="lg:col-span-12"
                   headerRight={
                     <div className="flex flex-wrap items-center gap-3">
@@ -448,10 +450,259 @@ export function AdminAnalyticsSection({
                 </AnalyticsChartCard>
               )}
 
+              {/* NEW: Monthly ProLink Profit (10% Commission) Trend (7 cols) */}
+              <AnalyticsChartCard
+                title={pick(
+                  `ProLink monthly profit (${data.commissionRatePct}% commission)`,
+                  `ProLink ماہانہ منافع (${data.commissionRatePct}% کمیشن)`
+                )}
+                className="lg:col-span-7"
+                headerRight={
+                  <AnalyticsLegend
+                    items={[
+                      {
+                        label: pick("ProLink profit (10%)", "پلیٹ فارم منافع (10%)"),
+                        color: ANALYTICS_COLORS.primary,
+                        shape: "square",
+                      },
+                      {
+                        label: pick("Completed jobs", "مکمل کام"),
+                        color: ANALYTICS_COLORS.teal,
+                        shape: "circle",
+                      },
+                    ]}
+                  />
+                }
+              >
+                {!hasMonthlyRevData ? (
+                  <AnalyticsEmptyChart
+                    icon={<Percent className="h-5 w-5" />}
+                    title="No platform profit recorded yet"
+                    description="Once jobs are completed, ProLink's 10% monthly commission profit will chart here."
+                  />
+                ) : (
+                  <AnalyticsChartFrame height={275}>
+                    <ComposedChart
+                      data={data.monthlyGrowth}
+                      margin={{ top: 10, right: 8, left: -4, bottom: 0 }}
+                    >
+                      <defs>
+                        <linearGradient
+                          id="adminPlatformProfitFill"
+                          x1="0"
+                          y1="0"
+                          x2="0"
+                          y2="1"
+                        >
+                          <stop
+                            offset="5%"
+                            stopColor={ANALYTICS_COLORS.primary}
+                            stopOpacity={0.28}
+                          />
+                          <stop
+                            offset="95%"
+                            stopColor={ANALYTICS_COLORS.primary}
+                            stopOpacity={0.02}
+                          />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        vertical={false}
+                        stroke={ANALYTICS_COLORS.grid}
+                      />
+                      <XAxis
+                        dataKey="monthLabel"
+                        tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        yAxisId="profit"
+                        tickFormatter={(val) => formatPkrCompact(Number(val))}
+                        tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
+                        axisLine={false}
+                        tickLine={false}
+                        width={48}
+                      />
+                      <YAxis
+                        yAxisId="jobs"
+                        orientation="right"
+                        allowDecimals={false}
+                        tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
+                        axisLine={false}
+                        tickLine={false}
+                        width={30}
+                      />
+                      <Tooltip
+                        cursor={{
+                          fill: ANALYTICS_COLORS.hoverFill,
+                          opacity: 0.6,
+                        }}
+                        content={
+                          <AnalyticsTooltip
+                            labelFormatter={(lbl) => {
+                              const match = data.monthlyGrowth.find(
+                                (m) => m.monthLabel === String(lbl)
+                              );
+                              return match
+                                ? `${match.fullLabel} · GMV ${formatPkrExact(match.gmvPkr)}`
+                                : String(lbl);
+                            }}
+                            valueFormatter={(val, key) =>
+                              key === "platformProfitPkr"
+                                ? formatPkrExact(val)
+                                : `${formatNumberPk(val)} ${
+                                    val === 1 ? "job" : "jobs"
+                                  }`
+                            }
+                          />
+                        }
+                      />
+                      <Area
+                        yAxisId="profit"
+                        type="monotone"
+                        dataKey="platformProfitPkr"
+                        name="ProLink profit (10%)"
+                        stroke={ANALYTICS_COLORS.primary}
+                        strokeWidth={2.5}
+                        fill="url(#adminPlatformProfitFill)"
+                        activeDot={{ r: 5, fill: ANALYTICS_COLORS.primary }}
+                      />
+                      <Line
+                        yAxisId="jobs"
+                        type="monotone"
+                        dataKey="completedJobs"
+                        name="Completed jobs"
+                        stroke={ANALYTICS_COLORS.teal}
+                        strokeWidth={2}
+                        dot={{
+                          r: 3.5,
+                          fill: "var(--surface-white)",
+                          stroke: ANALYTICS_COLORS.teal,
+                          strokeWidth: 2,
+                        }}
+                        activeDot={{ r: 4, fill: ANALYTICS_COLORS.teal }}
+                      />
+                    </ComposedChart>
+                  </AnalyticsChartFrame>
+                )}
+              </AnalyticsChartCard>
+
+              {/* NEW: Revenue Split (10% ProLink Profit vs 90% Pro Payout) + Top Categories by Profit (5 cols) */}
+              <AnalyticsChartCard
+                title={pick("Platform profit share (10% / 90%)", "پلیٹ فارم منافع کی تقسیم (10% / 90%)")}
+                className="lg:col-span-5"
+              >
+                {data.totalGmvPkr <= 0 ? (
+                  <AnalyticsEmptyChart
+                    icon={<PieChartIcon className="h-5 w-5" />}
+                    title="No completed job revenue in this period"
+                    description="Platform 10% profit and professional 90% share will display once jobs are completed."
+                  />
+                ) : (
+                  <div className="space-y-4">
+                    <div className="relative">
+                      <AnalyticsChartFrame height={205}>
+                        <PieChart>
+                          <Pie
+                            data={platformRevenueSplit}
+                            dataKey="value"
+                            nameKey="name"
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={58}
+                            outerRadius={84}
+                            paddingAngle={3}
+                            strokeWidth={0}
+                          >
+                            {platformRevenueSplit.map((slice) => (
+                              <Cell key={slice.name} fill={slice.color} />
+                            ))}
+                          </Pie>
+                          <Tooltip
+                            content={
+                              <AnalyticsTooltip
+                                valueFormatter={(val, _key, item) => {
+                                  const row = item.payload as { pct?: number } | undefined;
+                                  return `${formatPkrExact(val)} (${row?.pct ?? 0}%)`;
+                                }}
+                              />
+                            }
+                          />
+                        </PieChart>
+                      </AnalyticsChartFrame>
+
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
+                      >
+                        <span className="text-xl font-bold tracking-tight tabular-nums text-[var(--text)]">
+                          {formatPkrCompact(data.platformProfitPkr)}
+                        </span>
+                        <span className="mt-0.5 text-[11px] font-medium text-[var(--text-muted)]">
+                          {pick("10% Profit", "10% منافع")}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 border-t border-[var(--border)] pt-3 text-xs">
+                      <div className="flex items-center justify-between rounded-[var(--radius-control)] border border-[var(--brand-soft-border)] bg-[var(--brand-soft)]/50 px-3 py-2">
+                        <span className="flex items-center gap-2 font-semibold text-[var(--text)]">
+                          <span
+                            aria-hidden="true"
+                            className="h-2.5 w-2.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: ANALYTICS_COLORS.primary }}
+                          />
+                          {pick("ProLink profit (10%)", "ProLink منافع (10%)")}
+                        </span>
+                        <span className="font-bold tabular-nums text-[var(--brand-deep)]">
+                          {formatPkrExact(data.platformProfitPkr)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between rounded-[var(--radius-control)] bg-[var(--surface-muted)]/60 px-3 py-2">
+                        <span className="flex items-center gap-2 font-medium text-[var(--text-muted)]">
+                          <span
+                            aria-hidden="true"
+                            className="h-2.5 w-2.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: ANALYTICS_COLORS.positive }}
+                          />
+                          {pick("Professionals share (90%)", "ماہرین کا حصہ (90%)")}
+                        </span>
+                        <span className="font-semibold tabular-nums text-[var(--text)]">
+                          {formatPkrExact(data.proPayoutPkr)}
+                        </span>
+                      </div>
+                      {topProfitCategories.length > 0 && (
+                        <div className="pt-1.5">
+                          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                            {pick("Top categories by 10% profit", "سب سے زیادہ منافع دینے والی کیٹیگریز")}
+                          </p>
+                          <div className="space-y-1">
+                            {topProfitCategories.slice(0, 3).map((cat) => (
+                              <div
+                                key={cat.categoryId}
+                                className="flex items-center justify-between px-1 text-xs"
+                              >
+                                <span className="truncate text-[var(--text-muted)]">
+                                  {cat.categoryName}
+                                </span>
+                                <span className="font-semibold tabular-nums text-[var(--text)]">
+                                  {formatPkrExact(cat.platformProfitPkr)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </AnalyticsChartCard>
+
               {/* Monthly GMV & Job Completion Trend (both views, expanded in analytics) */}
               <AnalyticsChartCard
-                title="Monthly GMV & job activity"
-                subtitle="12-month platform revenue (PKR) paired with posted and completed job volume"
+                title="Monthly GMV, pro payouts & job activity"
                 className={
                   variant === "analytics" ? "lg:col-span-7" : "lg:col-span-7"
                 }
@@ -459,8 +710,13 @@ export function AdminAnalyticsSection({
                   <AnalyticsLegend
                     items={[
                       {
-                        label: "GMV (PKR)",
-                        color: ANALYTICS_COLORS.primary,
+                        label: "Pro profit (90%)",
+                        color: ANALYTICS_COLORS.positive,
+                        shape: "square",
+                      },
+                      {
+                        label: "ProLink profit (10%)",
+                        color: ANALYTICS_COLORS.amber,
                         shape: "square",
                       },
                       {
@@ -481,7 +737,7 @@ export function AdminAnalyticsSection({
                   <AnalyticsEmptyChart
                     icon={<Banknote className="h-5 w-5" />}
                     title="No monthly job or GMV history yet"
-                    description="As jobs are posted and completed across months, platform GMV and completion trends will display here."
+                    description="As jobs are posted and completed across months, platform GMV, 10% profit, and completion trends will display here."
                   />
                 ) : (
                   <AnalyticsChartFrame height={275}>
@@ -528,10 +784,14 @@ export function AdminAnalyticsSection({
                               const match = data.monthlyGrowth.find(
                                 (m) => m.monthLabel === String(lbl)
                               );
-                              return match?.fullLabel ?? String(lbl);
+                              return match
+                                ? `${match.fullLabel} · GMV ${formatPkrExact(match.gmvPkr)}`
+                                : String(lbl);
                             }}
                             valueFormatter={(val, key) =>
-                              key === "gmvPkr"
+                              key === "gmvPkr" ||
+                              key === "proPayoutPkr" ||
+                              key === "platformProfitPkr"
                                 ? formatPkrExact(val)
                                 : `${formatNumberPk(val)} ${
                                     val === 1 ? "job" : "jobs"
@@ -542,9 +802,19 @@ export function AdminAnalyticsSection({
                       />
                       <Bar
                         yAxisId="gmv"
-                        dataKey="gmvPkr"
-                        name="GMV"
-                        fill={ANALYTICS_COLORS.primary}
+                        dataKey="proPayoutPkr"
+                        stackId="gmvStack"
+                        name="Pro profit (90%)"
+                        fill={ANALYTICS_COLORS.positive}
+                        radius={[0, 0, 0, 0]}
+                        maxBarSize={30}
+                      />
+                      <Bar
+                        yAxisId="gmv"
+                        dataKey="platformProfitPkr"
+                        stackId="gmvStack"
+                        name="ProLink profit (10%)"
+                        fill={ANALYTICS_COLORS.amber}
                         radius={[6, 6, 0, 0]}
                         maxBarSize={30}
                       />
@@ -581,7 +851,6 @@ export function AdminAnalyticsSection({
               {/* Job Status Breakdown Donut (5 cols) */}
               <AnalyticsChartCard
                 title="Job status breakdown"
-                subtitle={`Distribution across lifecycle states (${rangeSubtitle})`}
                 className="lg:col-span-5"
               >
                 {!hasStatusData ? (
@@ -681,7 +950,6 @@ export function AdminAnalyticsSection({
               {/* Monthly User Registrations: Customers vs. Professionals */}
               <AnalyticsChartCard
                 title="Monthly user growth: customers vs. pros"
-                subtitle="12-month registration trend separating customer demand from verified professional supply"
                 className="lg:col-span-6"
                 headerRight={
                   <AnalyticsLegend
@@ -769,11 +1037,6 @@ export function AdminAnalyticsSection({
               {/* Supply vs. Demand by Category */}
               <AnalyticsChartCard
                 title="Supply vs. demand by category"
-                subtitle={
-                  variant === "analytics"
-                    ? `Total jobs, completed jobs, and verified pros across top trades (${rangeSubtitle})`
-                    : `Open jobs compared against verified professionals across active categories (${rangeSubtitle})`
-                }
                 className="lg:col-span-6"
                 headerRight={
                   <AnalyticsLegend
@@ -874,7 +1137,6 @@ export function AdminAnalyticsSection({
               {variant === "analytics" && hasCategoryJobActivity && (
                 <AnalyticsChartCard
                   title="Category activity & GMV breakdown"
-                  subtitle={`Most active service categories with job volume, completions, and agreed PKR value (${rangeSubtitle})`}
                   className="lg:col-span-12"
                 >
                   <div className="overflow-x-auto">
@@ -894,8 +1156,14 @@ export function AdminAnalyticsSection({
                           <th className="py-2 px-2 text-right font-medium">
                             Verified pros
                           </th>
+                          <th className="py-2 px-2 text-right font-medium">
+                            GMV (100%)
+                          </th>
+                          <th className="py-2 px-2 text-right font-medium">
+                            Pro share (90%)
+                          </th>
                           <th className="py-2 pl-2 text-right font-medium">
-                            GMV (PKR)
+                            ProLink profit (10%)
                           </th>
                         </tr>
                       </thead>
@@ -920,9 +1188,19 @@ export function AdminAnalyticsSection({
                             <td className="py-2.5 px-2 text-right tabular-nums text-[var(--text)]">
                               {formatNumberPk(row.verifiedPros)}
                             </td>
-                            <td className="py-2.5 pl-2 text-right font-semibold tabular-nums text-[var(--text)]">
+                            <td className="py-2.5 px-2 text-right font-semibold tabular-nums text-[var(--text)]">
                               {row.gmvPkr > 0
                                 ? formatPkrExact(row.gmvPkr)
+                                : "—"}
+                            </td>
+                            <td className="py-2.5 px-2 text-right tabular-nums text-[var(--text-muted)]">
+                              {row.proPayoutPkr > 0
+                                ? formatPkrExact(row.proPayoutPkr)
+                                : "—"}
+                            </td>
+                            <td className="py-2.5 pl-2 text-right font-semibold tabular-nums text-[var(--brand-deep)]">
+                              {row.platformProfitPkr > 0
+                                ? formatPkrExact(row.platformProfitPkr)
                                 : "—"}
                             </td>
                           </tr>

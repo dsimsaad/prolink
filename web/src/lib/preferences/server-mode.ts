@@ -1,23 +1,18 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { parseModeCookie } from "@/lib/preferences/cookies";
 
 /**
- * Safely resolves the default post-login destination for a non-admin user
- * using the `prolink_mode` cookie.
+ * Safely resolves the default post-login destination for a non-admin user.
  *
- * - If `prolink_mode === "work"` AND the user has an approved professional profile,
- *   returns `"/pro"`.
+ * - If the user has a professional profile (`approved`, `pending`, or `rejected`),
+ *   their Professional (Work) portal (`"/pro"`) opens by default.
  * - Otherwise safely defaults to `"/dashboard"` (Customer / Hire portal).
  */
 export async function resolveDefaultPortalDestination(
   supabase: SupabaseClient,
   userId: string,
-  rawModeCookie: string | null | undefined
+  _rawModeCookie?: string | null | undefined
 ): Promise<"/pro" | "/dashboard"> {
-  const preferredMode = parseModeCookie(rawModeCookie);
-  if (preferredMode !== "work") {
-    return "/dashboard";
-  }
+  void _rawModeCookie;
 
   const { data: proProfile } = await supabase
     .from("professional_profiles")
@@ -25,7 +20,11 @@ export async function resolveDefaultPortalDestination(
     .eq("profile_id", userId)
     .maybeSingle();
 
-  if (proProfile?.status === "approved") {
+  if (
+    proProfile?.status === "approved" ||
+    proProfile?.status === "pending" ||
+    proProfile?.status === "rejected"
+  ) {
     return "/pro";
   }
 

@@ -45,7 +45,11 @@ export default async function ApplicationSubmittedPage() {
     redirect("/become-professional");
   }
 
-  if (proInfo.state === "approved") {
+  if (
+    proInfo.state === "approved" ||
+    proInfo.state === "pending" ||
+    proInfo.state === "rejected"
+  ) {
     redirect("/pro");
   }
 

@@ -122,6 +122,21 @@ export async function proxy(request: NextRequest) {
       });
       return res;
     }
+
+    if (pathname.startsWith("/pro/")) {
+      const { data: proProfile } = await supabase
+        .from("professional_profiles")
+        .select("status")
+        .eq("profile_id", user.id)
+        .maybeSingle();
+
+      if (proProfile?.status === "pending" || proProfile?.status === "rejected") {
+        const url = request.nextUrl.clone();
+        url.pathname = "/pro";
+        url.search = "";
+        return NextResponse.redirect(url);
+      }
+    }
   }
 
   return response;

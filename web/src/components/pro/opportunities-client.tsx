@@ -14,7 +14,9 @@ import {
   Flame,
   MapPin,
   Search,
+  SlidersHorizontal,
   Users,
+  X,
 } from "lucide-react";
 import { getOpportunityTravelHints } from "@/lib/api/professional";
 import {
@@ -37,8 +39,9 @@ import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Pagination } from "@/components/ui/data-table";
+import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Checkbox, Input, Select } from "@/components/ui/form-controls";
+import { Checkbox, Select } from "@/components/ui/form-controls";
 import { SegmentedControl } from "@/components/ui/tabs";
 
 const PAGE_SIZE = 12;
@@ -225,10 +228,27 @@ export function OpportunitiesClient({
   const [page, setPage] = useState(1);
   const [viewMode, setViewMode] = useState<"list" | "map">("list");
   const [travelHints, setTravelHints] = useState<Record<string, number>>({});
+  const [filterModalOpen, setFilterModalOpen] = useState(false);
+
+  // Draft states inside the Filters modal
+  const [draftShowAllMatches, setDraftShowAllMatches] = useState(true);
+  const [draftCategoryId, setDraftCategoryId] = useState<string>("all");
+  const [draftAreaId, setDraftAreaId] = useState<string>("all");
+  const [draftUrgency, setDraftUrgency] = useState<"all" | "urgent" | "normal">(
+    "all"
+  );
+  const [draftBudget, setDraftBudget] = useState<
+    "all" | "under_5k" | "5k_20k" | "over_20k" | "open_budget"
+  >("all");
+  const [draftSortBy, setDraftSortBy] = useState<JobSortBy>("newest");
+  const [draftHideQuoted, setDraftHideQuoted] = useState(false);
+  const [draftDirectOnly, setDraftDirectOnly] = useState(false);
 
   const marqueeViewportRef = useRef<HTMLDivElement>(null);
+  const marqueeTrackRef = useRef<HTMLDivElement>(null);
   const isMarqueePausedRef = useRef(false);
-  const manualScrollUntilRef = useRef(0);
+  const marqueeOffsetRef = useRef(0);
+  const marqueeManualDeltaRef = useRef(0);
 
   const myCategorySet = useMemo(
     () => new Set(myCategoryIds),
@@ -264,7 +284,7 @@ export function OpportunitiesClient({
       );
     }
 
-    return orderedCategories.map((cat) => {
+    const base = orderedCategories.map((cat) => {
       const count = countsByCategory.get(cat.id) ?? 0;
       return {
         key: `cat-${cat.id}`,
@@ -279,35 +299,57 @@ export function OpportunitiesClient({
         imageSrc: getJobCardImage(cat.name),
       };
     });
+
+    if (base.length === 0) return [];
+    const expanded: typeof base = [];
+    let round = 0;
+    while (expanded.length < 6) {
+      for (const box of base) {
+        expanded.push({
+          ...box,
+          key: round === 0 ? box.key : `${box.key}-r${round}`,
+        });
+      }
+      round += 1;
+    }
+    return expanded;
   }, [initialJobs, orderedCategories]);
 
-  // Continuous smooth right-to-left glide with pause-on-hover and manual arrow stepping
+  // Continuous smooth GPU-accelerated right-to-left sliding carousel
   useEffect(() => {
     if (marqueeBoxes.length === 0) return;
 
     let frameId = 0;
     let lastTime = performance.now();
-    let fractional = 0;
+    const SPEED_PX_PER_SEC = 38;
 
     const tick = (now: number) => {
-      const delta = Math.min(now - lastTime, 100);
+      const deltaSec = Math.min(Math.max(0, now - lastTime), 100) / 1000;
       lastTime = now;
 
-      const el = marqueeViewportRef.current;
-      if (
-        el &&
-        !isMarqueePausedRef.current &&
-        now >= manualScrollUntilRef.current
-      ) {
-        fractional += (34 * delta) / 1000;
-        if (fractional >= 1) {
-          const wholePx = Math.floor(fractional);
-          fractional -= wholePx;
-          el.scrollLeft += wholePx;
-          const halfWidth = el.scrollWidth / 2;
-          if (halfWidth > 0 && el.scrollLeft >= halfWidth) {
-            el.scrollLeft -= halfWidth;
+      const track = marqueeTrackRef.current;
+      const isVisible =
+        typeof document === "undefined" ||
+        document.visibilityState === "visible";
+
+      if (track && isVisible) {
+        const halfWidth = track.scrollWidth / 2;
+        if (halfWidth > 0) {
+          if (Math.abs(marqueeManualDeltaRef.current) > 0.5) {
+            const step =
+              marqueeManualDeltaRef.current * Math.min(1, deltaSec * 12);
+            marqueeOffsetRef.current += step;
+            marqueeManualDeltaRef.current -= step;
+          } else {
+            marqueeManualDeltaRef.current = 0;
+            if (!isMarqueePausedRef.current) {
+              marqueeOffsetRef.current += SPEED_PX_PER_SEC * deltaSec;
+            }
           }
+
+          marqueeOffsetRef.current =
+            ((marqueeOffsetRef.current % halfWidth) + halfWidth) % halfWidth;
+          track.style.transform = `translate3d(${-marqueeOffsetRef.current.toFixed(2)}px, 0, 0)`;
         }
       }
 
@@ -320,26 +362,8 @@ export function OpportunitiesClient({
 
   function handleManualSlide(direction: "left" | "right") {
     const el = marqueeViewportRef.current;
-    if (!el) return;
-
-    const halfWidth = el.scrollWidth / 2;
-    const step = el.clientWidth >= 768 ? 512 : 256;
-    manualScrollUntilRef.current = performance.now() + 650;
-
-    if (direction === "left") {
-      if (halfWidth > 0 && el.scrollLeft < step) {
-        el.scrollLeft += halfWidth;
-      }
-      el.scrollBy({ left: -step, behavior: "smooth" });
-    } else {
-      if (
-        halfWidth > 0 &&
-        el.scrollLeft + step >= halfWidth * 2 - el.clientWidth
-      ) {
-        el.scrollLeft -= halfWidth;
-      }
-      el.scrollBy({ left: step, behavior: "smooth" });
-    }
+    const step = el && el.clientWidth >= 768 ? 512 : 256;
+    marqueeManualDeltaRef.current += direction === "right" ? step : -step;
   }
 
   function handleSelectPopularBox(categoryId: number) {
@@ -541,16 +565,55 @@ export function OpportunitiesClient({
     return out;
   }, [pageItems]);
 
-  const hasActiveFilters =
-    !showAllMatches ||
-    selectedCategoryId !== "all" ||
-    selectedAreaId !== "all" ||
-    urgencyFilter !== "all" ||
-    budgetFilter !== "all" ||
-    sortBy !== "newest" ||
-    keyword.trim().length > 0 ||
-    hideQuoted ||
-    directOnly;
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (!showAllMatches) count += 1;
+    if (selectedCategoryId !== "all") count += 1;
+    if (selectedAreaId !== "all") count += 1;
+    if (urgencyFilter !== "all") count += 1;
+    if (budgetFilter !== "all") count += 1;
+    if (sortBy !== "newest") count += 1;
+    if (hideQuoted) count += 1;
+    if (directOnly) count += 1;
+    return count;
+  }, [
+    showAllMatches,
+    selectedCategoryId,
+    selectedAreaId,
+    urgencyFilter,
+    budgetFilter,
+    sortBy,
+    hideQuoted,
+    directOnly,
+  ]);
+
+  const hasActiveFilters = activeFilterCount > 0 || keyword.trim().length > 0;
+
+  function openFiltersModal() {
+    setDraftShowAllMatches(showAllMatches);
+    setDraftCategoryId(selectedCategoryId);
+    setDraftAreaId(selectedAreaId);
+    setDraftUrgency(urgencyFilter);
+    setDraftBudget(budgetFilter);
+    setDraftSortBy(sortBy);
+    setDraftHideQuoted(hideQuoted);
+    setDraftDirectOnly(directOnly);
+    setFilterModalOpen(true);
+  }
+
+  function applyModalFilters(e: React.FormEvent) {
+    e.preventDefault();
+    setShowAllMatches(draftShowAllMatches);
+    setSelectedCategoryId(draftCategoryId);
+    setSelectedAreaId(draftAreaId);
+    setUrgencyFilter(draftUrgency);
+    setBudgetFilter(draftBudget);
+    setSortBy(draftSortBy);
+    setHideQuoted(draftHideQuoted);
+    setDirectOnly(draftDirectOnly);
+    setPage(1);
+    setFilterModalOpen(false);
+  }
 
   function resetFilters() {
     setShowAllMatches(true);
@@ -562,62 +625,33 @@ export function OpportunitiesClient({
     setKeyword("");
     setHideQuoted(false);
     setDirectOnly(false);
+    setDraftShowAllMatches(true);
+    setDraftCategoryId("all");
+    setDraftAreaId("all");
+    setDraftUrgency("all");
+    setDraftBudget("all");
+    setDraftSortBy("newest");
+    setDraftHideQuoted(false);
+    setDraftDirectOnly(false);
     setPage(1);
+    setFilterModalOpen(false);
   }
 
-  const toolbar = (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-4">
-          <Checkbox
-            label="Show all categories and areas"
-            checked={showAllMatches}
-            onChange={(checked) => {
-              setShowAllMatches(checked);
-              setPage(1);
-            }}
-          />
-          <Checkbox
-            label="Hide jobs I already quoted"
-            checked={hideQuoted}
-            onChange={(checked) => {
-              setHideQuoted(checked);
-              setPage(1);
-            }}
-          />
-          {directRequestCount > 0 && (
-            <Checkbox
-              label={`Direct requests only (${directRequestCount})`}
-              checked={directOnly}
-              onChange={(checked) => {
-                setDirectOnly(checked);
-                setPage(1);
-              }}
-            />
-          )}
-        </div>
-
-        <SegmentedControl
-          ariaLabel="Opportunities view"
-          value={viewMode}
-          onChange={setViewMode}
-          options={[
-            { key: "list", label: "Cards" },
-            { key: "map", label: "Map" },
-          ]}
-        />
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-        <div className="relative sm:col-span-2 lg:col-span-1">
+  const searchAndFilterBar = (
+    <section
+      aria-label="Search and filter opportunities"
+      className="space-y-3 border-b border-[var(--border)] pb-6"
+    >
+      <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
+        <div className="relative flex-1">
           <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+            className="pointer-events-none absolute start-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
             aria-hidden="true"
           />
           <label htmlFor="opp-search" className="sr-only">
-            Keyword search
+            Search open jobs
           </label>
-          <Input
+          <input
             id="opp-search"
             type="search"
             value={keyword}
@@ -625,142 +659,243 @@ export function OpportunitiesClient({
               setKeyword(e.target.value);
               setPage(1);
             }}
-            placeholder="Keyword..."
-            className="pl-9"
+            placeholder="Search jobs by title, trade, area, or keyword..."
+            className="h-12 w-full rounded-full border border-[var(--border-strong)] bg-[var(--surface)] ps-11 pe-11 text-sm text-[var(--text)] placeholder:text-[var(--text-placeholder)] transition-all duration-150 focus:border-[var(--brand)] focus:outline-none focus:ring-4 focus:ring-[var(--brand)]/15"
           />
+          {keyword.trim().length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setKeyword("");
+                setPage(1);
+              }}
+              aria-label="Clear search"
+              className="absolute end-3.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
         </div>
 
-        <div>
-          <label htmlFor="opp-sort" className="sr-only">
-            Sort jobs by
-          </label>
-          <Select
-            id="opp-sort"
-            value={sortBy}
-            onChange={(e) => {
-              setSortBy(e.target.value as JobSortBy);
-              setPage(1);
-            }}
+        <div className="flex flex-wrap items-center gap-2.5 md:shrink-0 md:flex-nowrap">
+          <button
+            type="button"
+            onClick={openFiltersModal}
+            className={`group inline-flex h-12 flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--secondary)] md:flex-initial ${
+              activeFilterCount > 0
+                ? "border-[var(--secondary)] bg-[var(--secondary-soft)] text-[var(--secondary-ink)]"
+                : "border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--secondary)] hover:bg-[var(--secondary-soft)] hover:text-[var(--secondary-ink)]"
+            }`}
           >
-            <option value="newest">Sort: Recent first</option>
-            <option value="nearest">Sort: Nearest first</option>
-            <option value="price_high">Sort: Highest price</option>
-            <option value="price_low">Sort: Lowest price</option>
-            <option value="urgent">Sort: Urgent first</option>
-          </Select>
-        </div>
+            <SlidersHorizontal
+              className={`h-4 w-4 transition-colors duration-150 ${
+                activeFilterCount > 0
+                  ? "text-[var(--secondary)]"
+                  : "text-[var(--text-muted)] group-hover:text-[var(--secondary)]"
+              }`}
+              aria-hidden="true"
+            />
+            <span>Filters</span>
+            {activeFilterCount > 0 && (
+              <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--secondary)] px-1.5 text-xs font-semibold tabular-nums text-[var(--ink)]">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
 
-        <div>
-          <label htmlFor="opp-category" className="sr-only">
-            Trade category
-          </label>
-          <Select
-            id="opp-category"
-            value={selectedCategoryId}
-            onChange={(e) => {
-              setSelectedCategoryId(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="all">All categories</option>
-            {orderedCategories.map((cat) => (
-              <option key={cat.id} value={String(cat.id)}>
-                {myCategorySet.has(cat.id)
-                  ? `${cat.name} (Your skill)`
-                  : cat.name}
-              </option>
-            ))}
-          </Select>
-        </div>
-
-        <div>
-          <label htmlFor="opp-area" className="sr-only">
-            Service area
-          </label>
-          <Select
-            id="opp-area"
-            value={selectedAreaId}
-            onChange={(e) => {
-              setSelectedAreaId(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="all">All Lahore areas</option>
-            {areas.map((area) => (
-              <option key={area.id} value={String(area.id)}>
-                {myAreaSet.has(area.id)
-                  ? `${area.name} (Your area)`
-                  : area.name}
-              </option>
-            ))}
-          </Select>
-        </div>
-
-        <div>
-          <label htmlFor="opp-urgency" className="sr-only">
-            Urgency
-          </label>
-          <Select
-            id="opp-urgency"
-            value={urgencyFilter}
-            onChange={(e) => {
-              setUrgencyFilter(
-                e.target.value as "all" | "urgent" | "normal"
-              );
-              setPage(1);
-            }}
-          >
-            <option value="all">All urgencies</option>
-            <option value="urgent">Urgent only</option>
-            <option value="normal">Standard only</option>
-          </Select>
-        </div>
-
-        <div>
-          <label htmlFor="opp-budget" className="sr-only">
-            Customer budget
-          </label>
-          <Select
-            id="opp-budget"
-            value={budgetFilter}
-            onChange={(e) => {
-              setBudgetFilter(
-                e.target.value as
-                  | "all"
-                  | "under_5k"
-                  | "5k_20k"
-                  | "over_20k"
-                  | "open_budget"
-              );
-              setPage(1);
-            }}
-          >
-            <option value="all">Any budget</option>
-            <option value="under_5k">Under PKR 5,000</option>
-            <option value="5k_20k">PKR 5,000 – 20,000</option>
-            <option value="over_20k">Above PKR 20,000</option>
-            <option value="open_budget">Open budget</option>
-          </Select>
+          <SegmentedControl
+            ariaLabel="Opportunities view"
+            value={viewMode}
+            onChange={setViewMode}
+            options={[
+              { key: "list", label: "Cards" },
+              { key: "map", label: "Map" },
+            ]}
+          />
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-[var(--text-muted)]">
-        <span className="tabular-nums">
-          {filteredJobs.length}{" "}
-          {filteredJobs.length === 1 ? "job" : "jobs"}
-          {selectedCategoryName ? ` in ${selectedCategoryName}` : ""}
-        </span>
-        {hasActiveFilters && (
+      {hasActiveFilters && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[13px] text-[var(--text-muted)]">
+          <span className="tabular-nums">
+            Showing <strong className="text-[var(--text)]">{filteredJobs.length}</strong>{" "}
+            {filteredJobs.length === 1 ? "job" : "jobs"}
+            {selectedCategoryName ? ` in ${selectedCategoryName}` : ""}
+          </span>
           <button
             type="button"
             onClick={resetFilters}
             className="font-medium text-[var(--primary)] hover:underline"
           >
-            Clear filters
+            Clear all filters
           </button>
-        )}
-      </div>
-    </div>
+        </div>
+      )}
+    </section>
+  );
+
+  const filterDialog = (
+    <Dialog
+      open={filterModalOpen}
+      onClose={() => setFilterModalOpen(false)}
+      title="Filter opportunities"
+      description="Narrow open customer jobs by trade, area, urgency, budget, and sorting."
+    >
+      <form onSubmit={applyModalFilters} className="space-y-4">
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <label
+              htmlFor="opp-modal-category"
+              className="block text-sm font-medium text-[var(--text)]"
+            >
+              Trade category
+            </label>
+            <Select
+              id="opp-modal-category"
+              value={draftCategoryId}
+              onChange={(e) => setDraftCategoryId(e.target.value)}
+            >
+              <option value="all">All categories</option>
+              {orderedCategories.map((cat) => (
+                <option key={cat.id} value={String(cat.id)}>
+                  {myCategorySet.has(cat.id)
+                    ? `${cat.name} (Your skill)`
+                    : cat.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="opp-modal-area"
+              className="block text-sm font-medium text-[var(--text)]"
+            >
+              Service area
+            </label>
+            <Select
+              id="opp-modal-area"
+              value={draftAreaId}
+              onChange={(e) => setDraftAreaId(e.target.value)}
+            >
+              <option value="all">All Lahore areas</option>
+              {areas.map((area) => (
+                <option key={area.id} value={String(area.id)}>
+                  {myAreaSet.has(area.id)
+                    ? `${area.name} (Your area)`
+                    : area.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="opp-modal-urgency"
+              className="block text-sm font-medium text-[var(--text)]"
+            >
+              Urgency
+            </label>
+            <Select
+              id="opp-modal-urgency"
+              value={draftUrgency}
+              onChange={(e) =>
+                setDraftUrgency(e.target.value as "all" | "urgent" | "normal")
+              }
+            >
+              <option value="all">All urgencies</option>
+              <option value="urgent">Urgent only</option>
+              <option value="normal">Standard only</option>
+            </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="opp-modal-budget"
+              className="block text-sm font-medium text-[var(--text)]"
+            >
+              Customer budget
+            </label>
+            <Select
+              id="opp-modal-budget"
+              value={draftBudget}
+              onChange={(e) =>
+                setDraftBudget(
+                  e.target.value as
+                    | "all"
+                    | "under_5k"
+                    | "5k_20k"
+                    | "over_20k"
+                    | "open_budget"
+                )
+              }
+            >
+              <option value="all">Any budget</option>
+              <option value="under_5k">Under PKR 5,000</option>
+              <option value="5k_20k">PKR 5,000 – 20,000</option>
+              <option value="over_20k">Above PKR 20,000</option>
+              <option value="open_budget">Open budget</option>
+            </Select>
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor="opp-modal-sort"
+            className="block text-sm font-medium text-[var(--text)]"
+          >
+            Sort by
+          </label>
+          <Select
+            id="opp-modal-sort"
+            value={draftSortBy}
+            onChange={(e) => setDraftSortBy(e.target.value as JobSortBy)}
+          >
+            <option value="newest">Recent first</option>
+            <option value="nearest">Nearest first</option>
+            <option value="price_high">Highest price</option>
+            <option value="price_low">Lowest price</option>
+            <option value="urgent">Urgent first</option>
+          </Select>
+        </div>
+
+        <div className="flex flex-col gap-2.5 pt-1">
+          <Checkbox
+            label="Show all categories and areas"
+            checked={draftShowAllMatches}
+            onChange={setDraftShowAllMatches}
+          />
+          <Checkbox
+            label="Hide jobs I already quoted"
+            checked={draftHideQuoted}
+            onChange={setDraftHideQuoted}
+          />
+          {directRequestCount > 0 && (
+            <Checkbox
+              label={`Direct requests only (${directRequestCount})`}
+              checked={draftDirectOnly}
+              onChange={setDraftDirectOnly}
+            />
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4">
+          <Button type="button" variant="ghost" onClick={resetFilters}>
+            Clear filters
+          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setFilterModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit">Apply filters</Button>
+          </div>
+        </div>
+      </form>
+    </Dialog>
   );
 
   const popularJobsCarousel = marqueeBoxes.length > 0 && (
@@ -803,8 +938,13 @@ export function OpportunitiesClient({
         onMouseLeave={() => {
           isMarqueePausedRef.current = false;
         }}
-        onFocusCapture={() => {
-          isMarqueePausedRef.current = true;
+        onFocusCapture={(e) => {
+          if (
+            e.target instanceof HTMLElement &&
+            e.target.matches(":focus-visible")
+          ) {
+            isMarqueePausedRef.current = true;
+          }
         }}
         onBlurCapture={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
@@ -832,9 +972,13 @@ export function OpportunitiesClient({
 
         <div
           ref={marqueeViewportRef}
-          className="prolink-marquee prolink-marquee-scroll w-full max-w-full py-2"
+          dir="ltr"
+          className="prolink-marquee w-full max-w-full overflow-hidden py-2"
         >
-          <div className="flex w-max flex-row flex-nowrap items-stretch">
+          <div
+            ref={marqueeTrackRef}
+            className="flex w-max flex-row flex-nowrap items-stretch will-change-transform"
+          >
             {[0, 1].map((dupIndex) => (
               <div
                 key={dupIndex}
@@ -895,10 +1039,9 @@ export function OpportunitiesClient({
   if (viewMode === "map") {
     return (
       <div className="space-y-6">
+        {searchAndFilterBar}
         {popularJobsCarousel}
         <div className="space-y-4">
-          <Card>{toolbar}</Card>
-
           <Card className="space-y-4">
             <CardHeader
               title={
@@ -927,12 +1070,14 @@ export function OpportunitiesClient({
             )}
           </Card>
         </div>
+        {filterDialog}
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
+      {searchAndFilterBar}
       {popularJobsCarousel}
 
       <section aria-labelledby="pro-recent-jobs-heading" className="space-y-4">
@@ -949,8 +1094,6 @@ export function OpportunitiesClient({
             {filteredJobs.length}
           </span>
         </div>
-
-        <Card>{toolbar}</Card>
 
         {pageItems.length === 0 ? (
           <Card>
@@ -1012,6 +1155,8 @@ export function OpportunitiesClient({
           </div>
         )}
       </section>
+
+      {filterDialog}
     </div>
   );
 }

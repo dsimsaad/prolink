@@ -544,8 +544,10 @@ export function ProfessionalsDirectoryClient({
   }, [popularJobBoxes]);
 
   const marqueeViewportRef = useRef<HTMLDivElement | null>(null);
+  const marqueeTrackRef = useRef<HTMLDivElement | null>(null);
   const isMarqueePausedRef = useRef(false);
-  const manualScrollUntilRef = useRef(0);
+  const marqueeOffsetRef = useRef(0);
+  const marqueeManualDeltaRef = useRef(0);
 
   const favoriteCount = useMemo(
     () =>
@@ -625,120 +627,59 @@ export function ProfessionalsDirectoryClient({
   const trimmedQuery = searchQuery.trim();
   const isSearching = trimmedQuery.length > 0;
 
-  // Smooth continuous right-to-left glide with pause-on-hover, visibility, intersection, and reduced-motion guards
+  // Smooth continuous GPU-accelerated right-to-left sliding carousel
   useEffect(() => {
-    if (isSearching || marqueeBoxes.length === 0) {
+    if (isSearching || favoritesOnly || marqueeBoxes.length === 0) {
       return;
     }
-    if (
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return;
-    }
-
-    const viewportEl = marqueeViewportRef.current;
-    if (!viewportEl) return;
 
     let frameId = 0;
     let lastTime = performance.now();
-    let fractional = 0;
-    let isInViewport = true;
-    let isTabVisible =
-      typeof document === "undefined" || document.visibilityState === "visible";
+    const SPEED_PX_PER_SEC = 38;
 
     const tick = (now: number) => {
-      frameId = 0;
-      if (!isInViewport || !isTabVisible) {
-        return;
-      }
-
-      const delta = Math.min(now - lastTime, 100);
+      const deltaSec = Math.min(Math.max(0, now - lastTime), 100) / 1000;
       lastTime = now;
 
-      const el = marqueeViewportRef.current;
-      if (
-        el &&
-        !isMarqueePausedRef.current &&
-        now >= manualScrollUntilRef.current
-      ) {
-        fractional += (34 * delta) / 1000;
-        if (fractional >= 1) {
-          const wholePx = Math.floor(fractional);
-          fractional -= wholePx;
-          el.scrollLeft += wholePx;
-          const halfWidth = el.scrollWidth / 2;
-          if (halfWidth > 0 && el.scrollLeft >= halfWidth) {
-            el.scrollLeft -= halfWidth;
+      const track = marqueeTrackRef.current;
+      const isVisible =
+        typeof document === "undefined" ||
+        document.visibilityState === "visible";
+
+      if (track && isVisible) {
+        const halfWidth = track.scrollWidth / 2;
+        if (halfWidth > 0) {
+          if (Math.abs(marqueeManualDeltaRef.current) > 0.5) {
+            const step =
+              marqueeManualDeltaRef.current * Math.min(1, deltaSec * 12);
+            marqueeOffsetRef.current += step;
+            marqueeManualDeltaRef.current -= step;
+          } else {
+            marqueeManualDeltaRef.current = 0;
+            if (!isMarqueePausedRef.current) {
+              marqueeOffsetRef.current += SPEED_PX_PER_SEC * deltaSec;
+            }
           }
+
+          marqueeOffsetRef.current =
+            ((marqueeOffsetRef.current % halfWidth) + halfWidth) % halfWidth;
+          track.style.transform = `translate3d(${-marqueeOffsetRef.current.toFixed(2)}px, 0, 0)`;
         }
       }
 
       frameId = window.requestAnimationFrame(tick);
     };
 
-    const syncLoop = () => {
-      if (isInViewport && isTabVisible) {
-        if (frameId === 0) {
-          lastTime = performance.now();
-          frameId = window.requestAnimationFrame(tick);
-        }
-      } else if (frameId !== 0) {
-        window.cancelAnimationFrame(frameId);
-        frameId = 0;
-      }
-    };
-
-    const observer =
-      typeof IntersectionObserver !== "undefined"
-        ? new IntersectionObserver(
-            (entries) => {
-              isInViewport = entries.some((entry) => entry.isIntersecting);
-              syncLoop();
-            },
-            { threshold: 0.05 }
-          )
-        : null;
-    observer?.observe(viewportEl);
-
-    const handleVisibility = () => {
-      isTabVisible = document.visibilityState === "visible";
-      syncLoop();
-    };
-    document.addEventListener("visibilitychange", handleVisibility);
-
-    syncLoop();
+    frameId = window.requestAnimationFrame(tick);
     return () => {
-      observer?.disconnect();
-      document.removeEventListener("visibilitychange", handleVisibility);
-      if (frameId !== 0) {
-        window.cancelAnimationFrame(frameId);
-      }
+      window.cancelAnimationFrame(frameId);
     };
-  }, [isSearching, marqueeBoxes.length]);
+  }, [isSearching, favoritesOnly, marqueeBoxes.length]);
 
   function handleManualSlide(direction: "left" | "right") {
     const el = marqueeViewportRef.current;
-    if (!el) return;
-
-    const halfWidth = el.scrollWidth / 2;
-    const step = el.clientWidth >= 768 ? 512 : 256;
-    manualScrollUntilRef.current = performance.now() + 650;
-
-    if (direction === "left") {
-      if (halfWidth > 0 && el.scrollLeft < step) {
-        el.scrollLeft += halfWidth;
-      }
-      el.scrollBy({ left: -step, behavior: "smooth" });
-    } else {
-      if (
-        halfWidth > 0 &&
-        el.scrollLeft + step >= halfWidth * 2 - el.clientWidth
-      ) {
-        el.scrollLeft -= halfWidth;
-      }
-      el.scrollBy({ left: step, behavior: "smooth" });
-    }
+    const step = el && el.clientWidth >= 768 ? 512 : 256;
+    marqueeManualDeltaRef.current += direction === "right" ? step : -step;
   }
 
   // Determine search matches: prefer synced Python API result when query matches, else instant TF-IDF local ranker
@@ -1023,8 +964,13 @@ export function ProfessionalsDirectoryClient({
             onMouseLeave={() => {
               isMarqueePausedRef.current = false;
             }}
-            onFocusCapture={() => {
-              isMarqueePausedRef.current = true;
+            onFocusCapture={(e) => {
+              if (
+                e.target instanceof HTMLElement &&
+                e.target.matches(":focus-visible")
+              ) {
+                isMarqueePausedRef.current = true;
+              }
             }}
             onBlurCapture={(e) => {
               if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
@@ -1052,10 +998,12 @@ export function ProfessionalsDirectoryClient({
 
             <div
               ref={marqueeViewportRef}
-              className="prolink-marquee prolink-marquee-scroll w-full max-w-full py-2"
+              dir="ltr"
+              className="prolink-marquee w-full max-w-full overflow-hidden py-2"
             >
               <div
-                className="flex w-max flex-row flex-nowrap items-stretch"
+                ref={marqueeTrackRef}
+                className="flex w-max flex-row flex-nowrap items-stretch will-change-transform"
                 style={{
                   display: "flex",
                   flexDirection: "row",

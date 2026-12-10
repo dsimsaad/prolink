@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { getCachedUser } from "@/lib/auth/server-viewer";
+import { getCachedProfessionalState, getCachedUser } from "@/lib/auth/server-viewer";
 import { fetchProfessionalOverviewData } from "@/lib/pro/queries";
 import { ProOverviewClient } from "@/components/pro/pro-overview-client";
 import { SkeletonPage } from "@/components/ui/skeleton";
@@ -31,6 +31,11 @@ export default async function ProfessionalOverviewPage() {
 
   if (!user) {
     redirect("/sign-in?next=/pro");
+  }
+
+  const proInfo = await getCachedProfessionalState();
+  if (proInfo.state !== "approved") {
+    return null;
   }
 
   return (

@@ -11,6 +11,10 @@ import {
   ANALYTICS_COLORS,
   getSeriesColor,
 } from "@/lib/analytics/format";
+import {
+  computeRevenueSplit,
+  PLATFORM_COMMISSION_PCT,
+} from "@/lib/revenue/commission";
 
 const KARACHI_OFFSET_MS = 5 * 60 * 60 * 1000;
 const SHORT_MONTHS = [
@@ -75,6 +79,8 @@ function buildLastNMonthBuckets(now: Date, months: number): MonthlyEarningsPoint
       monthLabel: short,
       fullLabel: `${short} ${year}`,
       earningsPkr: 0,
+      platformFeePkr: 0,
+      netProfitPkr: 0,
       completedJobs: 0,
       offersSent: 0,
       cancelledJobs: 0,
@@ -125,7 +131,11 @@ export function computeProfessionalAnalyticsFromData(args: {
     offersSent > 0 ? Math.round((offersAccepted / offersSent) * 100) : 0;
 
   let totalEarningsPkr = 0;
+  let totalPlatformFeePkr = 0;
+  let totalNetProfitPkr = 0;
   let pendingEarningsPkr = 0;
+  let pendingPlatformFeePkr = 0;
+  let pendingNetProfitPkr = 0;
   let completedJobs = 0;
   let activeJobs = 0;
   let cancelledJobs = 0;
@@ -133,14 +143,24 @@ export function computeProfessionalAnalyticsFromData(args: {
 
   const categoryStats = new Map<
     number,
-    { completedJobs: number; earningsPkr: number }
+    {
+      completedJobs: number;
+      earningsPkr: number;
+      platformFeePkr: number;
+      netProfitPkr: number;
+    }
   >();
 
   for (const job of rawJobs) {
     const status = job.status;
     if (status === "Assigned" || status === "In progress") {
       activeJobs += 1;
-      pendingEarningsPkr += acceptedOfferPriceByJobId.get(String(job.id)) ?? 0;
+      const pendingSplit = computeRevenueSplit(
+        acceptedOfferPriceByJobId.get(String(job.id)) ?? 0
+      );
+      pendingEarningsPkr += pendingSplit.grossPkr;
+      pendingPlatformFeePkr += pendingSplit.platformFeePkr;
+      pendingNetProfitPkr += pendingSplit.netProfitPkr;
       continue;
     }
 
@@ -164,17 +184,25 @@ export function computeProfessionalAnalyticsFromData(args: {
 
     if (status === "Completed") {
       completedJobs += 1;
-      const agreedPrice = acceptedOfferPriceByJobId.get(String(job.id)) ?? 0;
-      totalEarningsPkr += agreedPrice;
+      const split = computeRevenueSplit(
+        acceptedOfferPriceByJobId.get(String(job.id)) ?? 0
+      );
+      totalEarningsPkr += split.grossPkr;
+      totalPlatformFeePkr += split.platformFeePkr;
+      totalNetProfitPkr += split.netProfitPkr;
 
       const catId = Number(job.category_id ?? 0);
       if (catId > 0) {
         const cur = categoryStats.get(catId) ?? {
           completedJobs: 0,
           earningsPkr: 0,
+          platformFeePkr: 0,
+          netProfitPkr: 0,
         };
         cur.completedJobs += 1;
-        cur.earningsPkr += agreedPrice;
+        cur.earningsPkr += split.grossPkr;
+        cur.platformFeePkr += split.platformFeePkr;
+        cur.netProfitPkr += split.netProfitPkr;
         categoryStats.set(catId, cur);
       }
 
@@ -186,7 +214,9 @@ export function computeProfessionalAnalyticsFromData(args: {
         const bucket = bucketByKey.get(formatMonthKey(year, month));
         if (bucket) {
           bucket.completedJobs += 1;
-          bucket.earningsPkr += agreedPrice;
+          bucket.earningsPkr += split.grossPkr;
+          bucket.platformFeePkr += split.platformFeePkr;
+          bucket.netProfitPkr += split.netProfitPkr;
         }
       }
     }
@@ -194,6 +224,8 @@ export function computeProfessionalAnalyticsFromData(args: {
 
   const avgEarningsPerJobPkr =
     completedJobs > 0 ? Math.round(totalEarningsPkr / completedJobs) : 0;
+  const avgNetProfitPerJobPkr =
+    completedJobs > 0 ? Math.round(totalNetProfitPkr / completedJobs) : 0;
 
   const resolvedTotal = completedJobs + cancelledJobs + disputedJobs;
   const completionRatePct =
@@ -218,6 +250,8 @@ export function computeProfessionalAnalyticsFromData(args: {
           ? Math.round((stats.completedJobs / completedJobs) * 100)
           : 0,
       earningsPkr: Math.round(stats.earningsPkr),
+      platformFeePkr: Math.round(stats.platformFeePkr),
+      netProfitPkr: Math.round(stats.netProfitPkr),
       avgEarningsPkr:
         stats.completedJobs > 0
           ? Math.round(stats.earningsPkr / stats.completedJobs)
@@ -324,9 +358,16 @@ export function computeProfessionalAnalyticsFromData(args: {
   ];
 
   return {
+    commissionRatePct: PLATFORM_COMMISSION_PCT,
     totalEarningsPkr: Math.round(totalEarningsPkr),
+    totalRevenuePkr: Math.round(totalEarningsPkr),
+    platformFeePkr: Math.round(totalPlatformFeePkr),
+    netProfitPkr: Math.round(totalNetProfitPkr),
     pendingEarningsPkr: Math.round(pendingEarningsPkr),
+    pendingPlatformFeePkr: Math.round(pendingPlatformFeePkr),
+    pendingNetProfitPkr: Math.round(pendingNetProfitPkr),
     avgEarningsPerJobPkr,
+    avgNetProfitPerJobPkr,
     offersSent,
     offersAccepted,
     offerWinRatePct,

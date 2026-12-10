@@ -38,7 +38,7 @@ export function getCtaConfig(
       };
     case "pending":
       return {
-        href: "/become-professional",
+        href: "/pro",
         label:
           variant === "menu-item" || variant === "mobile"
             ? dict["nav.cta.applicationPending"]
@@ -51,7 +51,7 @@ export function getCtaConfig(
       };
     case "rejected":
       return {
-        href: "/become-professional",
+        href: "/pro",
         label:
           variant === "navbar"
             ? dict["nav.cta.reapplyPro"]

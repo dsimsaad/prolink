@@ -41,8 +41,15 @@ const FALLBACK_AREAS: AreaOption[] = [
   { id: 10, name: "DHA Phase 6, Karachi" },
 ];
 
-export default async function BecomeProfessionalPage() {
-  const proInfo = await getCachedProfessionalState();
+export default async function BecomeProfessionalPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ reapply?: string }>;
+}) {
+  const [proInfo, resolvedSearchParams] = await Promise.all([
+    getCachedProfessionalState(),
+    searchParams ?? Promise.resolve({} as { reapply?: string }),
+  ]);
 
   // 1. If user is not authenticated, redirect to the dedicated Professional Sign-In Page
   if (proInfo.state === "logged_out" || !proInfo.user) {
@@ -54,8 +61,13 @@ export default async function BecomeProfessionalPage() {
     redirect("/admin");
   }
 
-  // 2. If user is already an approved professional, redirect to the professional dashboard
-  if (proInfo.state === "approved") {
+  // 2. Approved and pending professionals go straight to the professional portal;
+  //    rejected applicants also view their status/reason in /pro unless explicitly reapplying.
+  if (
+    proInfo.state === "approved" ||
+    proInfo.state === "pending" ||
+    (proInfo.state === "rejected" && resolvedSearchParams?.reapply !== "1")
+  ) {
     redirect("/pro");
   }
 

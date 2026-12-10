@@ -68,10 +68,25 @@ export function HomeNavbar() {
     };
   }, [userMenuOpen]);
 
+  const hasProPortal =
+    proState === "approved" ||
+    proState === "pending" ||
+    proState === "rejected";
+
   return (
     <header className={`site-header ${scrolled ? "is-scrolled" : ""}`.trim()}>
       <div className="site-header-pill flex h-16 items-center justify-between gap-4 px-4 sm:px-6">
-        <Brand href={isLoggedIn ? (isAdmin ? "/admin" : "/dashboard") : "/"} />
+        <Brand
+          href={
+            isLoggedIn
+              ? isAdmin
+                ? "/admin"
+                : hasProPortal
+                  ? "/pro"
+                  : "/dashboard"
+              : "/"
+          }
+        />
 
         {/* Desktop Navigation Links */}
         <nav
@@ -120,7 +135,7 @@ export function HomeNavbar() {
                   className="user-menu-button"
                   aria-expanded={userMenuOpen}
                   aria-haspopup="true"
-                  onClick={() => setUserMenuOpen(!userMenuOpen)}
+                  onClick={() => setUserMenuOpen((prev) => !prev)}
                 >
                   <span className="user-avatar-pill">
                     {userName ? userName.charAt(0).toUpperCase() : "U"}
@@ -189,7 +204,7 @@ export function HomeNavbar() {
               <Link
                 href={
                   isLoggedIn
-                    ? proState === "approved"
+                    ? hasProPortal
                       ? "/pro"
                       : "/become-professional"
                     : "/become-professional/sign-in?mode=signup"
@@ -197,7 +212,7 @@ export function HomeNavbar() {
                 className="inline-flex items-center gap-2 rounded-full border border-white bg-[var(--brand)] px-5 py-2 text-sm font-semibold !text-white text-white shadow-xs transition-all duration-200 hover:bg-[var(--brand-hover)] active:scale-[0.98]"
               >
                 <span>
-                  {isLoggedIn && proState === "approved"
+                  {isLoggedIn && hasProPortal
                     ? t("nav.proDashboard")
                     : t("nav.becomeProfessional")}
                 </span>
@@ -259,7 +274,7 @@ export function HomeNavbar() {
               {isLoggedIn ? (
                 <>
                   <Link
-                    href={isAdmin ? "/admin" : "/dashboard"}
+                    href={isAdmin ? "/admin" : hasProPortal ? "/pro" : "/dashboard"}
                     className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[var(--border)] px-4 py-3 text-center text-sm font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-tint)]"
                     onClick={() => setMenuOpen(false)}
                   >

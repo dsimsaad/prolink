@@ -1,24 +1,60 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import {
-  AUTH_COOKIE_OPTIONS,
-  LAST_ACTIVE_COOKIE_NAME,
-} from "@/utils/supabase/session-config";
+import { LAST_ACTIVE_COOKIE_NAME } from "@/utils/supabase/session-config";
+import { MODE_COOKIE_NAME } from "@/lib/preferences/cookies";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseKey =
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
+function buildLandingRedirectUrl(request: NextRequest): string {
+  const url = new URL(request.url);
+  const forwardedHost = request.headers
+    .get("x-forwarded-host")
+    ?.split(",")[0]
+    ?.trim();
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  const hostname = (forwardedHost || url.hostname)
+    .replace(/:\d+$/, "")
+    .toLowerCase();
+  const isLocalHost =
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "[::1]" ||
+    hostname === "::1" ||
+    hostname === "0.0.0.0";
+
+  if (process.env.NODE_ENV === "development" || isLocalHost) {
+    const safeOrigin = url.origin.startsWith("http://")
+      ? url.origin
+      : `http://${forwardedHost || url.host}`;
+    return `${safeOrigin}/?signed_out=1`;
+  }
+  if (forwardedHost) {
+    const proto = forwardedProto === "http" ? "http" : "https";
+    return `${proto}://${forwardedHost}/?signed_out=1`;
+  }
+  return `${url.origin}/?signed_out=1`;
+}
+
 async function handleSignOutRequest(request: NextRequest) {
-  const redirectUrl = new URL("/", request.url);
-  const response = NextResponse.redirect(redirectUrl, { status: 303 });
+  const response = NextResponse.redirect(buildLandingRedirectUrl(request), {
+    status: 303,
+  });
   response.headers.set("Cache-Control", "no-store, max-age=0");
 
   if (supabaseUrl && supabaseKey) {
     try {
       const supabase = createServerClient(supabaseUrl, supabaseKey, {
-        cookieOptions: AUTH_COOKIE_OPTIONS,
+        cookieOptions: {
+          path: "/",
+          sameSite: "lax",
+        },
         cookies: {
           getAll() {
             return request.cookies.getAll();
@@ -28,6 +64,8 @@ async function handleSignOutRequest(request: NextRequest) {
               response.cookies.set(name, value, {
                 ...options,
                 path: "/",
+                maxAge: 0,
+                expires: new Date(0),
               });
             });
           },
@@ -39,15 +77,19 @@ async function handleSignOutRequest(request: NextRequest) {
     }
   }
 
-  // Ensure every Supabase auth cookie and the httpOnly idle-tracking cookie are expired
+  // Expire every Supabase auth cookie, idle-tracking cookie, and OAuth/mode cookie
   for (const cookie of request.cookies.getAll()) {
     if (
-      (cookie.name.startsWith("sb-") && cookie.name.includes("auth-token")) ||
-      cookie.name === LAST_ACTIVE_COOKIE_NAME
+      cookie.name.startsWith("sb-") ||
+      cookie.name === LAST_ACTIVE_COOKIE_NAME ||
+      cookie.name === MODE_COOKIE_NAME ||
+      cookie.name === "prolink_oauth_next"
     ) {
       response.cookies.set(cookie.name, "", {
         path: "/",
         maxAge: 0,
+        expires: new Date(0),
+        sameSite: "lax",
       });
     }
   }

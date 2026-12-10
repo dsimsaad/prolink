@@ -163,16 +163,24 @@ export function PrivacyPolicyClient() {
       ],
     },
     {
-      id: "payments-and-project-note",
+      id: "platform-commission-policy",
       icon: MessageSquare,
       title: pick(
-        "6. Direct payments & academic project notice",
-        "6. براہِ راست ادائیگی اور تعلیمی پروجیکٹ نوٹس"
+        "6. Platform commission policy (10% revenue share) & payments",
+        "6. پلیٹ فارم کمیشن پالیسی (10% حصہ) اور ادائیگیاں"
       ),
       points: [
         pick(
-          "ProLink does not process online card payments or store bank/wallet credentials. Agreed job prices are settled directly between the customer and the professional.",
-          "ProLink آن لائن کارڈ ادائیگیاں پراسیس نہیں کرتا اور نہ ہی بینک یا والٹ کی معلومات محفوظ کرتا ہے۔ طے شدہ رقم کی ادائیگی صارف اور ماہر کے درمیان براہِ راست ہوتی ہے۔"
+          "Platform commission policy: ProLink retains a flat 10% service commission from the gross revenue of every completed job performed by a professional on the platform. Professionals keep the remaining 90% as their net profit.",
+          "پلیٹ فارم کمیشن پالیسی: ProLink ہر مکمل شدہ کام کی کل آمدنی میں سے 10% سروس کمیشن وصول کرتا ہے، جبکہ باقی 90% پروفیشنل کا خالص منافع ہوتا ہے۔"
+        ),
+        pick(
+          "Transparent breakdown: Both professionals (in their Overview and Performance dashboards) and administrators (in Platform Analytics) see the full breakdown of gross job revenue (100%), the 10% platform commission, and the 90% professional net profit.",
+          "شفاف حساب کتاب: پروفیشنلز (اپنے اوور ویو اور پرفارمنس ڈیش بورڈ میں) اور منتظمین (اینالیٹکس میں) کل آمدنی (100%)، 10% پلیٹ فارم کمیشن اور 90% خالص منافع کی مکمل تفصیل دیکھ سکتے ہیں۔"
+        ),
+        pick(
+          "ProLink does not store bank or card credentials. Agreed job prices are confirmed through itemised offers on the platform.",
+          "ProLink بینک یا کارڈ کی معلومات محفوظ نہیں کرتا۔ طے شدہ قیمتیں پلیٹ فارم پر تفصیلی پیشکشوں کے ذریعے طے پاتی ہیں۔"
         ),
         pick(
           siteConfig.disclosure,

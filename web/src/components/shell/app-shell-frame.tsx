@@ -50,6 +50,7 @@ export function AppShellFrame({
   const config = PORTAL_CONFIGS[portal];
   const { lang, t, translateStatus } = useLanguage();
   const {
+    professionalState,
     gender,
     customerProfile,
     updateGender,
@@ -64,6 +65,10 @@ export function AppShellFrame({
     mobileDrawerOpen,
     setMobileDrawerOpen,
   } = usePortalViewer();
+
+  const isProApplicationRestricted =
+    portal === "professional" &&
+    (professionalState === "pending" || professionalState === "rejected");
 
   const missingCustomerFields = getMissingCustomerProfileFields(customerProfile);
   const showCustomerProfileBanner =
@@ -130,7 +135,7 @@ export function AppShellFrame({
         {t("common.skipToMain")}
       </a>
 
-      <Sidebar config={config} />
+      {!isProApplicationRestricted && <Sidebar config={config} />}
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <TopBar config={config} />
@@ -142,7 +147,9 @@ export function AppShellFrame({
             "relative z-0 min-h-0 flex-1 focus:outline-none",
             isMessagesWorkspace
               ? "overflow-hidden pb-16 pt-2 sm:pb-0"
-              : "overflow-y-auto pb-24 sm:pb-0"
+              : isProApplicationRestricted
+                ? "overflow-y-auto pb-10"
+                : "overflow-y-auto pb-24 sm:pb-0"
           )}
         >
           {isMessagesWorkspace ? (
@@ -174,7 +181,7 @@ export function AppShellFrame({
                   </InlineAlert>
                 </div>
               )}
-              {portal === "professional" && !gender && (
+              {portal === "professional" && !isProApplicationRestricted && !gender && (
                 <div className="mb-5">
                   <InlineAlert
                     tone="warning"
@@ -196,7 +203,9 @@ export function AppShellFrame({
                   </InlineAlert>
                 </div>
               )}
-              {portal === "professional" && availability !== "available" && (
+              {portal === "professional" &&
+                !isProApplicationRestricted &&
+                availability !== "available" && (
                 <div className="mb-5">
                   <InlineAlert tone="warning" role="status">
                     {t("shell.availabilityWarning", {
@@ -214,6 +223,7 @@ export function AppShellFrame({
       </div>
 
       {/* Mobile Drawer */}
+      {!isProApplicationRestricted && (
       <Drawer
         open={mobileDrawerOpen}
         onClose={() => setMobileDrawerOpen(false)}
@@ -296,6 +306,7 @@ export function AppShellFrame({
           onSelect={() => setMobileDrawerOpen(false)}
         />
       </Drawer>
+      )}
 
       {/* Professional Gender Completion Dialog */}
       <Dialog
@@ -362,6 +373,7 @@ export function AppShellFrame({
       </Dialog>
 
       {/* Mobile Bottom Tab Bar (max 5 items: 4 main + More) */}
+      {!isProApplicationRestricted && (
       <nav
         aria-label={`${config.roleLabel} quick navigation`}
         className="fixed inset-x-0 bottom-0 z-30 flex min-h-16 items-center justify-around border-t border-[var(--border)] bg-[var(--surface)] px-1 pb-[env(safe-area-inset-bottom)] sm:hidden"
@@ -412,6 +424,7 @@ export function AppShellFrame({
           )}
         </button>
       </nav>
+      )}
     </div>
   );
 }

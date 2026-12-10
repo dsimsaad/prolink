@@ -50,7 +50,11 @@ export default async function ProfessionalSignInPage() {
     }
 
     const proInfo = await getProfessionalState();
-    if (proInfo.state === "approved") {
+    if (
+      proInfo.state === "approved" ||
+      proInfo.state === "pending" ||
+      proInfo.state === "rejected"
+    ) {
       redirect("/pro");
     }
 

@@ -40,6 +40,12 @@ const CUSTOMER_FAQS: CuratedFaqItem[] = [
       "If an on-site diagnostic check is needed before quoting a complex repair, the professional lists their inspection fee upfront inside the offer so you know the cost before accepting.",
   },
   {
+    id: "platform-commission",
+    question: "How does ProLink's 10% platform commission work?",
+    answer:
+      "ProLink retains a flat 10% commission from the revenue of every completed job. Professionals keep the remaining 90% as net profit, with full gross revenue, 10% fee, and 90% net profit breakdowns visible in Overview and Performance charts.",
+  },
+  {
     id: "payment-methods",
     question: "Does ProLink process online payments?",
     answer:
@@ -71,6 +77,12 @@ const PROFESSIONAL_FAQS: CuratedFaqItem[] = [
     question: "How are professionals reviewed before they offer services?",
     answer:
       "Applicants submit their trade categories, service areas, years of experience, and profile details. Our team reviews each application before enabling professional tools on the account. Because ProLink is a university semester project, government ID, biometric, or police checks are not performed.",
+  },
+  {
+    id: "platform-commission",
+    question: "How does ProLink's 10% platform commission work?",
+    answer:
+      "ProLink retains a flat 10% commission from the revenue of every completed job. Professionals keep the remaining 90% as net profit, with full gross revenue, 10% fee, and 90% net profit breakdowns visible in Overview and Performance charts.",
   },
   {
     id: "payment-methods",

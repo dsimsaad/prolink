@@ -587,7 +587,12 @@ export function PortalViewerProvider({
             setRecentNotifications((prev) => prev.filter((n) => n.id !== id));
           }
 
-          if (portal !== "professional" || change.eventType !== "INSERT" || !change.new) {
+          if (
+            portal !== "professional" ||
+            professionalState !== "approved" ||
+            change.eventType !== "INSERT" ||
+            !change.new
+          ) {
             return;
           }
           const row = change.new as {
@@ -651,11 +656,11 @@ export function PortalViewerProvider({
       stopAuth();
       void supabase.removeChannel(channel);
     };
-  }, [portal, userId, triggerXpAnimation, router]);
+  }, [portal, professionalState, userId, triggerXpAnimation, router]);
 
   // Professional XP & Level live listener + unseen celebration queue
   useEffect(() => {
-    if (!userId || portal !== "professional") return;
+    if (!userId || portal !== "professional" || professionalState !== "approved") return;
     let active = true;
     const supabase = createClient();
 
@@ -818,7 +823,7 @@ export function PortalViewerProvider({
       window.clearTimeout(timer);
       void supabase.removeChannel(xpChannel);
     };
-  }, [portal, userId, triggerXpAnimation, router]);
+  }, [portal, professionalState, userId, triggerXpAnimation, router]);
 
   const updateGender = useCallback(
     async (next: GenderValue): Promise<boolean> => {

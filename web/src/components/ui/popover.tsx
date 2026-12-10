@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
 import {
   useCallback,
@@ -36,6 +37,11 @@ export function Popover({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const onOpenChangeRef = useRef(onOpenChange);
+
+  useEffect(() => {
+    onOpenChangeRef.current = onOpenChange;
+  }, [onOpenChange]);
 
   const updatePosition = useCallback(() => {
     const container = containerRef.current;
@@ -48,7 +54,7 @@ export function Popover({
       rect.bottom < 0 ||
       rect.top > window.innerHeight
     ) {
-      onOpenChange(false);
+      onOpenChangeRef.current(false);
       return;
     }
 
@@ -59,8 +65,10 @@ export function Popover({
       rect.bottom + 8 + popoverHeight > window.innerHeight &&
       rect.top > popoverHeight;
 
-    popover.style.top = openUp ? "" : `${rect.bottom + 8}px`;
-    popover.style.bottom = openUp ? `${window.innerHeight - rect.top + 8}px` : "";
+    popover.style.top = openUp ? "auto" : `${Math.round(rect.bottom + 8)}px`;
+    popover.style.bottom = openUp
+      ? `${Math.round(window.innerHeight - rect.top + 8)}px`
+      : "auto";
 
     const alignPhysicalLeft = isRtl ? align === "right" : align === "left";
     const desiredLeft = alignPhysicalLeft
@@ -70,9 +78,10 @@ export function Popover({
       Math.max(12, desiredLeft),
       Math.max(12, window.innerWidth - popoverWidth - 12)
     );
-    popover.style.left = `${clampedLeft}px`;
-    popover.style.right = "";
-  }, [align, onOpenChange]);
+    popover.style.left = `${Math.round(clampedLeft)}px`;
+    popover.style.right = "auto";
+    popover.style.visibility = "visible";
+  }, [align]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -95,12 +104,12 @@ export function Popover({
         popover !== null && (path.includes(popover) || popover.contains(target));
 
       if (!insideTrigger && !insidePopover) {
-        onOpenChange(false);
+        onOpenChangeRef.current(false);
       }
     }
     function handleKeyDown(e: globalThis.KeyboardEvent) {
       if (e.key === "Escape") {
-        onOpenChange(false);
+        onOpenChangeRef.current(false);
       }
     }
     let frameId = 0;
@@ -112,8 +121,17 @@ export function Popover({
       });
     };
     function handleScroll(e: Event) {
+      const container = containerRef.current;
       const popover = popoverRef.current;
       if (popover && e.target instanceof Node && popover.contains(e.target)) {
+        return;
+      }
+      // Only reposition if the scrolling container actually wraps the trigger
+      if (
+        e.target !== document &&
+        e.target !== window &&
+        (!(e.target instanceof Node) || !container || !e.target.contains(container))
+      ) {
         return;
       }
       schedulePosition();
@@ -133,15 +151,16 @@ export function Popover({
       window.removeEventListener("scroll", handleScroll, true);
       window.removeEventListener("resize", handleResize);
     };
-  }, [open, onOpenChange, updatePosition]);
+  }, [open, updatePosition]);
 
   const popoverNode = open ? (
     <div
       ref={popoverRef}
       role="dialog"
       aria-label={ariaLabel}
+      style={{ visibility: "hidden" }}
       className={cn(
-        "dash-popover-in fixed top-0 left-0 z-[70] max-w-[calc(100vw-1.5rem)] rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-popover)]",
+        "dash-popover-in fixed z-[70] max-w-[calc(100vw-1.5rem)] rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-popover)]",
         widthClass
       )}
     >
@@ -195,7 +214,19 @@ export function ActionMenu({
     "aria-haspopup": "menu";
   }) => ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  const [openPath, setOpenPath] = useState<string | null>(null);
+  const open = openPath === pathname;
+  const setOpen = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      setOpenPath((currentPath) => {
+        const wasOpen = currentPath === pathname;
+        const resolved = typeof next === "function" ? next(wasOpen) : next;
+        return resolved ? pathname : null;
+      });
+    },
+    [pathname]
+  );
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -221,8 +252,10 @@ export function ActionMenu({
       rect.bottom + 8 + menuHeight > window.innerHeight &&
       rect.top > menuHeight;
 
-    menu.style.top = openUp ? "" : `${rect.bottom + 8}px`;
-    menu.style.bottom = openUp ? `${window.innerHeight - rect.top + 8}px` : "";
+    menu.style.top = openUp ? "auto" : `${Math.round(rect.bottom + 8)}px`;
+    menu.style.bottom = openUp
+      ? `${Math.round(window.innerHeight - rect.top + 8)}px`
+      : "auto";
 
     // Logical alignment: align="right" means inline-end (right in LTR, left in RTL)
     const alignPhysicalLeft = isRtl ? align === "right" : align === "left";
@@ -233,9 +266,10 @@ export function ActionMenu({
       Math.max(8, desiredLeft),
       Math.max(8, window.innerWidth - menuWidth - 8)
     );
-    menu.style.left = `${clampedLeft}px`;
-    menu.style.right = "";
-  }, [align]);
+    menu.style.left = `${Math.round(clampedLeft)}px`;
+    menu.style.right = "auto";
+    menu.style.visibility = "visible";
+  }, [align, setOpen]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -275,8 +309,17 @@ export function ActionMenu({
       });
     };
     function handleScroll(e: Event) {
+      const container = containerRef.current;
       const menu = menuRef.current;
       if (menu && e.target instanceof Node && menu.contains(e.target)) {
+        return;
+      }
+      // Only reposition if the scrolling container actually wraps the trigger
+      if (
+        e.target !== document &&
+        e.target !== window &&
+        (!(e.target instanceof Node) || !container || !e.target.contains(container))
+      ) {
         return;
       }
       schedulePosition();
@@ -296,7 +339,7 @@ export function ActionMenu({
       window.removeEventListener("scroll", handleScroll, true);
       window.removeEventListener("resize", handleResize);
     };
-  }, [open, updatePosition]);
+  }, [open, setOpen, updatePosition]);
 
   function handleMenuKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     const focusables = Array.from(
@@ -326,8 +369,9 @@ export function ActionMenu({
       role="menu"
       aria-label={ariaLabel}
       onKeyDown={handleMenuKeyDown}
+      style={{ visibility: "hidden" }}
       className={cn(
-        "dash-popover-in fixed top-0 left-0 z-[70] rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-[var(--shadow-popover)]",
+        "dash-popover-in fixed z-[70] rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-[var(--shadow-popover)]",
         widthClass
       )}
     >

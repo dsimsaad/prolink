@@ -3,6 +3,7 @@ import { Compass, LineChart, Wallet } from "lucide-react";
 import { getCachedUser } from "@/lib/auth/server-viewer";
 import { fetchProfessionalStats } from "@/lib/pro/queries";
 import { fetchProfessionalAnalytics } from "@/lib/pro/analytics";
+import { computeRevenueSplit, PLATFORM_COMMISSION_PCT } from "@/lib/revenue/commission";
 import { formatKarachiDate, formatPkr } from "@/lib/customer/format";
 import { PageHeader } from "@/components/shell/page-header";
 import { ProAnalyticsSection } from "@/components/analytics/pro-analytics-section";
@@ -38,6 +39,8 @@ export default async function ProfessionalPerformancePage() {
     };
   });
 
+  const completedSplit = computeRevenueSplit(stats.completed_agreed_value);
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -54,9 +57,9 @@ export default async function ProfessionalPerformancePage() {
       <ProAnalyticsSection data={analytics} variant="full" />
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="space-y-3 lg:col-span-5">
+        <Card className="space-y-4 lg:col-span-5">
           <CardHeader
-            title="Agreed value of completed jobs"
+            title="Revenue & 10% platform commission"
             action={
               <Wallet
                 className="h-5 w-5 text-[var(--primary)]"
@@ -64,17 +67,32 @@ export default async function ProfessionalPerformancePage() {
               />
             }
           />
-          <p className="text-[28px] font-bold tracking-tight tabular-nums text-[var(--text)]">
-            {formatPkr(stats.completed_agreed_value)}
-          </p>
-          <p className="text-sm font-medium text-[var(--text)]">
-            Quoted value, not tracked payments
-          </p>
-          <p className="text-[13px] leading-relaxed text-[var(--text-muted)]">
-            Sum of your accepted offer prices on jobs marked as Completed.
-            Prices are agreed and settled directly between customer and
-            professional; ProLink does not process payments or hold funds.
-          </p>
+          <div>
+            <p className="text-xs font-medium text-[var(--text-muted)]">
+              Your Net Profit (90%)
+            </p>
+            <p className="text-[28px] font-bold tracking-tight tabular-nums text-[var(--success)]">
+              {formatPkr(completedSplit.netProfitPkr)}
+            </p>
+          </div>
+          <div className="space-y-2 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-muted)]/50 p-3 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[var(--text-muted)]">
+                Total completed job revenue (100%)
+              </span>
+              <span className="font-semibold tabular-nums text-[var(--text)]">
+                {formatPkr(completedSplit.grossPkr)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-[var(--text-muted)]">
+                ProLink platform fee ({PLATFORM_COMMISSION_PCT}%)
+              </span>
+              <span className="font-semibold tabular-nums text-[var(--warning)]">
+                − {formatPkr(completedSplit.platformFeePkr)}
+              </span>
+            </div>
+          </div>
         </Card>
 
         <Card className="space-y-4 lg:col-span-7">

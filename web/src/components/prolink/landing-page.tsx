@@ -168,7 +168,24 @@ export function LandingPage() {
     [pick]
   );
 
+  const justSignedOutRef = useRef(false);
+
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("signed_out") === "1") {
+      justSignedOutRef.current = true;
+      params.delete("signed_out");
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+      window.history.replaceState(null, "", nextUrl);
+      return;
+    }
+
+    if (justSignedOutRef.current) {
+      return;
+    }
+
     if (isLoggedIn) {
       if (isAdmin) {
         window.location.replace("/admin");
@@ -178,7 +195,11 @@ export function LandingPage() {
         .split("; ")
         .find((c) => c.startsWith("prolink_mode="))
         ?.split("=")[1];
-      if (proState === "approved" && modeCookie === "work") {
+      const hasProPortal =
+        proState === "approved" ||
+        proState === "pending" ||
+        proState === "rejected";
+      if (hasProPortal && modeCookie !== "hire") {
         window.location.replace("/pro");
         return;
       }
@@ -416,7 +437,7 @@ export function LandingPage() {
               className="tr-hero-title"
             >
               {pick("Find the right ", "ہر کام کے لیے درست اور قابلِ اعتماد ")}
-              <span className="hero-highlight hero-highlight-underline">
+              <span className="hero-highlight">
                 {pick("professional", "ماہر")}
               </span>{" "}
               {pick("for every job.", "آسانی سے تلاش کریں۔")}
@@ -686,7 +707,7 @@ export function LandingPage() {
               )}
             </div>
 
-            {/* Popular Queries + Existing ProLink Quick Actions */}
+            {/* Popular Queries */}
             <div className="tr-hero-subrow">
               <RevealBlock
                 trigger="intro"
@@ -710,27 +731,6 @@ export function LandingPage() {
                     {label}
                   </button>
                 ))}
-              </RevealBlock>
-
-              <RevealBlock
-                trigger="intro"
-                delay={280}
-                className="tr-hero-quicklinks"
-              >
-                <Link className="button small" href="/dashboard/jobs/new">
-                  {t("landing.postAJob")}{" "}
-                  <ArrowRight
-                    className="rtl-flip h-3.5 w-3.5"
-                    aria-hidden="true"
-                  />
-                </Link>
-                <Link className="text-link" href="/services">
-                  {pick("Explore Services", "خدمات دیکھیں")}{" "}
-                  <ArrowRight
-                    className="rtl-flip h-4 w-4"
-                    aria-hidden="true"
-                  />
-                </Link>
               </RevealBlock>
             </div>
 

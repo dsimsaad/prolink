@@ -114,8 +114,12 @@ export async function GET(request: Request) {
             sameSite: "lax",
           });
         }
-        if (profile?.role !== "admin" && preferredMode) {
-          res.cookies.set(MODE_COOKIE_NAME, preferredMode, {
+        const resolvedCookieMode =
+          destination === "/pro" || destination.startsWith("/pro/")
+            ? "work"
+            : preferredMode;
+        if (profile?.role !== "admin" && resolvedCookieMode) {
+          res.cookies.set(MODE_COOKIE_NAME, resolvedCookieMode, {
             path: "/",
             maxAge: PREFERENCE_COOKIE_MAX_AGE,
             sameSite: "lax",

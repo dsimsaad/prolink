@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -32,7 +33,10 @@ import { isNavItemActive, type PortalConfig } from "@/components/shell/portal-co
 import { usePortalViewer } from "@/components/shell/shell-context";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import type { TranslationKey } from "@/lib/i18n/en";
-import { writeModeCookie } from "@/lib/preferences/cookies";
+import {
+  clearClientAuthStorage,
+  writeModeCookie,
+} from "@/lib/preferences/cookies";
 import { persistAccountMode } from "@/lib/preferences/account-preferences";
 import { clearOAuthDestination } from "@/utils/oauth-navigation";
 
@@ -95,9 +99,17 @@ export function TopBar({ config }: { config: PortalConfig }) {
     setMobileDrawerOpen,
   } = usePortalViewer();
 
+  const hasProPortal =
+    professionalState === "approved" ||
+    professionalState === "pending" ||
+    professionalState === "rejected";
+
+  const isProApplicationRestricted =
+    portal === "professional" &&
+    (professionalState === "pending" || professionalState === "rejected");
+
   const showHireWorkSwitch =
-    portal === "professional" ||
-    (portal === "customer" && professionalState === "approved");
+    portal === "professional" || (portal === "customer" && hasProPortal);
 
   const minuteTick = useSyncExternalStore(
     subscribeToMinute,
@@ -133,6 +145,7 @@ export function TopBar({ config }: { config: PortalConfig }) {
 
   function handleSignOut() {
     clearOAuthDestination();
+    clearClientAuthStorage();
     window.location.replace("/auth/sign-out");
   }
 
@@ -140,12 +153,12 @@ export function TopBar({ config }: { config: PortalConfig }) {
     {
       key: "profile",
       label: t("nav.profile"),
-      href: config.profileHref,
+      href: isProApplicationRestricted ? "/dashboard/profile" : config.profileHref,
       icon: <User className="h-4 w-4" />,
     },
   ];
 
-  if (portal === "professional") {
+  if (portal === "professional" && professionalState === "approved") {
     userMenuItems.push({
       key: "level",
       label: t("levels.seeLevel"),
@@ -154,7 +167,7 @@ export function TopBar({ config }: { config: PortalConfig }) {
     });
   }
 
-  if (portal !== "admin" && professionalState !== "approved") {
+  if (portal !== "admin" && !hasProPortal) {
     const cta = getCtaConfig(professionalState, "menu-item", lang);
     userMenuItems.push({
       key: "become-pro",
@@ -217,33 +230,52 @@ export function TopBar({ config }: { config: PortalConfig }) {
           config.maxWidthClass
         )}
       >
-      {/* Start: mobile menu button, Hire|Work switch, and section label */}
+      {/* Start: mobile menu button, restricted brand logo, Work|Hire switch, and section label */}
       <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
-        <IconButton
-          label={t("nav.openNavigation")}
-          variant="secondary"
-          size="sm"
-          tooltip={false}
-          onClick={() => setMobileDrawerOpen(true)}
-          className="shrink-0 sm:hidden"
-        >
-          <Menu className="h-[18px] w-[18px]" aria-hidden="true" />
-        </IconButton>
+        {!isProApplicationRestricted && (
+          <IconButton
+            label={t("nav.openNavigation")}
+            variant="secondary"
+            size="sm"
+            tooltip={false}
+            onClick={() => setMobileDrawerOpen(true)}
+            className="shrink-0 sm:hidden"
+          >
+            <Menu className="h-[18px] w-[18px]" aria-hidden="true" />
+          </IconButton>
+        )}
+
+        {isProApplicationRestricted && (
+          <Link
+            href="/pro"
+            aria-label="ProLink"
+            className="flex shrink-0 items-center pe-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+          >
+            <Image
+              src="/images/logo.png?v=6"
+              alt="ProLink"
+              width={132}
+              height={48}
+              sizes="132px"
+              quality={75}
+              className="hidden h-9 w-auto object-contain sm:block"
+            />
+            <Image
+              src="/icon.png?v=6"
+              alt="ProLink"
+              width={32}
+              height={32}
+              sizes="32px"
+              quality={75}
+              className="block h-8 w-8 rounded-full object-contain sm:hidden"
+            />
+          </Link>
+        )}
 
         {showHireWorkSwitch && (
           <SegmentedControl
             ariaLabel={t("shell.workspaceMode")}
             options={[
-              {
-                key: "hire",
-                label: t("shell.hire"),
-                href: "/dashboard",
-                active: portal === "customer",
-                onClick: () => {
-                  writeModeCookie("hire");
-                  void persistAccountMode("hire");
-                },
-              },
               {
                 key: "work",
                 label: t("shell.work"),
@@ -252,6 +284,16 @@ export function TopBar({ config }: { config: PortalConfig }) {
                 onClick: () => {
                   writeModeCookie("work");
                   void persistAccountMode("work");
+                },
+              },
+              {
+                key: "hire",
+                label: t("shell.hire"),
+                href: "/dashboard",
+                active: portal === "customer",
+                onClick: () => {
+                  writeModeCookie("hire");
+                  void persistAccountMode("hire");
                 },
               },
             ]}
@@ -296,7 +338,7 @@ export function TopBar({ config }: { config: PortalConfig }) {
 
       {/* End: level pill (pro), availability (pro), EN|اردو toggle (immediately before bell), notifications bell, user menu */}
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
-        {portal === "professional" && (
+        {portal === "professional" && professionalState === "approved" && (
           <Link
             href="/pro/level"
             aria-label={t("levels.seeLevel")}
@@ -316,7 +358,7 @@ export function TopBar({ config }: { config: PortalConfig }) {
           </Link>
         )}
 
-        {portal === "professional" && (
+        {portal === "professional" && professionalState === "approved" && (
           <div className="hidden sm:inline-flex">
             <ActionMenu
               ariaLabel={t("shell.availability")}
@@ -427,7 +469,11 @@ export function TopBar({ config }: { config: PortalConfig }) {
           {config.notificationsHref && (
             <div className="border-t border-[var(--border)] px-3.5 py-2 text-center">
               <Link
-                href={config.notificationsHref}
+                href={
+                  isProApplicationRestricted
+                    ? "/dashboard/notifications"
+                    : config.notificationsHref
+                }
                 onClick={() => setBellOpen(false)}
                 className="text-xs font-medium text-[var(--primary)] hover:underline"
               >
@@ -462,10 +508,10 @@ export function TopBar({ config }: { config: PortalConfig }) {
               type="button"
               {...props}
               aria-label={t("shell.openUserMenu")}
-              className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] p-0 text-sm text-[var(--text)] hover:bg-[var(--surface-muted)] sm:w-auto sm:gap-1.5 sm:p-1 sm:pe-2"
+              className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] p-0 text-sm text-[var(--text)] transition-colors duration-150 hover:bg-[var(--surface-muted)] sm:w-auto sm:gap-1.5 sm:p-1 sm:pe-2"
             >
               <Avatar name={name} size="sm" />
-              {portal === "professional" && (
+              {portal === "professional" && professionalState === "approved" && (
                 <span
                   aria-hidden="true"
                   className={cn(
