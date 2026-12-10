@@ -203,6 +203,7 @@ export function OffersClient({
           <div className="min-w-0 max-w-md space-y-0.5">
             <Link
               href={href}
+              prefetch={false}
               className="font-medium text-[var(--text)] hover:text-[var(--primary)] hover:underline"
             >
               {offer.job_title}
@@ -450,6 +451,7 @@ export function OffersClient({
               <div>
                 <Link
                   href={targetHref}
+                  prefetch={false}
                   className="text-sm font-semibold text-[var(--text)] hover:text-[var(--primary)]"
                 >
                   {offer.job_title}

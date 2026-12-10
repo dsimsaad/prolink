@@ -1,7 +1,6 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Users } from "lucide-react";
-import { createClient } from "@/utils/supabase/server";
+import { getCachedUser } from "@/lib/auth/server-viewer";
 import { fetchMarketplaceProfessionalDetail } from "@/lib/customer/professionals";
 import { fetchCustomerFavoritesState } from "@/lib/customer/favorites";
 import { ProfessionalDetailClient } from "@/components/customer/professional-detail-client";
@@ -16,16 +15,11 @@ export default async function ProfessionalProfilePage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ request?: string }>;
 }) {
-  const [{ id }, resolvedSearchParams] = await Promise.all([
+  const [{ id }, resolvedSearchParams, user] = await Promise.all([
     params,
     searchParams,
+    getCachedUser(),
   ]);
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
 
   if (!user) {
     redirect(

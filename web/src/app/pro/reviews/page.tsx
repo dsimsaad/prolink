@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ExternalLink, MessageSquare } from "lucide-react";
-import { createClient } from "@/utils/supabase/server";
+import { getCachedUser } from "@/lib/auth/server-viewer";
 import { fetchProfessionalReviews } from "@/lib/pro/queries";
 import { formatKarachiDateTime } from "@/lib/customer/format";
 import { PageHeader } from "@/components/shell/page-header";
@@ -12,12 +11,7 @@ import { RatingDisplay } from "@/components/ui/rating-display";
 import { StatCard } from "@/components/ui/stat-card";
 
 export default async function ProfessionalReviewsPage() {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCachedUser();
 
   if (!user) {
     redirect("/sign-in?next=/pro/reviews");

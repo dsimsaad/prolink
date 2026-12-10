@@ -171,6 +171,7 @@ function ProfessionalShowcaseCard({
   return (
     <Link
       href={`/dashboard/professionals/${pro.profile_id}`}
+      prefetch={false}
       className="group flex h-full flex-col overflow-hidden rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)]/50 hover:shadow-[var(--shadow-popover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
     >
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--surface-muted)]">

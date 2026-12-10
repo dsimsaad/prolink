@@ -1,28 +1,25 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient } from "@/utils/supabase/server";
+import {
+  getCachedProfileRow,
+  getServerSupabase,
+  getVerifiedUser,
+} from "@/lib/auth/server-viewer";
 import { fetchMarketplaceInsightsForAdmin } from "@/lib/insights/queries";
 import { InsightsView } from "@/components/insights/insights-view";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminInsightsPage() {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [user, supabase] = await Promise.all([
+    getVerifiedUser(),
+    getServerSupabase(),
+  ]);
 
   if (!user) {
     redirect("/sign-in?next=/admin/insights");
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, is_suspended")
-    .eq("id", user.id)
-    .maybeSingle();
+  const profile = await getCachedProfileRow(user.id);
 
   if (!profile || profile.is_suspended || profile.role !== "admin") {
     redirect("/dashboard");

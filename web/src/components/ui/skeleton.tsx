@@ -76,3 +76,65 @@ export function SkeletonPage() {
     </div>
   );
 }
+
+export function SkeletonListPage() {
+  return (
+    <div className="space-y-6" aria-busy="true" aria-label="Loading list">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <Skeleton className="h-7 w-48" />
+        <Skeleton className="h-9 w-28" />
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <Skeleton className="h-9 w-20 rounded-full" />
+        <Skeleton className="h-9 w-24 rounded-full" />
+        <Skeleton className="h-9 w-24 rounded-full" />
+      </div>
+
+      <div className="rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)]">
+        <SkeletonTableRows rows={6} columns={4} />
+      </div>
+    </div>
+  );
+}
+
+export function SkeletonChatPage() {
+  return (
+    <div
+      className="grid h-[calc(100vh-11rem)] min-h-[420px] grid-cols-1 overflow-hidden rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] lg:grid-cols-[320px_1fr]"
+      aria-busy="true"
+      aria-label="Loading messages"
+    >
+      <div className="border-e border-[var(--border)] p-4 space-y-4">
+        <Skeleton className="h-9 w-full rounded-full" />
+        <div className="space-y-3">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-3">
+              <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-3 w-1/2" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="hidden lg:flex flex-col justify-between p-5">
+        <div className="flex items-center gap-3 border-b border-[var(--border)] pb-4">
+          <Skeleton className="h-10 w-10 rounded-full" />
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-3 w-24" />
+          </div>
+        </div>
+        <div className="space-y-4 py-6">
+          <Skeleton className="h-12 w-2/3 rounded-2xl" />
+          <Skeleton className="ms-auto h-12 w-1/2 rounded-2xl" />
+          <Skeleton className="h-12 w-3/5 rounded-2xl" />
+        </div>
+        <Skeleton className="h-11 w-full rounded-full" />
+      </div>
+    </div>
+  );
+}

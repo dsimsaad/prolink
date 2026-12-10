@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient } from "@/utils/supabase/server";
+import { getCachedUser } from "@/lib/auth/server-viewer";
 import { siteConfig } from "@/config/site";
 import { fetchMarketplaceDiscovery } from "@/lib/customer/professionals";
 import { fetchCustomerFavoritesState } from "@/lib/customer/favorites";
@@ -12,19 +11,14 @@ export const metadata: Metadata = {
 };
 
 export default async function FavoriteProfessionalsPage() {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCachedUser();
 
   if (!user) {
     redirect("/sign-in?next=/dashboard/favorites");
   }
 
   const [discovery, favoritesState] = await Promise.all([
-    fetchMarketplaceDiscovery(user.id),
+    fetchMarketplaceDiscovery(user.id, { includePopularJobs: false }),
     fetchCustomerFavoritesState(user.id),
   ]);
 

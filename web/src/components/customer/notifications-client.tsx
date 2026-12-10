@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Bell, CheckCheck } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
@@ -31,12 +30,10 @@ export function NotificationsClient({
   viewerId?: string;
   onUnreadChange?: () => void;
 }) {
-  const router = useRouter();
   const portalViewer = usePortalViewer();
   const { toast } = useToast();
   const { t, pick } = useLanguage();
   const activeUserId = viewerId || portalViewer.userId;
-  const notifyHeader = onUnreadChange || portalViewer.refreshViewer;
   const [rawItems, setRawItems] =
     useState<CustomerNotificationItem[]>(initialItems);
   const [localReadMap, setLocalReadMap] = useState<Record<string, string>>({});
@@ -53,7 +50,8 @@ export function NotificationsClient({
         .from("notifications")
         .select("id, user_id, type, payload, read_at, created_at")
         .eq("user_id", activeUserId)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .limit(100);
 
       if (!active || error || !Array.isArray(data)) return;
       setRawItems(
@@ -118,10 +116,42 @@ export function NotificationsClient({
 
   async function markOneAsRead(notificationId: string) {
     if (!activeUserId) return;
+
+    if (!onUnreadChange && activeUserId === portalViewer.userId) {
+      const nowIso = new Date().toISOString();
+      const prevRaw = rawItems;
+      const prevLocal = localReadMap;
+      setRawItems((prev) =>
+        prev.map((n) =>
+          n.id === notificationId && !n.read_at ? { ...n, read_at: nowIso } : n
+        )
+      );
+      setLocalReadMap((prev) => ({ ...prev, [notificationId]: nowIso }));
+      try {
+        await portalViewer.markNotificationRead(notificationId);
+      } catch {
+        setRawItems(prevRaw);
+        setLocalReadMap(prevLocal);
+      }
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    const prevRaw = rawItems;
+    const prevLocal = localReadMap;
     setBusyId(notificationId);
+    setRawItems((prev) =>
+      prev.map((n) =>
+        n.id === notificationId && !n.read_at ? { ...n, read_at: nowIso } : n
+      )
+    );
+    setLocalReadMap((prev) => ({ ...prev, [notificationId]: nowIso }));
+
     const result = await markNotificationReadAction(activeUserId, notificationId);
 
     if (!result.ok) {
+      setRawItems(prevRaw);
+      setLocalReadMap(prevLocal);
       toast({
         title: "Could not mark notification as read",
         description: result.error,
@@ -134,8 +164,9 @@ export function NotificationsClient({
         )
       );
       setLocalReadMap((prev) => ({ ...prev, [notificationId]: result.readAt }));
-      notifyHeader();
-      router.refresh();
+      if (onUnreadChange) {
+        onUnreadChange();
+      }
     }
     setBusyId(null);
   }
@@ -150,9 +181,16 @@ export function NotificationsClient({
       return;
     }
 
+    const nowIso = new Date().toISOString();
+    const prevRaw = rawItems;
+    setRawItems((prev) =>
+      prev.map((n) => (n.read_at ? n : { ...n, read_at: nowIso }))
+    );
+
     const result = await markAllNotificationsReadAction(activeUserId);
 
     if (!result.ok) {
+      setRawItems(prevRaw);
       toast({
         title: "Could not mark all notifications as read",
         description: result.error,
@@ -162,9 +200,10 @@ export function NotificationsClient({
       setRawItems((prev) =>
         prev.map((n) => (n.read_at ? n : { ...n, read_at: result.readAt }))
       );
-      notifyHeader();
+      if (onUnreadChange) {
+        onUnreadChange();
+      }
       toast({ title: "All notifications marked as read", tone: "success" });
-      router.refresh();
     }
     setBusyId(null);
   }

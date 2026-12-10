@@ -1,8 +1,11 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { createClient } from "@/utils/supabase/server";
-import { getProfessionalState } from "@/utils/professional";
+import {
+  getCachedContactPhone,
+  getCachedProfessionalState,
+  getServerSupabase,
+} from "@/lib/auth/server-viewer";
+import { getCachedReferenceMaps } from "@/lib/reference/reference-data";
 import { Brand } from "@/components/prolink/brand";
 import { LanguageToggle } from "@/components/ui/language-toggle";
 import {
@@ -39,7 +42,7 @@ const FALLBACK_AREAS: AreaOption[] = [
 ];
 
 export default async function BecomeProfessionalPage() {
-  const proInfo = await getProfessionalState();
+  const proInfo = await getCachedProfessionalState();
 
   // 1. If user is not authenticated, redirect to the dedicated Professional Sign-In Page
   if (proInfo.state === "logged_out" || !proInfo.user) {
@@ -56,62 +59,48 @@ export default async function BecomeProfessionalPage() {
     redirect("/pro");
   }
 
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
+  const supabase = await getServerSupabase();
 
-  // 3. Fetch categories and service areas from database
-  const [dbCategoriesRes, dbAreasRes, contactRowRes] = await Promise.all([
-    supabase
-      .from("categories")
-      .select("id, name")
-      .eq("is_active", true)
-      .order("name"),
-    supabase.from("areas").select("id, name, lat, lng").order("name"),
-    supabase
-      .from("contact_details")
-      .select("phone")
-      .eq("profile_id", proInfo.user.id)
-      .maybeSingle(),
-  ]);
+  // 3. Fetch categories/areas from shared cache + contact phone + existing application details in parallel
+  const [{ categories: cachedCats, areas: cachedAreas }, contactPhone, skillsRes, areasRes] =
+    await Promise.all([
+      getCachedReferenceMaps(),
+      getCachedContactPhone(proInfo.user.id),
+      proInfo.professionalProfile
+        ? supabase
+            .from("professional_skills")
+            .select("category_id, skill_tags")
+            .eq("professional_id", proInfo.user.id)
+        : Promise.resolve({ data: null }),
+      proInfo.professionalProfile
+        ? supabase
+            .from("professional_areas")
+            .select("area_id")
+            .eq("professional_id", proInfo.user.id)
+        : Promise.resolve({ data: null }),
+    ]);
 
-  const categories: CategoryOption[] = (dbCategoriesRes.data ?? []).map((c) => ({
-    id: Number(c.id),
+  const categories: CategoryOption[] = cachedCats.map((c) => ({
+    id: c.id,
     name: c.name,
   }));
 
   const areas: AreaOption[] =
-    dbAreasRes.data && dbAreasRes.data.length > 0
-      ? dbAreasRes.data.map((a) => {
-          const lat =
-            a.lat !== null && a.lat !== undefined ? Number(a.lat) : null;
-          const lng =
-            a.lng !== null && a.lng !== undefined ? Number(a.lng) : null;
-          return {
-            id: Number(a.id),
-            name: a.name,
-            lat: lat !== null && Number.isFinite(lat) ? lat : null,
-            lng: lng !== null && Number.isFinite(lng) ? lng : null,
-          };
-        })
+    cachedAreas.length > 0
+      ? cachedAreas.map((a) => ({
+          id: a.id,
+          name: a.name,
+          lat: a.lat ?? null,
+          lng: a.lng ?? null,
+        }))
       : FALLBACK_AREAS;
 
-  // 4. Fetch existing skills (including skill_tags) and areas if an application exists
+  // 4. Collect existing skills (including skill_tags) and areas if an application exists
   let existingCategoryIds: number[] = [];
   let existingSkillTags: string[] = [];
   let existingAreaIds: number[] = [];
 
   if (proInfo.professionalProfile) {
-    const [skillsRes, areasRes] = await Promise.all([
-      supabase
-        .from("professional_skills")
-        .select("category_id, skill_tags")
-        .eq("professional_id", proInfo.user.id),
-      supabase
-        .from("professional_areas")
-        .select("area_id")
-        .eq("professional_id", proInfo.user.id),
-    ]);
-
     if (skillsRes.data) {
       existingCategoryIds = skillsRes.data.map((s) => Number(s.category_id));
       const tagsSet = new Set<string>();
@@ -143,7 +132,7 @@ export default async function BecomeProfessionalPage() {
     cnic: pp?.cnic || meta?.cnic || "",
     phone:
       meta?.phone_formatted ||
-      contactRowRes.data?.phone ||
+      contactPhone ||
       "",
     residentialAddress:
       pp?.residential_address || meta?.residential_address || "",

@@ -71,10 +71,15 @@ export default function AdminOverviewPage() {
 
     const supabase = createClient();
 
-    try {
-      const overviewData = await fetchAdminOverview(supabase);
-      setStats(overviewData);
-    } catch (err) {
+    const [overviewRes, queueRes] = await Promise.allSettled([
+      fetchAdminOverview(supabase),
+      getAdminReviewQueue(20, { onWakingUp: setWakingUp }),
+    ]);
+
+    if (overviewRes.status === "fulfilled") {
+      setStats(overviewRes.value);
+    } else {
+      const err = overviewRes.reason;
       setError(
         err instanceof Error
           ? err.message
@@ -82,20 +87,18 @@ export default function AdminOverviewPage() {
       );
     }
 
-    try {
-      const queueRes = await getAdminReviewQueue(20, {
-        onWakingUp: setWakingUp,
-      });
-      setQueueItems(queueRes.items);
-    } catch (err) {
+    if (queueRes.status === "fulfilled") {
+      setQueueItems(queueRes.value.items);
+    } else {
+      const err = queueRes.reason;
       setQueueError(
         err instanceof Error
           ? err.message
           : "Failed to load the review queue from the Engine API."
       );
-    } finally {
-      setLoading(false);
     }
+
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -142,6 +145,7 @@ export default function AdminOverviewPage() {
         <div className="min-w-0 max-w-md space-y-0.5">
           <Link
             href={item.link}
+            prefetch={false}
             className="font-medium text-[var(--text)] hover:text-[var(--primary)] hover:underline"
           >
             {item.title}
@@ -168,6 +172,7 @@ export default function AdminOverviewPage() {
       render: (item) => (
         <Link
           href={item.link}
+          prefetch={false}
           className="text-xs font-medium text-[var(--primary)] hover:underline"
         >
           {t("common.open")}
@@ -279,6 +284,7 @@ export default function AdminOverviewPage() {
             </div>
             <Link
               href={item.link}
+              prefetch={false}
               className="block text-sm font-medium text-[var(--text)] hover:text-[var(--primary)]"
             >
               {item.title}

@@ -1,6 +1,5 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient } from "@/utils/supabase/server";
+import { getCachedUser } from "@/lib/auth/server-viewer";
 import { fetchProfessionalOffers } from "@/lib/pro/queries";
 import type { OfferStatus } from "@/lib/pro/types";
 import { OffersClient } from "@/components/pro/offers-client";
@@ -11,13 +10,7 @@ export default async function ProfessionalOffersPage({
 }: {
   searchParams: Promise<{ tab?: string }>;
 }) {
-  const { tab } = await searchParams;
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [{ tab }, user] = await Promise.all([searchParams, getCachedUser()]);
 
   if (!user) {
     redirect("/sign-in?next=/pro/offers");

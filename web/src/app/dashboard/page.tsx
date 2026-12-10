@@ -1,29 +1,25 @@
-import { cookies } from "next/headers";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { createClient } from "@/utils/supabase/server";
-import {
-  fetchCustomerJobs,
-  fetchCustomerRecentEvents,
-} from "@/lib/customer/queries";
+import { getCachedUser } from "@/lib/auth/server-viewer";
+import { fetchCustomerOverviewData } from "@/lib/customer/queries";
 import { CustomerOverviewClient } from "@/components/customer/customer-overview-client";
+import { SkeletonPage } from "@/components/ui/skeleton";
+
+async function CustomerOverviewContent({ userId }: { userId: string }) {
+  const { jobs, recentEvents } = await fetchCustomerOverviewData(userId);
+  return <CustomerOverviewClient jobs={jobs} recentEvents={recentEvents} />;
+}
 
 export default async function CustomerOverviewPage() {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCachedUser();
 
   if (!user) {
     redirect("/sign-in?next=/dashboard");
   }
 
-  const jobs = await fetchCustomerJobs(user.id);
-  const recentEvents = await fetchCustomerRecentEvents(
-    jobs.map((j) => j.id),
-    8
+  return (
+    <Suspense fallback={<SkeletonPage />}>
+      <CustomerOverviewContent userId={user.id} />
+    </Suspense>
   );
-
-  return <CustomerOverviewClient jobs={jobs} recentEvents={recentEvents} />;
 }

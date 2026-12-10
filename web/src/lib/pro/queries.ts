@@ -1,5 +1,11 @@
-import { cookies } from "next/headers";
-import { createClient } from "@/utils/supabase/server";
+import {
+  getCachedContactPhone,
+  getCachedProfileRow,
+  getCachedProProfileRow,
+  getCachedUser,
+  getServerSupabase,
+} from "@/lib/auth/server-viewer";
+import { getCachedReferenceMaps } from "@/lib/reference/reference-data";
 import { normalizeGender } from "@/utils/gender";
 import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
 import {
@@ -13,6 +19,8 @@ import {
   type ProfessionalXpEvent,
   type XpEventType,
 } from "@/lib/levels/xp";
+import type { ProAnalyticsData } from "@/lib/analytics/types";
+import { computeProfessionalAnalyticsFromData } from "@/lib/pro/analytics";
 import type {
   AreaOption,
   CategoryOption,
@@ -34,10 +42,60 @@ import type {
 } from "@/lib/pro/types";
 import { sortOpportunities } from "@/lib/pro/opportunity-sort";
 
+let professionalOverviewRpcAvailable: boolean | null = null;
+
+function isMissingRpcError(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  if (err.code === "42883" || err.code === "PGRST202") return true;
+  const msg = (err.message ?? "").toLowerCase();
+  return msg.includes("does not exist") || msg.includes("schema cache");
+}
+
+function isMissingColumnError(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  return err.code === "42703" || (err.message ?? "").toLowerCase().includes("column");
+}
+
 function getFirstName(fullName: string | null | undefined): string {
   const trimmed = (fullName ?? "").trim();
   if (!trimmed) return "Customer";
   return trimmed.split(/\s+/)[0] || "Customer";
+}
+
+/**
+ * Lightweight lookup for Opportunities pages — fetches only skills/areas plus cached reference data
+ * instead of the full 20-query professional profile bundle.
+ */
+export async function fetchProfessionalMatchingScope(
+  professionalId: string
+): Promise<{
+  categories: CategoryOption[];
+  areas: AreaOption[];
+  myCategoryIds: number[];
+  myAreaIds: number[];
+}> {
+  const [supabase, { categories, areas }] = await Promise.all([
+    getServerSupabase(),
+    getCachedReferenceMaps(),
+  ]);
+
+  const [skillsRes, proAreasRes] = await Promise.all([
+    supabase
+      .from("professional_skills")
+      .select("category_id")
+      .eq("professional_id", professionalId),
+    supabase
+      .from("professional_areas")
+      .select("area_id")
+      .eq("professional_id", professionalId),
+  ]);
+
+  return {
+    categories,
+    areas,
+    myCategoryIds: (skillsRes.data ?? []).map((s) => Number(s.category_id)),
+    myAreaIds: (proAreasRes.data ?? []).map((a) => Number(a.area_id)),
+  };
 }
 
 export async function fetchProfessionalProfileData(
@@ -48,59 +106,25 @@ export async function fetchProfessionalProfileData(
   categories: CategoryOption[];
   areas: AreaOption[];
 }> {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
   const [
-    profileRes,
-    genderRes,
-    addressRes,
-    proAddrRes,
-    authUserRes,
-    proProfileRes,
-    contactRes,
-    skillsRes,
-    proAreasRes,
-    proLocRes,
-    catsRes,
-    areasRes,
-    avatarRes,
+    supabase,
+    cachedUser,
+    profileRow,
+    proRow,
+    phoneNumber,
     levelOverview,
-    xpEventsRes,
+    { categories, areas },
   ] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("id, full_name, area_id")
-      .eq("id", professionalId)
-      .maybeSingle(),
-    supabase
-      .from("profiles")
-      .select("gender")
-      .eq("id", professionalId)
-      .maybeSingle(),
-    supabase
-      .from("profiles")
-      .select("address")
-      .eq("id", professionalId)
-      .maybeSingle(),
-    supabase
-      .from("professional_profiles")
-      .select("residential_address")
-      .eq("profile_id", professionalId)
-      .maybeSingle(),
-    supabase.auth.getUser(),
-    supabase
-      .from("professional_profiles")
-      .select(
-        "profile_id, bio, years_experience, availability, verified, status, reviewed_at, rating_count, avg_rating_bayes"
-      )
-      .eq("profile_id", professionalId)
-      .maybeSingle(),
-    supabase
-      .from("contact_details")
-      .select("phone")
-      .eq("profile_id", professionalId)
-      .maybeSingle(),
+    getServerSupabase(),
+    getCachedUser(),
+    getCachedProfileRow(professionalId),
+    getCachedProProfileRow(professionalId),
+    getCachedContactPhone(professionalId),
+    fetchProfessionalLevelOverview(professionalId),
+    getCachedReferenceMaps(),
+  ]);
+
+  const [skillsRes, proAreasRes, proLocRes, xpEventsRes] = await Promise.all([
     supabase
       .from("professional_skills")
       .select("category_id")
@@ -115,21 +139,6 @@ export async function fetchProfessionalProfileData(
       .eq("profile_id", professionalId)
       .maybeSingle(),
     supabase
-      .from("categories")
-      .select("id, name, is_active")
-      .eq("is_active", true)
-      .order("name", { ascending: true }),
-    supabase
-      .from("areas")
-      .select("id, name, lat, lng")
-      .order("name", { ascending: true }),
-    supabase
-      .from("professional_profiles")
-      .select("avatar_url")
-      .eq("profile_id", professionalId)
-      .maybeSingle(),
-    fetchProfessionalLevelOverview(professionalId),
-    supabase
       .from("professional_xp_events")
       .select(
         "id, professional_id, event_type, xp_delta, xp_after, level_before, level_after, job_id, review_id, rating, job_title, seen_at, created_at"
@@ -138,25 +147,6 @@ export async function fetchProfessionalProfileData(
       .order("created_at", { ascending: false })
       .limit(8),
   ]);
-
-  const categories: CategoryOption[] = (catsRes.data ?? []).map((row) => ({
-    id: Number(row.id),
-    name: String(row.name),
-    is_active: Boolean(row.is_active),
-  }));
-
-  const areas: AreaOption[] = (areasRes.data ?? []).map((row) => {
-    const lat =
-      row.lat !== null && row.lat !== undefined ? Number(row.lat) : null;
-    const lng =
-      row.lng !== null && row.lng !== undefined ? Number(row.lng) : null;
-    return {
-      id: Number(row.id),
-      name: formatAreaDisplayName(String(row.name), lat, lng),
-      lat,
-      lng,
-    };
-  });
 
   const baseLocation: ProfessionalBaseLocation | null =
     !proLocRes.error && proLocRes.data
@@ -168,35 +158,22 @@ export async function fetchProfessionalProfileData(
         }
       : null;
 
-  const pp = proProfileRes.data;
-  const rawAvail = String(pp?.availability ?? "available");
   const availability: ProfessionalAvailability =
-    rawAvail === "busy" || rawAvail === "offline" ? rawAvail : "available";
+    proRow?.availability ?? "available";
 
+  const userMeta = cachedUser?.user_metadata ?? {};
   const resolvedGender =
-    (!genderRes.error ? normalizeGender(genderRes.data?.gender) : null) ??
-    normalizeGender(authUserRes.data?.user?.user_metadata?.gender);
+    profileRow?.gender ?? normalizeGender(userMeta.gender);
 
-  const profileAddr =
-    !addressRes.error &&
-    typeof addressRes.data?.address === "string" &&
-    addressRes.data.address.trim()
-      ? addressRes.data.address.trim()
-      : "";
+  const profileAddr = profileRow?.address ?? "";
   const proAddr =
-    !proAddrRes.error &&
-    typeof proAddrRes.data?.residential_address === "string" &&
-    proAddrRes.data.residential_address.trim()
-      ? proAddrRes.data.residential_address.trim()
+    typeof proRow?.residential_address === "string" &&
+    proRow.residential_address.trim()
+      ? proRow.residential_address.trim()
       : "";
   const metaAddr =
-    typeof authUserRes.data?.user?.user_metadata?.address === "string"
-      ? authUserRes.data.user.user_metadata.address.trim()
-      : "";
+    typeof userMeta.address === "string" ? userMeta.address.trim() : "";
   const resolvedAddress = profileAddr || proAddr || metaAddr;
-
-  const resolvedXp = levelOverview.xp;
-  const resolvedLevel = levelOverview.level;
 
   const recentXpEvents: ProfessionalXpEvent[] =
     !xpEventsRes.error && Array.isArray(xpEventsRes.data)
@@ -222,33 +199,26 @@ export async function fetchProfessionalProfileData(
 
   const profile: ProfessionalProfileFullData = {
     profile_id: professionalId,
-    full_name: String(profileRes.data?.full_name || "Professional"),
+    full_name: String(profileRow?.full_name || "Professional"),
     gender: resolvedGender,
     address: resolvedAddress,
     email,
-    avatar_url:
-      !avatarRes.error && avatarRes.data?.avatar_url
-        ? String(avatarRes.data.avatar_url)
-        : null,
-    phone: String(contactRes.data?.phone || ""),
-    bio: String(pp?.bio || ""),
-    years_experience: Number(pp?.years_experience ?? 0),
+    avatar_url: proRow?.avatar_url ?? null,
+    phone: phoneNumber ?? "",
+    bio: String(proRow?.bio || ""),
+    years_experience: Number(proRow?.years_experience ?? 0),
     availability,
-    verified: Boolean(pp?.verified),
-    status: (pp?.status as ProfessionalProfileFullData["status"]) ?? "approved",
-    reviewed_at: pp?.reviewed_at ? String(pp.reviewed_at) : null,
-    rating_count: Number(pp?.rating_count ?? 0),
-    avg_rating_bayes: Number(pp?.avg_rating_bayes ?? 0),
-    xp: resolvedXp,
-    level: resolvedLevel,
+    verified: Boolean(proRow?.verified),
+    status: proRow?.status ?? "approved",
+    reviewed_at: proRow?.reviewed_at ?? null,
+    rating_count: Number(proRow?.rating_count ?? 0),
+    avg_rating_bayes: Number(proRow?.avg_rating_bayes ?? 0),
+    xp: levelOverview.xp,
+    level: levelOverview.level,
     recent_xp_events: recentXpEvents,
     category_ids: (skillsRes.data ?? []).map((s) => Number(s.category_id)),
     area_ids: (proAreasRes.data ?? []).map((a) => Number(a.area_id)),
-    default_area_id:
-      profileRes.data?.area_id !== null &&
-      profileRes.data?.area_id !== undefined
-        ? Number(profileRes.data.area_id)
-        : null,
+    default_area_id: profileRow?.area_id ?? null,
     base_location: baseLocation,
   };
 
@@ -258,30 +228,48 @@ export async function fetchProfessionalProfileData(
 export async function fetchProfessionalOpportunities(
   professionalId: string
 ): Promise<OpportunityJobRow[]> {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
+  const [supabase, { categoryMap, areaMap }] = await Promise.all([
+    getServerSupabase(),
+    getCachedReferenceMaps(),
+  ]);
   const nowIso = new Date().toISOString();
 
-  const [jobsRes, myOffersRes, catsRes, areasRes] = await Promise.all([
-    supabase
-      .from("jobs")
-      .select(
-        "id, customer_id, title, description, category_id, area_id, budget_min, budget_max, urgency, status, expires_at, created_at, updated_at"
-      )
-      .in("status", ["Open", "Offers received"])
-      .neq("customer_id", professionalId)
-      .order("created_at", { ascending: false }),
+  const jobsRes = await supabase
+    .from("jobs")
+    .select(
+      "id, customer_id, title, description, category_id, area_id, budget_min, budget_max, urgency, status, approx_lat, approx_lng, target_professional_id, preferred_date, images, expires_at, created_at, updated_at"
+    )
+    .in("status", ["Open", "Offers received"])
+    .neq("customer_id", professionalId)
+    .order("created_at", { ascending: false })
+    .limit(80);
+
+  const [fallbackJobsRes, myOffersRes] = await Promise.all([
+    isMissingColumnError(jobsRes.error)
+      ? supabase
+          .from("jobs")
+          .select(
+            "id, customer_id, title, description, category_id, area_id, budget_min, budget_max, urgency, status, expires_at, created_at, updated_at"
+          )
+          .in("status", ["Open", "Offers received"])
+          .neq("customer_id", professionalId)
+          .order("created_at", { ascending: false })
+          .limit(80)
+      : Promise.resolve(null),
     supabase
       .from("offers")
       .select(
         "id, job_id, professional_id, price, inspection_fee, eta_minutes, message, status, created_at"
       )
-      .eq("professional_id", professionalId),
-    supabase.from("categories").select("id, name"),
-    supabase.from("areas").select("id, name"),
+      .eq("professional_id", professionalId)
+      .limit(200),
   ]);
 
-  const rawJobs = (jobsRes.data ?? []).filter((j) => {
+  const rawJobsData = (
+    fallbackJobsRes ? fallbackJobsRes.data : jobsRes.data
+  ) as Array<Record<string, unknown>> | null;
+
+  const rawJobs = (rawJobsData ?? []).filter((j) => {
     if (!j.expires_at) return true;
     return String(j.expires_at) > nowIso;
   });
@@ -295,7 +283,18 @@ export async function fetchProfessionalOpportunities(
     new Set(rawJobs.map((j) => String(j.customer_id)))
   );
 
-  const [countsRes, customerProfilesRes, approxRes, directMetaRes, jobImagesRes] = await Promise.all([
+  const parsedImagesByJob = new Map<string, JobImageMetadata[]>();
+  const firstImagesToSign: JobImageMetadata[] = [];
+  for (const row of rawJobs) {
+    if (row.images === undefined) continue;
+    const parsed = parseJobImagesColumn(row.images);
+    if (parsed.length > 0) {
+      parsedImagesByJob.set(String(row.id), parsed);
+      firstImagesToSign.push(parsed[0]);
+    }
+  }
+
+  const [countsRes, customerProfilesRes, signedFirstList] = await Promise.all([
     supabase.rpc("job_offer_counts", { p_job_ids: jobIds }),
     customerIds.length > 0
       ? supabase
@@ -303,79 +302,14 @@ export async function fetchProfessionalOpportunities(
           .select("id, full_name")
           .in("id", customerIds)
       : Promise.resolve({ data: [] }),
-    supabase
-      .from("jobs")
-      .select("id, approx_lat, approx_lng")
-      .in("id", jobIds),
-    supabase
-      .from("jobs")
-      .select("id, target_professional_id, preferred_date")
-      .in("id", jobIds),
-    supabase
-      .from("jobs")
-      .select("id, images")
-      .in("id", jobIds),
+    firstImagesToSign.length > 0
+      ? signJobImages(supabase, firstImagesToSign)
+      : Promise.resolve([]),
   ]);
 
-  const parsedImagesByJob = new Map<string, JobImageMetadata[]>();
-  const firstImagesToSign: JobImageMetadata[] = [];
-  if (!jobImagesRes.error && Array.isArray(jobImagesRes.data)) {
-    for (const row of jobImagesRes.data) {
-      const parsed = parseJobImagesColumn(row.images);
-      if (parsed.length > 0) {
-        parsedImagesByJob.set(String(row.id), parsed);
-        firstImagesToSign.push(parsed[0]);
-      }
-    }
-  }
-  const signedFirstList =
-    firstImagesToSign.length > 0
-      ? await signJobImages(supabase, firstImagesToSign)
-      : [];
   const signedByPath = new Map<string, JobImageWithUrl>();
   for (const s of signedFirstList) {
     signedByPath.set(s.path, s);
-  }
-
-  const directMetaMap = new Map<
-    string,
-    { targetId: string | null; preferredDate: string | null }
-  >();
-  if (!directMetaRes.error && Array.isArray(directMetaRes.data)) {
-    for (const row of directMetaRes.data) {
-      directMetaMap.set(String(row.id), {
-        targetId: row.target_professional_id
-          ? String(row.target_professional_id)
-          : null,
-        preferredDate: row.preferred_date ? String(row.preferred_date) : null,
-      });
-    }
-  }
-
-  const approxMap = new Map<string, { lat: number | null; lng: number | null }>();
-  if (!approxRes.error && Array.isArray(approxRes.data)) {
-    for (const row of approxRes.data) {
-      approxMap.set(String(row.id), {
-        lat:
-          row.approx_lat !== null && row.approx_lat !== undefined
-            ? Number(row.approx_lat)
-            : null,
-        lng:
-          row.approx_lng !== null && row.approx_lng !== undefined
-            ? Number(row.approx_lng)
-            : null,
-      });
-    }
-  }
-
-  const categoryMap = new Map<number, string>();
-  for (const c of catsRes.data ?? []) {
-    categoryMap.set(Number(c.id), String(c.name));
-  }
-
-  const areaMap = new Map<number, string>();
-  for (const a of areasRes.data ?? []) {
-    areaMap.set(Number(a.id), formatAreaDisplayName(String(a.name)));
   }
 
   const customerNameMap = new Map<string, string>();
@@ -419,8 +353,9 @@ export async function fetchProfessionalOpportunities(
   const mapped: OpportunityJobRow[] = [];
   for (const job of rawJobs) {
     const id = String(job.id);
-    const directMeta = directMetaMap.get(id);
-    const targetId = directMeta?.targetId ?? null;
+    const targetId = job.target_professional_id
+      ? String(job.target_professional_id)
+      : null;
     if (targetId && targetId !== professionalId) {
       continue;
     }
@@ -445,8 +380,14 @@ export async function fetchProfessionalOpportunities(
       description: String(job.description),
       category_id: Number(job.category_id),
       area_id: Number(job.area_id),
-      approx_lat: approxMap.get(id)?.lat ?? null,
-      approx_lng: approxMap.get(id)?.lng ?? null,
+      approx_lat:
+        job.approx_lat !== null && job.approx_lat !== undefined
+          ? Number(job.approx_lat)
+          : null,
+      approx_lng:
+        job.approx_lng !== null && job.approx_lng !== undefined
+          ? Number(job.approx_lng)
+          : null,
       budget_min:
         job.budget_min !== null && job.budget_min !== undefined
           ? Number(job.budget_min)
@@ -458,7 +399,7 @@ export async function fetchProfessionalOpportunities(
       urgency: (job.urgency === "urgent" ? "urgent" : "normal") as JobUrgency,
       status: String(job.status) as JobStatus,
       target_professional_id: targetId,
-      preferred_date: directMeta?.preferredDate ?? null,
+      preferred_date: job.preferred_date ? String(job.preferred_date) : null,
       is_direct_request: targetId === professionalId,
       expires_at: job.expires_at ? String(job.expires_at) : null,
       created_at: String(job.created_at),
@@ -488,91 +429,78 @@ export async function fetchOpportunityDetail(
   jobId: string,
   professionalId: string
 ): Promise<OpportunityJobRow | null> {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
+  const [supabase, { categoryMap, areaMap }] = await Promise.all([
+    getServerSupabase(),
+    getCachedReferenceMaps(),
+  ]);
 
-  const { data: rawJob } = await supabase
+  let rawJobRes = await supabase
     .from("jobs")
     .select(
-      "id, customer_id, title, description, category_id, area_id, budget_min, budget_max, urgency, status, expires_at, created_at, updated_at"
+      "id, customer_id, title, description, category_id, area_id, budget_min, budget_max, urgency, status, approx_lat, approx_lng, target_professional_id, preferred_date, images, expires_at, created_at, updated_at"
     )
     .eq("id", jobId)
     .maybeSingle();
 
+  if (isMissingColumnError(rawJobRes.error)) {
+    rawJobRes = await supabase
+      .from("jobs")
+      .select(
+        "id, customer_id, title, description, category_id, area_id, budget_min, budget_max, urgency, status, expires_at, created_at, updated_at"
+      )
+      .eq("id", jobId)
+      .maybeSingle() as unknown as typeof rawJobRes;
+  }
+
+  const rawJob = rawJobRes.data as Record<string, unknown> | null;
   if (!rawJob) {
     return null;
   }
 
-  const [catRes, areaRes, customerProfileRes, myOfferRes, countsRes, approxRes, directMetaRes, myCounterRes, imagesRes] =
+  const targetProfessionalId = rawJob.target_professional_id
+    ? String(rawJob.target_professional_id)
+    : null;
+  if (targetProfessionalId && targetProfessionalId !== professionalId) {
+    return null;
+  }
+
+  const parsedDetailImages = parseJobImagesColumn(rawJob.images);
+
+  const [customerProfileRes, myOfferResInitial, countsRes, signedDetailImages] =
     await Promise.all([
-      supabase
-        .from("categories")
-        .select("name")
-        .eq("id", rawJob.category_id)
-        .maybeSingle(),
-      supabase
-        .from("areas")
-        .select("name")
-        .eq("id", rawJob.area_id)
-        .maybeSingle(),
       supabase
         .from("profiles")
         .select("full_name")
-        .eq("id", rawJob.customer_id)
+        .eq("id", String(rawJob.customer_id))
         .maybeSingle(),
       supabase
         .from("offers")
         .select(
-          "id, job_id, professional_id, price, inspection_fee, eta_minutes, message, status, created_at"
+          "id, job_id, professional_id, price, inspection_fee, eta_minutes, message, status, created_at, counter_price, counter_inspection_fee, counter_message, counter_at, counter_status"
         )
         .eq("job_id", jobId)
         .eq("professional_id", professionalId)
         .maybeSingle(),
       supabase.rpc("job_offer_counts", { p_job_ids: [jobId] }),
-      supabase
-        .from("jobs")
-        .select("approx_lat, approx_lng")
-        .eq("id", jobId)
-        .maybeSingle(),
-      supabase
-        .from("jobs")
-        .select("target_professional_id, preferred_date")
-        .eq("id", jobId)
-        .maybeSingle(),
-      supabase
-        .from("offers")
-        .select(
-          "id, counter_price, counter_inspection_fee, counter_message, counter_at, counter_status"
-        )
-        .eq("job_id", jobId)
-        .eq("professional_id", professionalId)
-        .maybeSingle(),
-      supabase
-        .from("jobs")
-        .select("images")
-        .eq("id", jobId)
-        .maybeSingle(),
+      parsedDetailImages.length > 0
+        ? signJobImages(supabase, parsedDetailImages)
+        : Promise.resolve([]),
     ]);
 
-  const parsedDetailImages = !imagesRes.error
-    ? parseJobImagesColumn(imagesRes.data?.images)
-    : [];
-  const signedDetailImages =
-    parsedDetailImages.length > 0
-      ? await signJobImages(supabase, parsedDetailImages)
-      : [];
-
-  const targetProfessionalId =
-    !directMetaRes.error && directMetaRes.data?.target_professional_id
-      ? String(directMetaRes.data.target_professional_id)
-      : null;
-  if (targetProfessionalId && targetProfessionalId !== professionalId) {
-    return null;
+  let myOfferRow = myOfferResInitial.data as Record<string, unknown> | null;
+  if (isMissingColumnError(myOfferResInitial.error)) {
+    const fallbackOfferRes = await supabase
+      .from("offers")
+      .select(
+        "id, job_id, professional_id, price, inspection_fee, eta_minutes, message, status, created_at"
+      )
+      .eq("job_id", jobId)
+      .eq("professional_id", professionalId)
+      .maybeSingle();
+    myOfferRow = fallbackOfferRes.data as Record<string, unknown> | null;
   }
-  const preferredDate =
-    !directMetaRes.error && directMetaRes.data?.preferred_date
-      ? String(directMetaRes.data.preferred_date)
-      : null;
+
+  const preferredDate = rawJob.preferred_date ? String(rawJob.preferred_date) : null;
 
   let activeCount = 0;
   if (Array.isArray(countsRes.data) && countsRes.data.length > 0) {
@@ -580,51 +508,40 @@ export async function fetchOpportunityDetail(
     activeCount = Number(first.active_offer_count ?? 0);
   }
 
-  const categoryName = catRes.data?.name ? String(catRes.data.name) : "General";
-  const areaName = areaRes.data?.name
-    ? formatAreaDisplayName(String(areaRes.data.name))
-    : "Lahore";
+  const categoryName = categoryMap.get(Number(rawJob.category_id)) ?? "General";
+  const areaName = areaMap.get(Number(rawJob.area_id)) ?? "Lahore";
 
-  const myOffer: ProfessionalOfferRow | null = myOfferRes.data
+  const myOffer: ProfessionalOfferRow | null = myOfferRow
     ? {
-        id: String(myOfferRes.data.id),
-        job_id: String(myOfferRes.data.job_id),
-        professional_id: String(myOfferRes.data.professional_id),
-        price: Number(myOfferRes.data.price),
-        inspection_fee: Number(myOfferRes.data.inspection_fee ?? 0),
-        eta_minutes: Number(myOfferRes.data.eta_minutes),
-        message: myOfferRes.data.message
-          ? String(myOfferRes.data.message)
-          : null,
-        status: String(myOfferRes.data.status) as OfferStatus,
-        created_at: String(myOfferRes.data.created_at),
+        id: String(myOfferRow.id),
+        job_id: String(myOfferRow.job_id),
+        professional_id: String(myOfferRow.professional_id),
+        price: Number(myOfferRow.price),
+        inspection_fee: Number(myOfferRow.inspection_fee ?? 0),
+        eta_minutes: Number(myOfferRow.eta_minutes),
+        message: myOfferRow.message ? String(myOfferRow.message) : null,
+        status: String(myOfferRow.status) as OfferStatus,
+        created_at: String(myOfferRow.created_at),
         counter_price:
-          !myCounterRes.error &&
-          myCounterRes.data?.counter_price !== null &&
-          myCounterRes.data?.counter_price !== undefined
-            ? Number(myCounterRes.data.counter_price)
+          myOfferRow.counter_price !== null &&
+          myOfferRow.counter_price !== undefined
+            ? Number(myOfferRow.counter_price)
             : null,
         counter_inspection_fee:
-          !myCounterRes.error &&
-          myCounterRes.data?.counter_inspection_fee !== null &&
-          myCounterRes.data?.counter_inspection_fee !== undefined
-            ? Number(myCounterRes.data.counter_inspection_fee)
+          myOfferRow.counter_inspection_fee !== null &&
+          myOfferRow.counter_inspection_fee !== undefined
+            ? Number(myOfferRow.counter_inspection_fee)
             : null,
-        counter_message:
-          !myCounterRes.error && myCounterRes.data?.counter_message
-            ? String(myCounterRes.data.counter_message)
-            : null,
-        counter_at:
-          !myCounterRes.error && myCounterRes.data?.counter_at
-            ? String(myCounterRes.data.counter_at)
-            : null,
-        counter_status:
-          !myCounterRes.error && myCounterRes.data?.counter_status
-            ? (String(myCounterRes.data.counter_status) as
-                | "pending"
-                | "accepted"
-                | "declined")
-            : null,
+        counter_message: myOfferRow.counter_message
+          ? String(myOfferRow.counter_message)
+          : null,
+        counter_at: myOfferRow.counter_at ? String(myOfferRow.counter_at) : null,
+        counter_status: myOfferRow.counter_status
+          ? (String(myOfferRow.counter_status) as
+              | "pending"
+              | "accepted"
+              | "declined")
+          : null,
         job_title: String(rawJob.title),
         job_status: String(rawJob.status) as JobStatus,
         job_urgency: (
@@ -643,16 +560,12 @@ export async function fetchOpportunityDetail(
     category_id: Number(rawJob.category_id),
     area_id: Number(rawJob.area_id),
     approx_lat:
-      !approxRes.error &&
-      approxRes.data?.approx_lat !== null &&
-      approxRes.data?.approx_lat !== undefined
-        ? Number(approxRes.data.approx_lat)
+      rawJob.approx_lat !== null && rawJob.approx_lat !== undefined
+        ? Number(rawJob.approx_lat)
         : null,
     approx_lng:
-      !approxRes.error &&
-      approxRes.data?.approx_lng !== null &&
-      approxRes.data?.approx_lng !== undefined
-        ? Number(approxRes.data.approx_lng)
+      rawJob.approx_lng !== null && rawJob.approx_lng !== undefined
+        ? Number(rawJob.approx_lng)
         : null,
     budget_min:
       rawJob.budget_min !== null && rawJob.budget_min !== undefined
@@ -686,28 +599,32 @@ export async function fetchOpportunityDetail(
 export async function fetchProfessionalOffers(
   professionalId: string
 ): Promise<ProfessionalOfferRow[]> {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
+  const [supabase, { categoryMap, areaMap }] = await Promise.all([
+    getServerSupabase(),
+    getCachedReferenceMaps(),
+  ]);
 
-  const [offersRes, catsRes, areasRes, counterRes] = await Promise.all([
-    supabase
+  let offersRes = await supabase
+    .from("offers")
+    .select(
+      "id, job_id, professional_id, price, inspection_fee, eta_minutes, message, status, created_at, counter_price, counter_inspection_fee, counter_message, counter_at, counter_status"
+    )
+    .eq("professional_id", professionalId)
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (isMissingColumnError(offersRes.error)) {
+    offersRes = await supabase
       .from("offers")
       .select(
         "id, job_id, professional_id, price, inspection_fee, eta_minutes, message, status, created_at"
       )
       .eq("professional_id", professionalId)
-      .order("created_at", { ascending: false }),
-    supabase.from("categories").select("id, name"),
-    supabase.from("areas").select("id, name"),
-    supabase
-      .from("offers")
-      .select(
-        "id, counter_price, counter_inspection_fee, counter_message, counter_at, counter_status"
-      )
-      .eq("professional_id", professionalId),
-  ]);
+      .order("created_at", { ascending: false })
+      .limit(100) as unknown as typeof offersRes;
+  }
 
-  const rawOffers = offersRes.data ?? [];
+  const rawOffers = (offersRes.data ?? []) as Array<Record<string, unknown>>;
   if (rawOffers.length === 0) {
     return [];
   }
@@ -717,16 +634,6 @@ export async function fetchProfessionalOffers(
     .from("jobs")
     .select("id, title, status, urgency, category_id, area_id")
     .in("id", jobIds);
-
-  const categoryMap = new Map<number, string>();
-  for (const c of catsRes.data ?? []) {
-    categoryMap.set(Number(c.id), String(c.name));
-  }
-
-  const areaMap = new Map<number, string>();
-  for (const a of areasRes.data ?? []) {
-    areaMap.set(Number(a.id), formatAreaDisplayName(String(a.name)));
-  }
 
   const jobMap = new Map<
     string,
@@ -749,41 +656,9 @@ export async function fetchProfessionalOffers(
     });
   }
 
-  const counterMap = new Map<
-    string,
-    {
-      counter_price: number | null;
-      counter_inspection_fee: number | null;
-      counter_message: string | null;
-      counter_at: string | null;
-      counter_status: "pending" | "accepted" | "declined" | null;
-    }
-  >();
-  if (!counterRes.error) {
-    for (const cm of counterRes.data ?? []) {
-      counterMap.set(String(cm.id), {
-        counter_price:
-          cm.counter_price !== null && cm.counter_price !== undefined
-            ? Number(cm.counter_price)
-            : null,
-        counter_inspection_fee:
-          cm.counter_inspection_fee !== null &&
-          cm.counter_inspection_fee !== undefined
-            ? Number(cm.counter_inspection_fee)
-            : null,
-        counter_message: cm.counter_message ? String(cm.counter_message) : null,
-        counter_at: cm.counter_at ? String(cm.counter_at) : null,
-        counter_status: cm.counter_status
-          ? (String(cm.counter_status) as "pending" | "accepted" | "declined")
-          : null,
-      });
-    }
-  }
-
   return rawOffers.map((o) => {
     const jId = String(o.job_id);
     const jMeta = jobMap.get(jId);
-    const counter = counterMap.get(String(o.id));
     return {
       id: String(o.id),
       job_id: jId,
@@ -794,13 +669,22 @@ export async function fetchProfessionalOffers(
       message: o.message ? String(o.message) : null,
       status: String(o.status) as OfferStatus,
       created_at: String(o.created_at),
-      counter_price: counter?.counter_price ?? null,
-      counter_inspection_fee: counter?.counter_inspection_fee ?? null,
-      counter_message: counter?.counter_message ?? null,
-      counter_at: counter?.counter_at ?? null,
-      counter_status: counter?.counter_status ?? null,
+      counter_price:
+        o.counter_price !== null && o.counter_price !== undefined
+          ? Number(o.counter_price)
+          : null,
+      counter_inspection_fee:
+        o.counter_inspection_fee !== null &&
+        o.counter_inspection_fee !== undefined
+          ? Number(o.counter_inspection_fee)
+          : null,
+      counter_message: o.counter_message ? String(o.counter_message) : null,
+      counter_at: o.counter_at ? String(o.counter_at) : null,
+      counter_status: o.counter_status
+        ? (String(o.counter_status) as "pending" | "accepted" | "declined")
+        : null,
       job_title: jMeta?.title ?? "Customer job",
-      job_status: jMeta?.status ?? "Closed" as JobStatus,
+      job_status: jMeta?.status ?? ("Closed" as JobStatus),
       job_urgency: jMeta?.urgency ?? "normal",
       category_name: jMeta?.category_name ?? "General",
       area_name: jMeta?.area_name ?? "Lahore",
@@ -811,24 +695,26 @@ export async function fetchProfessionalOffers(
 export async function fetchProfessionalAssignedJobs(
   professionalId: string
 ): Promise<ProfessionalAssignedJobRow[]> {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
+  const [supabase, { categoryMap, areaMap }] = await Promise.all([
+    getServerSupabase(),
+    getCachedReferenceMaps(),
+  ]);
 
-  const [jobsRes, offersRes, catsRes, areasRes] = await Promise.all([
+  const [jobsRes, offersRes] = await Promise.all([
     supabase
       .from("jobs")
       .select(
         "id, customer_id, title, description, category_id, area_id, budget_min, budget_max, urgency, status, assigned_professional_id, expires_at, work_started_at, professional_marked_done_at, created_at, updated_at"
       )
       .eq("assigned_professional_id", professionalId)
-      .order("updated_at", { ascending: false }),
+      .order("updated_at", { ascending: false })
+      .limit(100),
     supabase
       .from("offers")
       .select("job_id, price, inspection_fee, eta_minutes, status")
       .eq("professional_id", professionalId)
-      .eq("status", "accepted"),
-    supabase.from("categories").select("id, name"),
-    supabase.from("areas").select("id, name"),
+      .eq("status", "accepted")
+      .limit(100),
   ]);
 
   const rawJobs = jobsRes.data ?? [];
@@ -859,16 +745,6 @@ export async function fetchProfessionalAssignedJobs(
         conversationMap.set(String(c.job_id), String(c.id));
       }
     }
-  }
-
-  const categoryMap = new Map<number, string>();
-  for (const c of catsRes.data ?? []) {
-    categoryMap.set(Number(c.id), String(c.name));
-  }
-
-  const areaMap = new Map<number, string>();
-  for (const a of areasRes.data ?? []) {
-    areaMap.set(Number(a.id), formatAreaDisplayName(String(a.name)));
   }
 
   const customerNameMap = new Map<string, string>();
@@ -945,18 +821,32 @@ export async function fetchProfessionalJobDetail(
   areas: AreaOption[];
   conversationId: string | null;
 }> {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
+  const [supabase, { categoryMap, areas, areaMap }] = await Promise.all([
+    getServerSupabase(),
+    getCachedReferenceMaps(),
+  ]);
 
-  const { data: rawJob } = await supabase
+  let rawJobRes = await supabase
     .from("jobs")
     .select(
-      "id, customer_id, title, description, category_id, area_id, budget_min, budget_max, urgency, status, assigned_professional_id, expires_at, work_started_at, professional_marked_done_at, created_at, updated_at"
+      "id, customer_id, title, description, category_id, area_id, budget_min, budget_max, urgency, status, assigned_professional_id, images, expires_at, work_started_at, professional_marked_done_at, created_at, updated_at"
     )
     .eq("id", jobId)
     .eq("assigned_professional_id", professionalId)
     .maybeSingle();
 
+  if (isMissingColumnError(rawJobRes.error)) {
+    rawJobRes = await supabase
+      .from("jobs")
+      .select(
+        "id, customer_id, title, description, category_id, area_id, budget_min, budget_max, urgency, status, assigned_professional_id, expires_at, work_started_at, professional_marked_done_at, created_at, updated_at"
+      )
+      .eq("id", jobId)
+      .eq("assigned_professional_id", professionalId)
+      .maybeSingle() as unknown as typeof rawJobRes;
+  }
+
+  const rawJob = rawJobRes.data as Record<string, unknown> | null;
   if (!rawJob) {
     return {
       job: null,
@@ -970,30 +860,18 @@ export async function fetchProfessionalJobDetail(
   }
 
   const customerId = String(rawJob.customer_id);
+  const parsedJobImages = parseJobImagesColumn(rawJob.images);
 
   const [
-    catRes,
-    areaRes,
     customerProfileRes,
     contactRes,
     offerRes,
     eventsRes,
     reviewRes,
     jobLocRes,
-    allAreasRes,
     convRes,
-    imagesRes,
+    signedJobImages,
   ] = await Promise.all([
-    supabase
-      .from("categories")
-      .select("name")
-      .eq("id", rawJob.category_id)
-      .maybeSingle(),
-    supabase
-      .from("areas")
-      .select("name")
-      .eq("id", rawJob.area_id)
-      .maybeSingle(),
     supabase
       .from("profiles")
       .select("full_name")
@@ -1015,7 +893,8 @@ export async function fetchProfessionalJobDetail(
       .from("job_events")
       .select("id, job_id, from_status, to_status, actor_id, note, at")
       .eq("job_id", jobId)
-      .order("at", { ascending: true }),
+      .order("at", { ascending: true })
+      .limit(100),
     supabase
       .from("reviews")
       .select(
@@ -1029,28 +908,14 @@ export async function fetchProfessionalJobDetail(
       .eq("job_id", jobId)
       .maybeSingle(),
     supabase
-      .from("areas")
-      .select("id, name, lat, lng")
-      .order("name", { ascending: true }),
-    supabase
       .from("conversations")
       .select("id")
       .eq("job_id", jobId)
       .maybeSingle(),
-    supabase
-      .from("jobs")
-      .select("images")
-      .eq("id", jobId)
-      .maybeSingle(),
-  ]);
-
-  const parsedJobImages = !imagesRes.error
-    ? parseJobImagesColumn(imagesRes.data?.images)
-    : [];
-  const signedJobImages =
     parsedJobImages.length > 0
-      ? await signJobImages(supabase, parsedJobImages)
-      : [];
+      ? signJobImages(supabase, parsedJobImages)
+      : Promise.resolve([]),
+  ]);
 
   const customerName = customerProfileRes.data?.full_name
     ? String(customerProfileRes.data.full_name)
@@ -1085,6 +950,8 @@ export async function fetchProfessionalJobDetail(
       }
     : null;
 
+  const baseAreaName = areaMap.get(Number(rawJob.area_id)) ?? "Lahore";
+
   const job: ProfessionalAssignedJobRow = {
     id: String(rawJob.id),
     customer_id: customerId,
@@ -1112,14 +979,14 @@ export async function fetchProfessionalJobDetail(
       : null,
     created_at: String(rawJob.created_at),
     updated_at: String(rawJob.updated_at),
-    category_name: catRes.data?.name ? String(catRes.data.name) : "General",
-    area_name: areaRes.data?.name
+    category_name: categoryMap.get(Number(rawJob.category_id)) ?? "General",
+    area_name: jobLocRes.data
       ? formatAreaDisplayName(
-          String(areaRes.data.name),
-          jobLocRes.data?.lat !== undefined ? Number(jobLocRes.data.lat) : null,
-          jobLocRes.data?.lng !== undefined ? Number(jobLocRes.data.lng) : null
+          baseAreaName,
+          jobLocRes.data.lat !== undefined ? Number(jobLocRes.data.lat) : null,
+          jobLocRes.data.lng !== undefined ? Number(jobLocRes.data.lng) : null
         )
-      : "Lahore",
+      : baseAreaName,
     customer_name: customerName,
     agreed_price: offerRes.data ? Number(offerRes.data.price) : null,
     agreed_inspection_fee: offerRes.data
@@ -1144,19 +1011,6 @@ export async function fetchProfessionalJobDetail(
         }
       : null;
 
-  const areas: AreaOption[] = (allAreasRes.data ?? []).map((row) => {
-    const lat =
-      row.lat !== null && row.lat !== undefined ? Number(row.lat) : null;
-    const lng =
-      row.lng !== null && row.lng !== undefined ? Number(row.lng) : null;
-    return {
-      id: Number(row.id),
-      name: formatAreaDisplayName(String(row.name), lat, lng),
-      lat,
-      lng,
-    };
-  });
-
   return {
     job,
     customerPhone: contactRes.data?.phone
@@ -1177,23 +1031,19 @@ export async function fetchProfessionalReviews(
   ratingCount: number;
   avgRating: number | null;
 }> {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const [reviewsRes, proProfileRes] = await Promise.all([
-    supabase
-      .from("reviews")
-      .select(
-        "id, job_id, reviewer_id, professional_id, rating, comment, created_at"
-      )
-      .eq("professional_id", professionalId)
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("professional_profiles")
-      .select("rating_count, avg_rating_bayes")
-      .eq("profile_id", professionalId)
-      .maybeSingle(),
+  const [supabase, proRow] = await Promise.all([
+    getServerSupabase(),
+    getCachedProProfileRow(professionalId),
   ]);
+
+  const reviewsRes = await supabase
+    .from("reviews")
+    .select(
+      "id, job_id, reviewer_id, professional_id, rating, comment, created_at"
+    )
+    .eq("professional_id", professionalId)
+    .order("created_at", { ascending: false })
+    .limit(100);
 
   const rawReviews = reviewsRes.data ?? [];
   if (rawReviews.length === 0) {
@@ -1240,7 +1090,7 @@ export async function fetchProfessionalReviews(
   const sum = reviews.reduce((acc, r) => acc + r.rating, 0);
   const computedAvg = Number((sum / reviews.length).toFixed(2));
   const ratingCount =
-    Number(proProfileRes.data?.rating_count ?? reviews.length) || reviews.length;
+    Number(proRow?.rating_count ?? reviews.length) || reviews.length;
 
   return {
     reviews,
@@ -1250,8 +1100,7 @@ export async function fetchProfessionalReviews(
 }
 
 export async function fetchProfessionalStats(): Promise<ProfessionalStatsData> {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
+  const supabase = await getServerSupabase();
 
   const { data } = await supabase.rpc("my_professional_stats");
   const raw =
@@ -1284,17 +1133,118 @@ export async function fetchProfessionalStats(): Promise<ProfessionalStatsData> {
   };
 }
 
+/**
+ * Fetches Professional Overview payload, preferring `professional_overview()` RPC once deployed
+ * (migration 038) and otherwise reusing fetched offers/assignedJobs to compute analytics in-memory.
+ */
+export async function fetchProfessionalOverviewData(
+  professionalId: string,
+  email: string
+): Promise<{
+  profile: ProfessionalProfileFullData;
+  opportunities: OpportunityJobRow[];
+  offers: ProfessionalOfferRow[];
+  assignedJobs: ProfessionalAssignedJobRow[];
+  analytics: ProAnalyticsData;
+}> {
+  if (professionalOverviewRpcAvailable !== false) {
+    try {
+      const supabase = await getServerSupabase();
+      const { data, error } = await supabase.rpc("professional_overview");
+      if (!error && data && typeof data === "object") {
+        const payload = data as {
+          profile?: ProfessionalProfileFullData;
+          opportunities?: OpportunityJobRow[];
+          offers?: ProfessionalOfferRow[];
+          assigned_jobs?: ProfessionalAssignedJobRow[];
+          analytics?: ProAnalyticsData;
+        };
+        if (
+          payload.profile &&
+          Array.isArray(payload.opportunities) &&
+          Array.isArray(payload.offers) &&
+          Array.isArray(payload.assigned_jobs) &&
+          payload.analytics
+        ) {
+          professionalOverviewRpcAvailable = true;
+          return {
+            profile: payload.profile,
+            opportunities: payload.opportunities,
+            offers: payload.offers,
+            assignedJobs: payload.assigned_jobs,
+            analytics: payload.analytics,
+          };
+        }
+      } else if (isMissingRpcError(error)) {
+        professionalOverviewRpcAvailable = false;
+      }
+    } catch {
+      professionalOverviewRpcAvailable = false;
+    }
+  }
+
+  const [
+    supabase,
+    { categoryMap },
+    profileBundle,
+    opportunities,
+    offers,
+    assignedJobs,
+  ] = await Promise.all([
+    getServerSupabase(),
+    getCachedReferenceMaps(),
+    fetchProfessionalProfileData(professionalId, email),
+    fetchProfessionalOpportunities(professionalId),
+    fetchProfessionalOffers(professionalId),
+    fetchProfessionalAssignedJobs(professionalId),
+  ]);
+
+  const { data: reviewRows } = await supabase
+    .from("reviews")
+    .select("rating")
+    .eq("professional_id", professionalId)
+    .limit(500);
+
+  const analytics = computeProfessionalAnalyticsFromData({
+    offers: offers.map((o) => ({
+      id: o.id,
+      job_id: o.job_id,
+      price: o.price,
+      status: o.status,
+      created_at: o.created_at,
+    })),
+    jobs: assignedJobs.map((j) => ({
+      id: j.id,
+      category_id: j.category_id,
+      status: j.status,
+      professional_marked_done_at: j.professional_marked_done_at,
+      updated_at: j.updated_at,
+      created_at: j.created_at,
+    })),
+    reviews: (reviewRows ?? []) as { rating: number | string }[],
+    categoryMap,
+  });
+
+  return {
+    profile: profileBundle.profile,
+    opportunities,
+    offers,
+    assignedJobs,
+    analytics,
+  };
+}
+
 export async function fetchProfessionalNotifications(
   professionalId: string
 ): Promise<CustomerNotificationItem[]> {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
+  const supabase = await getServerSupabase();
 
   const { data } = await supabase
     .from("notifications")
     .select("id, user_id, type, payload, read_at, created_at")
     .eq("user_id", professionalId)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .limit(100);
 
   return (data ?? []).map((n) => ({
     id: String(n.id),

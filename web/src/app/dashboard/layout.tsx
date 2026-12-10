@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
-import { createClient } from "@/utils/supabase/server";
-import { getProfessionalState } from "@/utils/professional";
-import { fetchCustomerCompletenessProfile } from "@/utils/customer-profile-server";
+import {
+  getCachedCustomerCompleteness,
+  getCachedProfessionalState,
+  getCachedProfileRow,
+  getCachedUnreadNotificationsCount,
+  getCachedUser,
+  getServerSupabase,
+} from "@/lib/auth/server-viewer";
 import { AppShell } from "@/components/shell/app-shell";
 
 export const metadata: Metadata = {
@@ -16,34 +20,21 @@ export default async function DashboardLayout({
 }: {
   children: ReactNode;
 }) {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
+  const user = await getCachedUser();
 
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
+  if (!user) {
     redirect("/sign-in?next=/dashboard");
   }
 
-  const [{ data: profile }, proState, customerCompleteness, unreadRes] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("id, full_name, role, is_suspended, suspended_reason")
-      .eq("id", user.id)
-      .maybeSingle(),
-    getProfessionalState(),
-    fetchCustomerCompletenessProfile(supabase, user),
-    supabase
-      .from("notifications")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id)
-      .is("read_at", null),
+  const [profile, proState, customerCompleteness, unreadCount] = await Promise.all([
+    getCachedProfileRow(user.id),
+    getCachedProfessionalState(),
+    getCachedCustomerCompleteness(user),
+    getCachedUnreadNotificationsCount(user.id),
   ]);
 
   if (profile?.is_suspended) {
+    const supabase = await getServerSupabase();
     await supabase.auth.signOut();
     const message = profile.suspended_reason
       ? `Your account has been suspended: ${profile.suspended_reason}`
@@ -75,7 +66,7 @@ export default async function DashboardLayout({
       reviewNote={proState.reviewNote}
       initialGender={proState.profile?.gender ?? null}
       initialCustomerProfile={customerCompleteness}
-      initialUnreadNotifications={unreadRes.count ?? 0}
+      initialUnreadNotifications={unreadCount}
     >
       {children}
     </AppShell>

@@ -1,17 +1,11 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient } from "@/utils/supabase/server";
+import { getCachedUser } from "@/lib/auth/server-viewer";
 import { fetchMarketplaceDiscovery } from "@/lib/customer/professionals";
 import { fetchCustomerFavoritesState } from "@/lib/customer/favorites";
 import { ProfessionalsDirectoryClient } from "@/components/customer/professionals-directory-client";
 
 export default async function FindProfessionalsPage() {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCachedUser();
 
   if (!user) {
     redirect("/sign-in?next=/dashboard/professionals");

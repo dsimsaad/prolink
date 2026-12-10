@@ -1,6 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
 import { parseJobImagesColumn, signJobImages } from "@/lib/jobs/images";
+import {
+  fetchClientAreas,
+  fetchClientCategories,
+} from "@/lib/reference/reference-client";
 import type {
   AdminApplicationRow,
   AdminCategoryRow,
@@ -158,8 +162,8 @@ export async function fetchAdminJobsByArea(
   }
 
   const start = new Date(Date.now() - safeDays * 86_400_000).toISOString();
-  const [areasRes, jobsRes] = await Promise.all([
-    supabase.from("areas").select("id, name, lat, lng").order("name", { ascending: true }),
+  const [allAreas, jobsRes] = await Promise.all([
+    fetchClientAreas(supabase),
     supabase.from("jobs").select("area_id").gte("created_at", start),
   ]);
 
@@ -169,20 +173,14 @@ export async function fetchAdminJobsByArea(
     counts.set(id, (counts.get(id) ?? 0) + 1);
   }
 
-  return ((areasRes.data ?? []) as { id: number; name: string; lat: number | null; lng: number | null }[])
-    .map((a) => {
-      const lat =
-        a.lat !== null && a.lat !== undefined ? Number(a.lat) : null;
-      const lng =
-        a.lng !== null && a.lng !== undefined ? Number(a.lng) : null;
-      return {
-        area_id: Number(a.id),
-        area_name: formatAreaDisplayName(String(a.name), lat, lng),
-        lat,
-        lng,
-        job_count: counts.get(Number(a.id)) ?? 0,
-      };
-    })
+  return allAreas
+    .map((a) => ({
+      area_id: a.id,
+      area_name: a.name,
+      lat: a.lat ?? null,
+      lng: a.lng ?? null,
+      job_count: counts.get(a.id) ?? 0,
+    }))
     .sort((a, b) => b.job_count - a.job_count || a.area_name.localeCompare(b.area_name));
 }
 
@@ -197,7 +195,10 @@ export async function fetchAdminApplications(
 
   const { data: proRows, count, error } = await supabase
     .from("professional_profiles")
-    .select("*", { count: "exact" })
+    .select(
+      "profile_id, father_name, cnic, residential_address, notification_preference, bio, years_experience, status, applied_at, reviewed_at, review_note",
+      { count: "estimated" }
+    )
     .eq("status", status)
     .order("applied_at", { ascending: false })
     .range(from, to);
@@ -226,13 +227,13 @@ export async function fetchAdminApplications(
 
   const ids = list.map((r) => r.profile_id);
 
-  const [profilesRes, phonesRes, skillsRes, areasRes, categoriesRes, allAreasRes] = await Promise.all([
+  const [profilesRes, phonesRes, skillsRes, areasRes, cachedCats, cachedAreas] = await Promise.all([
     supabase.from("profiles").select("id, full_name").in("id", ids),
     supabase.from("contact_details").select("profile_id, phone").in("profile_id", ids),
     supabase.from("professional_skills").select("professional_id, category_id, skill_tags").in("professional_id", ids),
     supabase.from("professional_areas").select("professional_id, area_id").in("professional_id", ids),
-    supabase.from("categories").select("id, name"),
-    supabase.from("areas").select("id, name"),
+    fetchClientCategories(supabase),
+    fetchClientAreas(supabase),
   ]);
 
   const nameById = new Map<string, string>();
@@ -246,13 +247,13 @@ export async function fetchAdminApplications(
   }
 
   const catNameById = new Map<number, string>();
-  for (const c of (categoriesRes.data ?? []) as { id: number; name: string }[]) {
-    catNameById.set(Number(c.id), c.name);
+  for (const c of cachedCats) {
+    catNameById.set(c.id, c.name);
   }
 
   const areaNameById = new Map<number, string>();
-  for (const a of (allAreasRes.data ?? []) as { id: number; name: string }[]) {
-    areaNameById.set(Number(a.id), formatAreaDisplayName(a.name));
+  for (const a of cachedAreas) {
+    areaNameById.set(a.id, a.name);
   }
 
   const tradesByPro = new Map<string, string[]>();
@@ -342,7 +343,7 @@ export async function fetchAdminUsers(
   let query = supabase
     .from("profiles")
     .select("id, full_name, role, is_suspended, suspended_reason, suspended_at, created_at", {
-      count: "exact",
+      count: "estimated",
     });
 
   if (options.filterIds && options.filterIds.length > 0) {
@@ -356,7 +357,7 @@ export async function fetchAdminUsers(
   if (error) {
     let fallbackQuery = supabase
       .from("profiles")
-      .select("id, full_name, role, created_at", { count: "exact" });
+      .select("id, full_name, role, created_at", { count: "estimated" });
     if (options.filterIds && options.filterIds.length > 0) {
       fallbackQuery = fallbackQuery.in("id", options.filterIds);
     }
@@ -515,7 +516,7 @@ export async function fetchAdminJobs(
     .from("jobs")
     .select(
       "id, title, description, status, urgency, category_id, area_id, customer_id, assigned_professional_id, budget_min, budget_max, created_at, updated_at",
-      { count: "exact" }
+      { count: "estimated" }
     );
 
   if (filters.status) {
@@ -576,20 +577,20 @@ export async function fetchAdminJobs(
     )
   );
 
-  const [catsRes, areasRes, usersRes] = await Promise.all([
-    supabase.from("categories").select("id, name"),
-    supabase.from("areas").select("id, name"),
+  const [cachedCats, cachedAreas, usersRes] = await Promise.all([
+    fetchClientCategories(supabase),
+    fetchClientAreas(supabase),
     supabase.from("profiles").select("id, full_name").in("id", userIds),
   ]);
 
   const catMap = new Map<number, string>();
-  for (const c of (catsRes.data ?? []) as { id: number; name: string }[]) {
-    catMap.set(Number(c.id), c.name);
+  for (const c of cachedCats) {
+    catMap.set(c.id, c.name);
   }
 
   const areaMap = new Map<number, string>();
-  for (const a of (areasRes.data ?? []) as { id: number; name: string }[]) {
-    areaMap.set(Number(a.id), formatAreaDisplayName(a.name));
+  for (const a of cachedAreas) {
+    areaMap.set(a.id, a.name);
   }
 
   const userMap = new Map<string, string>();
@@ -621,13 +622,29 @@ export async function fetchAdminJobDetail(
   events: AdminJobEventRow[];
   messages: AdminChatMessageRow[];
 }> {
-  const { data: rawJob, error: jobErr } = await supabase
+  let rawJobRes = await supabase
     .from("jobs")
     .select(
-      "id, title, description, status, urgency, category_id, area_id, customer_id, assigned_professional_id, budget_min, budget_max, created_at, updated_at"
+      "id, title, description, status, urgency, category_id, area_id, customer_id, assigned_professional_id, budget_min, budget_max, images, created_at, updated_at"
     )
     .eq("id", jobId)
     .maybeSingle();
+
+  if (
+    rawJobRes.error &&
+    (rawJobRes.error.code === "42703" ||
+      rawJobRes.error.message.toLowerCase().includes("column"))
+  ) {
+    rawJobRes = await supabase
+      .from("jobs")
+      .select(
+        "id, title, description, status, urgency, category_id, area_id, customer_id, assigned_professional_id, budget_min, budget_max, created_at, updated_at"
+      )
+      .eq("id", jobId)
+      .maybeSingle() as unknown as typeof rawJobRes;
+  }
+
+  const { data: rawJob, error: jobErr } = rawJobRes;
 
   if (jobErr) {
     throw new Error(jobErr.message);
@@ -636,28 +653,29 @@ export async function fetchAdminJobDetail(
     return { job: null, offers: [], events: [], messages: [] };
   }
 
-  const [offersRes, eventsRes, convRes, catsRes, areasRes, imagesRes] = await Promise.all([
-    supabase
-      .from("offers")
-      .select("id, professional_id, price, inspection_fee, eta_minutes, message, status, created_at")
-      .eq("job_id", jobId)
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("job_events")
-      .select("id, from_status, to_status, actor_id, note, at")
-      .eq("job_id", jobId)
-      .order("at", { ascending: true }),
-    supabase.from("conversations").select("id").eq("job_id", jobId).maybeSingle(),
-    supabase.from("categories").select("id, name").eq("id", rawJob.category_id).maybeSingle(),
-    supabase.from("areas").select("id, name").eq("id", rawJob.area_id).maybeSingle(),
-    supabase.from("jobs").select("images").eq("id", jobId).maybeSingle(),
-  ]);
+  const parsedImages = parseJobImagesColumn(
+    (rawJob as Record<string, unknown>).images
+  );
 
-  const parsedImages = !imagesRes.error
-    ? parseJobImagesColumn(imagesRes.data?.images)
-    : [];
-  const signedImages =
-    parsedImages.length > 0 ? await signJobImages(supabase, parsedImages) : [];
+  const [offersRes, eventsRes, convRes, cachedCats, cachedAreas, signedImages] =
+    await Promise.all([
+      supabase
+        .from("offers")
+        .select("id, professional_id, price, inspection_fee, eta_minutes, message, status, created_at")
+        .eq("job_id", jobId)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("job_events")
+        .select("id, from_status, to_status, actor_id, note, at")
+        .eq("job_id", jobId)
+        .order("at", { ascending: true }),
+      supabase.from("conversations").select("id").eq("job_id", jobId).maybeSingle(),
+      fetchClientCategories(supabase),
+      fetchClientAreas(supabase),
+      parsedImages.length > 0
+        ? signJobImages(supabase, parsedImages)
+        : Promise.resolve([]),
+    ]);
 
   let rawMessages: { id: string; sender_id: string; body: string; created_at: string }[] = [];
   if (convRes.data?.id && rawJob.status === "Disputed") {
@@ -665,7 +683,8 @@ export async function fetchAdminJobDetail(
       .from("messages")
       .select("id, sender_id, body, created_at")
       .eq("conversation_id", convRes.data.id)
-      .order("created_at", { ascending: true });
+      .order("created_at", { ascending: true })
+      .limit(200);
     rawMessages = (msgRes.data ?? []) as {
       id: string;
       sender_id: string;
@@ -712,16 +731,19 @@ export async function fetchAdminJobDetail(
     nameMap.set(p.id, p.full_name);
   }
 
+  const catName =
+    cachedCats.find((c) => c.id === Number(rawJob.category_id))?.name ??
+    `Category #${rawJob.category_id}`;
+  const areaName =
+    cachedAreas.find((a) => a.id === Number(rawJob.area_id))?.name ??
+    `Area #${rawJob.area_id}`;
+
   const job: AdminJobRow = {
     ...(rawJob as AdminJobRow),
     category_id: Number(rawJob.category_id),
-    category_name: (catsRes.data as { name?: string } | null)?.name ?? `Category #${rawJob.category_id}`,
+    category_name: catName,
     area_id: Number(rawJob.area_id),
-    area_name: (areasRes.data as { name?: string } | null)?.name
-      ? formatAreaDisplayName(
-          String((areasRes.data as { name?: string }).name)
-        )
-      : `Area #${rawJob.area_id}`,
+    area_name: areaName,
     customer_name: nameMap.get(rawJob.customer_id) ?? "Customer",
     assigned_professional_name: rawJob.assigned_professional_id
       ? nameMap.get(rawJob.assigned_professional_id) ?? "Assigned Pro"
@@ -762,7 +784,7 @@ export async function fetchAdminReports(
     .from("reports")
     .select(
       "id, reporter_id, target_user_id, target_job_id, reason, details, status, resolution_note, resolved_at, created_at",
-      { count: "exact" }
+      { count: "estimated" }
     );
 
   if (statusFilter) {

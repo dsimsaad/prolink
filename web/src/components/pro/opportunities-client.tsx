@@ -77,6 +77,7 @@ function OpportunityJobCard({
   return (
     <Link
       href={`/pro/opportunities/${job.id}`}
+      prefetch={false}
       className="group flex h-full flex-col overflow-hidden rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)]/50 hover:shadow-[var(--shadow-popover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
     >
       {/* Top image matching Find Professionals showcase cards */}

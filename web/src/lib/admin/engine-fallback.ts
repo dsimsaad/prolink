@@ -1,5 +1,8 @@
 import { createClient } from "@/utils/supabase/client";
-import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
+import {
+  fetchClientAreas,
+  fetchClientCategories,
+} from "@/lib/reference/reference-client";
 import type {
   AdminAnnouncementAudience,
   AdminAnnouncementResultDto,
@@ -140,7 +143,7 @@ export async function fallbackGetAuditLog(params: {
   let query = supabase
     .from("admin_actions")
     .select("id, admin_id, action, target_type, target_id, details, created_at", {
-      count: "exact",
+      count: "estimated",
     });
 
   if (params.from) {
@@ -387,8 +390,8 @@ export async function fallbackGetFunnelAnalytics(): Promise<FunnelAnalyticsDto> 
 
 export async function fallbackGetTopCategories(n = 5): Promise<RankedGroupCountDto[]> {
   const supabase = createClient();
-  const [catsRes, jobsRes] = await Promise.all([
-    supabase.from("categories").select("id, name"),
+  const [cats, jobsRes] = await Promise.all([
+    fetchClientCategories(supabase),
     supabase.from("jobs").select("category_id"),
   ]);
 
@@ -398,12 +401,10 @@ export async function fallbackGetTopCategories(n = 5): Promise<RankedGroupCountD
     counts.set(id, (counts.get(id) ?? 0) + 1);
   }
 
-  const ranked: RankedGroupCountDto[] = (
-    (catsRes.data ?? []) as { id: number; name: string }[]
-  ).map((c) => ({
-    id: Number(c.id),
+  const ranked: RankedGroupCountDto[] = cats.map((c) => ({
+    id: c.id,
     name: c.name,
-    jobCount: counts.get(Number(c.id)) ?? 0,
+    jobCount: counts.get(c.id) ?? 0,
   }));
 
   ranked.sort((a, b) => {
@@ -416,8 +417,8 @@ export async function fallbackGetTopCategories(n = 5): Promise<RankedGroupCountD
 
 export async function fallbackGetTopAreas(n = 5): Promise<RankedGroupCountDto[]> {
   const supabase = createClient();
-  const [areasRes, jobsRes] = await Promise.all([
-    supabase.from("areas").select("id, name"),
+  const [areas, jobsRes] = await Promise.all([
+    fetchClientAreas(supabase),
     supabase.from("jobs").select("area_id"),
   ]);
 
@@ -427,12 +428,10 @@ export async function fallbackGetTopAreas(n = 5): Promise<RankedGroupCountDto[]>
     counts.set(id, (counts.get(id) ?? 0) + 1);
   }
 
-  const ranked: RankedGroupCountDto[] = (
-    (areasRes.data ?? []) as { id: number; name: string }[]
-  ).map((a) => ({
-    id: Number(a.id),
-    name: formatAreaDisplayName(a.name),
-    jobCount: counts.get(Number(a.id)) ?? 0,
+  const ranked: RankedGroupCountDto[] = areas.map((a) => ({
+    id: a.id,
+    name: a.name,
+    jobCount: counts.get(a.id) ?? 0,
   }));
 
   ranked.sort((a, b) => {

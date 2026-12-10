@@ -88,6 +88,7 @@ export function TopBar({ config }: { config: PortalConfig }) {
     level,
     unreadNotifications,
     recentNotifications,
+    ensureRecentNotificationsLoaded,
     markingAllNotificationsRead,
     markNotificationRead,
     markAllNotificationsRead,
@@ -353,7 +354,12 @@ export function TopBar({ config }: { config: PortalConfig }) {
         {/* Notifications Bell Popover */}
         <Popover
           open={bellOpen}
-          onOpenChange={setBellOpen}
+          onOpenChange={(nextOpen) => {
+            setBellOpen(nextOpen);
+            if (nextOpen) {
+              ensureRecentNotificationsLoaded();
+            }
+          }}
           ariaLabel={t("shell.recentNotifications")}
           widthClass="w-80 max-w-[calc(100vw-1.5rem)]"
           trigger={(props) => (

@@ -1,6 +1,9 @@
-import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { createClient } from "@/utils/supabase/server";
+import {
+  getCachedProfileRow,
+  getCachedUser,
+  getServerSupabase,
+} from "@/lib/auth/server-viewer";
 import { ChatApp } from "@/components/chat/chat-app";
 
 const UUID_REGEX =
@@ -11,13 +14,10 @@ export default async function ProfessionalConversationPage({
 }: {
   params: Promise<{ conversationId: string }>;
 }) {
-  const { conversationId } = await params;
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [{ conversationId }, user] = await Promise.all([
+    params,
+    getCachedUser(),
+  ]);
 
   if (!user) {
     redirect(
@@ -29,12 +29,9 @@ export default async function ProfessionalConversationPage({
     notFound();
   }
 
-  const [{ data: profile }, { data: conv }] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("full_name, is_suspended")
-      .eq("id", user.id)
-      .maybeSingle(),
+  const supabase = await getServerSupabase();
+  const [profile, { data: conv }] = await Promise.all([
+    getCachedProfileRow(user.id),
     supabase
       .from("conversations")
       .select("id, customer_id, professional_id")

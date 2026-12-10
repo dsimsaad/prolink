@@ -1,6 +1,5 @@
-import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { createClient } from "@/utils/supabase/server";
+import { getCachedUser } from "@/lib/auth/server-viewer";
 import { fetchCustomerJobDetail } from "@/lib/customer/queries";
 import { JobDetailClient } from "@/components/customer/job-detail-client";
 
@@ -9,13 +8,7 @@ export default async function CustomerJobDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { id } = await params;
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [{ id }, user] = await Promise.all([params, getCachedUser()]);
 
   if (!user) {
     redirect(`/sign-in?next=/dashboard/jobs/${encodeURIComponent(id)}`);

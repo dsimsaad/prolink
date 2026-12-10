@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient } from "@/utils/supabase/server";
+import { getCachedUser } from "@/lib/auth/server-viewer";
 import { siteConfig } from "@/config/site";
 import { fetchProfessionalLevelOverview } from "@/lib/levels/queries";
 import { ProLevelClient } from "@/components/pro/pro-level-client";
@@ -11,12 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ProfessionalLevelPage() {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCachedUser();
 
   if (!user) {
     redirect("/sign-in?next=/pro/level");

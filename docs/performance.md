@@ -295,3 +295,29 @@ To run against the deployed site: `node scripts/perf-smoke.mjs https://prolink-h
 | `/sign-in` Lighthouse Perf / LCP / Transfer | `75` / `8274 ms` / `2321.5 KB` | **`95`** / **`2598 ms`** / **`424.2 KB`** | **`+20 pts`**, **`-5.68 s` LCP**, **`-1897 KB`** |
 | Protected routes (`/dashboard`, `/pro`, `/admin`) | Dynamic | `307` redirect when logged out + `Cache-Control: private, no-store` | Verified |
 
+---
+
+## Phase 2 Results Checkpoint (Data Fetching & Rendering)
+
+*(SSR call counts below are derived by static trace of layouts, pages, and query helpers; live authenticated latency remains `unverified` against Supabase from this environment until human testing.)*
+
+| Route (Layout + Page) | Before Calls (SSR) | After Calls (SSR) | Auth RTT | Notes & Key Deduplications |
+| :--- | :---: | :---: | :---: | :--- |
+| `/dashboard` (Customer Overview) | `21–24` + `9` mount | **`9–10` DB** (`0` mount burst) | `0` (ES256 `getClaims`) | Shared `React.cache()` viewer/profile, cached refs, no 2nd `jobs` query; feature-detects `customer_overview()` RPC (`42883` fallback cached) |
+| `/dashboard/jobs/[id]` | `~27` | **`~11` DB** | `0` | Merged direct meta/images/counter columns (`42703` fallback), parallel `contact_details`, cached refs |
+| `/dashboard/favorites` | `~24` | **`~11` DB** | `0` | Consolidated 3× `pro_profiles` scans to 1, removed `reviews` full scan, skipped unused `get_popular_public_jobs` |
+| `/pro` (Pro Overview) | `57–62` + `9` mount | **`~19–21` DB** (`0` mount burst) | `0` | Shared `React.cache()` profile/level, `computeProfessionalAnalyticsFromData` reuses fetched offers/jobs; feature-detects `professional_overview()` RPC |
+| `/pro/opportunities` | `45–47` | **`~13–14` DB** | `0` | Replaced 20-query `fetchProfessionalProfileData` with 2-query `fetchProfessionalMatchingScope`, merged `jobs` columns |
+| `/pro/level` | `20–22` | **`7` DB** (`0` page dupes) | `0` | `fetchProfessionalLevelOverview` wrapped in `React.cache()` shared between `pro/layout.tsx` and page |
+| `/dashboard/messages` & `/pro/messages` | Duplicate `getUser` + `profiles` + `2×` `inbox:` WS | **`0` dupes**, **`1` WS channel** | `0` | Reuses cached `profileRow`; `inbox:${userId}` owned solely by `PortalViewerProvider` via `inbox-bus.ts`; fixes badge death on `/messages` unmount |
+| `/admin` (Layout + Overview) | Sequential overview → queue + `9` mount | **Parallel `Promise.allSettled`** + `0` mount | `1` (`getUser` kept) | Preserves `getVerifiedUser()` (`getUser()`) on `/admin`; explicit cols replace `select("*")`; `count: "estimated"` |
+
+### Summary of Phase 2 Changes
+- **Auth & Per-Request Caching (`web/src/lib/auth/server-viewer.ts`):** Added `React.cache()` wrappers for `getCachedUser` (`supabase.auth.getClaims()` local JWKS verification with `getUser()` fallback), `getVerifiedUser` (authoritative `getUser()` retained for `/admin`), `getCachedProfileRow`, `getCachedContactPhone`, `getCachedProProfileRow`, `getCachedProfessionalState`, `getCachedCustomerCompleteness`, and `getCachedUnreadNotificationsCount`.
+- **Reference Data Caching (`reference-data.ts`, `reference-client.ts`):** Cookie-free `unstable_cache(..., { revalidate: 300 })` + `React.cache()` on server; 5-minute TTL + in-flight promise deduplication on client for public `categories` and `areas`.
+- **Over-fetching & Exact Counts:** Removed `select("*")` in `utils/professional.ts` and `lib/admin/queries.ts`; bounded notification fetches (`.limit(100)`), jobs (`.limit(100)`), opportunities (`.limit(80)`), offers (`.limit(100)`), and admin disputed messages (`.limit(200)`); replaced large-table `count: "exact"` with `"estimated"`.
+- **Streaming & Skeletons:** Added **27 layout-matching `loading.tsx`** skeletons (`SkeletonListPage`, `SkeletonPage`, `SkeletonChatPage`) across `/dashboard/**`, `/pro/**`, and `/admin/**`, plus `<Suspense>` boundaries on `/dashboard` and `/pro` overview pages.
+- **Realtime, Shell Mount & Optimistic UI:** Eliminated the 9-query `PortalViewerProvider` mount refetch burst (server passes initial values; bell popover lazy-loads top 5 notifications on open); removed `refreshTick` from WebSocket subscription deps; fixed `use-inbox.ts` React 18 batching refetch bug; added optimistic state updates with rollback + toast for `markNotificationRead`, `markAllNotificationsRead`, `updateAvailability`, and chat `toggleReaction`.
+- **Prefetching Audit:** Preserved Next.js default prefetch on primary sidebar nav links; set `prefetch={false}` on high-cardinality row/card detail links in `opportunities-client.tsx`, `offers-client.tsx`, `professionals-directory-client.tsx`, and `admin/page.tsx`.
+- **Verification:** `npm --prefix web run lint` **0 errors, 0 warnings**; `npm --prefix web run build` succeeded (`2.2s` compile, `4.0s` TS, **15 `○ Static` routes** preserved).
+

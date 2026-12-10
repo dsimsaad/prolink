@@ -1,17 +1,11 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient } from "@/utils/supabase/server";
+import { getCachedUser } from "@/lib/auth/server-viewer";
 import { fetchProfessionalNotifications } from "@/lib/pro/queries";
 import { NotificationsClient } from "@/components/customer/notifications-client";
 import { PageHeader } from "@/components/shell/page-header";
 
 export default async function ProfessionalNotificationsPage() {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCachedUser();
 
   if (!user) {
     redirect("/sign-in?next=/pro/notifications");

@@ -1,5 +1,5 @@
-import { cookies } from "next/headers";
-import { createClient } from "@/utils/supabase/server";
+import { getServerSupabase } from "@/lib/auth/server-viewer";
+import { getCachedReferenceMaps } from "@/lib/reference/reference-data";
 import type {
   MonthlyEarningsPoint,
   OfferFunnelStage,
@@ -27,6 +27,27 @@ const SHORT_MONTHS = [
   "Nov",
   "Dec",
 ] as const;
+
+export interface AnalyticsOfferInput {
+  id: string;
+  job_id: string;
+  price: number | string;
+  status: string;
+  created_at: string;
+}
+
+export interface AnalyticsJobInput {
+  id: string;
+  category_id: number | null;
+  status: string;
+  professional_marked_done_at: string | null;
+  updated_at: string;
+  created_at: string;
+}
+
+export interface AnalyticsReviewInput {
+  rating: number | string;
+}
 
 function getKarachiYearMonth(date: Date): { year: number; month: number } {
   const shifted = new Date(date.getTime() + KARACHI_OFFSET_MS);
@@ -63,58 +84,13 @@ function buildLastNMonthBuckets(now: Date, months: number): MonthlyEarningsPoint
   return buckets;
 }
 
-export async function fetchProfessionalAnalytics(
-  professionalId: string
-): Promise<ProAnalyticsData> {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const [offersRes, jobsRes, reviewsRes, categoriesRes] = await Promise.all([
-    supabase
-      .from("offers")
-      .select("id, job_id, price, status, created_at")
-      .eq("professional_id", professionalId),
-    supabase
-      .from("jobs")
-      .select(
-        "id, category_id, status, professional_marked_done_at, updated_at, created_at"
-      )
-      .eq("assigned_professional_id", professionalId),
-    supabase
-      .from("reviews")
-      .select("rating")
-      .eq("professional_id", professionalId),
-    supabase.from("categories").select("id, name"),
-  ]);
-
-  const rawOffers = (offersRes.data ?? []) as {
-    id: string;
-    job_id: string;
-    price: number | string;
-    status: string;
-    created_at: string;
-  }[];
-
-  const rawJobs = (jobsRes.data ?? []) as {
-    id: string;
-    category_id: number | null;
-    status: string;
-    professional_marked_done_at: string | null;
-    updated_at: string;
-    created_at: string;
-  }[];
-
-  const rawReviews = (reviewsRes.data ?? []) as {
-    rating: number | string;
-  }[];
-
-  const categoryNameById = new Map<number, string>();
-  for (const row of (categoriesRes.data ?? []) as {
-    id: number;
-    name: string;
-  }[]) {
-    categoryNameById.set(Number(row.id), String(row.name));
-  }
+export function computeProfessionalAnalyticsFromData(args: {
+  offers: AnalyticsOfferInput[];
+  jobs: AnalyticsJobInput[];
+  reviews: AnalyticsReviewInput[];
+  categoryMap: Map<number, string>;
+}): ProAnalyticsData {
+  const { offers: rawOffers, jobs: rawJobs, reviews: rawReviews, categoryMap } = args;
 
   const monthlyTrend = buildLastNMonthBuckets(new Date(), 12);
   const bucketByKey = new Map<string, MonthlyEarningsPoint>();
@@ -235,7 +211,7 @@ export async function fetchProfessionalAnalytics(
     )
     .map(([catId, stats], idx) => ({
       categoryId: catId,
-      categoryName: categoryNameById.get(catId) ?? `Category #${catId}`,
+      categoryName: categoryMap.get(catId) ?? `Category #${catId}`,
       completedJobs: stats.completedJobs,
       sharePct:
         completedJobs > 0
@@ -368,4 +344,42 @@ export async function fetchProfessionalAnalytics(
     offerFunnel,
     mostActiveMonth,
   };
+}
+
+export async function fetchProfessionalAnalytics(
+  professionalId: string
+): Promise<ProAnalyticsData> {
+  const [supabase, { categoryMap }] = await Promise.all([
+    getServerSupabase(),
+    getCachedReferenceMaps(),
+  ]);
+
+  const [offersRes, jobsRes, reviewsRes] = await Promise.all([
+    supabase
+      .from("offers")
+      .select("id, job_id, price, status, created_at")
+      .eq("professional_id", professionalId)
+      .order("created_at", { ascending: false })
+      .limit(500),
+    supabase
+      .from("jobs")
+      .select(
+        "id, category_id, status, professional_marked_done_at, updated_at, created_at"
+      )
+      .eq("assigned_professional_id", professionalId)
+      .order("updated_at", { ascending: false })
+      .limit(500),
+    supabase
+      .from("reviews")
+      .select("rating")
+      .eq("professional_id", professionalId)
+      .limit(500),
+  ]);
+
+  return computeProfessionalAnalyticsFromData({
+    offers: (offersRes.data ?? []) as AnalyticsOfferInput[],
+    jobs: (jobsRes.data ?? []) as AnalyticsJobInput[],
+    reviews: (reviewsRes.data ?? []) as AnalyticsReviewInput[],
+    categoryMap,
+  });
 }

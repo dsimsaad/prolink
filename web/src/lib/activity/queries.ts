@@ -1,6 +1,5 @@
-import { cookies } from "next/headers";
-import { createClient } from "@/utils/supabase/server";
-import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
+import { getServerSupabase } from "@/lib/auth/server-viewer";
+import { getCachedReferenceMaps } from "@/lib/reference/reference-data";
 import type {
   ActivityActorRole,
   ActivityCategory,
@@ -127,30 +126,10 @@ export async function fetchPortalActivityHistory(
   portal: ActivityPortal,
   userId: string
 ): Promise<ActivityHistoryItem[]> {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const [catsRes, areasRes] = await Promise.all([
-    supabase.from("categories").select("id, name"),
-    supabase.from("areas").select("id, name, lat, lng"),
+  const [supabase, { categoryMap, areaMap }] = await Promise.all([
+    getServerSupabase(),
+    getCachedReferenceMaps(),
   ]);
-
-  const categoryMap = new Map<number, string>();
-  for (const row of catsRes.data ?? []) {
-    categoryMap.set(Number(row.id), String(row.name));
-  }
-
-  const areaMap = new Map<number, string>();
-  for (const row of areasRes.data ?? []) {
-    const lat =
-      row.lat !== null && row.lat !== undefined ? Number(row.lat) : null;
-    const lng =
-      row.lng !== null && row.lng !== undefined ? Number(row.lng) : null;
-    areaMap.set(
-      Number(row.id),
-      formatAreaDisplayName(String(row.name), lat, lng)
-    );
-  }
 
   const jobsMap = new Map<string, JobLookup>();
   let offersList: OfferRowRaw[] = [];

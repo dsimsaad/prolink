@@ -1,4 +1,5 @@
 import { createClient } from "@/utils/supabase/client";
+import { fetchClientCategories } from "@/lib/reference/reference-client";
 import { getMissingCustomerProfileFields } from "@/utils/customer-profile";
 import { normalizeGender } from "@/utils/gender";
 import type {
@@ -228,7 +229,7 @@ export async function fallbackCreateCustomerJob(
         } else {
           const { count } = await supabase
             .from("professional_skills")
-            .select("professional_id", { count: "exact", head: true })
+            .select("professional_id", { count: "estimated", head: true })
             .eq("category_id", input.categoryId);
           matchedCount = count ?? 0;
         }
@@ -801,12 +802,10 @@ export async function fallbackSuggestJobCategory(
   const supabase = createClient();
   const lower = text.toLowerCase();
 
-  const { data: categories } = await supabase
-    .from("categories")
-    .select("id, name")
-    .eq("is_active", true);
+  const allCategories = await fetchClientCategories(supabase);
+  const categories = allCategories.filter((c) => c.is_active);
 
-  if (!categories || categories.length === 0) {
+  if (categories.length === 0) {
     return { suggestedCategoryId: null, suggestedCategoryName: null, confidence: 0 };
   }
 

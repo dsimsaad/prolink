@@ -31,6 +31,11 @@ import {
   ensureRealtimeAuth,
   subscribeRealtimeAuthRefresh,
 } from "@/lib/chat/realtime";
+import {
+  emitInboxMessage,
+  emitInboxSubscribed,
+  type InboxMessageBroadcastPayload,
+} from "@/lib/chat/inbox-bus";
 import type { PortalId } from "@/components/shell/portal-config";
 import { useToast } from "@/components/ui/toast";
 import { useXpStarAnimation } from "@/components/ui/xp-star-popup";
@@ -77,6 +82,7 @@ export interface PortalViewerContextValue {
   setUnreadMessages: (next: number) => void;
   refreshUnreadMessages: () => void;
   recentNotifications: CustomerNotificationItem[];
+  ensureRecentNotificationsLoaded: () => void;
   markingAllNotificationsRead: boolean;
   notificationsVersion: number;
   markedAllReadAt: string | null;
@@ -118,6 +124,7 @@ const PortalViewerContext = createContext<PortalViewerContextValue>({
   setUnreadMessages: () => {},
   refreshUnreadMessages: () => {},
   recentNotifications: [],
+  ensureRecentNotificationsLoaded: () => {},
   markingAllNotificationsRead: false,
   notificationsVersion: 0,
   markedAllReadAt: null,
@@ -265,6 +272,8 @@ export function PortalViewerProvider({
   const [recentNotifications, setRecentNotifications] = useState<
     CustomerNotificationItem[]
   >([]);
+  const recentLoadedRef = useRef(false);
+  const recentLoadingRef = useRef(false);
   const [markingAllNotificationsRead, setMarkingAllNotificationsRead] =
     useState(false);
   const [notificationsVersion, setNotificationsVersion] = useState(0);
@@ -306,12 +315,23 @@ export function PortalViewerProvider({
     let active = true;
     const supabase = createClient();
     let inboxChannel: ReturnType<typeof createPrivateInboxChannel> | null = null;
+    let unreadDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
     const loadUnread = async () => {
+      if (!active || (typeof document !== "undefined" && document.visibilityState === "hidden")) {
+        return;
+      }
       const { data, error } = await supabase.rpc("unread_message_count");
       if (active && !error && data !== null && data !== undefined) {
         setUnreadMessages(Number(data) || 0);
       }
+    };
+
+    const scheduleLoadUnread = () => {
+      if (unreadDebounceTimer) clearTimeout(unreadDebounceTimer);
+      unreadDebounceTimer = setTimeout(() => {
+        void loadUnread();
+      }, 300);
     };
 
     const stopAuth = subscribeRealtimeAuthRefresh(supabase, () => {
@@ -326,14 +346,15 @@ export function PortalViewerProvider({
       if (!active) return;
       inboxChannel = createPrivateInboxChannel(supabase, userId);
       inboxChannel
-        .on("broadcast", { event: "inbox_message" }, () => {
-          if (active) {
-            void loadUnread();
-          }
+        .on("broadcast", { event: "inbox_message" }, (msg) => {
+          if (!active) return;
+          const payload = (msg?.payload ?? msg ?? {}) as InboxMessageBroadcastPayload;
+          emitInboxMessage(payload);
+          scheduleLoadUnread();
         })
         .subscribe((status) => {
           if (status === "SUBSCRIBED" && active) {
-            void loadUnread();
+            emitInboxSubscribed();
           }
         });
     };
@@ -343,7 +364,7 @@ export function PortalViewerProvider({
 
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
-        void loadUnread();
+        scheduleLoadUnread();
       }
     };
     document.addEventListener("visibilitychange", handleVisibility);
@@ -351,6 +372,7 @@ export function PortalViewerProvider({
     return () => {
       active = false;
       stopAuth();
+      if (unreadDebounceTimer) clearTimeout(unreadDebounceTimer);
       document.removeEventListener("visibilitychange", handleVisibility);
       if (inboxChannel) {
         void supabase.removeChannel(inboxChannel);
@@ -358,121 +380,111 @@ export function PortalViewerProvider({
     };
   }, [portal, userId]);
 
-  useEffect(() => {
-    if (!userId) return;
-    let active = true;
+  const ensureRecentNotificationsLoaded = useCallback(() => {
+    if (!userId || recentLoadedRef.current || recentLoadingRef.current) return;
+    recentLoadingRef.current = true;
     const supabase = createClient();
-
-    const loadHeaderData = async () => {
-      const [
-        profileRes,
-        genderRes,
-        addressRes,
-        contactRes,
-        proAddressRes,
-        sessionRes,
-        unreadRes,
-        recentRes,
-        proRes,
-      ] = await Promise.all([
-        supabase
-          .from("profiles")
-          .select("full_name")
-          .eq("id", userId)
-          .maybeSingle(),
-        supabase
-          .from("profiles")
-          .select("gender")
-          .eq("id", userId)
-          .maybeSingle(),
-        supabase
-          .from("profiles")
-          .select("address")
-          .eq("id", userId)
-          .maybeSingle(),
-        portal !== "admin"
-          ? supabase
-              .from("contact_details")
-              .select("phone")
-              .eq("profile_id", userId)
-              .maybeSingle()
-          : Promise.resolve({ data: null, error: null }),
-        portal !== "admin"
-          ? supabase
-              .from("professional_profiles")
-              .select("residential_address")
-              .eq("profile_id", userId)
-              .maybeSingle()
-          : Promise.resolve({ data: null, error: null }),
-        supabase.auth.getSession(),
-        supabase
-          .from("notifications")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", userId)
-          .is("read_at", null),
-        supabase
+    void (async () => {
+      try {
+        const { data, error } = await supabase
           .from("notifications")
           .select("id, user_id, type, payload, read_at, created_at")
           .eq("user_id", userId)
           .order("created_at", { ascending: false })
-          .limit(5),
-        portal === "professional"
-          ? supabase
-              .from("professional_profiles")
-              .select("availability")
-              .eq("profile_id", userId)
-              .maybeSingle()
-          : Promise.resolve({ data: null }),
-      ]);
+          .limit(5);
+
+        if (!error && Array.isArray(data)) {
+          recentLoadedRef.current = true;
+          setRecentNotifications(
+            data.map((n) => ({
+              id: String(n.id),
+              user_id: String(n.user_id),
+              type: String(n.type),
+              payload:
+                n.payload && typeof n.payload === "object"
+                  ? (n.payload as Record<string, unknown>)
+                  : {},
+              read_at: n.read_at ? String(n.read_at) : null,
+              created_at: String(n.created_at),
+            }))
+          );
+        }
+      } finally {
+        recentLoadingRef.current = false;
+      }
+    })();
+  }, [userId]);
+
+  // Consolidated manual refresh (only runs when refreshViewer() is explicitly called)
+  useEffect(() => {
+    if (!userId || refreshTick === 0) return;
+    let active = true;
+    const supabase = createClient();
+
+    const refreshData = async () => {
+      const [profileRes, contactRes, proRes, unreadRes, recentRes] =
+        await Promise.all([
+          supabase
+            .from("profiles")
+            .select("full_name, gender, address")
+            .eq("id", userId)
+            .maybeSingle(),
+          portal !== "admin"
+            ? supabase
+                .from("contact_details")
+                .select("phone")
+                .eq("profile_id", userId)
+                .maybeSingle()
+            : Promise.resolve({ data: null, error: null }),
+          portal !== "admin"
+            ? supabase
+                .from("professional_profiles")
+                .select("residential_address, availability")
+                .eq("profile_id", userId)
+                .maybeSingle()
+            : Promise.resolve({ data: null, error: null }),
+          supabase
+            .from("notifications")
+            .select("id", { count: "estimated", head: true })
+            .eq("user_id", userId)
+            .is("read_at", null),
+          recentLoadedRef.current
+            ? supabase
+                .from("notifications")
+                .select("id, user_id, type, payload, read_at, created_at")
+                .eq("user_id", userId)
+                .order("created_at", { ascending: false })
+                .limit(5)
+            : Promise.resolve({ data: null, error: null }),
+        ]);
 
       if (!active) return;
-      if (profileRes.data?.full_name) {
-        setName(String(profileRes.data.full_name));
-      }
 
-      const meta =
-        (sessionRes.data.session?.user?.user_metadata as
-          | Record<string, unknown>
-          | undefined) ?? {};
-      const dbGender =
-        !genderRes.error && genderRes.data
-          ? normalizeGender(genderRes.data.gender)
-          : null;
-      const resolvedGender = dbGender ?? normalizeGender(meta.gender);
-      if (resolvedGender) {
-        setGender(resolvedGender);
-      }
+      if (profileRes.data) {
+        const p = profileRes.data as Record<string, unknown>;
+        if (p.full_name) setName(String(p.full_name));
+        const dbGender = normalizeGender(p.gender);
+        if (dbGender) setGender(dbGender);
 
-      if (portal !== "admin") {
-        const dbPhone =
-          !contactRes.error &&
-          contactRes.data &&
-          typeof contactRes.data.phone === "string"
-            ? contactRes.data.phone.trim()
-            : "";
-        const metaPhone =
-          typeof meta.phone === "string" ? meta.phone.trim() : "";
+        if (portal !== "admin") {
+          const dbPhone =
+            contactRes.data && typeof contactRes.data.phone === "string"
+              ? contactRes.data.phone.trim()
+              : "";
+          const dbProfileAddress =
+            typeof p.address === "string" ? p.address.trim() : "";
+          const proObj = proRes.data as Record<string, unknown> | null;
+          const dbProAddress =
+            proObj && typeof proObj.residential_address === "string"
+              ? proObj.residential_address.trim()
+              : "";
 
-        const dbProfileAddress =
-          !addressRes.error &&
-          addressRes.data &&
-          typeof addressRes.data.address === "string"
-            ? addressRes.data.address.trim()
-            : "";
-        const dbProAddress =
-          !proAddressRes.error &&
-          proAddressRes.data &&
-          typeof proAddressRes.data.residential_address === "string"
-            ? proAddressRes.data.residential_address.trim()
-            : "";
-        const metaAddress =
-          typeof meta.address === "string" ? meta.address.trim() : "";
-
-        setCustomerProfile({
-          gender: resolvedGender,
-          phoneNumber: dbPhone || metaPhone || null,
-          address: dbProfileAddress || dbProAddress || metaAddress || null,
-        });
+          setCustomerProfile((prev) => ({
+            gender: dbGender ?? prev?.gender ?? null,
+            phoneNumber: dbPhone || prev?.phoneNumber || null,
+            address: dbProfileAddress || dbProAddress || prev?.address || null,
+          }));
+        }
       }
 
       if (typeof unreadRes.count === "number") {
@@ -493,17 +505,31 @@ export function PortalViewerProvider({
           }))
         );
       }
-      if (proRes.data && typeof proRes.data === "object" && "availability" in proRes.data) {
-        const raw = String(proRes.data.availability);
+      if (
+        proRes.data &&
+        typeof proRes.data === "object" &&
+        "availability" in proRes.data
+      ) {
+        const raw = String(
+          (proRes.data as { availability?: unknown }).availability
+        );
         if (raw === "available" || raw === "busy" || raw === "offline") {
           setAvailability(raw);
         }
       }
     };
 
-    const timer = setTimeout(() => {
-      void loadHeaderData();
-    }, 0);
+    void refreshData();
+    return () => {
+      active = false;
+    };
+  }, [portal, userId, refreshTick]);
+
+  // Persistent notifications Realtime subscription (never torn down on refreshTick)
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    const supabase = createClient();
 
     const channel = supabase
       .channel(`portal-notifications-${portal}-${userId}`)
@@ -516,8 +542,50 @@ export function PortalViewerProvider({
           filter: `user_id=eq.${userId}`,
         },
         (change) => {
+          if (!active) return;
           setNotificationsVersion((v) => v + 1);
-          void loadHeaderData();
+
+          if (change.eventType === "INSERT" && change.new) {
+            const raw = change.new as Record<string, unknown>;
+            const nextItem: CustomerNotificationItem = {
+              id: String(raw.id),
+              user_id: String(raw.user_id ?? userId),
+              type: String(raw.type ?? ""),
+              payload:
+                raw.payload && typeof raw.payload === "object"
+                  ? (raw.payload as Record<string, unknown>)
+                  : {},
+              read_at: raw.read_at ? String(raw.read_at) : null,
+              created_at: String(raw.created_at ?? new Date().toISOString()),
+            };
+            if (!nextItem.read_at) {
+              setUnreadCount((c) => c + 1);
+            }
+            setRecentNotifications((prev) =>
+              [nextItem, ...prev.filter((n) => n.id !== nextItem.id)].slice(0, 5)
+            );
+          } else if (change.eventType === "UPDATE" && change.new) {
+            const raw = change.new as Record<string, unknown>;
+            const oldRaw = (change.old ?? {}) as Record<string, unknown>;
+            const id = String(raw.id);
+            const newReadAt = raw.read_at ? String(raw.read_at) : null;
+            const oldHadReadAt =
+              "read_at" in oldRaw ? Boolean(oldRaw.read_at) : undefined;
+            if (oldHadReadAt === false && newReadAt) {
+              setUnreadCount((c) => Math.max(0, c - 1));
+            }
+            setRecentNotifications((prev) =>
+              prev.map((n) => (n.id === id ? { ...n, read_at: newReadAt } : n))
+            );
+          } else if (change.eventType === "DELETE" && change.old) {
+            const oldRaw = change.old as Record<string, unknown>;
+            const id = String(oldRaw.id);
+            if (!oldRaw.read_at) {
+              setUnreadCount((c) => Math.max(0, c - 1));
+            }
+            setRecentNotifications((prev) => prev.filter((n) => n.id !== id));
+          }
+
           if (portal !== "professional" || change.eventType !== "INSERT" || !change.new) {
             return;
           }
@@ -573,12 +641,16 @@ export function PortalViewerProvider({
       )
       .subscribe();
 
+    const stopAuth = subscribeRealtimeAuthRefresh(supabase, () => {
+      void supabase.removeChannel(channel);
+    });
+
     return () => {
       active = false;
-      clearTimeout(timer);
+      stopAuth();
       void supabase.removeChannel(channel);
     };
-  }, [portal, userId, refreshTick, triggerXpAnimation, router]);
+  }, [portal, userId, triggerXpAnimation, router]);
 
   // Professional XP & Level live listener + unseen celebration queue
   useEffect(() => {
@@ -735,12 +807,17 @@ export function PortalViewerProvider({
       )
       .subscribe();
 
+    const stopAuth = subscribeRealtimeAuthRefresh(supabase, () => {
+      void supabase.removeChannel(xpChannel);
+    });
+
     return () => {
       active = false;
+      stopAuth();
       window.clearTimeout(timer);
       void supabase.removeChannel(xpChannel);
     };
-  }, [portal, userId, refreshTick, triggerXpAnimation, router]);
+  }, [portal, userId, triggerXpAnimation, router]);
 
   const updateGender = useCallback(
     async (next: GenderValue): Promise<boolean> => {
@@ -802,16 +879,34 @@ export function PortalViewerProvider({
         title: `Availability set to ${next}`,
         tone: "success",
       });
-      router.refresh();
     },
-    [availability, savingAvailability, userId, toast, router]
+    [availability, savingAvailability, userId, toast]
   );
 
   const markNotificationRead = useCallback(
     async (id: string) => {
       if (!userId || !id) return;
+      const nowIso = new Date().toISOString();
+      const prevRecent = recentNotifications;
+      const prevUnread = unreadCount;
+      const prevMarkedMap = markedReadMap;
+      const wasUnread = prevRecent.some((n) => n.id === id && !n.read_at);
+
+      // Optimistic update before server round-trip
+      setRecentNotifications((prev) =>
+        prev.map((n) => (n.id === id && !n.read_at ? { ...n, read_at: nowIso } : n))
+      );
+      setMarkedReadMap((prev) => ({ ...prev, [id]: nowIso }));
+      if (wasUnread || (!recentLoadedRef.current && prevUnread > 0)) {
+        setUnreadCount((c) => Math.max(0, c - 1));
+      }
+
       const result = await markNotificationReadAction(userId, id);
       if (!result.ok) {
+        // Rollback on failure
+        setRecentNotifications(prevRecent);
+        setUnreadCount(prevUnread);
+        setMarkedReadMap(prevMarkedMap);
         toast({
           title: "Could not mark notification as read",
           description: result.error,
@@ -820,23 +915,13 @@ export function PortalViewerProvider({
         return;
       }
 
-      const wasUnreadInRecent = recentNotifications.some(
-        (n) => n.id === id && !n.read_at
-      );
       setRecentNotifications((prev) =>
-        prev.map((n) =>
-          n.id === id && !n.read_at ? { ...n, read_at: result.readAt } : n
-        )
+        prev.map((n) => (n.id === id ? { ...n, read_at: result.readAt } : n))
       );
       setMarkedReadMap((prev) => ({ ...prev, [id]: result.readAt }));
-      if (wasUnreadInRecent) {
-        setUnreadCount((c) => Math.max(0, c - 1));
-      }
-      refreshViewer();
       setNotificationsVersion((v) => v + 1);
-      router.refresh();
     },
-    [userId, recentNotifications, toast, refreshViewer, router]
+    [userId, recentNotifications, unreadCount, markedReadMap, toast]
   );
 
   const markAllNotificationsRead = useCallback(
@@ -847,35 +932,49 @@ export function PortalViewerProvider({
         recentNotifications.some((n) => !n.read_at);
       if (!userId || !hasUnread || markingAllNotificationsRead) return;
 
-    setMarkingAllNotificationsRead(true);
-    const result = await markAllNotificationsReadAction(userId);
-    setMarkingAllNotificationsRead(false);
+      const nowIso = new Date().toISOString();
+      const prevRecent = recentNotifications;
+      const prevUnread = unreadCount;
+      const prevMarkedAllAt = markedAllReadAt;
 
-    if (!result.ok) {
-      toast({
-        title: "Could not mark all notifications as read",
-        description: result.error,
-        tone: "error",
-      });
-      return;
-    }
+      setMarkingAllNotificationsRead(true);
+      // Optimistic update before server round-trip
+      setRecentNotifications((prev) =>
+        prev.map((n) => (n.read_at ? n : { ...n, read_at: nowIso }))
+      );
+      setUnreadCount(0);
+      setMarkedAllReadAt(nowIso);
 
-    setRecentNotifications((prev) =>
-      prev.map((n) => (n.read_at ? n : { ...n, read_at: result.readAt }))
-    );
-    setUnreadCount(0);
-    setMarkedAllReadAt(result.readAt);
-    setNotificationsVersion((v) => v + 1);
-    toast({ title: "All notifications marked as read", tone: "success" });
-    router.refresh();
+      const result = await markAllNotificationsReadAction(userId);
+      setMarkingAllNotificationsRead(false);
+
+      if (!result.ok) {
+        // Rollback on failure
+        setRecentNotifications(prevRecent);
+        setUnreadCount(prevUnread);
+        setMarkedAllReadAt(prevMarkedAllAt);
+        toast({
+          title: "Could not mark all notifications as read",
+          description: result.error,
+          tone: "error",
+        });
+        return;
+      }
+
+      setRecentNotifications((prev) =>
+        prev.map((n) => (n.read_at ? n : { ...n, read_at: result.readAt }))
+      );
+      setMarkedAllReadAt(result.readAt);
+      setNotificationsVersion((v) => v + 1);
+      toast({ title: "All notifications marked as read", tone: "success" });
     },
     [
       unreadCount,
       recentNotifications,
       userId,
       markingAllNotificationsRead,
+      markedAllReadAt,
       toast,
-      router,
     ]
   );
 
@@ -911,6 +1010,7 @@ export function PortalViewerProvider({
         setUnreadMessages,
         refreshUnreadMessages,
         recentNotifications,
+        ensureRecentNotificationsLoaded,
         markingAllNotificationsRead,
         notificationsVersion,
         markedAllReadAt,

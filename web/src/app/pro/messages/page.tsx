@@ -1,27 +1,22 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient } from "@/utils/supabase/server";
+import {
+  getCachedProfileRow,
+  getCachedUser,
+  getServerSupabase,
+} from "@/lib/auth/server-viewer";
 import { ChatApp } from "@/components/chat/chat-app";
 
 export default async function ProfessionalMessagesPage() {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCachedUser();
 
   if (!user) {
     redirect("/sign-in?next=/pro/messages");
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("full_name, is_suspended")
-    .eq("id", user.id)
-    .maybeSingle();
+  const profile = await getCachedProfileRow(user.id);
 
   if (profile?.is_suspended) {
+    const supabase = await getServerSupabase();
     await supabase.auth.signOut();
     redirect("/sign-in");
   }

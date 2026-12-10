@@ -1,28 +1,22 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient } from "@/utils/supabase/server";
+import { getCachedUser } from "@/lib/auth/server-viewer";
 import {
+  fetchProfessionalMatchingScope,
   fetchProfessionalOpportunities,
-  fetchProfessionalProfileData,
 } from "@/lib/pro/queries";
 import { OpportunitiesClient } from "@/components/pro/opportunities-client";
 import { PageHeader } from "@/components/shell/page-header";
 
 export default async function ProfessionalOpportunitiesPage() {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCachedUser();
 
   if (!user) {
     redirect("/sign-in?next=/pro/opportunities");
   }
 
-  const [opportunities, profileBundle] = await Promise.all([
+  const [opportunities, matchingScope] = await Promise.all([
     fetchProfessionalOpportunities(user.id),
-    fetchProfessionalProfileData(user.id, user.email ?? ""),
+    fetchProfessionalMatchingScope(user.id),
   ]);
 
   return (
@@ -34,10 +28,10 @@ export default async function ProfessionalOpportunitiesPage() {
 
       <OpportunitiesClient
         initialJobs={opportunities}
-        categories={profileBundle.categories}
-        areas={profileBundle.areas}
-        myCategoryIds={profileBundle.profile.category_ids}
-        myAreaIds={profileBundle.profile.area_ids}
+        categories={matchingScope.categories}
+        areas={matchingScope.areas}
+        myCategoryIds={matchingScope.myCategoryIds}
+        myAreaIds={matchingScope.myAreaIds}
       />
     </div>
   );

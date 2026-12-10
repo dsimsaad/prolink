@@ -1,8 +1,10 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient } from "@/utils/supabase/server";
-import { fetchCustomerCompletenessProfile } from "@/utils/customer-profile-server";
-import { getProfessionalState } from "@/utils/professional";
+import {
+  getCachedCustomerCompleteness,
+  getCachedProfessionalState,
+  getCachedProfileRow,
+  getCachedUser,
+} from "@/lib/auth/server-viewer";
 import { fetchActiveCategoriesAndAreas } from "@/lib/customer/queries";
 import { fetchProfessionalProfileData } from "@/lib/pro/queries";
 import { ProfileClient } from "@/components/customer/profile-client";
@@ -10,18 +12,13 @@ import { ProProfileClient } from "@/components/pro/pro-profile-client";
 import { PageHeader } from "@/components/shell/page-header";
 
 export default async function CustomerProfilePage() {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCachedUser();
 
   if (!user) {
     redirect("/sign-in?next=/dashboard/profile");
   }
 
-  const proState = await getProfessionalState();
+  const proState = await getCachedProfessionalState();
 
   if (proState.state === "approved") {
     const { profile, categories, areas } = await fetchProfessionalProfileData(
@@ -45,16 +42,11 @@ export default async function CustomerProfilePage() {
     );
   }
 
-  const [{ data: profile }, customerCompleteness, { areas }] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select("full_name, area_id")
-        .eq("id", user.id)
-        .maybeSingle(),
-      fetchCustomerCompletenessProfile(supabase, user),
-      fetchActiveCategoriesAndAreas(),
-    ]);
+  const [profile, customerCompleteness, { areas }] = await Promise.all([
+    getCachedProfileRow(user.id),
+    getCachedCustomerCompleteness(user),
+    fetchActiveCategoriesAndAreas(),
+  ]);
 
   return (
     <div className="space-y-6">

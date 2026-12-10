@@ -1,7 +1,6 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Compass, LineChart, Wallet } from "lucide-react";
-import { createClient } from "@/utils/supabase/server";
+import { getCachedUser } from "@/lib/auth/server-viewer";
 import { fetchProfessionalStats } from "@/lib/pro/queries";
 import { fetchProfessionalAnalytics } from "@/lib/pro/analytics";
 import { formatKarachiDate, formatPkr } from "@/lib/customer/format";
@@ -12,12 +11,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export default async function ProfessionalPerformancePage() {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCachedUser();
 
   if (!user) {
     redirect("/sign-in?next=/pro/performance");

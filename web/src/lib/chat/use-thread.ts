@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/client";
-import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
+import { fetchClientAreas } from "@/lib/reference/reference-client";
 import {
   CHAT_ALLOWED_AUDIO_TYPES,
   CHAT_ALLOWED_IMAGE_TYPES,
@@ -439,13 +439,12 @@ export function useThread(
 
       let areaName = "Lahore";
       if (jobRes.data?.area_id) {
-        const { data: areaRow } = await supabase
-          .from("areas")
-          .select("name")
-          .eq("id", jobRes.data.area_id)
-          .maybeSingle();
-        if (areaRow?.name) {
-          areaName = formatAreaDisplayName(String(areaRow.name));
+        const allAreas = await fetchClientAreas(supabase);
+        const matchedArea = allAreas.find(
+          (a) => a.id === Number(jobRes.data?.area_id)
+        );
+        if (matchedArea?.name) {
+          areaName = matchedArea.name;
         }
       }
 
@@ -1113,12 +1112,53 @@ export function useThread(
 
   const toggleReaction = useCallback(
     async (messageId: string, emoji: string) => {
+      let previousReactions: ChatMessage["reactions"] | null = null;
+
+      // Optimistic reaction toggle with snapshot for rollback on failure
+      setMessages((prev) =>
+        prev.map((m) => {
+          if (m.id !== messageId) return m;
+          previousReactions = m.reactions;
+          const hasMine = m.reactions.some(
+            (r) => r.user_id === userId && r.emoji === emoji
+          );
+          if (hasMine) {
+            return {
+              ...m,
+              reactions: m.reactions.filter(
+                (r) => !(r.user_id === userId && r.emoji === emoji)
+              ),
+            };
+          }
+          return {
+            ...m,
+            reactions: [
+              ...m.reactions,
+              {
+                message_id: messageId,
+                user_id: userId,
+                emoji,
+                created_at: new Date().toISOString(),
+              },
+            ],
+          };
+        })
+      );
+
       const supabase = createClient();
       const { data, error: rpcErr } = await supabase.rpc("toggle_reaction", {
         p_message_id: messageId,
         p_emoji: emoji,
       });
       if (rpcErr) {
+        if (previousReactions !== null) {
+          const rollback = previousReactions;
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === messageId ? { ...m, reactions: rollback } : m
+            )
+          );
+        }
         throw new Error(mapChatError(rpcErr));
       }
 
@@ -1134,11 +1174,14 @@ export function useThread(
           if (!reacted) {
             return { ...m, reactions: withoutMine };
           }
+          const existingMine = m.reactions.find(
+            (r) => r.user_id === userId && r.emoji === emoji
+          );
           return {
             ...m,
             reactions: [
               ...withoutMine,
-              {
+              existingMine ?? {
                 message_id: messageId,
                 user_id: userId,
                 emoji,

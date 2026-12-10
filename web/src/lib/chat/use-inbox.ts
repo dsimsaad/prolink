@@ -4,10 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { CHAT_INBOX_PAGE_SIZE } from "@/lib/chat/config";
 import {
-  createPrivateInboxChannel,
-  ensureRealtimeAuth,
-  subscribeRealtimeAuthRefresh,
-} from "@/lib/chat/realtime";
+  subscribeInboxMessage,
+  subscribeInboxSubscribed,
+} from "@/lib/chat/inbox-bus";
 import {
   mapChatError,
   type ChatConversationSummary,
@@ -85,6 +84,11 @@ export function useInbox(
   useEffect(() => {
     activeConvRef.current = activeConversationId;
   }, [activeConversationId]);
+
+  const conversationsRef = useRef<ChatConversationSummary[]>([]);
+  useEffect(() => {
+    conversationsRef.current = conversations;
+  }, [conversations]);
 
   const loadFirstPage = useCallback(async () => {
     if (!userId) return;
@@ -195,8 +199,7 @@ export function useInbox(
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    const supabase = createClient();
-    let channel: ReturnType<typeof createPrivateInboxChannel> | null = null;
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
     const initialTimer = setTimeout(() => {
       if (active) {
@@ -204,82 +207,68 @@ export function useInbox(
       }
     }, 0);
 
-    const stopAuthRefresh = subscribeRealtimeAuthRefresh(supabase, () => {
-      if (channel) {
-        void supabase.removeChannel(channel);
-      }
-    });
-
-    const setupChannel = async () => {
-      await ensureRealtimeAuth(supabase);
+    const scheduleRefresh = () => {
       if (!active) return;
-
-      channel = createPrivateInboxChannel(supabase, userId);
-      channel
-        .on("broadcast", { event: "inbox_message" }, (msg) => {
-          if (!active) return;
-          const payload = (msg?.payload ?? msg) as {
-            conversation_id?: string;
-            sender_id?: string;
-            preview?: string;
-            seq?: number;
-            created_at?: string;
-          };
-          const convId = payload.conversation_id
-            ? String(payload.conversation_id)
-            : null;
-          if (!convId) return;
-
-          const seq = Number(payload.seq ?? 0);
-          const senderId = payload.sender_id ? String(payload.sender_id) : null;
-          const preview =
-            payload.preview !== undefined ? String(payload.preview) : "";
-          const createdAt = payload.created_at
-            ? String(payload.created_at)
-            : new Date().toISOString();
-
-          let found = false;
-          setConversations((prev) => {
-            const exists = prev.some((c) => c.id === convId);
-            if (!exists) {
-              return prev;
-            }
-            found = true;
-            const isViewing = activeConvRef.current === convId;
-            return sortConversations(
-              prev.map((c) => {
-                if (c.id !== convId) return c;
-                if (c.last_message_seq !== null && seq <= c.last_message_seq) {
-                  return c;
-                }
-                const shouldIncrement =
-                  senderId !== userId && !isViewing && seq > c.my_last_read_seq;
-                return {
-                  ...c,
-                  last_message_seq: seq,
-                  last_message_preview: preview,
-                  last_message_at: createdAt,
-                  last_message_sender_id: senderId,
-                  unread_count: shouldIncrement
-                    ? c.unread_count + 1
-                    : c.unread_count,
-                };
-              })
-            );
-          });
-
-          if (!found) {
-            void loadFirstPage();
-          }
-        })
-        .subscribe((status) => {
-          if (status === "SUBSCRIBED" && active) {
-            void loadFirstPage();
-          }
-        });
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        if (active) {
+          void loadFirstPage();
+        }
+      }, 250);
     };
 
-    void setupChannel();
+    // Reuse the single inbox:${userId} Realtime channel owned by PortalViewerProvider
+    const unsubscribeMsg = subscribeInboxMessage((payload) => {
+      if (!active) return;
+      const convId = payload.conversation_id
+        ? String(payload.conversation_id)
+        : null;
+      if (!convId) return;
+
+      const seq = Number(payload.seq ?? 0);
+      const senderId = payload.sender_id ? String(payload.sender_id) : null;
+      const preview =
+        payload.preview !== undefined ? String(payload.preview) : "";
+      const createdAt = payload.created_at
+        ? String(payload.created_at)
+        : new Date().toISOString();
+
+      const existsNow = conversationsRef.current.some((c) => c.id === convId);
+      if (!existsNow) {
+        scheduleRefresh();
+        return;
+      }
+
+      setConversations((prev) => {
+        const isViewing = activeConvRef.current === convId;
+        return sortConversations(
+          prev.map((c) => {
+            if (c.id !== convId) return c;
+            if (c.last_message_seq !== null && seq <= c.last_message_seq) {
+              return c;
+            }
+            const shouldIncrement =
+              senderId !== userId && !isViewing && seq > c.my_last_read_seq;
+            return {
+              ...c,
+              last_message_seq: seq,
+              last_message_preview: preview,
+              last_message_at: createdAt,
+              last_message_sender_id: senderId,
+              unread_count: shouldIncrement
+                ? c.unread_count + 1
+                : c.unread_count,
+            };
+          })
+        );
+      });
+    });
+
+    const unsubscribeSub = subscribeInboxSubscribed(() => {
+      if (active && conversationsRef.current.length === 0) {
+        scheduleRefresh();
+      }
+    });
 
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
@@ -296,12 +285,11 @@ export function useInbox(
     return () => {
       active = false;
       clearTimeout(initialTimer);
-      stopAuthRefresh();
+      if (refreshTimer) clearTimeout(refreshTimer);
+      unsubscribeMsg();
+      unsubscribeSub();
       document.removeEventListener("visibilitychange", handleVisibility);
       window.removeEventListener("online", handleOnline);
-      if (channel) {
-        void supabase.removeChannel(channel);
-      }
     };
   }, [userId, loadFirstPage]);
 

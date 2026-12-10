@@ -1,8 +1,12 @@
 import type { ReactNode } from "react";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient } from "@/utils/supabase/server";
-import { getProfessionalState } from "@/utils/professional";
+import {
+  getCachedProfessionalState,
+  getCachedProfileRow,
+  getCachedUnreadNotificationsCount,
+  getCachedUser,
+  getServerSupabase,
+} from "@/lib/auth/server-viewer";
 import { AppShell } from "@/components/shell/app-shell";
 import type { ProfessionalAvailability } from "@/lib/pro/types";
 import { fetchProfessionalLevelOverview } from "@/lib/levels/queries";
@@ -18,35 +22,16 @@ export default async function ProfessionalLayout({
 }: {
   children: ReactNode;
 }) {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
+  const user = await getCachedUser();
 
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
+  if (!user) {
     redirect("/sign-in?next=/pro");
   }
 
-  const [
-    { data: profileRow },
-    proInfo,
-    unreadRes,
-    levelOverview,
-  ] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("id, full_name, role, is_suspended, suspended_reason")
-      .eq("id", user.id)
-      .maybeSingle(),
-    getProfessionalState(),
-    supabase
-      .from("notifications")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id)
-      .is("read_at", null),
+  const [profileRow, proInfo, unreadCount, levelOverview] = await Promise.all([
+    getCachedProfileRow(user.id),
+    getCachedProfessionalState(),
+    getCachedUnreadNotificationsCount(user.id),
     fetchProfessionalLevelOverview(user.id),
   ]);
 
@@ -55,6 +40,7 @@ export default async function ProfessionalLayout({
   }
 
   if (profileRow?.is_suspended || proInfo.state === "suspended") {
+    const supabase = await getServerSupabase();
     await supabase.auth.signOut();
     const message = profileRow?.suspended_reason
       ? `Your account has been suspended: ${profileRow.suspended_reason}`
@@ -67,8 +53,6 @@ export default async function ProfessionalLayout({
   if (proInfo.state !== "approved") {
     redirect("/become-professional");
   }
-
-  const unreadCount = unreadRes.count;
 
   const rawAvail = proInfo.professionalProfile?.availability;
   const initialAvailability: ProfessionalAvailability =
@@ -98,7 +82,7 @@ export default async function ProfessionalLayout({
       initialAvailability={initialAvailability}
       initialXp={initialXp}
       initialLevel={initialLevel}
-      initialUnreadNotifications={unreadCount ?? 0}
+      initialUnreadNotifications={unreadCount}
     >
       {children}
     </AppShell>

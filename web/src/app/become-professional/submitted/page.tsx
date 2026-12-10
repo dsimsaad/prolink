@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { createClient } from "@/utils/supabase/server";
-import { getProfessionalState } from "@/utils/professional";
+import {
+  getCachedContactPhone,
+  getCachedProfessionalState,
+  getServerSupabase,
+} from "@/lib/auth/server-viewer";
+import { getCachedReferenceMaps } from "@/lib/reference/reference-data";
 import { Brand, Icon } from "@/components/prolink/brand";
 import { LanguageToggle } from "@/components/ui/language-toggle";
 
@@ -27,7 +30,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ApplicationSubmittedPage() {
-  const proInfo = await getProfessionalState();
+  const proInfo = await getCachedProfessionalState();
 
   if (proInfo.state === "logged_out" || !proInfo.user) {
     redirect("/become-professional/sign-in");
@@ -46,10 +49,9 @@ export default async function ApplicationSubmittedPage() {
     redirect("/pro");
   }
 
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
+  const supabase = await getServerSupabase();
 
-  const [skillsRes, areasRes, contactRes, categoriesRes, allAreasRes] =
+  const [skillsRes, areasRes, contactPhone, { categoryMap: catMap, areaMap }] =
     await Promise.all([
       supabase
         .from("professional_skills")
@@ -59,24 +61,9 @@ export default async function ApplicationSubmittedPage() {
         .from("professional_areas")
         .select("area_id")
         .eq("professional_id", proInfo.user.id),
-      supabase
-        .from("contact_details")
-        .select("phone")
-        .eq("profile_id", proInfo.user.id)
-        .maybeSingle(),
-      supabase.from("categories").select("id, name"),
-      supabase.from("areas").select("id, name"),
+      getCachedContactPhone(proInfo.user.id),
+      getCachedReferenceMaps(),
     ]);
-
-  const catMap = new Map<number, string>();
-  for (const c of categoriesRes.data ?? []) {
-    catMap.set(Number(c.id), c.name);
-  }
-
-  const areaMap = new Map<number, string>();
-  for (const a of allAreasRes.data ?? []) {
-    areaMap.set(Number(a.id), a.name);
-  }
 
   const selectedCategoryNames: string[] = [];
   const skillTagsSet = new Set<string>();
@@ -111,7 +98,7 @@ export default async function ApplicationSubmittedPage() {
   const fatherName = pp?.father_name || meta?.father_name || "";
   const cnicRaw = pp?.cnic || meta?.cnic || "";
   const cnic = cnicRaw ? formatCnicInput(cnicRaw) : "";
-  const phoneRaw = meta?.phone_formatted || contactRes.data?.phone || "";
+  const phoneRaw = meta?.phone_formatted || contactPhone || "";
   const phone = phoneRaw ? formatPhoneInput(phoneRaw) : "";
   const residentialAddress =
     pp?.residential_address || meta?.residential_address || "";

@@ -1,48 +1,41 @@
-import { cookies } from "next/headers";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { createClient } from "@/utils/supabase/server";
-import {
-  fetchProfessionalAssignedJobs,
-  fetchProfessionalOffers,
-  fetchProfessionalOpportunities,
-  fetchProfessionalProfileData,
-} from "@/lib/pro/queries";
-import { fetchProfessionalAnalytics } from "@/lib/pro/analytics";
+import { getCachedUser } from "@/lib/auth/server-viewer";
+import { fetchProfessionalOverviewData } from "@/lib/pro/queries";
 import { ProOverviewClient } from "@/components/pro/pro-overview-client";
+import { SkeletonPage } from "@/components/ui/skeleton";
 
-export default async function ProfessionalOverviewPage() {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/sign-in?next=/pro");
-  }
-
-  const [
-    profileBundle,
-    opportunities,
-    offers,
-    assignedJobs,
-    analytics,
-  ] = await Promise.all([
-    fetchProfessionalProfileData(user.id, user.email ?? ""),
-    fetchProfessionalOpportunities(user.id),
-    fetchProfessionalOffers(user.id),
-    fetchProfessionalAssignedJobs(user.id),
-    fetchProfessionalAnalytics(user.id),
-  ]);
+async function ProfessionalOverviewContent({
+  userId,
+  email,
+}: {
+  userId: string;
+  email: string;
+}) {
+  const { profile, opportunities, offers, assignedJobs, analytics } =
+    await fetchProfessionalOverviewData(userId, email);
 
   return (
     <ProOverviewClient
-      profile={profileBundle.profile}
+      profile={profile}
       opportunities={opportunities}
       offers={offers}
       assignedJobs={assignedJobs}
       analytics={analytics}
     />
+  );
+}
+
+export default async function ProfessionalOverviewPage() {
+  const user = await getCachedUser();
+
+  if (!user) {
+    redirect("/sign-in?next=/pro");
+  }
+
+  return (
+    <Suspense fallback={<SkeletonPage />}>
+      <ProfessionalOverviewContent userId={user.id} email={user.email ?? ""} />
+    </Suspense>
   );
 }

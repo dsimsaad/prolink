@@ -1,8 +1,10 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient } from "@/utils/supabase/server";
+import {
+  getCachedCustomerCompleteness,
+  getCachedProfileRow,
+  getCachedUser,
+} from "@/lib/auth/server-viewer";
 import { fetchActiveCategoriesAndAreas } from "@/lib/customer/queries";
-import { fetchCustomerCompletenessProfile } from "@/utils/customer-profile-server";
 import {
   getMissingCustomerProfileFields,
   isCustomerProfileComplete,
@@ -12,25 +14,16 @@ import { CustomerProfileGateCard } from "@/components/customer/profile-gate-card
 import { PageHeader } from "@/components/shell/page-header";
 
 export default async function NewJobPage() {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCachedUser();
 
   if (!user) {
     redirect("/sign-in?next=/dashboard/jobs/new");
   }
 
-  const [{ data: profile }, customerCompleteness, { categories, areas }] =
+  const [profile, customerCompleteness, { categories, areas }] =
     await Promise.all([
-      supabase
-        .from("profiles")
-        .select("area_id")
-        .eq("id", user.id)
-        .maybeSingle(),
-      fetchCustomerCompletenessProfile(supabase, user),
+      getCachedProfileRow(user.id),
+      getCachedCustomerCompleteness(user),
       fetchActiveCategoriesAndAreas(),
     ]);
 

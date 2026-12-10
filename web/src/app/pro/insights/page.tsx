@@ -1,18 +1,15 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient } from "@/utils/supabase/server";
+import { getCachedUser, getServerSupabase } from "@/lib/auth/server-viewer";
 import { fetchMarketplaceInsightsForPro } from "@/lib/insights/queries";
 import { InsightsView } from "@/components/insights/insights-view";
 
 export const dynamic = "force-dynamic";
 
 export default async function ProfessionalInsightsPage() {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [user, supabase] = await Promise.all([
+    getCachedUser(),
+    getServerSupabase(),
+  ]);
 
   if (!user) {
     redirect("/sign-in?next=/pro/insights");
