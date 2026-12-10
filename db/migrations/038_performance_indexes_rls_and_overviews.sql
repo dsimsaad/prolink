@@ -1089,7 +1089,7 @@ AS $$
             COALESCE(c.name, 'General') AS category_name,
             COALESCE(a.name, 'Lahore') AS area_name,
             COALESCE(NULLIF(split_part(TRIM(COALESCE(cp.full_name, '')), ' ', 1), ''), 'Customer') AS customer_first_name,
-            COALESCE((
+            (
                 SELECT jsonb_build_object(
                     'id', mo.id,
                     'job_id', mo.job_id,
