@@ -609,7 +609,7 @@ export function ProfessionalDetailClient({
               title={`Customer reviews (${professional.rating_count})`}
               description={
                 professional.rating_count > 0 && professional.avg_rating !== null
-                  ? `Average ${professional.avg_rating.toFixed(1)} out of 5 across verified completed jobs`
+                  ? `Average ${professional.avg_rating.toFixed(1)} out of 5 across ${professional.rating_count} ${professional.rating_count === 1 ? "review" : "reviews"}`
                   : "Verified ratings appear after completed ProLink jobs"
               }
             />

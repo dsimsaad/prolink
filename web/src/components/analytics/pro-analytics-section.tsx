@@ -5,10 +5,8 @@ import {
   Banknote,
   Briefcase,
   CheckCircle2,
-  Clock,
   Percent,
   PieChart as PieChartIcon,
-  Star,
   TrendingUp,
   Wallet,
 } from "lucide-react";
@@ -21,8 +19,6 @@ import {
   Cell,
   ComposedChart,
   Line,
-  Pie,
-  PieChart,
   Tooltip,
   XAxis,
   YAxis,
@@ -37,6 +33,7 @@ import {
   AnalyticsLegend,
   AnalyticsSegmentedFilter,
   AnalyticsTooltip,
+  InteractiveDonutChart,
   formatNumberPk,
   formatPkrCompact,
   formatPkrExact,
@@ -122,7 +119,7 @@ export function ProAnalyticsSection({
     >
       {/* KPI Strip (shown only on the dedicated Performance page) */}
       {variant === "full" && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <AnalyticsKpiCard
             label={pick("Total revenue (100%)", "کل آمدنی (100%)")}
             value={formatPkrExact(data.totalRevenuePkr)}
@@ -138,51 +135,10 @@ export function ProAnalyticsSection({
           />
 
           <AnalyticsKpiCard
-            label={pick(
-              `Platform fee (${data.commissionRatePct}%)`,
-              `پلیٹ فارم کمیشن (${data.commissionRatePct}%)`
-            )}
-            value={formatPkrExact(data.platformFeePkr)}
-            icon={<Percent className="h-5 w-5" />}
-            accent="amber"
-          />
-
-          <AnalyticsKpiCard
-            label={pick("Pending net profit (90%)", "متوقع خالص منافع (90%)")}
-            value={formatPkrExact(data.pendingNetProfitPkr)}
-            icon={<Clock className="h-5 w-5" />}
-            accent="sky"
-          />
-
-          <AnalyticsKpiCard
             label={pick("Offer win rate", "پیشکش منظوری کی شرح")}
             value={`${data.offerWinRatePct}%`}
             icon={<TrendingUp className="h-5 w-5" />}
             accent="violet"
-          />
-
-          <AnalyticsKpiCard
-            label={pick("Average rating & completion", "اوسط ریٹنگ اور تکمیل")}
-            value={
-              <span className="inline-flex items-center gap-1.5">
-                <span>
-                  {data.averageRating !== null
-                    ? data.averageRating.toFixed(1)
-                    : "—"}
-                </span>
-                <Star
-                  className="h-5 w-5 fill-[var(--accent-ink)] text-[var(--accent-ink)]"
-                  aria-hidden="true"
-                />
-                {data.completedJobs + data.cancelledJobs + data.disputedJobs > 0 && (
-                  <span className="text-sm font-semibold text-[var(--text-muted)]">
-                    · {data.completionRatePct}%
-                  </span>
-                )}
-              </span>
-            }
-            icon={<CheckCircle2 className="h-5 w-5" />}
-            accent={data.cancellationRatePct >= 25 ? "rose" : "emerald"}
           />
         </div>
       )}
@@ -439,53 +395,32 @@ export function ProAnalyticsSection({
               height={230}
             />
           ) : (
-            <div className="space-y-4">
-              <div className="relative">
-                <AnalyticsChartFrame height={215}>
-                  <PieChart>
-                    <Pie
-                      data={revenueSplitSlices}
-                      dataKey="value"
-                      nameKey="name"
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={62}
-                      outerRadius={88}
-                      paddingAngle={3}
-                      strokeWidth={0}
-                    >
-                      {revenueSplitSlices.map((slice) => (
-                        <Cell key={slice.name} fill={slice.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      content={
-                        <AnalyticsTooltip
-                          valueFormatter={(val, _key, item) => {
-                            const row = item.payload as { pct?: number } | undefined;
-                            return `${formatPkrExact(val)} (${row?.pct ?? 0}%)`;
-                          }}
-                        />
-                      }
-                    />
-                  </PieChart>
-                </AnalyticsChartFrame>
-
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
-                >
-                  <span className="text-xl font-bold tracking-tight tabular-nums text-[var(--text)]">
-                    {formatPkrCompact(data.netProfitPkr)}
-                  </span>
-                  <span className="mt-0.5 text-[11px] font-medium text-[var(--text-muted)]">
-                    {pick("Your Profit", "خالص منافع")}
-                  </span>
-                </div>
-              </div>
-
-              <div className="space-y-2 border-t border-[var(--border)] pt-3 text-xs">
-                <div className="flex items-center justify-between rounded-[var(--radius-control)] bg-[var(--surface-muted)]/60 px-3 py-2">
+            <InteractiveDonutChart
+              height={225}
+              innerRadius={62}
+              outerRadius={88}
+              defaultCenterValue={formatPkrCompact(data.netProfitPkr)}
+              defaultCenterLabel={pick("Your Profit", "خالص منافع")}
+              slices={revenueSplitSlices.map((slice, idx) => ({
+                id: idx === 0 ? "net-profit" : "platform-fee",
+                name: slice.name,
+                value: slice.value,
+                color: slice.color,
+                centerValue: formatPkrCompact(slice.value),
+                centerSublabel: `${slice.pct}%`,
+                listValue:
+                  idx === 0 ? (
+                    <span className="font-bold text-[var(--success)]">
+                      {formatPkrExact(slice.value)}
+                    </span>
+                  ) : (
+                    <span className="font-semibold text-[var(--warning)]">
+                      − {formatPkrExact(slice.value)}
+                    </span>
+                  ),
+              }))}
+              summaryRow={
+                <div className="flex items-center justify-between rounded-[var(--radius-control)] bg-[var(--surface-muted)]/60 px-3 py-2 text-xs">
                   <span className="font-medium text-[var(--text-muted)]">
                     {pick("Total revenue (100%)", "کل آمدنی (100%)")}
                   </span>
@@ -493,37 +428,8 @@ export function ProAnalyticsSection({
                     {formatPkrExact(data.totalRevenuePkr)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between rounded-[var(--radius-control)] bg-[var(--surface-muted)]/60 px-3 py-2">
-                  <span className="flex items-center gap-2 font-medium text-[var(--text-muted)]">
-                    <span
-                      aria-hidden="true"
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: ANALYTICS_COLORS.amber }}
-                    />
-                    {pick(
-                      `Platform fee (${data.commissionRatePct}%)`,
-                      `پلیٹ فارم فیس (${data.commissionRatePct}%)`
-                    )}
-                  </span>
-                  <span className="font-semibold tabular-nums text-[var(--warning)]">
-                    − {formatPkrExact(data.platformFeePkr)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between rounded-[var(--radius-control)] border border-[var(--success-border)] bg-[var(--success-soft)]/50 px-3 py-2">
-                  <span className="flex items-center gap-2 font-semibold text-[var(--text)]">
-                    <span
-                      aria-hidden="true"
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: ANALYTICS_COLORS.positive }}
-                    />
-                    {pick("Your net profit (90%)", "آپ کا خالص منافع (90%)")}
-                  </span>
-                  <span className="font-bold tabular-nums text-[var(--success)]">
-                    {formatPkrExact(data.netProfitPkr)}
-                  </span>
-                </div>
-              </div>
-            </div>
+              }
+            />
           )}
         </AnalyticsChartCard>
 
@@ -654,87 +560,32 @@ export function ProAnalyticsSection({
               description="Once customers confirm completed jobs, your breakdown across service categories will appear here."
             />
           ) : (
-            <div className="space-y-4">
-              <div className="relative">
-                <AnalyticsChartFrame height={235}>
-                  <PieChart>
-                    <Pie
-                      data={data.serviceDistribution}
-                      dataKey="completedJobs"
-                      nameKey="categoryName"
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={62}
-                      outerRadius={92}
-                      paddingAngle={data.serviceDistribution.length > 1 ? 3 : 0}
-                      strokeWidth={0}
-                    >
-                      {data.serviceDistribution.map((slice) => (
-                        <Cell key={slice.categoryId} fill={slice.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      content={
-                        <AnalyticsTooltip
-                          valueFormatter={(val, _key, item) => {
-                            const row = item.payload as
-                              | { sharePct?: number; earningsPkr?: number }
-                              | undefined;
-                            const pct = row?.sharePct ?? 0;
-                            const pkr = row?.earningsPkr
-                              ? ` · ${formatPkrExact(row.earningsPkr)}`
-                              : "";
-                            return `${val} ${
-                              val === 1 ? "job" : "jobs"
-                            } (${pct}%)${pkr}`;
-                          }}
-                        />
-                      }
-                    />
-                  </PieChart>
-                </AnalyticsChartFrame>
-
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
-                >
-                  <span className="text-2xl font-bold tracking-tight tabular-nums text-[var(--text)]">
-                    {formatNumberPk(data.completedJobs)}
-                  </span>
-                  <span className="mt-0.5 text-xs font-medium text-[var(--text-muted)]">
-                    Completed
-                  </span>
-                </div>
-              </div>
-
-              <div className="space-y-1.5 border-t border-[var(--border)] pt-3">
-                {data.serviceDistribution.slice(0, 6).map((item) => (
-                  <div
-                    key={item.categoryId}
-                    className="flex items-center justify-between gap-3 rounded-[var(--radius-control)] bg-[var(--surface-muted)]/60 px-3 py-2 text-xs"
-                  >
-                    <span className="flex min-w-0 items-center gap-2 text-[var(--text)]">
-                      <span
-                        aria-hidden="true"
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: item.color }}
-                      />
-                      <span className="truncate font-medium">
-                        {item.categoryName}
-                      </span>
+            <InteractiveDonutChart
+              height={240}
+              innerRadius={62}
+              outerRadius={90}
+              defaultCenterValue={formatNumberPk(data.completedJobs)}
+              defaultCenterLabel="Completed"
+              maxListItems={6}
+              slices={data.serviceDistribution.map((item) => ({
+                id: String(item.categoryId),
+                name: item.categoryName,
+                value: item.completedJobs,
+                color: item.color,
+                centerValue: `${item.completedJobs} ${item.completedJobs === 1 ? "job" : "jobs"}`,
+                centerSublabel: item.earningsPkr
+                  ? `${item.sharePct}% · ${formatPkrCompact(item.earningsPkr)}`
+                  : `${item.sharePct}%`,
+                listValue: (
+                  <>
+                    <span className="font-semibold">{item.completedJobs}</span>{" "}
+                    <span className="text-[var(--text-muted)]">
+                      ({item.sharePct}%)
                     </span>
-                    <span className="shrink-0 tabular-nums text-[var(--text)]">
-                      <span className="font-semibold">
-                        {item.completedJobs}
-                      </span>{" "}
-                      <span className="text-[var(--text-muted)]">
-                        ({item.sharePct}%)
-                      </span>
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
+                  </>
+                ),
+              }))}
+            />
           )}
         </AnalyticsChartCard>
 

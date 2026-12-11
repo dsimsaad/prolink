@@ -14,9 +14,9 @@ import {
   Search,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   Users,
   X,
+  Zap,
 } from "lucide-react";
 import { formatPkr } from "@/lib/customer/format";
 import {
@@ -1097,7 +1097,7 @@ export function ProfessionalsDirectoryClient({
             </span>
             {effectiveSearchResult?.detectedIntent && (
               <span className="inline-flex h-6 items-center gap-1 rounded-full bg-[var(--primary-soft)] px-3 text-xs font-medium text-[var(--primary)]">
-                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                <Zap className="h-3 w-3" aria-hidden="true" />
                 <span>Smart match: {effectiveSearchResult.detectedIntent}</span>
               </span>
             )}

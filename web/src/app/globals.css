@@ -1407,14 +1407,15 @@ html[dir="rtl"] .service-card:hover .service-link-arrow {
 .user-dropdown-panel {
   position: absolute;
   inset-inline-end: 0;
-  top: calc(100% + 8px);
+  top: calc(100% + 10px);
   width: 240px;
   background: var(--surface-white);
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-dropdown);
   border: 1px solid var(--border-subtle);
   padding: 8px;
-  z-index: 50;
+  z-index: 60;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1451,8 +1452,8 @@ html[dir="rtl"] .service-card:hover .service-link-arrow {
   padding: 8px 14px;
   border-radius: var(--radius-pill);
   font-size: 13px;
-  color: var(--body);
-  background: none;
+  color: var(--ink) !important;
+  background: transparent;
   border: none;
   cursor: pointer;
   text-decoration: none;
@@ -1462,11 +1463,11 @@ html[dir="rtl"] .service-card:hover .service-link-arrow {
 .user-dropdown-panel a:hover,
 .user-dropdown-panel button:hover {
   background: var(--surface-tint);
-  color: var(--brand);
+  color: var(--brand) !important;
 }
 
 .user-dropdown-panel .sign-out-btn {
-  color: var(--danger-fg);
+  color: var(--danger-fg) !important;
   border-top: 1px solid var(--border);
   margin-top: 4px;
   padding-top: 8px;
@@ -1474,7 +1475,7 @@ html[dir="rtl"] .service-card:hover .service-link-arrow {
 
 .user-dropdown-panel .sign-out-btn:hover {
   background: var(--danger-soft);
-  color: var(--danger-fg-hover);
+  color: var(--danger-fg-hover) !important;
 }
 
 /* Dark Forest Footer with Colorful Link Hovers & University Disclosure */
@@ -3212,16 +3213,15 @@ a[class*="bg-[var(--primary)]"]:not([class*="/"]) svg {
 @keyframes dash-popover-in {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.98);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
   }
 }
 
 .dash-popover-in {
-  animation: dash-popover-in 150ms ease-out;
+  isolation: isolate;
+  animation: dash-popover-in 120ms ease-out;
 }
 
 @keyframes dash-page-enter {

@@ -143,6 +143,15 @@ export interface AdminInsightsContext {
   monthlyUserGrowth: AdminInsightsGrowthPoint[];
 }
 
+export interface HistoricalResearchContext {
+  included: boolean;
+  startYear: number;
+  endYear: number;
+  yearsSpan: number;
+  liveJobCount: number;
+  sources: string[];
+}
+
 export interface MarketplaceInsightsPayload {
   mode: InsightsMode;
   /** When true, exact platform totals/counts/PKR are omitted and all platform metrics are normalized shares/indices. */
@@ -174,4 +183,5 @@ export interface MarketplaceInsightsPayload {
   };
   proContext?: ProInsightsContext;
   adminContext?: AdminInsightsContext;
+  researchContext?: HistoricalResearchContext;
 }

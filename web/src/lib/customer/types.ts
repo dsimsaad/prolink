@@ -89,6 +89,7 @@ export interface OfferWithProfessional {
   professional_name: string;
   years_experience: number;
   rating_count: number;
+  avg_rating?: number | null;
   avg_rating_bayes: number;
   verified: boolean;
 }
@@ -110,6 +111,7 @@ export interface AssignedProfessionalCardData {
   bio: string | null;
   years_experience: number;
   rating_count: number;
+  avg_rating?: number | null;
   avg_rating_bayes: number;
   phone: string | null;
 }

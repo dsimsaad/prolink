@@ -12,7 +12,6 @@ import {
   CheckCircle2,
   Download,
   FileText,
-  History,
   Repeat,
   RotateCcw,
   Search,
@@ -34,7 +33,6 @@ import type {
 } from "@/lib/activity/types";
 import {
   buildActivityCsv,
-  computeActivitySummary,
   getActivityDateGroup,
   getExportFilename,
   matchesDateRange,
@@ -46,7 +44,6 @@ import { cn } from "@/components/ui/cn";
 import { Pagination } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/form-controls";
-import { StatCard } from "@/components/ui/stat-card";
 import { StatusChip } from "@/components/ui/status-chip";
 import { SegmentedControl, Tabs, type TabItem } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
@@ -228,11 +225,6 @@ export function ActivityHistoryClient({
     return items.filter((item) => matchesDateRange(item.occurredAt, dateRange, now));
   }, [items, dateRange]);
 
-  const summary = useMemo(
-    () => computeActivitySummary(rangeItems, portal),
-    [rangeItems, portal]
-  );
-
   const filterKeys =
     portal === "professional" ? PRO_FILTER_KEYS : CUSTOMER_FILTER_KEYS;
 
@@ -373,16 +365,6 @@ export function ActivityHistoryClient({
     });
   }
 
-  const offersDelta =
-    portal === "professional" && summary.offersAccepted > 0
-      ? {
-          text: t("activity.stat.acceptedDelta", {
-            count: summary.offersAccepted,
-          }),
-          direction: "up" as const,
-        }
-      : undefined;
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -395,44 +377,6 @@ export function ActivityHistoryClient({
           disabled: filteredItems.length === 0,
         }}
       />
-
-      {/* Summary Strip */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <StatCard
-          label={t("activity.stat.total")}
-          value={summary.total}
-          accent="emerald"
-          icon={<History className="h-5 w-5" />}
-        />
-        <StatCard
-          label={t("activity.stat.completed")}
-          value={summary.completed}
-          accent="teal"
-          icon={<CheckCircle2 className="h-5 w-5" />}
-        />
-        <StatCard
-          label={t("activity.stat.cancelled")}
-          value={summary.cancelled}
-          accent="rose"
-          icon={<XCircle className="h-5 w-5" />}
-        />
-        {portal === "professional" ? (
-          <StatCard
-            label={t("activity.stat.offersSent")}
-            value={summary.offersCount}
-            accent="amber"
-            delta={offersDelta}
-            icon={<FileText className="h-5 w-5" />}
-          />
-        ) : (
-          <StatCard
-            label={t("activity.stat.jobsPosted")}
-            value={summary.jobsPosted}
-            accent="sky"
-            icon={<Briefcase className="h-5 w-5" />}
-          />
-        )}
-      </div>
 
       {/* Filters & Search Card */}
       <Card className="space-y-4">

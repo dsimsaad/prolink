@@ -46,12 +46,17 @@ import { SkeletonCard } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
+import { formatNumberPk, formatPkrCompact } from "@/lib/analytics/format";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export default function AdminOverviewPage() {
   const { toast } = useToast();
-  const { t } = useLanguage();
+  const { t, pick } = useLanguage();
   const [stats, setStats] = useState<AdminOverviewStats | null>(null);
+  const [revenueSummary, setRevenueSummary] = useState<{
+    totalGmvPkr: number;
+    platformProfitPkr: number;
+  }>({ totalGmvPkr: 0, platformProfitPkr: 0 });
   const [queueItems, setQueueItems] = useState<ReviewQueueItemDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [wakingUp, setWakingUp] = useState(false);
@@ -71,9 +76,12 @@ export default function AdminOverviewPage() {
 
     const supabase = createClient();
 
-    const [overviewRes, queueRes] = await Promise.allSettled([
+    const [overviewRes, queueRes, analyticsRes] = await Promise.allSettled([
       fetchAdminOverview(supabase),
       getAdminReviewQueue(20, { onWakingUp: setWakingUp }),
+      fetch("/api/admin/analytics?range=all", { cache: "no-store" }).then((r) =>
+        r.ok ? r.json() : null
+      ),
     ]);
 
     if (overviewRes.status === "fulfilled") {
@@ -85,6 +93,21 @@ export default function AdminOverviewPage() {
           ? err.message
           : "Failed to load Supabase admin overview."
       );
+    }
+
+    if (
+      analyticsRes.status === "fulfilled" &&
+      analyticsRes.value &&
+      typeof analyticsRes.value === "object"
+    ) {
+      const a = analyticsRes.value as {
+        totalGmvPkr?: number;
+        platformProfitPkr?: number;
+      };
+      setRevenueSummary({
+        totalGmvPkr: Number(a.totalGmvPkr ?? 0),
+        platformProfitPkr: Number(a.platformProfitPkr ?? 0),
+      });
     }
 
     if (queueRes.status === "fulfilled") {
@@ -219,45 +242,37 @@ export default function AdminOverviewPage() {
             className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
           >
             <StatCard
+              label={pick("Revenue generated", "کل آمدنی")}
+              value={formatPkrCompact(revenueSummary.totalGmvPkr)}
+              href="/admin/analytics"
+              accent="emerald"
+              mascotPose="confident"
+            />
+            <StatCard
+              label={pick("ProLink profit", "ProLink منافع")}
+              value={formatPkrCompact(revenueSummary.platformProfitPkr)}
+              href="/admin/analytics"
+              accent="amber"
+              mascotPose="checklist"
+            />
+            <StatCard
               label={t("admin.stat.totalUsers")}
-              value={stats.total_users}
-              caption={t("admin.stat.newUsers7d", {
-                count: stats.new_users_last_7_days,
-              })}
+              value={formatNumberPk(stats.total_users)}
               href="/admin/users"
               accent="sky"
               mascotSprite="wave"
             />
             <StatCard
-              label={t("admin.stat.pendingApplications")}
-              value={stats.pending_applications}
-              caption={t("admin.stat.approvedPros", {
-                count: stats.professionals_by_status?.approved ?? 0,
-              })}
-              href="/admin/applications"
-              accent="amber"
-              mascotPose="checklist"
-            />
-            <StatCard
-              label={t("admin.stat.jobs7d")}
-              value={stats.jobs_last_7_days}
-              caption={t("admin.stat.completedOverall", {
-                count: stats.jobs_by_status?.Completed ?? 0,
-              })}
+              label={pick("Total jobs", "کل کام")}
+              value={formatNumberPk(
+                Object.values(stats.jobs_by_status ?? {}).reduce(
+                  (sum, count) => sum + Number(count ?? 0),
+                  0
+                )
+              )}
               href="/admin/jobs"
-              accent="emerald"
+              accent="teal"
               mascotSprite="run"
-            />
-            <StatCard
-              label={t("admin.stat.disputesReports")}
-              value={`${stats.disputed_jobs} / ${stats.open_reports}`}
-              caption={t("admin.stat.disputesReportsCaption", {
-                disputes: stats.disputed_jobs,
-                reports: stats.open_reports,
-              })}
-              href="/admin/disputes"
-              accent="rose"
-              mascotPose="confident"
             />
           </section>
         )

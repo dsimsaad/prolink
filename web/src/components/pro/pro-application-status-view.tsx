@@ -15,7 +15,7 @@ import {
   Home,
   Mail,
   ShieldAlert,
-  Sparkles,
+  ShieldCheck,
 } from "lucide-react";
 import { ContactForm } from "@/components/prolink/contact-form";
 import { siteConfig } from "@/config/site";
@@ -95,36 +95,18 @@ export function ProApplicationStatusView({
         }
         className={
           isRejected
-            ? "relative overflow-hidden rounded-[28px] border border-[var(--danger-border)] bg-[linear-gradient(135deg,color-mix(in_srgb,var(--danger-soft)_55%,var(--surface))_0%,var(--surface)_58%,color-mix(in_srgb,var(--surface-cream)_60%,var(--surface))_100%)] p-6 shadow-[0_14px_38px_-18px_color-mix(in_srgb,var(--ink)_14%,transparent)] sm:p-8 lg:p-10"
-            : "relative overflow-hidden rounded-[28px] border border-[var(--brand-soft-border)] bg-[linear-gradient(135deg,color-mix(in_srgb,var(--brand-soft)_72%,var(--surface))_0%,var(--surface)_55%,color-mix(in_srgb,var(--secondary-soft)_42%,var(--surface))_100%)] p-6 shadow-[0_14px_38px_-18px_color-mix(in_srgb,var(--brand)_18%,transparent)] sm:p-8 lg:p-10"
+            ? "overflow-hidden rounded-[var(--radius-lg)] border border-[var(--danger)] bg-[var(--surface)] shadow-[var(--shadow-card)]"
+            : "overflow-hidden rounded-[var(--radius-lg)] border border-[var(--brand)] bg-[var(--surface)] shadow-[var(--shadow-card)]"
         }
       >
-        {/* Subtle Decorative Soft Orbs */}
-        <div
-          aria-hidden="true"
-          className={
-            isRejected
-              ? "pointer-events-none absolute -end-20 -top-20 h-56 w-56 rounded-full bg-[var(--danger)]/[0.06] blur-2xl"
-              : "pointer-events-none absolute -end-20 -top-20 h-60 w-60 rounded-full bg-[var(--brand)]/[0.08] blur-2xl"
-          }
-        />
-        <div
-          aria-hidden="true"
-          className={
-            isRejected
-              ? "pointer-events-none absolute -bottom-24 start-12 h-52 w-52 rounded-full bg-[var(--accent)]/[0.09] blur-2xl"
-              : "pointer-events-none absolute -bottom-24 start-12 h-52 w-52 rounded-full bg-[var(--secondary)]/[0.09] blur-2xl"
-          }
-        />
-
-        <div className="relative z-10 space-y-6">
+        <div className="space-y-6 p-6 sm:p-8 lg:p-10">
           {/* Top Status Pill Row */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span
               className={
                 isRejected
-                  ? "inline-flex items-center gap-2 rounded-full border border-[var(--danger-border)] bg-[var(--surface)]/90 px-3.5 py-1.5 text-xs font-semibold text-[var(--danger)] shadow-2xs backdrop-blur-sm"
-                  : "inline-flex items-center gap-2 rounded-full border border-[var(--brand-soft-border)] bg-[var(--surface)]/90 px-3.5 py-1.5 text-xs font-semibold text-[var(--brand)] shadow-2xs backdrop-blur-sm"
+                  ? "inline-flex items-center gap-2 rounded-full border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3.5 py-1.5 text-xs font-semibold text-[var(--danger)]"
+                  : "inline-flex items-center gap-2 rounded-full border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-3.5 py-1.5 text-xs font-semibold text-[var(--brand)]"
               }
             >
               <span className="relative flex h-2 w-2" aria-hidden="true">
@@ -145,14 +127,14 @@ export function ProApplicationStatusView({
             </span>
 
             {!isRejected && appliedDate && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/80 px-3 py-1 text-xs font-medium text-[var(--text-muted)]">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1 text-xs font-medium text-[var(--text-muted)]">
                 <FileCheck2 className="h-3.5 w-3.5 text-[var(--brand)]" aria-hidden="true" />
                 {pick(`Submitted ${appliedDate}`, `جمع شدہ: ${appliedDate}`)}
               </span>
             )}
 
             {isRejected && reviewedDate && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/80 px-3 py-1 text-xs font-medium text-[var(--text-muted)]">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1 text-xs font-medium text-[var(--text-muted)]">
                 <Clock className="h-3.5 w-3.5 text-[var(--danger)]" aria-hidden="true" />
                 {pick(`Reviewed ${reviewedDate}`, `جائزہ: ${reviewedDate}`)}
               </span>
@@ -164,8 +146,8 @@ export function ProApplicationStatusView({
             <div
               className={
                 isRejected
-                  ? "flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[var(--danger-border)] bg-[var(--surface)] text-[var(--danger)] shadow-sm"
-                  : "flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[var(--brand-soft-border)] bg-[var(--surface)] text-[var(--brand)] shadow-sm"
+                  ? "flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger)]"
+                  : "flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] text-[var(--brand)]"
               }
             >
               {isRejected ? (
@@ -202,10 +184,10 @@ export function ProApplicationStatusView({
             </div>
           </div>
 
-          {/* Pending: Modern 3-Step Verification Progress Bar */}
+          {/* Pending: Clean 3-Step Verification Progress */}
           {!isRejected && (
             <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-3">
-              <div className="flex items-start gap-3 rounded-2xl border border-[var(--success-border)] bg-[var(--surface)]/90 p-4 shadow-2xs">
+              <div className="flex items-start gap-3 rounded-2xl border border-[var(--success-border)] bg-[var(--bg)]/60 p-4">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--success-soft)] text-[var(--success)]">
                   <Check className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
                 </span>
@@ -222,9 +204,9 @@ export function ProApplicationStatusView({
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 rounded-2xl border border-[var(--brand)]/35 bg-[var(--surface)] p-4 shadow-sm ring-1 ring-[var(--brand)]/10">
+              <div className="flex items-start gap-3 rounded-2xl border border-[var(--brand-soft-border)] bg-[var(--brand-soft)]/40 p-4">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand)]">
-                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
                   <p className="text-xs font-bold uppercase tracking-wide text-[var(--brand)]">
@@ -242,7 +224,7 @@ export function ProApplicationStatusView({
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)]/70 p-4">
+              <div className="flex items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 p-4">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--surface-muted)] text-[var(--text-muted)]">
                   <Bell className="h-4 w-4" aria-hidden="true" />
                 </span>
@@ -269,7 +251,7 @@ export function ProApplicationStatusView({
             <div
               role="region"
               aria-label={pick("Rejection reason", "مسترد ہونے کی وجہ")}
-              className="rounded-2xl border border-[var(--danger-border)] border-s-4 border-s-[var(--danger)] bg-[var(--surface)] p-5 shadow-xs"
+              className="rounded-2xl border border-[var(--danger-border)] border-s-4 border-s-[var(--danger)] bg-[var(--bg)]/60 p-5"
             >
               <div className="flex items-start gap-3">
                 <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--danger-soft)] text-[var(--danger)]">

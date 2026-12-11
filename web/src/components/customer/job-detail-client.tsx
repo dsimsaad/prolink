@@ -619,7 +619,10 @@ export function JobDetailClient({
                   </p>
                   <RatingDisplay
                     ratingCount={assignedProfessional.rating_count}
-                    avgRating={assignedProfessional.avg_rating_bayes}
+                    avgRating={
+                      assignedProfessional.avg_rating ??
+                      assignedProfessional.avg_rating_bayes
+                    }
                   />
                 </div>
                 <p className="text-xs text-[var(--text-muted)] tabular-nums">
@@ -883,7 +886,9 @@ export function JobDetailClient({
                             </h3>
                             <RatingDisplay
                               ratingCount={offer.rating_count}
-                              avgRating={offer.avg_rating_bayes}
+                              avgRating={
+                                offer.avg_rating ?? offer.avg_rating_bayes
+                              }
                             />
                             <StatusChip status={offer.status} />
                             {notes.length > 0 && (

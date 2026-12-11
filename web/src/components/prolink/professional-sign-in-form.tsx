@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { Brand } from "./brand";
 import { AuthVisualPanel } from "./auth-visual-panel";
 import { LanguageToggle } from "@/components/ui/language-toggle";
+import { Select } from "@/components/ui/form-controls";
 import {
   syncStoredLanguageClient,
   useLanguage,
@@ -348,12 +349,12 @@ export function ProfessionalSignInForm() {
                       *
                     </span>
                   </label>
-                  <select
+                  <Select
                     id="proGender"
                     name="gender"
                     required
                     value={gender}
-                    data-empty={gender === "" ? "true" : "false"}
+                    hasError={Boolean(fieldErrors.gender)}
                     onChange={(e) => {
                       setGender(e.target.value as GenderValue | "");
                       if (fieldErrors.gender) {
@@ -361,8 +362,6 @@ export function ProfessionalSignInForm() {
                       }
                     }}
                     disabled={loading}
-                    aria-invalid={Boolean(fieldErrors.gender)}
-                    className={fieldErrors.gender ? "has-error" : ""}
                   >
                     <option value="">{t("gender.placeholder")}</option>
                     {GENDER_VALUES.map((val) => (
@@ -370,7 +369,7 @@ export function ProfessionalSignInForm() {
                         {t(getGenderTranslationKey(val))}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                   {fieldErrors.gender && (
                     <p role="alert" className="prolink-field-error">
                       {fieldErrors.gender}

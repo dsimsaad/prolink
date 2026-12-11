@@ -7,6 +7,7 @@ import { Brand } from "./brand";
 import { AuthVisualPanel } from "./auth-visual-panel";
 import { RevealText } from "@/components/motion";
 import { LanguageToggle } from "@/components/ui/language-toggle";
+import { Select } from "@/components/ui/form-controls";
 import {
   syncStoredLanguageClient,
   useLanguage,
@@ -118,13 +119,27 @@ export function SignInForm({
         return;
       }
 
-      window.location.replace(profile?.role === "admin" ? "/admin" : "/dashboard");
+      const check = await resolvePostLoginAction(rawNext, rawRole);
+      if (cancelled) return;
+      if (check.status === "suspended") {
+        await supabase.auth.signOut();
+        setMessage(check.message);
+        setIsSuccessMessage(false);
+        return;
+      }
+      if (check.preferredLanguage) {
+        syncStoredLanguageClient(check.preferredLanguage);
+      }
+      if (check.preferredMode) {
+        writeModeCookie(check.preferredMode);
+      }
+      window.location.replace(check.destination);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [queryError, defaultMode]);
+  }, [queryError, defaultMode, rawNext, rawRole]);
 
   async function handleGoogleSignIn() {
     setSpinCount((prev) => prev + 1);
@@ -411,19 +426,17 @@ export function SignInForm({
                       *
                     </span>
                   </label>
-                  <select
+                  <Select
                     id="signupGender"
                     name="gender"
                     required
                     value={gender}
-                    data-empty={gender === "" ? "true" : "false"}
+                    hasError={Boolean(genderError)}
                     onChange={(e) => {
                       setGender(e.target.value as GenderValue | "");
                       if (genderError) setGenderError("");
                     }}
                     disabled={loading}
-                    aria-invalid={Boolean(genderError)}
-                    className={genderError ? "has-error" : ""}
                   >
                     <option value="">{t("gender.placeholder")}</option>
                     {GENDER_VALUES.map((val) => (
@@ -431,7 +444,7 @@ export function SignInForm({
                         {t(getGenderTranslationKey(val))}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                   {genderError && (
                     <p role="alert" className="prolink-field-error">
                       {genderError}

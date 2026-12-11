@@ -96,9 +96,9 @@ export const UR_CATEGORY_DETAILS: Record<
 };
 
 export const SHOWCASE_IMAGE_BY_SLUG: Record<string, string> = {
-  plumbing: "/images/services/plumbing.jpg",
-  "ac-repair-and-installation": "/images/services/ac-repair.jpg",
-  "home-cleaning": "/images/services/deep-cleaning.jpg",
+  plumbing: "/images/services/plumbing.webp?v=3",
+  "ac-repair-and-installation": "/images/services/ac-repair.webp?v=3",
+  "home-cleaning": "/images/services/home-cleaning.jpg?v=3",
   electrical: "/images/trades/electrical.webp",
   painting: "/images/trades/painting.webp",
   carpentry: "/images/trades/carpentry.webp",

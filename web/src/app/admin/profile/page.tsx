@@ -30,7 +30,6 @@ import { KeyValueList } from "@/components/ui/key-value-list";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { clearClientAuthStorage } from "@/lib/preferences/cookies";
 import { clearOAuthDestination } from "@/utils/oauth-navigation";
 
 export default function AdminProfilePage() {
@@ -96,7 +95,6 @@ export default function AdminProfilePage() {
 
   function handleSignOut() {
     clearOAuthDestination();
-    clearClientAuthStorage();
     window.location.replace("/auth/sign-out");
   }
 
@@ -166,6 +164,30 @@ export default function AdminProfilePage() {
       <PageHeader
         title="Profile"
         titleKey="admin.profile.title"
+        actions={
+          !isEditing ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={enterEditMode}
+                icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+              >
+                Edit profile
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={handleSignOut}
+                icon={<LogOut className="h-4 w-4" aria-hidden="true" />}
+                className="sm:hidden"
+              >
+                {t("nav.signOut")}
+              </Button>
+            </div>
+          ) : undefined
+        }
       />
 
       {error && <InlineAlert tone="danger">{error}</InlineAlert>}
@@ -174,10 +196,6 @@ export default function AdminProfilePage() {
         <div className="space-y-6">
           {/* Full-width Identity Showcase Card */}
           <Card padding="none" className="overflow-hidden">
-            <div
-              aria-hidden="true"
-              className="h-2 w-full bg-[var(--brand)]"
-            />
             <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
               <div className="flex min-w-0 items-center gap-4">
                 <div className="shrink-0 rounded-full ring-4 ring-[var(--brand-soft)]">
@@ -298,37 +316,6 @@ export default function AdminProfilePage() {
               />
             </Card>
           </div>
-
-          {/* Bottom Edit Profile Action Bar */}
-          <Card className="flex flex-wrap items-center justify-between gap-4">
-            <div className="min-w-0 space-y-0.5">
-              <h3 className="text-base font-semibold text-[var(--text)]">
-                Manage administrator settings
-              </h3>
-              <p className="text-sm text-[var(--text-muted)]">
-                Update your contact phone number or change your account
-                password.
-              </p>
-            </div>
-            <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
-              <Button
-                variant="primary"
-                onClick={enterEditMode}
-                icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
-              >
-                Edit profile
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={handleSignOut}
-                icon={<LogOut className="h-4 w-4" aria-hidden="true" />}
-                className="sm:hidden"
-              >
-                {t("nav.signOut")}
-              </Button>
-            </div>
-          </Card>
         </div>
       ) : (
         <div className="dash-page-enter grid gap-6 lg:grid-cols-12 lg:items-start">

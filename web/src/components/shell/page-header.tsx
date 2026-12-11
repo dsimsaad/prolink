@@ -37,6 +37,7 @@ export function PageHeader({
   secondaryAction,
   inlineActions,
   moreActions,
+  actions,
   className,
 }: {
   title: string;
@@ -49,13 +50,15 @@ export function PageHeader({
   secondaryAction?: HeaderAction;
   inlineActions?: HeaderAction[];
   moreActions?: MenuItem[];
+  actions?: ReactNode;
   className?: string;
 }) {
   const { t } = useLanguage();
   const resolvedTitle = titleKey ? t(titleKey) : title;
   const resolvedDescription = descriptionKey ? t(descriptionKey) : description;
   const hasActions = Boolean(
-    primaryAction ||
+    actions ||
+      primaryAction ||
       secondaryAction ||
       (inlineActions && inlineActions.length > 0) ||
       (moreActions && moreActions.length > 0)
@@ -150,6 +153,7 @@ export function PageHeader({
 
       {hasActions && (
         <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
+          {actions}
           {secondaryAction && renderActionButton(secondaryAction, "secondary")}
           {primaryAction && renderActionButton(primaryAction, "primary")}
           {inlineActions?.map((action) => (

@@ -95,8 +95,12 @@ export async function resolvePostLoginAction(
     });
   }
 
-  // Respect explicit deep links (e.g. /dashboard/jobs or /pro/offers)
-  if (hasExplicitSignInDestination(requestedNext, requestedRole)) {
+  // Respect explicit deep links (e.g. /dashboard/jobs/new or /pro/offers),
+  // but treat a generic /dashboard destination as default so professionals still land on /pro.
+  if (
+    hasExplicitSignInDestination(requestedNext, requestedRole) &&
+    requestedNext !== "/dashboard"
+  ) {
     return {
       status: "ok",
       destination: getSignInDestination(requestedNext, requestedRole),

@@ -33,10 +33,7 @@ import { isNavItemActive, type PortalConfig } from "@/components/shell/portal-co
 import { usePortalViewer } from "@/components/shell/shell-context";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import type { TranslationKey } from "@/lib/i18n/en";
-import {
-  clearClientAuthStorage,
-  writeModeCookie,
-} from "@/lib/preferences/cookies";
+import { writeModeCookie } from "@/lib/preferences/cookies";
 import { persistAccountMode } from "@/lib/preferences/account-preferences";
 import { clearOAuthDestination } from "@/utils/oauth-navigation";
 
@@ -150,7 +147,6 @@ export function TopBar({ config }: { config: PortalConfig }) {
 
   function handleSignOut() {
     clearOAuthDestination();
-    clearClientAuthStorage();
     window.location.replace("/auth/sign-out");
   }
 

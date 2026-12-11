@@ -2,16 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  AlertTriangle,
   Banknote,
   CheckCircle2,
   Layers,
   Percent,
   PieChart as PieChartIcon,
   TrendingUp,
-  UserCheck,
   Users,
-  Wallet,
 } from "lucide-react";
 import {
   Area,
@@ -19,11 +16,8 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   ComposedChart,
   Line,
-  Pie,
-  PieChart,
   Tooltip,
   XAxis,
   YAxis,
@@ -45,6 +39,7 @@ import {
   AnalyticsSectionHeader,
   AnalyticsSegmentedFilter,
   AnalyticsTooltip,
+  InteractiveDonutChart,
   formatNumberPk,
   formatPkrCompact,
   formatPkrExact,
@@ -145,8 +140,6 @@ export function AdminAnalyticsSection({
     data !== null && data.supplyVsDemand.some((c) => c.totalJobs > 0);
   const hasStatusData =
     data !== null && data.totalJobsInBreakdown > 0;
-  const nonZeroStatusSlices =
-    data?.jobStatusBreakdown.filter((s) => s.count > 0) ?? [];
 
   const platformRevenueSplit =
     data !== null
@@ -226,41 +219,9 @@ export function AdminAnalyticsSection({
               loading ? "opacity-65" : "opacity-100"
             )}
           >
-            {/* Compact Platform Profit Summary Strip (shown on the Admin Overview page) */}
-            {variant === "overview" && (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <AnalyticsKpiCard
-                  label={pick(
-                    `ProLink profit (${data.commissionRatePct}% commission)`,
-                    `ProLink منافع (${data.commissionRatePct}% کمیشن)`
-                  )}
-                  value={formatPkrExact(data.platformProfitPkr)}
-                  icon={<Percent className="h-5 w-5" />}
-                  accent="emerald"
-                  href="/admin/analytics"
-                />
-
-                <AnalyticsKpiCard
-                  label={pick("Gross job revenue (GMV)", "کل کام کی آمدنی (GMV)")}
-                  value={formatPkrExact(data.totalGmvPkr)}
-                  icon={<Banknote className="h-5 w-5" />}
-                  accent="sky"
-                  href="/admin/analytics"
-                />
-
-                <AnalyticsKpiCard
-                  label={pick("Professional profits (90%)", "پروفیشنلز کا منافع (90%)")}
-                  value={formatPkrExact(data.proPayoutPkr)}
-                  icon={<Wallet className="h-5 w-5" />}
-                  accent="teal"
-                  href="/admin/analytics"
-                />
-              </div>
-            )}
-
             {/* Modern KPI Cards (shown only on the dedicated Analytics page) */}
             {variant === "analytics" && (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <AnalyticsKpiCard
                   label={pick(
                     `ProLink profit (${data.commissionRatePct}% fee)`,
@@ -303,32 +264,6 @@ export function AdminAnalyticsSection({
                   icon={<Users className="h-5 w-5" />}
                   accent="sky"
                   href="/admin/users"
-                />
-
-                <AnalyticsKpiCard
-                  label={pick("Pending actions", "زیرِ التواء معاملات")}
-                  value={formatNumberPk(data.pendingActionsCount)}
-                  icon={<AlertTriangle className="h-5 w-5" />}
-                  accent={data.pendingActionsCount > 0 ? "amber" : "emerald"}
-                  href={
-                    data.pendingVerificationsCount > 0
-                      ? "/admin/applications"
-                      : "/admin/disputes"
-                  }
-                  badge={
-                    data.pendingActionsCount > 0 ? (
-                      <span className="inline-flex items-center rounded-full bg-[var(--warning-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--warning)]">
-                        {pick("Needs review", "جائزہ درکار")}
-                      </span>
-                    ) : null
-                  }
-                />
-
-                <AnalyticsKpiCard
-                  label={pick("Pro engagement", "ماہرین کی سرگرمی")}
-                  value={formatNumberPk(data.activeQuotingProsCount)}
-                  icon={<UserCheck className="h-5 w-5" />}
-                  accent="violet"
                 />
               </div>
             )}
@@ -601,79 +536,32 @@ export function AdminAnalyticsSection({
                     description="Platform 10% profit and professional 90% share will display once jobs are completed."
                   />
                 ) : (
-                  <div className="space-y-4">
-                    <div className="relative">
-                      <AnalyticsChartFrame height={205}>
-                        <PieChart>
-                          <Pie
-                            data={platformRevenueSplit}
-                            dataKey="value"
-                            nameKey="name"
-                            cx="50%"
-                            cy="50%"
-                            innerRadius={58}
-                            outerRadius={84}
-                            paddingAngle={3}
-                            strokeWidth={0}
-                          >
-                            {platformRevenueSplit.map((slice) => (
-                              <Cell key={slice.name} fill={slice.color} />
-                            ))}
-                          </Pie>
-                          <Tooltip
-                            content={
-                              <AnalyticsTooltip
-                                valueFormatter={(val, _key, item) => {
-                                  const row = item.payload as { pct?: number } | undefined;
-                                  return `${formatPkrExact(val)} (${row?.pct ?? 0}%)`;
-                                }}
-                              />
-                            }
-                          />
-                        </PieChart>
-                      </AnalyticsChartFrame>
-
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
-                      >
-                        <span className="text-xl font-bold tracking-tight tabular-nums text-[var(--text)]">
-                          {formatPkrCompact(data.platformProfitPkr)}
-                        </span>
-                        <span className="mt-0.5 text-[11px] font-medium text-[var(--text-muted)]">
-                          {pick("10% Profit", "10% منافع")}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5 border-t border-[var(--border)] pt-3 text-xs">
-                      <div className="flex items-center justify-between rounded-[var(--radius-control)] border border-[var(--brand-soft-border)] bg-[var(--brand-soft)]/50 px-3 py-2">
-                        <span className="flex items-center gap-2 font-semibold text-[var(--text)]">
-                          <span
-                            aria-hidden="true"
-                            className="h-2.5 w-2.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: ANALYTICS_COLORS.primary }}
-                          />
-                          {pick("ProLink profit (10%)", "ProLink منافع (10%)")}
-                        </span>
-                        <span className="font-bold tabular-nums text-[var(--brand-deep)]">
-                          {formatPkrExact(data.platformProfitPkr)}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between rounded-[var(--radius-control)] bg-[var(--surface-muted)]/60 px-3 py-2">
-                        <span className="flex items-center gap-2 font-medium text-[var(--text-muted)]">
-                          <span
-                            aria-hidden="true"
-                            className="h-2.5 w-2.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: ANALYTICS_COLORS.positive }}
-                          />
-                          {pick("Professionals share (90%)", "ماہرین کا حصہ (90%)")}
-                        </span>
-                        <span className="font-semibold tabular-nums text-[var(--text)]">
-                          {formatPkrExact(data.proPayoutPkr)}
-                        </span>
-                      </div>
-                      {topProfitCategories.length > 0 && (
+                  <InteractiveDonutChart
+                    height={215}
+                    innerRadius={58}
+                    outerRadius={82}
+                    defaultCenterValue={formatPkrCompact(data.platformProfitPkr)}
+                    defaultCenterLabel={pick("10% Profit", "10% منافع")}
+                    slices={platformRevenueSplit.map((slice, idx) => ({
+                      id: idx === 0 ? "prolink-profit" : "pro-payout",
+                      name: slice.name,
+                      value: slice.value,
+                      color: slice.color,
+                      centerValue: formatPkrCompact(slice.value),
+                      centerSublabel: `${slice.pct}%`,
+                      listValue:
+                        idx === 0 ? (
+                          <span className="font-bold text-[var(--brand-deep)]">
+                            {formatPkrExact(slice.value)}
+                          </span>
+                        ) : (
+                          <span className="font-semibold text-[var(--text)]">
+                            {formatPkrExact(slice.value)}
+                          </span>
+                        ),
+                    }))}
+                    footerExtra={
+                      topProfitCategories.length > 0 ? (
                         <div className="pt-1.5">
                           <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                             {pick("Top categories by 10% profit", "سب سے زیادہ منافع دینے والی کیٹیگریز")}
@@ -694,9 +582,9 @@ export function AdminAnalyticsSection({
                             ))}
                           </div>
                         </div>
-                      )}
-                    </div>
-                  </div>
+                      ) : undefined
+                    }
+                  />
                 )}
               </AnalyticsChartCard>
 
@@ -860,90 +748,39 @@ export function AdminAnalyticsSection({
                     description="Posted jobs categorized as Open, In Progress, Completed, or Cancelled will appear here."
                   />
                 ) : (
-                  <div className="space-y-4">
-                    <div className="relative">
-                      <AnalyticsChartFrame height={225}>
-                        <PieChart>
-                          <Pie
-                            data={nonZeroStatusSlices}
-                            dataKey="count"
-                            nameKey="status"
-                            cx="50%"
-                            cy="50%"
-                            innerRadius={62}
-                            outerRadius={90}
-                            paddingAngle={nonZeroStatusSlices.length > 1 ? 3 : 0}
-                            strokeWidth={0}
-                          >
-                            {nonZeroStatusSlices.map((slice) => (
-                              <Cell key={slice.status} fill={slice.color} />
-                            ))}
-                          </Pie>
-                          <Tooltip
-                            content={
-                              <AnalyticsTooltip
-                                valueFormatter={(val) => {
-                                  const pct =
-                                    data.totalJobsInBreakdown > 0
-                                      ? Math.round(
-                                          (val / data.totalJobsInBreakdown) * 100
-                                        )
-                                      : 0;
-                                  return `${formatNumberPk(val)} (${pct}%)`;
-                                }}
-                              />
-                            }
-                          />
-                        </PieChart>
-                      </AnalyticsChartFrame>
-
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
-                      >
-                        <span className="text-2xl font-bold tracking-tight tabular-nums text-[var(--text)]">
-                          {formatNumberPk(data.totalJobsInBreakdown)}
-                        </span>
-                        <span className="mt-0.5 text-xs font-medium text-[var(--text-muted)]">
-                          Total jobs
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 border-t border-[var(--border)] pt-3">
-                      {data.jobStatusBreakdown.map((slice) => {
-                        const pct =
-                          data.totalJobsInBreakdown > 0
-                            ? Math.round(
-                                (slice.count / data.totalJobsInBreakdown) * 100
-                              )
-                            : 0;
-                        return (
-                          <div
-                            key={slice.status}
-                            className="flex items-center justify-between rounded-[var(--radius-control)] bg-[var(--surface-muted)]/60 px-3 py-2 text-xs"
-                          >
-                            <span className="flex items-center gap-2 text-[var(--text-muted)]">
-                              <span
-                                aria-hidden="true"
-                                className="h-2.5 w-2.5 shrink-0 rounded-full"
-                                style={{ backgroundColor: slice.color }}
-                              />
-                              <span className="truncate font-medium text-[var(--text)]">
-                                {slice.status}
-                              </span>
+                  <InteractiveDonutChart
+                    height={235}
+                    innerRadius={62}
+                    outerRadius={88}
+                    listLayout="grid"
+                    defaultCenterValue={formatNumberPk(data.totalJobsInBreakdown)}
+                    defaultCenterLabel="Total jobs"
+                    slices={data.jobStatusBreakdown.map((slice) => {
+                      const pct =
+                        data.totalJobsInBreakdown > 0
+                          ? Math.round(
+                              (slice.count / data.totalJobsInBreakdown) * 100
+                            )
+                          : 0;
+                      return {
+                        id: slice.status,
+                        name: slice.status,
+                        value: slice.count,
+                        color: slice.color,
+                        centerValue: formatNumberPk(slice.count),
+                        centerSublabel: `${pct}%`,
+                        hideFromPie: slice.count <= 0,
+                        listValue: (
+                          <span className="font-semibold">
+                            {slice.count}
+                            <span className="ml-1 font-normal text-[var(--text-muted)]">
+                              ({pct}%)
                             </span>
-                            <span className="font-semibold tabular-nums text-[var(--text)]">
-                              {slice.count}
-                              <span className="ml-1 font-normal text-[var(--text-muted)]">
-                                ({pct}%)
-                              </span>
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
+                          </span>
+                        ),
+                      };
+                    })}
+                  />
                 )}
               </AnalyticsChartCard>
 

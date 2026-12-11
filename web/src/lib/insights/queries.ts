@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSeriesColor } from "@/lib/analytics/format";
 import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
+import { mergeHistoricalResearchWithLivePayload } from "@/lib/insights/lahore-historical-research";
 import type {
   AdminInsightsGrowthPoint,
   AreaMarketRecord,
@@ -106,11 +107,21 @@ function redactPlatformNumbersForPro(
     0
   );
 
-  // Unitless scale factor (1000 = 100% of platform volume)
+  // Keep actual overall Lahore market volume & PKR when blended with 10-year market research;
+  // otherwise normalize to unitless weights so raw ProLink-only totals stay redacted.
+  const keepOverallMarketNumbers = Boolean(raw.researchContext?.included);
   const scaleJob = (n: number): number =>
-    totalJobsBase > 0 ? Number(((n / totalJobsBase) * 1000).toFixed(4)) : 0;
+    keepOverallMarketNumbers
+      ? n
+      : totalJobsBase > 0
+        ? Number(((n / totalJobsBase) * 1000).toFixed(4))
+        : 0;
   const scaleRev = (n: number): number =>
-    totalRevBase > 0 ? Number(((n / totalRevBase) * 1000).toFixed(4)) : 0;
+    keepOverallMarketNumbers
+      ? n
+      : totalRevBase > 0
+        ? Number(((n / totalRevBase) * 1000).toFixed(4))
+        : 0;
 
   const redactedMonthly: MonthlyCategoryRecord[] = raw.monthlyCategory.map(
     (row) => ({
@@ -825,7 +836,8 @@ async function buildInsightsFromTables(
 export async function fetchMarketplaceInsightsForAdmin(
   supabase: SupabaseClient
 ): Promise<MarketplaceInsightsPayload> {
-  return buildInsightsFromTables(supabase, "admin", "full_platform");
+  const live = await buildInsightsFromTables(supabase, "admin", "full_platform");
+  return mergeHistoricalResearchWithLivePayload(live);
 }
 
 export async function fetchMarketplaceInsightsForPro(
@@ -852,8 +864,11 @@ export async function fetchMarketplaceInsightsForPro(
     rawPayload = await buildInsightsFromTables(supabase, "pro", "limited_rls");
   }
 
+  // Blend 10-year Lahore market research baseline (2017–2026) with live ProLink data
+  const blendedPayload = mergeHistoricalResearchWithLivePayload(rawPayload);
+
   // Redact exact platform counts & PKR GMV totals before passing to client
-  const payload = redactPlatformNumbersForPro(rawPayload);
+  const payload = redactPlatformNumbersForPro(blendedPayload);
 
   const catNameById = new Map<number, string>();
   for (const c of payload.categories) {

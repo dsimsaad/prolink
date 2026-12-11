@@ -11,10 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import type { ProfessionalState } from "@/utils/professional";
-import {
-  clearClientAuthStorage,
-  hasSupabaseAuthCookieClient,
-} from "@/lib/preferences/cookies";
+import { hasSupabaseAuthCookieClient } from "@/lib/preferences/cookies";
 import {
   clearOAuthDestination,
   finishOAuthNavigation,
@@ -168,7 +165,6 @@ export function NavigationAccountProvider({ children }: { children: ReactNode })
 
   const handleSignOut = useCallback(async () => {
     clearOAuthDestination();
-    clearClientAuthStorage();
     setAccount(signedOut);
     window.location.replace("/auth/sign-out");
   }, []);

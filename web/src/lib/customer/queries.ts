@@ -317,7 +317,7 @@ export async function fetchCustomerJobDetail(
     profileIdsList.length > 0
       ? supabase
           .from("professional_profiles")
-          .select("profile_id, bio, years_experience, rating_count, avg_rating_bayes, verified")
+          .select("profile_id, bio, years_experience, rating_count, rating_sum, avg_rating_bayes, verified")
           .in("profile_id", profileIdsList)
       : Promise.resolve({ data: [] }),
     assignedId
@@ -343,16 +343,26 @@ export async function fetchCustomerJobDetail(
       bio: string | null;
       years_experience: number;
       rating_count: number;
+      avg_rating: number | null;
       avg_rating_bayes: number;
       verified: boolean;
     }
   >();
 
   for (const pp of proProfilesRes.data ?? []) {
+    const rc = Number(pp.rating_count ?? 0);
+    const rs = Number((pp as { rating_sum?: number | null }).rating_sum ?? 0);
+    const trueAvg =
+      rc > 0 && rs > 0
+        ? Number((rs / rc).toFixed(2))
+        : rc > 0
+          ? Number(pp.avg_rating_bayes ?? 0)
+          : null;
     proProfileMap.set(String(pp.profile_id), {
       bio: pp.bio ? String(pp.bio) : null,
       years_experience: Number(pp.years_experience ?? 0),
-      rating_count: Number(pp.rating_count ?? 0),
+      rating_count: rc,
+      avg_rating: trueAvg,
       avg_rating_bayes: Number(pp.avg_rating_bayes ?? 0),
       verified: Boolean(pp.verified),
     });
@@ -390,6 +400,7 @@ export async function fetchCustomerJobDetail(
         professional_name: nameMap.get(proId) ?? "Professional",
         years_experience: proMeta?.years_experience ?? 0,
         rating_count: proMeta?.rating_count ?? 0,
+        avg_rating: proMeta?.avg_rating ?? null,
         avg_rating_bayes: proMeta?.avg_rating_bayes ?? 0,
         verified: proMeta?.verified ?? false,
       };
@@ -419,6 +430,7 @@ export async function fetchCustomerJobDetail(
       bio: proMeta?.bio ?? null,
       years_experience: proMeta?.years_experience ?? 0,
       rating_count: proMeta?.rating_count ?? 0,
+      avg_rating: proMeta?.avg_rating ?? null,
       avg_rating_bayes: proMeta?.avg_rating_bayes ?? 0,
       phone: contactRowRes.data?.phone ? String(contactRowRes.data.phone) : null,
     };

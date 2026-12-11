@@ -204,7 +204,7 @@ export function OffersClient({
             <Link
               href={href}
               prefetch={false}
-              className="font-medium text-[var(--text)] hover:text-[var(--primary)] hover:underline"
+              className="font-medium text-[var(--text)] no-underline hover:text-[var(--primary)] hover:no-underline"
             >
               {offer.job_title}
             </Link>
@@ -413,6 +413,13 @@ export function OffersClient({
         columns={columns}
         rows={pageItems}
         getRowKey={(o) => o.id}
+        onRowClick={(offer) => {
+          const href =
+            offer.status === "accepted"
+              ? `/pro/jobs/${offer.job_id}`
+              : `/pro/opportunities/${offer.job_id}`;
+          router.push(href);
+        }}
         rowActions={rowActions}
         emptyState={{
           icon: <FileText className="h-6 w-6" />,

@@ -7,7 +7,8 @@ import {
   getServerSupabase,
 } from "@/lib/auth/server-viewer";
 import { getCachedReferenceMaps } from "@/lib/reference/reference-data";
-import { Brand, Icon } from "@/components/prolink/brand";
+import { ArrowRight, CheckCircle2, ShieldCheck } from "lucide-react";
+import { Brand } from "@/components/prolink/brand";
 import { LanguageToggle } from "@/components/ui/language-toggle";
 
 function formatCnicInput(raw: string): string {
@@ -117,290 +118,197 @@ export default async function ApplicationSubmittedPage() {
   const appliedAt = pp?.applied_at || new Date().toISOString();
 
   return (
-    <div className="pro-page-wrapper">
-      <header className="pro-page-header">
-        <div
-          className="container"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between gap-4 px-4 sm:px-6">
           <Brand href="/dashboard" />
-          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          <div className="flex items-center gap-3">
             <LanguageToggle size="compact" />
-            <Link href="/dashboard" className="pro-back-link" style={{ marginBottom: 0 }}>
+            <Link
+              href="/dashboard"
+              className="text-sm font-medium text-[var(--text-muted)] hover:text-[var(--brand)]"
+            >
               ← Back to Dashboard
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="pro-page-container" style={{ maxWidth: "740px" }}>
-        <div className="status-card-box text-center">
-          {/* Success Visual Indicator */}
-          <div
-            aria-hidden="true"
-            className="mx-auto mb-4 w-16 h-16 rounded-full flex items-center justify-center"
-            style={{
-              background: "var(--brand-soft)",
-              color: "var(--brand)",
-              border: "2px solid var(--success-border)",
-              boxShadow: "0 8px 20px color-mix(in srgb, var(--brand) 14%, transparent)",
-            }}
-          >
-            <Icon name="check" className="w-8 h-8" />
-          </div>
+      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
+        <div className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)]">
+          <div aria-hidden="true" className="h-2 w-full bg-[var(--brand)]" />
 
-          {/* Application Status Badge */}
-          <span className="pro-header-badge info">Pending Review</span>
-
-          {/* Required Heading */}
-          <h1
-            style={{
-              fontSize: "28px",
-              fontWeight: 800,
-              color: "var(--ink)",
-              marginTop: "8px",
-              marginBottom: "12px",
-            }}
-          >
-            Application Submitted Successfully!
-          </h1>
-
-          {/* Required Confirmation Message */}
-          <p
-            style={{
-              color: "var(--body)",
-              fontSize: "15px",
-              maxWidth: "560px",
-              margin: "0 auto 18px",
-              lineHeight: 1.65,
-            }}
-          >
-            Thank you for applying to become a ProLink professional. Your
-            application has been submitted successfully and is awaiting review.
-          </p>
-
-          {/* Required Expected Response Time Callout */}
-          <div
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "10px",
-              background: "var(--tint)",
-              border: "1px solid var(--brand-soft-border)",
-              color: "var(--brand)",
-              borderRadius: "10px",
-              padding: "12px 18px",
-              fontSize: "14px",
-              fontWeight: 700,
-              marginBottom: "30px",
-            }}
-          >
-            <Icon name="shield" />
-            <span>
-              You will be notified of the outcome within 1–2 business days.
-            </span>
-          </div>
-
-          {/* Application Details Summary */}
-          <div
-            style={{
-              background: "var(--tint)",
-              border: "1px solid var(--border)",
-              borderRadius: "12px",
-              padding: "22px",
-              textAlign: "left",
-              maxWidth: "600px",
-              margin: "0 auto 32px",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                marginBottom: "14px",
-                paddingBottom: "10px",
-                borderBottom: "1px solid var(--border)",
-              }}
-            >
-              <h2
-                style={{
-                  fontSize: "13px",
-                  fontWeight: 700,
-                  color: "var(--ink)",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.5px",
-                  margin: 0,
-                }}
+          <div className="space-y-6 p-6 sm:p-8">
+            <div className="flex flex-col items-center text-center">
+              <div
+                aria-hidden="true"
+                className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--success-border)] bg-[var(--success-soft)] text-[var(--success)]"
               >
-                Submitted Application Summary
-              </h2>
-              <span
-                style={{
-                  fontSize: "11px",
-                  fontWeight: 700,
-                  padding: "3px 10px",
-                  borderRadius: "999px",
-                  background: "var(--tile-sky-bg)",
-                  color: "var(--tile-sky-fg)",
-                }}
-              >
+                <CheckCircle2 className="h-7 w-7" />
+              </div>
+
+              <span className="inline-flex items-center gap-2 rounded-full border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-3.5 py-1 text-xs font-semibold text-[var(--brand)]">
                 Pending Review
               </span>
+
+              <h1 className="mt-3 text-2xl font-bold tracking-tight text-[var(--ink)] sm:text-3xl">
+                Application Submitted Successfully
+              </h1>
+
+              <p className="mt-2 max-w-xl text-sm leading-relaxed text-[var(--body)] sm:text-base">
+                Thank you for applying to become a ProLink professional. Your
+                application has been submitted and is awaiting review.
+              </p>
+
+              <div className="mt-5 inline-flex items-center gap-2.5 rounded-xl border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-4 py-2.5 text-sm font-semibold text-[var(--brand)]">
+                <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  You will be notified of the outcome within 1–2 business days.
+                </span>
+              </div>
             </div>
 
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-                gap: "12px",
-                fontSize: "13px",
-              }}
-            >
-              <div>
-                <span style={{ color: "var(--muted)", display: "block" }}>
-                  Full Name:
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 p-5">
+              <div className="mb-4 flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Submitted Application Summary
+                </h2>
+                <span className="rounded-full border border-[var(--secondary-border)] bg-[var(--secondary-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--secondary-ink)]">
+                  Pending Review
                 </span>
-                <strong style={{ color: "var(--ink)" }}>{fullName}</strong>
               </div>
-              {fatherName && (
+
+              <div className="grid grid-cols-1 gap-3.5 text-sm sm:grid-cols-2">
                 <div>
-                  <span style={{ color: "var(--muted)", display: "block" }}>
-                    Father&apos;s Name:
+                  <span className="block text-xs text-[var(--text-muted)]">
+                    Full Name
                   </span>
-                  <strong style={{ color: "var(--ink)" }}>{fatherName}</strong>
-                </div>
-              )}
-              {genderLabel && (
-                <div>
-                  <span style={{ color: "var(--muted)", display: "block" }}>
-                    Gender:
-                  </span>
-                  <strong style={{ color: "var(--ink)" }}>{genderLabel}</strong>
-                </div>
-              )}
-              {cnic && (
-                <div>
-                  <span style={{ color: "var(--muted)", display: "block" }}>
-                    CNIC Number:
-                  </span>
-                  <strong
-                    style={{
-                      color: "var(--ink)",
-                      fontFamily: "var(--font-mono)",
-                    }}
-                  >
-                    {cnic}
+                  <strong className="font-semibold text-[var(--ink)]">
+                    {fullName}
                   </strong>
                 </div>
-              )}
-              {phone && (
-                <div>
-                  <span style={{ color: "var(--muted)", display: "block" }}>
-                    Phone Number:
-                  </span>
-                  <strong
-                    style={{
-                      color: "var(--ink)",
-                      fontFamily: "var(--font-mono)",
-                    }}
-                  >
-                    {phone}
-                  </strong>
-                </div>
-              )}
-              {residentialAddress && (
-                <div style={{ gridColumn: "1 / -1" }}>
-                  <span style={{ color: "var(--muted)", display: "block" }}>
-                    Residential Address:
-                  </span>
-                  <strong style={{ color: "var(--ink)" }}>
-                    {residentialAddress}
-                  </strong>
-                </div>
-              )}
-              {selectedCategoryNames.length > 0 && (
-                <div>
-                  <span style={{ color: "var(--muted)", display: "block" }}>
-                    Service Categories:
-                  </span>
-                  <strong style={{ color: "var(--ink)" }}>
-                    {selectedCategoryNames.join(", ")}
-                  </strong>
-                </div>
-              )}
-              {pp?.years_experience !== null &&
-                pp?.years_experience !== undefined && (
+                {fatherName && (
                   <div>
-                    <span style={{ color: "var(--muted)", display: "block" }}>
-                      Experience:
+                    <span className="block text-xs text-[var(--text-muted)]">
+                      Father&apos;s Name
                     </span>
-                    <strong style={{ color: "var(--ink)" }}>
-                      {pp.years_experience} years
+                    <strong className="font-semibold text-[var(--ink)]">
+                      {fatherName}
                     </strong>
                   </div>
                 )}
-              {skillTags.length > 0 && (
-                <div style={{ gridColumn: "1 / -1" }}>
-                  <span style={{ color: "var(--muted)", display: "block" }}>
-                    Skills &amp; Services Offered:
+                {genderLabel && (
+                  <div>
+                    <span className="block text-xs text-[var(--text-muted)]">
+                      Gender
+                    </span>
+                    <strong className="font-semibold text-[var(--ink)]">
+                      {genderLabel}
+                    </strong>
+                  </div>
+                )}
+                {cnic && (
+                  <div>
+                    <span className="block text-xs text-[var(--text-muted)]">
+                      CNIC Number
+                    </span>
+                    <strong className="font-mono font-semibold text-[var(--ink)]">
+                      {cnic}
+                    </strong>
+                  </div>
+                )}
+                {phone && (
+                  <div>
+                    <span className="block text-xs text-[var(--text-muted)]">
+                      Phone Number
+                    </span>
+                    <strong className="font-mono font-semibold text-[var(--ink)]">
+                      {phone}
+                    </strong>
+                  </div>
+                )}
+                {residentialAddress && (
+                  <div className="sm:col-span-2">
+                    <span className="block text-xs text-[var(--text-muted)]">
+                      Residential Address
+                    </span>
+                    <strong className="font-semibold text-[var(--ink)]">
+                      {residentialAddress}
+                    </strong>
+                  </div>
+                )}
+                {selectedCategoryNames.length > 0 && (
+                  <div>
+                    <span className="block text-xs text-[var(--text-muted)]">
+                      Service Categories
+                    </span>
+                    <strong className="font-semibold text-[var(--ink)]">
+                      {selectedCategoryNames.join(", ")}
+                    </strong>
+                  </div>
+                )}
+                {pp?.years_experience !== null &&
+                  pp?.years_experience !== undefined && (
+                    <div>
+                      <span className="block text-xs text-[var(--text-muted)]">
+                        Experience
+                      </span>
+                      <strong className="font-semibold text-[var(--ink)]">
+                        {pp.years_experience} years
+                      </strong>
+                    </div>
+                  )}
+                {skillTags.length > 0 && (
+                  <div className="sm:col-span-2">
+                    <span className="block text-xs text-[var(--text-muted)]">
+                      Skills &amp; Services Offered
+                    </span>
+                    <strong className="font-semibold text-[var(--ink)]">
+                      {skillTags.join(", ")}
+                    </strong>
+                  </div>
+                )}
+                {selectedAreaNames.length > 0 && (
+                  <div className="sm:col-span-2">
+                    <span className="block text-xs text-[var(--text-muted)]">
+                      Service Areas
+                    </span>
+                    <strong className="font-semibold text-[var(--ink)]">
+                      {selectedAreaNames.join(", ")}
+                    </strong>
+                  </div>
+                )}
+                <div>
+                  <span className="block text-xs text-[var(--text-muted)]">
+                    Notification Preference
                   </span>
-                  <strong style={{ color: "var(--ink)" }}>
-                    {skillTags.join(", ")}
+                  <strong className="font-semibold text-[var(--ink)]">
+                    {notificationPreference === "all_jobs"
+                      ? "All Available Jobs"
+                      : "Matching Jobs Only"}
                   </strong>
                 </div>
-              )}
-              {selectedAreaNames.length > 0 && (
-                <div style={{ gridColumn: "1 / -1" }}>
-                  <span style={{ color: "var(--muted)", display: "block" }}>
-                    Service Areas:
+                <div>
+                  <span className="block text-xs text-[var(--text-muted)]">
+                    Submitted On
                   </span>
-                  <strong style={{ color: "var(--ink)" }}>
-                    {selectedAreaNames.join(", ")}
+                  <strong className="font-semibold text-[var(--ink)]">
+                    {new Date(appliedAt).toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    })}
                   </strong>
                 </div>
-              )}
-              <div>
-                <span style={{ color: "var(--muted)", display: "block" }}>
-                  Notification Preference:
-                </span>
-                <strong style={{ color: "var(--ink)" }}>
-                  {notificationPreference === "all_jobs"
-                    ? "All Available Jobs"
-                    : "Matching Jobs Only"}
-                </strong>
-              </div>
-              <div>
-                <span style={{ color: "var(--muted)", display: "block" }}>
-                  Submitted On:
-                </span>
-                <strong style={{ color: "var(--ink)" }}>
-                  {new Date(appliedAt).toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                    year: "numeric",
-                  })}
-                </strong>
               </div>
             </div>
-          </div>
 
-          {/* Navigation Buttons */}
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              justifyContent: "center",
-              gap: "12px",
-            }}
-          >
-            <Link href="/dashboard" className="button">
-              Return to Dashboard <Icon name="arrow" />
-            </Link>
+            <div className="flex flex-wrap justify-center gap-3">
+              <Link href="/pro" className="button">
+                Open Work Portal{" "}
+                <ArrowRight className="rtl-flip h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
           </div>
         </div>
       </main>

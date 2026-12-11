@@ -3,17 +3,13 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  AlertCircle,
   ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
   Banknote,
   BarChart3,
-  Briefcase,
   Calendar,
-  ChevronDown,
   Compass,
-  Flame,
   Info,
   Layers,
   MapPin,
@@ -23,15 +19,12 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
+import { Select } from "@/components/ui/form-controls";
 import {
-  Area,
-  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
-  Pie,
-  PieChart,
   Tooltip,
   XAxis,
   YAxis,
@@ -52,10 +45,10 @@ import {
   AnalyticsChartCard,
   AnalyticsChartFrame,
   AnalyticsEmptyChart,
-  AnalyticsKpiCard,
   AnalyticsLegend,
   AnalyticsSectionHeader,
   AnalyticsTooltip,
+  InteractiveDonutChart,
   formatNumberPk,
   formatPkrCompact,
   formatPkrExact,
@@ -65,13 +58,13 @@ import {
 const TIMEFRAME_OPTIONS: readonly { key: InsightsTimeframe; label: string }[] = [
   { key: "6m", label: "6M" },
   { key: "12m", label: "12M" },
-  { key: "all", label: "All Time" },
+  { key: "all", label: "10 Years" },
 ];
 
 const TIMEFRAME_LABELS: Record<InsightsTimeframe, string> = {
   "6m": "last 6 months",
   "12m": "last 12 months",
-  all: "all recorded history",
+  all: "10-year history (2017–2026)",
 };
 
 const INSIGHT_CARD_ACCENTS = {
@@ -211,52 +204,30 @@ export function InsightsView({
       : (payload.categories.find((c) => c.id === selectedCategory)?.name ??
         "Selected category");
 
-  const topDemand = vm.topDemandCategories[0] ?? null;
   const rangeLabel = TIMEFRAME_LABELS[timeframe];
 
-  // Forecast comparison chart data:
-  // - Admin sees actual monthly avg vs estimated next-month job count
-  // - Pro sees normalized 0-100 Demand Index (recent avg vs estimated next month) — no raw counts
+  // Forecast comparison chart data (actual monthly avg vs estimated next-month job count)
   const forecastChartData = useMemo(() => {
     if (!vm.hasSufficientForecastHistory) return [];
     const divisor = Math.max(1, Math.min(payload.distinctActiveMonths, 12));
     const sliced = vm.forecastCategories.slice(0, 7);
 
-    if (isAdmin) {
-      return sliced.map((cat) => {
-        const recentAvg = Number(
-          ((cat.recentPeriodJobs + cat.priorPeriodJobs) / divisor).toFixed(1)
-        );
-        return {
-          categoryName: cat.categoryName,
-          recentAvg,
-          estimatedNextMonth: Number(
-            (cat.projectedNextMonthJobs ?? 0).toFixed(1)
-          ),
-        };
-      });
-    }
-
-    const rawPairs = sliced.map((cat) => ({
-      categoryName: cat.categoryName,
-      rawAvg: (cat.recentPeriodJobs + cat.priorPeriodJobs) / divisor,
-      rawEst: cat.projectedNextMonthJobs ?? 0,
-    }));
-    const peak = rawPairs.reduce(
-      (m, r) => Math.max(m, r.rawAvg, r.rawEst),
-      0
-    );
-
-    return rawPairs.map((r) => ({
-      categoryName: r.categoryName,
-      recentAvg: peak > 0 ? Math.round((r.rawAvg / peak) * 100) : 0,
-      estimatedNextMonth: peak > 0 ? Math.round((r.rawEst / peak) * 100) : 0,
-    }));
+    return sliced.map((cat) => {
+      const recentAvg = Number(
+        ((cat.recentPeriodJobs + cat.priorPeriodJobs) / divisor).toFixed(1)
+      );
+      return {
+        categoryName: cat.categoryName,
+        recentAvg,
+        estimatedNextMonth: Number(
+          (cat.projectedNextMonthJobs ?? 0).toFixed(1)
+        ),
+      };
+    });
   }, [
     vm.forecastCategories,
     vm.hasSufficientForecastHistory,
     payload.distinctActiveMonths,
-    isAdmin,
   ]);
 
   // Supply vs demand chart data (top 8 categories with activity)
@@ -292,7 +263,6 @@ export function InsightsView({
     [payload.areaDemand, isAdmin]
   );
 
-  const hasMonthlyData = vm.monthlySeries.length > 0;
   const hasMonthlyRevenue = vm.monthlySeries.some((m) => m.revenuePkr > 0);
   const hasAdminUserGrowth = Boolean(
     isAdmin &&
@@ -347,7 +317,7 @@ export function InsightsView({
               Trade focus
             </label>
             <div className="relative">
-              <select
+              <Select
                 id="insights-category-filter"
                 value={
                   selectedCategory === "all" ? "all" : String(selectedCategory)
@@ -356,7 +326,7 @@ export function InsightsView({
                   const v = e.target.value;
                   setSelectedCategory(v === "all" ? "all" : Number(v));
                 }}
-                className="h-9 appearance-none rounded-full border border-slate-200/90 bg-slate-50/80 pl-3.5 pr-8 text-xs font-medium text-slate-800 transition-colors hover:border-slate-300 hover:bg-slate-100/70 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20"
+                className="min-h-9 h-9 w-52 rounded-full border border-slate-200/90 bg-slate-50/80 py-1.5 pl-3.5 pr-3 text-xs font-medium text-slate-800 hover:border-slate-300 hover:bg-slate-100/70"
               >
                 <option value="all">All service categories</option>
                 {payload.categories.map((cat) => (
@@ -364,11 +334,7 @@ export function InsightsView({
                     {cat.name}
                   </option>
                 ))}
-              </select>
-              <ChevronDown
-                className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
-                aria-hidden="true"
-              />
+              </Select>
             </div>
           </div>
           <p className="text-[11px] leading-snug text-slate-500">
@@ -406,76 +372,6 @@ export function InsightsView({
           })}
         </div>
       </div>
-
-      {/* Top KPI Strip */}
-      {isAdmin && (
-        <section
-          aria-label="Market overview key metrics"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
-        >
-          <AnalyticsKpiCard
-            label="Platform job demand"
-            value={formatNumberPk(vm.filteredTotalJobs)}
-            subtitle={`${formatNumberPk(
-              vm.filteredOpenJobs
-            )} open · ${formatNumberPk(
-              vm.filteredCompletedJobs
-            )} completed (${rangeLabel})`}
-            icon={<Briefcase className="h-5 w-5" />}
-            accent="emerald"
-          />
-
-          <AnalyticsKpiCard
-            label="Platform agreed value"
-            value={formatPkrExact(vm.filteredRevenuePkr)}
-            subtitle={
-              vm.filteredCompletedJobs > 0
-                ? `Platform-wide total · Avg ${formatPkrExact(
-                    vm.filteredAvgJobValuePkr
-                  )} / job`
-                : "Platform-wide completed job value"
-            }
-            icon={<Banknote className="h-5 w-5" />}
-            accent="teal"
-          />
-
-          <AnalyticsKpiCard
-            label="Most requested trade"
-            value={
-              topDemand ? (
-                <span className="block truncate text-[22px] sm:text-[24px]">
-                  {truncateLabel(topDemand.categoryName, 18)}
-                </span>
-              ) : (
-                "—"
-              )
-            }
-            subtitle={
-              topDemand
-                ? `${formatNumberPk(topDemand.totalJobs)} requests (${
-                    topDemand.demandSharePct
-                  }% of demand)`
-                : "No category requests recorded yet"
-            }
-            icon={<Flame className="h-5 w-5" />}
-            accent="amber"
-          />
-
-          <AnalyticsKpiCard
-            label="Marketplace fill rate"
-            value={
-              vm.filteredTotalJobs > 0 ? `${vm.filteredFillRatePct}%` : "—"
-            }
-            subtitle={`${formatNumberPk(
-              payload.totals.totalAvailablePros
-            )} of ${formatNumberPk(
-              payload.totals.totalApprovedPros
-            )} verified pros available`}
-            icon={<Users className="h-5 w-5" />}
-            accent="sky"
-          />
-        </section>
-      )}
 
       {/* ================================================================ */}
       {/* Actionable Business Recommendations                              */}
@@ -571,144 +467,6 @@ export function InsightsView({
         />
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Demand Trend Over Time */}
-          <AnalyticsChartCard
-            title="Service demand trend over time"
-            subtitle={
-              isAdmin
-                ? `Monthly jobs posted vs. completed for ${selectedCategoryName.toLowerCase()} (${rangeLabel})`
-                : `Normalized monthly demand index (100 = peak month) for ${selectedCategoryName.toLowerCase()} (${rangeLabel})`
-            }
-            className="lg:col-span-12"
-            headerRight={
-              <AnalyticsLegend
-                items={
-                  isAdmin
-                    ? [
-                        {
-                          label: "Total requests",
-                          color: ANALYTICS_COLORS.primary,
-                        },
-                        {
-                          label: "Completed jobs",
-                          color: ANALYTICS_COLORS.teal,
-                        },
-                      ]
-                    : [
-                        {
-                          label: "Demand index (0–100)",
-                          color: ANALYTICS_COLORS.primary,
-                        },
-                        {
-                          label: "Completion pace",
-                          color: ANALYTICS_COLORS.teal,
-                        },
-                      ]
-                }
-              />
-            }
-          >
-            {!hasMonthlyData ? (
-              <AnalyticsEmptyChart
-                icon={<TrendingUp className="h-5 w-5" />}
-                title="No job demand recorded in this period"
-                description="Try switching to All Time or selecting All service categories to view broader historical demand."
-              />
-            ) : (
-              <AnalyticsChartFrame height={290}>
-                <AreaChart
-                  data={vm.monthlySeries}
-                  margin={{ top: 10, right: 12, left: -12, bottom: 0 }}
-                >
-                  <defs>
-                    <linearGradient
-                      id="insightsDemandFill"
-                      x1="0"
-                      y1="0"
-                      x2="0"
-                      y2="1"
-                    >
-                      <stop
-                        offset="5%"
-                        stopColor={ANALYTICS_COLORS.primary}
-                        stopOpacity={0.22}
-                      />
-                      <stop
-                        offset="95%"
-                        stopColor={ANALYTICS_COLORS.primary}
-                        stopOpacity={0.01}
-                      />
-                    </linearGradient>
-                    <linearGradient
-                      id="insightsCompletedFill"
-                      x1="0"
-                      y1="0"
-                      x2="0"
-                      y2="1"
-                    >
-                      <stop
-                        offset="5%"
-                        stopColor={ANALYTICS_COLORS.teal}
-                        stopOpacity={0.2}
-                      />
-                      <stop
-                        offset="95%"
-                        stopColor={ANALYTICS_COLORS.teal}
-                        stopOpacity={0.01}
-                      />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    vertical={false}
-                    stroke={ANALYTICS_COLORS.grid}
-                  />
-                  <XAxis
-                    dataKey="monthLabel"
-                    tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    allowDecimals={false}
-                    domain={isAdmin ? undefined : [0, 100]}
-                    tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
-                    axisLine={false}
-                    tickLine={false}
-                    width={38}
-                  />
-                  <Tooltip
-                    content={
-                      <AnalyticsTooltip
-                        valueFormatter={(val) =>
-                          isAdmin ? formatNumberPk(val) : `${val} / 100`
-                        }
-                      />
-                    }
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey={isAdmin ? "totalJobs" : "demandIndex"}
-                    name={isAdmin ? "Total requests" : "Demand index"}
-                    stroke={ANALYTICS_COLORS.primary}
-                    strokeWidth={2.5}
-                    fill="url(#insightsDemandFill)"
-                    activeDot={{ r: 5, fill: ANALYTICS_COLORS.primary }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey={isAdmin ? "completedJobs" : "completedIndex"}
-                    name={isAdmin ? "Completed jobs" : "Completion pace"}
-                    stroke={ANALYTICS_COLORS.teal}
-                    strokeWidth={2}
-                    fill="url(#insightsCompletedFill)"
-                    activeDot={{ r: 4, fill: ANALYTICS_COLORS.teal }}
-                  />
-                </AreaChart>
-              </AnalyticsChartFrame>
-            )}
-          </AnalyticsChartCard>
-
           {/* Most Requested Services (Horizontal Bar) */}
           <AnalyticsChartCard
             title="Most requested service categories"
@@ -829,100 +587,49 @@ export function InsightsView({
                 description="Category shares appear automatically once jobs are posted."
               />
             ) : (
-              <div className="space-y-4">
-                <div className="relative">
-                  <AnalyticsChartFrame height={240}>
-                    <PieChart>
-                      <Pie
-                        data={vm.topDemandCategories}
-                        dataKey={isAdmin ? "totalJobs" : "demandSharePct"}
-                        nameKey="categoryName"
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={62}
-                        outerRadius={94}
-                        paddingAngle={vm.topDemandCategories.length > 1 ? 2 : 0}
-                        strokeWidth={0}
-                      >
-                        {vm.topDemandCategories.map((entry) => (
-                          <Cell key={entry.categoryId} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <Tooltip
-                        content={
-                          <AnalyticsTooltip
-                            valueFormatter={(val, _key, item) => {
-                              const row = item.payload as
-                                | { demandSharePct?: number }
-                                | undefined;
-                              return isAdmin
-                                ? `${formatNumberPk(val)} jobs (${
-                                    row?.demandSharePct ?? 0
-                                  }%)`
-                                : `${row?.demandSharePct ?? val}% share`;
-                            }}
-                          />
-                        }
-                      />
-                    </PieChart>
-                  </AnalyticsChartFrame>
-
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
-                  >
-                    <span className="text-2xl font-bold tracking-tight tabular-nums text-[var(--text)]">
-                      {isAdmin
-                        ? formatNumberPk(
-                            vm.topDemandCategories.reduce(
-                              (s, c) => s + c.totalJobs,
-                              0
-                            )
-                          )
-                        : "100%"}
-                    </span>
-                    <span className="mt-0.5 text-xs font-medium text-[var(--text-muted)]">
-                      {isAdmin ? "Requests" : "Demand mix"}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5 border-t border-[var(--border)] pt-3">
-                  {vm.topDemandCategories.slice(0, 6).map((cat) => (
-                    <div
-                      key={cat.categoryId}
-                      className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] bg-[var(--surface-muted)]/60 px-3 py-1.5 text-xs"
-                    >
-                      <span className="flex min-w-0 items-center gap-2 text-[var(--text)]">
-                        <span
-                          aria-hidden="true"
-                          className="h-2.5 w-2.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: cat.color }}
-                        />
-                        <span className="truncate font-medium">
-                          {cat.categoryName}
-                        </span>
+              <InteractiveDonutChart
+                height={245}
+                innerRadius={62}
+                outerRadius={90}
+                maxListItems={6}
+                defaultCenterValue={
+                  isAdmin
+                    ? formatNumberPk(
+                        vm.topDemandCategories.reduce(
+                          (s, c) => s + c.totalJobs,
+                          0
+                        )
+                      )
+                    : "100%"
+                }
+                defaultCenterLabel={isAdmin ? "Requests" : "Demand mix"}
+                slices={vm.topDemandCategories.map((cat) => ({
+                  id: String(cat.categoryId),
+                  name: cat.categoryName,
+                  value: isAdmin ? cat.totalJobs : cat.demandSharePct,
+                  color: cat.color,
+                  centerValue: isAdmin
+                    ? `${formatNumberPk(cat.totalJobs)} jobs`
+                    : `${cat.demandSharePct}%`,
+                  centerSublabel: isAdmin
+                    ? `${cat.demandSharePct}% share`
+                    : "Demand share",
+                  listValue: isAdmin ? (
+                    <>
+                      <span className="font-semibold">
+                        {formatNumberPk(cat.totalJobs)}
+                      </span>{" "}
+                      <span className="text-[var(--text-muted)]">
+                        ({cat.demandSharePct}%)
                       </span>
-                      <span className="shrink-0 tabular-nums text-[var(--text)]">
-                        {isAdmin ? (
-                          <>
-                            <span className="font-semibold">
-                              {formatNumberPk(cat.totalJobs)}
-                            </span>{" "}
-                            <span className="text-[var(--text-muted)]">
-                              ({cat.demandSharePct}%)
-                            </span>
-                          </>
-                        ) : (
-                          <span className="font-semibold">
-                            {cat.demandSharePct}%
-                          </span>
-                        )}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+                    </>
+                  ) : (
+                    <span className="font-semibold">
+                      {cat.demandSharePct}%
+                    </span>
+                  ),
+                }))}
+              />
             )}
           </AnalyticsChartCard>
         </div>
@@ -941,7 +648,7 @@ export function InsightsView({
           subtitle={
             isAdmin
               ? "Platform-wide agreed job values on completed jobs across categories and years."
-              : "Relative share of marketplace job value generated by each trade (separate from individual earnings)."
+              : undefined
           }
         />
 
@@ -952,7 +659,7 @@ export function InsightsView({
             subtitle={
               isAdmin
                 ? `Total platform-wide agreed PKR value by category (${rangeLabel})`
-                : `Share of marketplace earning potential by service category (${rangeLabel})`
+                : undefined
             }
             className="lg:col-span-7"
           >
@@ -1120,98 +827,47 @@ export function InsightsView({
                 description="Revenue contribution by trade will display here once completed jobs are recorded."
               />
             ) : (
-              <div className="space-y-4">
-                <div className="relative">
-                  <AnalyticsChartFrame height={240}>
-                    <PieChart>
-                      <Pie
-                        data={vm.topRevenueCategories}
-                        dataKey={
-                          isAdmin ? "totalRevenuePkr" : "revenueSharePct"
-                        }
-                        nameKey="categoryName"
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={62}
-                        outerRadius={94}
-                        paddingAngle={
-                          vm.topRevenueCategories.length > 1 ? 2 : 0
-                        }
-                        strokeWidth={0}
-                      >
-                        {vm.topRevenueCategories.map((entry) => (
-                          <Cell key={entry.categoryId} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <Tooltip
-                        content={
-                          <AnalyticsTooltip
-                            valueFormatter={(val, _key, item) => {
-                              const row = item.payload as
-                                | { revenueSharePct?: number }
-                                | undefined;
-                              return isAdmin
-                                ? `${formatPkrExact(val)} (${
-                                    row?.revenueSharePct ?? 0
-                                  }%)`
-                                : `${row?.revenueSharePct ?? val}% share`;
-                            }}
-                          />
-                        }
-                      />
-                    </PieChart>
-                  </AnalyticsChartFrame>
-
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
-                  >
-                    <span className="text-lg font-bold tracking-tight tabular-nums text-[var(--text)]">
-                      {isAdmin
-                        ? formatPkrCompact(
-                            vm.topRevenueCategories.reduce(
-                              (s, c) => s + c.totalRevenuePkr,
-                              0
-                            )
-                          )
-                        : "100%"}
-                    </span>
-                    <span className="mt-0.5 text-[11px] font-medium text-[var(--text-muted)]">
-                      {isAdmin ? "PKR Total" : "Revenue mix"}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5 border-t border-[var(--border)] pt-3">
-                  {vm.topRevenueCategories.slice(0, 6).map((cat) => (
-                    <div
-                      key={cat.categoryId}
-                      className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] bg-[var(--surface-muted)]/60 px-3 py-1.5 text-xs"
-                    >
-                      <span className="flex min-w-0 items-center gap-2 text-[var(--text)]">
-                        <span
-                          aria-hidden="true"
-                          className="h-2.5 w-2.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: cat.color }}
-                        />
-                        <span className="truncate font-medium">
-                          {cat.categoryName}
-                        </span>
+              <InteractiveDonutChart
+                height={245}
+                innerRadius={62}
+                outerRadius={90}
+                maxListItems={6}
+                defaultCenterValue={
+                  isAdmin
+                    ? formatPkrCompact(
+                        vm.topRevenueCategories.reduce(
+                          (s, c) => s + c.totalRevenuePkr,
+                          0
+                        )
+                      )
+                    : "100%"
+                }
+                defaultCenterLabel={isAdmin ? "PKR Total" : "Revenue mix"}
+                slices={vm.topRevenueCategories.map((cat) => ({
+                  id: String(cat.categoryId),
+                  name: cat.categoryName,
+                  value: isAdmin ? cat.totalRevenuePkr : cat.revenueSharePct,
+                  color: cat.color,
+                  centerValue: isAdmin
+                    ? formatPkrCompact(cat.totalRevenuePkr)
+                    : `${cat.revenueSharePct}%`,
+                  centerSublabel: isAdmin
+                    ? `${cat.revenueSharePct}% share`
+                    : "Revenue share",
+                  listValue: (
+                    <>
+                      <span className="font-semibold">
+                        {cat.revenueSharePct}%
                       </span>
-                      <span className="shrink-0 tabular-nums text-[var(--text)]">
-                        <span className="font-semibold">
-                          {cat.revenueSharePct}%
+                      {isAdmin && (
+                        <span className="ml-1 text-[var(--text-muted)]">
+                          ({formatPkrCompact(cat.totalRevenuePkr)})
                         </span>
-                        {isAdmin && (
-                          <span className="ml-1 text-[var(--text-muted)]">
-                            ({formatPkrCompact(cat.totalRevenuePkr)})
-                          </span>
-                        )}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+                      )}
+                    </>
+                  ),
+                }))}
+              />
             )}
           </AnalyticsChartCard>
 
@@ -1225,7 +881,7 @@ export function InsightsView({
             subtitle={
               isAdmin
                 ? `Completed agreed job value (PKR) for ${selectedCategoryName.toLowerCase()} (${rangeLabel})`
-                : `Indexed monthly market earnings trajectory (100 = peak month) for ${selectedCategoryName.toLowerCase()}`
+                : undefined
             }
             className="lg:col-span-7"
           >
@@ -1253,28 +909,23 @@ export function InsightsView({
                     tickLine={false}
                   />
                   <YAxis
-                    domain={isAdmin ? undefined : [0, 100]}
-                    tickFormatter={(v) =>
-                      isAdmin ? formatPkrCompact(Number(v)) : String(v)
-                    }
+                    tickFormatter={(v) => formatPkrCompact(Number(v))}
                     tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
                     axisLine={false}
                     tickLine={false}
-                    width={46}
+                    width={48}
                   />
                   <Tooltip
                     cursor={{ fill: ANALYTICS_COLORS.hoverFill, opacity: 0.6 }}
                     content={
                       <AnalyticsTooltip
-                        valueFormatter={(val) =>
-                          isAdmin ? formatPkrExact(val) : `Index ${val} / 100`
-                        }
+                        valueFormatter={(val) => formatPkrExact(val)}
                       />
                     }
                   />
                   <Bar
-                    dataKey={isAdmin ? "revenuePkr" : "revenueIndex"}
-                    name={isAdmin ? "Platform revenue" : "Earnings index"}
+                    dataKey="revenuePkr"
+                    name={isAdmin ? "Platform revenue" : "Market earnings"}
                     fill={ANALYTICS_COLORS.teal}
                     radius={[6, 6, 0, 0]}
                     maxBarSize={36}
@@ -1290,7 +941,7 @@ export function InsightsView({
             subtitle={
               isAdmin
                 ? "Annual platform-wide agreed job value comparison"
-                : "Relative annual earning intensity (100 = peak year)"
+                : undefined
             }
             className="lg:col-span-5"
           >
@@ -1319,53 +970,36 @@ export function InsightsView({
                       tickLine={false}
                     />
                     <YAxis
-                      domain={isAdmin ? undefined : [0, 100]}
-                      tickFormatter={(v) =>
-                        isAdmin ? formatPkrCompact(Number(v)) : String(v)
-                      }
+                      tickFormatter={(v) => formatPkrCompact(Number(v))}
                       tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
                       axisLine={false}
                       tickLine={false}
-                      width={46}
+                      width={48}
                     />
                     <Tooltip
                       cursor={{ fill: ANALYTICS_COLORS.hoverFill, opacity: 0.6 }}
                       content={
                         <AnalyticsTooltip
                           valueFormatter={(val, _key, item) => {
-                            if (isAdmin) {
-                              const row = item.payload as
-                                | { completedJobs?: number; totalJobs?: number }
-                                | undefined;
-                              return `${formatPkrExact(val)} (${
-                                row?.completedJobs ?? 0
-                              } completed of ${row?.totalJobs ?? 0} jobs)`;
-                            }
-                            return `Index ${val} / 100`;
+                            const row = item.payload as
+                              | { completedJobs?: number; totalJobs?: number }
+                              | undefined;
+                            return `${formatPkrExact(val)} (${
+                              row?.completedJobs ?? 0
+                            } completed of ${row?.totalJobs ?? 0} jobs)`;
                           }}
                         />
                       }
                     />
                     <Bar
-                      dataKey={isAdmin ? "revenuePkr" : "revenueIndex"}
-                      name={isAdmin ? "Annual revenue" : "Annual index"}
+                      dataKey="revenuePkr"
+                      name="Annual revenue"
                       fill={ANALYTICS_COLORS.primary}
                       radius={[6, 6, 0, 0]}
                       maxBarSize={48}
                     />
                   </BarChart>
                 </AnalyticsChartFrame>
-
-                {!vm.hasMultiYearHistory && (
-                  <p className="rounded-[var(--radius-control)] bg-[var(--surface-muted)]/60 px-3 py-2 text-xs text-[var(--text-muted)]">
-                    Currently reflecting{" "}
-                    <span className="font-semibold text-[var(--text)]">
-                      {vm.yearlySummaries[0]?.year}
-                    </span>{" "}
-                    activity. Multi-year comparisons will appear automatically
-                    once data spans multiple calendar years.
-                  </p>
-                )}
               </div>
             )}
           </AnalyticsChartCard>
@@ -1381,12 +1015,6 @@ export function InsightsView({
       >
         <AnalyticsSectionHeader
           title="Future demand, seasonal cycles & market opportunities"
-          action={
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--surface-cream)] px-3 py-1 text-xs font-medium text-[var(--warning)]">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              Forecasts are directional estimates, not guaranteed outcomes
-            </span>
-          }
         />
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -1396,19 +1024,19 @@ export function InsightsView({
             subtitle={
               isAdmin
                 ? "Historical monthly average compared with linear trend estimate (actuals vs. forecast)"
-                : "Recent demand intensity compared with directional next-month trend (0–100 index)"
+                : undefined
             }
             className="lg:col-span-6"
             headerRight={
               <AnalyticsLegend
                 items={[
                   {
-                    label: isAdmin ? "Historical avg / mo" : "Recent baseline",
+                    label: "Historical avg / mo",
                     color: ANALYTICS_COLORS.primary,
                     shape: "square",
                   },
                   {
-                    label: isAdmin ? "Estimated next mo" : "Projected trend",
+                    label: "Estimated next mo",
                     color: ANALYTICS_COLORS.amber,
                     shape: "square",
                   },
@@ -1447,39 +1075,33 @@ export function InsightsView({
                   />
                   <YAxis
                     allowDecimals={false}
-                    domain={isAdmin ? undefined : [0, 100]}
                     tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
                     axisLine={false}
                     tickLine={false}
-                    width={36}
+                    width={38}
                   />
                   <Tooltip
                     cursor={{ fill: ANALYTICS_COLORS.hoverFill, opacity: 0.6 }}
                     content={
                       <AnalyticsTooltip
-                        valueFormatter={(val, key) => {
-                          if (isAdmin) {
-                            return key === "estimatedNextMonth"
-                              ? `~${val} jobs (estimate)`
-                              : `${val} jobs / mo (actual avg)`;
-                          }
-                          return key === "estimatedNextMonth"
-                            ? `Index ${val} / 100 (estimate)`
-                            : `Index ${val} / 100 (baseline)`;
-                        }}
+                        valueFormatter={(val, key) =>
+                          key === "estimatedNextMonth"
+                            ? `~${val} jobs (estimate)`
+                            : `${val} jobs / mo (avg)`
+                        }
                       />
                     }
                   />
                   <Bar
                     dataKey="recentAvg"
-                    name={isAdmin ? "Historical avg / mo" : "Recent baseline"}
+                    name="Historical avg / mo"
                     fill={ANALYTICS_COLORS.primary}
                     radius={[6, 6, 0, 0]}
                     maxBarSize={22}
                   />
                   <Bar
                     dataKey="estimatedNextMonth"
-                    name={isAdmin ? "Estimated next mo" : "Projected trend"}
+                    name="Estimated next mo"
                     fill={ANALYTICS_COLORS.amber}
                     radius={[6, 6, 0, 0]}
                     maxBarSize={22}
@@ -1495,7 +1117,7 @@ export function InsightsView({
             subtitle={
               isAdmin
                 ? "Average job demand by calendar month to anticipate peak workload periods"
-                : "Relative seasonal demand index by month (100% = typical month)"
+                : undefined
             }
             className="lg:col-span-6"
           >
@@ -1524,7 +1146,6 @@ export function InsightsView({
                   />
                   <YAxis
                     allowDecimals={false}
-                    tickFormatter={(v) => (isAdmin ? String(v) : `${v}%`)}
                     tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
                     axisLine={false}
                     tickLine={false}
@@ -1544,20 +1165,17 @@ export function InsightsView({
                           const topCat = row?.topCategoryName
                             ? ` · Top: ${row.topCategoryName}`
                             : "";
-                          if (isAdmin) {
-                            const idxNote = row?.relativeIndex
-                              ? ` (${row.relativeIndex}% of avg)`
-                              : "";
-                            return `${val} avg jobs${idxNote}${topCat}`;
-                          }
-                          return `${val}% of typical month${topCat}`;
+                          const pctNote = row?.relativeIndex
+                            ? ` (${row.relativeIndex}% of avg)`
+                            : "";
+                          return `${val} avg jobs${pctNote}${topCat}`;
                         }}
                       />
                     }
                   />
                   <Bar
-                    dataKey={isAdmin ? "avgJobs" : "relativeIndex"}
-                    name={isAdmin ? "Avg monthly jobs" : "Seasonal index"}
+                    dataKey="avgJobs"
+                    name="Avg monthly jobs"
                     radius={[6, 6, 0, 0]}
                     maxBarSize={24}
                   >
@@ -1587,7 +1205,7 @@ export function InsightsView({
             subtitle={
               isAdmin
                 ? "Comparing total customer demand against verified and currently available professionals"
-                : "Comparing each trade's demand share (%) against professional supply share (%) to spot lower-competition opportunities"
+                : undefined
             }
             className="lg:col-span-12"
             headerRight={

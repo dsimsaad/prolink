@@ -41,6 +41,7 @@ export interface CachedProProfileRow {
   reviewed_at: string | null;
   review_note: string | null;
   rating_count: number;
+  rating_sum: number;
   avg_rating_bayes: number;
   avatar_url: string | null;
   xp: number;
@@ -230,6 +231,7 @@ function mapProProfileRow(row: Record<string, unknown>): CachedProProfileRow {
     reviewed_at: typeof row.reviewed_at === "string" ? row.reviewed_at : null,
     review_note: typeof row.review_note === "string" ? row.review_note : null,
     rating_count: Number(row.rating_count ?? 0),
+    rating_sum: Number(row.rating_sum ?? 0),
     avg_rating_bayes: Number(row.avg_rating_bayes ?? 0),
     avatar_url: typeof row.avatar_url === "string" ? row.avatar_url : null,
     xp: Math.max(0, Number(row.xp ?? 0)),
@@ -243,7 +245,7 @@ export const getCachedProProfileRow = cache(
     const res = await supabase
       .from("professional_profiles")
       .select(
-        "profile_id, bio, years_experience, availability, father_name, cnic, residential_address, notification_preference, status, verified, applied_at, reviewed_at, review_note, rating_count, avg_rating_bayes, avatar_url, xp, level"
+        "profile_id, bio, years_experience, availability, father_name, cnic, residential_address, notification_preference, status, verified, applied_at, reviewed_at, review_note, rating_count, rating_sum, avg_rating_bayes, avatar_url, xp, level"
       )
       .eq("profile_id", userId)
       .maybeSingle();
@@ -257,7 +259,7 @@ export const getCachedProProfileRow = cache(
     const fallback = await supabase
       .from("professional_profiles")
       .select(
-        "profile_id, bio, years_experience, availability, status, verified, applied_at, reviewed_at, review_note, rating_count, avg_rating_bayes"
+        "profile_id, bio, years_experience, availability, status, verified, applied_at, reviewed_at, review_note, rating_count, rating_sum, avg_rating_bayes"
       )
       .eq("profile_id", userId)
       .maybeSingle();

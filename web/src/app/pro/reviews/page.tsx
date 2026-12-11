@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ExternalLink, MessageSquare } from "lucide-react";
+import { Award, ExternalLink, MessageSquare, Star, ThumbsUp } from "lucide-react";
 import { getCachedUser } from "@/lib/auth/server-viewer";
 import { fetchProfessionalReviews } from "@/lib/pro/queries";
 import { formatKarachiDateTime } from "@/lib/customer/format";
@@ -20,6 +20,13 @@ export default async function ProfessionalReviewsPage() {
   const { reviews, ratingCount, avgRating } = await fetchProfessionalReviews(
     user.id
   );
+
+  const fiveStarCount = reviews.filter((rev) => rev.rating === 5).length;
+  const fiveStarPct =
+    reviews.length > 0 ? Math.round((fiveStarCount / reviews.length) * 100) : 0;
+  const withCommentCount = reviews.filter(
+    (rev) => Boolean(rev.comment && rev.comment.trim().length > 0)
+  ).length;
 
   return (
     <div className="space-y-6">
@@ -44,11 +51,37 @@ export default async function ProfessionalReviewsPage() {
               ? `Based on ${ratingCount} ${ratingCount === 1 ? "review" : "reviews"}`
               : "No reviews received yet"
           }
+          icon={<Star className="h-4 w-4" aria-hidden="true" />}
+          accent="amber"
         />
         <StatCard
           label="Total reviews"
           value={ratingCount}
           caption="Confirmed job reviews"
+          icon={<MessageSquare className="h-4 w-4" aria-hidden="true" />}
+          accent="sky"
+        />
+        <StatCard
+          label="5-star reviews"
+          value={fiveStarCount}
+          caption={
+            reviews.length > 0
+              ? `${fiveStarPct}% of all ratings`
+              : "Top-rated jobs"
+          }
+          icon={<Award className="h-4 w-4" aria-hidden="true" />}
+          accent="emerald"
+        />
+        <StatCard
+          label="Written feedback"
+          value={withCommentCount}
+          caption={
+            withCommentCount === 1
+              ? "Review with comment"
+              : "Reviews with comments"
+          }
+          icon={<ThumbsUp className="h-4 w-4" aria-hidden="true" />}
+          accent="violet"
         />
       </section>
 
@@ -69,10 +102,7 @@ export default async function ProfessionalReviewsPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <RatingDisplay singleRating={rev.rating} />
                     <span className="text-[13px] text-[var(--text-muted)]">
-                      by{" "}
-                      <strong className="font-medium text-[var(--text)]">
-                        {rev.reviewer_name}
-                      </strong>
+                      Anonymous customer
                     </span>
                   </div>
                   <h2 className="text-sm font-semibold text-[var(--text)]">

@@ -15,8 +15,10 @@ import {
   Pencil,
   Phone,
   RotateCcw,
+  Star,
   Tag,
 } from "lucide-react";
+import { PageHeader } from "@/components/shell/page-header";
 import { createClient } from "@/utils/supabase/client";
 import { siteConfig } from "@/config/site";
 import { formatKarachiDate } from "@/lib/customer/format";
@@ -73,11 +75,9 @@ import {
 } from "@/components/ui/form-controls";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { KeyValueList } from "@/components/ui/key-value-list";
-import { LevelBadge } from "@/components/ui/level-badge";
 import { RatingDisplay } from "@/components/ui/rating-display";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
-import { clearClientAuthStorage } from "@/lib/preferences/cookies";
 import { clearOAuthDestination } from "@/utils/oauth-navigation";
 
 interface ProProfileClientProps {
@@ -228,7 +228,6 @@ export function ProProfileClient({
   const [coveragePreview, setCoveragePreview] =
     useState<ProLocationCoverageResponse | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
-  const [savingLocation, setSavingLocation] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -301,7 +300,6 @@ export function ProProfileClient({
 
   function handleSignOut() {
     clearOAuthDestination();
-    clearClientAuthStorage();
     window.location.replace("/auth/sign-out");
   }
 
@@ -341,57 +339,6 @@ export function ProProfileClient({
     setLocationError(null);
     setMapOpen(false);
     setIsEditing(false);
-  }
-
-  async function handleSaveBaseLocation() {
-    if (!basePin) {
-      setLocationError("Pick a base location on the map before saving.");
-      return;
-    }
-
-    setLocationError(null);
-    setSavingLocation(true);
-    try {
-      const saved = await saveProfessionalLocation({
-        lat: basePin.lat,
-        lng: basePin.lng,
-        travelMinutes,
-      });
-      const coveredIds = saved.covered.map((c) => c.areaId);
-      setCoveragePreview(saved);
-      setSelectedAreaIds(coveredIds);
-      setSavedHomeAreaId(saved.homeArea.id);
-      setSavedSnapshot((prev) => ({
-        ...prev,
-        areaIds: coveredIds,
-      }));
-      const supabase = createClient();
-      const { error: syncErr } = await supabase
-        .from("profiles")
-        .update({ area_id: saved.homeArea.id })
-        .eq("id", initialProfile.profile_id);
-      if (syncErr) {
-        console.warn("Could not sync customer area_id:", syncErr.message);
-      }
-      refreshHeaderCounts();
-      toast({
-        title: "Base location saved",
-        description: "Covered service areas have been updated.",
-        tone: "success",
-      });
-      router.refresh();
-    } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : "Could not save base location.";
-      setLocationError(msg);
-      toast({
-        title: "Could not save base location",
-        description: msg,
-        tone: "error",
-      });
-    } finally {
-      setSavingLocation(false);
-    }
   }
 
   function toggleCategory(id: number) {
@@ -470,9 +417,27 @@ export function ProProfileClient({
     }
 
     setSaving(true);
+    setLocationError(null);
     const supabase = createClient();
 
     try {
+      let savedHomeIdFromLocation: number | null = null;
+      if (basePin) {
+        const savedLocation = await saveProfessionalLocation({
+          lat: basePin.lat,
+          lng: basePin.lng,
+          travelMinutes,
+        });
+        setCoveragePreview(savedLocation);
+        savedHomeIdFromLocation = savedLocation.homeArea.id;
+        setSavedHomeAreaId(savedLocation.homeArea.id);
+        const coveredIds = savedLocation.covered.map((c) => c.areaId);
+        if (coveredIds.length > 0) {
+          areaIdsToSave = coveredIds.slice(0, 12);
+          setSelectedAreaIds(areaIdsToSave);
+        }
+      }
+
       let { error } = await supabase.rpc("update_my_professional_profile", {
         p_bio: cleanBio,
         p_years: years,
@@ -557,6 +522,7 @@ export function ProProfileClient({
       setAddress(cleanAddress);
 
       const syncAreaId =
+        savedHomeIdFromLocation ??
         activeCoverage?.homeArea?.id ??
         (basePin
           ? findNearestAreaPreview(basePin.lat, basePin.lng, areas)?.id
@@ -635,9 +601,6 @@ export function ProProfileClient({
     activeAvatar ||
     getDefaultProfessionalImage(selectedCategoryNames, initialProfile.profile_id);
 
-  const primaryTradeTheme = getTradeTheme(
-    selectedCategoryNames[0] ?? "Home Service"
-  );
   const availInfo = availabilityPill(
     isEditing ? availability : savedSnapshot.availability
   );
@@ -697,6 +660,35 @@ export function ProProfileClient({
 
   return (
     <div className="w-full space-y-6">
+      <PageHeader
+        title="Profile"
+        titleKey="pro.profile.title"
+        actions={
+          !isEditing ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={enterEditMode}
+                icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+              >
+                Edit profile
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={handleSignOut}
+                icon={<LogOut className="h-4 w-4" aria-hidden="true" />}
+                className="sm:hidden"
+              >
+                {t("nav.signOut")}
+              </Button>
+            </div>
+          ) : undefined
+        }
+      />
+
       {!isEditing ? (
         <div className="space-y-6">
           {/* Full-width 2-Column Display-Only Professional Showcase */}
@@ -712,9 +704,6 @@ export function ProProfileClient({
                     unoptimized
                     sizes="(max-width: 1024px) 100vw, 40vw"
                     className="object-cover"
-                  />
-                  <div
-                    className={`absolute inset-x-0 top-0 h-1.5 ${primaryTradeTheme.accentBar}`}
                   />
                   <span
                     className={`absolute left-3.5 top-3.5 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${availInfo.classes}`}
@@ -743,7 +732,10 @@ export function ProProfileClient({
                         />
                         <RatingDisplay
                           ratingCount={initialProfile.rating_count}
-                          avgRating={initialProfile.avg_rating_bayes}
+                          avgRating={
+                            initialProfile.avg_rating ??
+                            initialProfile.avg_rating_bayes
+                          }
                         />
                       </div>
                     </div>
@@ -751,20 +743,21 @@ export function ProProfileClient({
 
                   <Link
                     href="/pro/level"
-                    className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)]/60 px-3.5 py-2.5 text-sm transition-colors hover:border-[var(--primary)]/40 hover:bg-[var(--surface-tint)]"
+                    className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[var(--accent-border)] bg-[var(--surface-cream)] px-3.5 py-2.5 text-sm transition-colors hover:border-[var(--accent)] hover:bg-[var(--warning-soft)]"
                   >
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-medium text-[var(--text-muted)]">
+                      <span className="text-xs font-medium text-[var(--warning)]">
                         {t("levels.proLevel")}
                       </span>
-                      <LevelBadge
-                        xp={initialProfile.xp}
-                        level={initialProfile.level}
-                        showTier
-                        size="sm"
-                      />
+                      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--warning-soft)] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--warning)]">
+                        <Star
+                          className="h-3 w-3 shrink-0 fill-[var(--accent)] text-[var(--accent-ink)]"
+                          aria-hidden="true"
+                        />
+                        <span>{t("levels.short", { level: initialProfile.level })}</span>
+                      </span>
                     </div>
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)]">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--warning)]">
                       <span>{t("levels.seeLevel")}</span>
                       <ArrowRight className="rtl-flip h-3.5 w-3.5" aria-hidden="true" />
                     </span>
@@ -773,10 +766,7 @@ export function ProProfileClient({
               </Card>
 
               <Card className="space-y-4">
-                <CardHeader
-                  title="Verification and contact"
-                  description="Account details visible for verification and accepted jobs."
-                />
+                <CardHeader title="Verification and contact" />
 
                 <KeyValueList
                   items={[
@@ -785,10 +775,10 @@ export function ProProfileClient({
                       value: "Customer and Professional",
                     },
                     {
-                      label: "Team review",
-                      value: initialProfile.reviewed_at
-                        ? `Approved on ${formatKarachiDate(initialProfile.reviewed_at)}`
-                        : "Approved",
+                      label: "Account created",
+                      value: initialProfile.applied_at
+                        ? formatKarachiDate(initialProfile.applied_at)
+                        : "—",
                     },
                     {
                       label: "Account email",
@@ -851,10 +841,7 @@ export function ProProfileClient({
             {/* Right Column (7/12): Bio, Summary Metrics, Specialties & Coverage Areas */}
             <div className="space-y-6 lg:col-span-7">
               <Card className="space-y-5">
-                <CardHeader
-                  title="About and experience"
-                  description="How customers see your background in Find professionals."
-                />
+                <CardHeader title="About and experience" />
 
                 <p className="text-sm leading-relaxed text-[var(--text)]">
                   {displayBio || "Your professional bio has not been added yet."}
@@ -1000,38 +987,6 @@ export function ProProfileClient({
               </Card>
             </div>
           </div>
-
-          {/* Bottom Edit Profile Action Bar */}
-          <Card className="flex flex-wrap items-center justify-between gap-4">
-            <div className="min-w-0 space-y-0.5">
-              <h3 className="text-base font-semibold text-[var(--text)]">
-                Manage your profile
-              </h3>
-              <p className="text-sm text-[var(--text-muted)]">
-                Update your photo, bio, skills, Lahore location and service
-                reach, contact phone, or password — synced across both Customer
-                and Professional portals.
-              </p>
-            </div>
-            <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
-              <Button
-                variant="primary"
-                onClick={enterEditMode}
-                icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
-              >
-                Edit profile
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={handleSignOut}
-                icon={<LogOut className="h-4 w-4" aria-hidden="true" />}
-                className="sm:hidden"
-              >
-                {t("nav.signOut")}
-              </Button>
-            </div>
-          </Card>
         </div>
       ) : (
         <div className="dash-page-enter space-y-6">
@@ -1043,7 +998,7 @@ export function ProProfileClient({
               type="button"
               variant="secondary"
               size="sm"
-              disabled={saving || savingLocation}
+              disabled={saving}
               onClick={handleCancelEdit}
             >
               Cancel
@@ -1078,7 +1033,10 @@ export function ProProfileClient({
                       />
                       <RatingDisplay
                         ratingCount={initialProfile.rating_count}
-                        avgRating={initialProfile.avg_rating_bayes}
+                        avgRating={
+                          initialProfile.avg_rating ??
+                          initialProfile.avg_rating_bayes
+                        }
                       />
                     </div>
                   </div>
@@ -1181,21 +1139,11 @@ export function ProProfileClient({
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <span className="text-[13px] text-[var(--text-muted)]">
-                    {basePin
-                      ? "Saving updates your base pin and replaces covered areas."
-                      : "Open the map to place your base pin."}
-                  </span>
-                  <Button
-                    size="sm"
-                    loading={savingLocation}
-                    disabled={!basePin || savingLocation}
-                    onClick={() => void handleSaveBaseLocation()}
-                  >
-                    {savingLocation ? "Saving..." : "Save location"}
-                  </Button>
-                </div>
+                <p className="text-[13px] text-[var(--text-muted)]">
+                  {basePin
+                    ? "Your base pin and covered areas will be saved when you save your profile."
+                    : "Open the map to place your base pin."}
+                </p>
               </Card>
 
               <Card className="space-y-4">

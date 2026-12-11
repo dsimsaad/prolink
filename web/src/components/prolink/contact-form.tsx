@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { Select } from "@/components/ui/form-controls";
 
 const MAX_DAILY_QUERIES = 3;
 const WINDOW_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -446,12 +447,11 @@ export function ContactForm({
               <span className="field-required">*</span>
             </label>
             <div className="contact-select-wrap">
-              <select
+              <Select
                 id="contact-topic"
                 value={topic}
                 disabled={isRateLimited || loading}
                 onChange={(e) => setTopic(e.target.value)}
-                className="contact-select-input"
               >
                 <option value="general">
                   {pick("General Inquiry", "عمومی سوال")}
@@ -468,7 +468,7 @@ export function ContactForm({
                 <option value="dispute">
                   {pick("Report an Issue / Service Feedback", "مسئلہ رپورٹ کریں / رائے دیں")}
                 </option>
-              </select>
+              </Select>
             </div>
           </div>
 

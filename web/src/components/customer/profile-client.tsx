@@ -33,6 +33,7 @@ import {
 } from "@/utils/phone";
 import type { ProfessionalState } from "@/utils/professional";
 import { useCustomerViewer } from "@/components/shell/shell-context";
+import { PageHeader } from "@/components/shell/page-header";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
 import { ChangePasswordModal } from "@/components/prolink/change-password-modal";
 import { Avatar } from "@/components/ui/avatar";
@@ -57,7 +58,6 @@ import {
   isValidCustomerAddress,
 } from "@/utils/customer-profile";
 import { updateUserGender } from "@/lib/api/professional";
-import { clearClientAuthStorage } from "@/lib/preferences/cookies";
 import { clearOAuthDestination } from "@/utils/oauth-navigation";
 
 interface ProfileClientProps {
@@ -178,7 +178,6 @@ export function ProfileClient({
 
   function handleSignOut() {
     clearOAuthDestination();
-    clearClientAuthStorage();
     window.location.replace("/auth/sign-out");
   }
 
@@ -396,11 +395,33 @@ export function ProfileClient({
 
       {!isEditing ? (
         <div className="space-y-6">
+          <PageHeader
+            title="Profile"
+            titleKey="customer.profile.title"
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={enterEditMode}
+                  icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+                >
+                  {pick("Edit profile", "پروفائل میں ترمیم کریں")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={handleSignOut}
+                  icon={<LogOut className="h-4 w-4" aria-hidden="true" />}
+                  className="sm:hidden"
+                >
+                  {t("nav.signOut")}
+                </Button>
+              </div>
+            }
+          />
           <Card padding="none" className="overflow-hidden">
-            <div
-              aria-hidden="true"
-              className="h-2 w-full bg-[var(--brand)]"
-            />
             <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
               <div className="flex min-w-0 items-center gap-4">
                 <div className="shrink-0 rounded-full ring-4 ring-[var(--brand-soft)]">
@@ -626,35 +647,14 @@ export function ProfileClient({
               </p>
             </Card>
           </div>
-
-          <Card className="flex flex-wrap items-center justify-between gap-4">
-            <div className="min-w-0">
-              <h3 className="text-base font-semibold text-[var(--text)]">
-                {pick("Manage your profile settings", "اپنے پروفائل کی سیٹنگز تبدیل کریں")}
-              </h3>
-            </div>
-            <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
-              <Button
-                variant="primary"
-                onClick={enterEditMode}
-                icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
-              >
-                {pick("Edit profile", "پروفائل میں ترمیم کریں")}
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={handleSignOut}
-                icon={<LogOut className="h-4 w-4" aria-hidden="true" />}
-                className="sm:hidden"
-              >
-                {t("nav.signOut")}
-              </Button>
-            </div>
-          </Card>
         </div>
       ) : (
-        <div className="dash-page-enter grid gap-6 lg:grid-cols-12 lg:items-start">
+        <div className="dash-page-enter space-y-6">
+          <PageHeader
+            title="Profile"
+            titleKey="customer.profile.title"
+          />
+          <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
           <Card className="space-y-5 lg:col-span-7">
             <CardHeader
               title={pick("Edit location and contact", "مقام اور رابطہ اپڈیٹ کریں")}
@@ -820,6 +820,7 @@ export function ProfileClient({
               {pick("Back to profile", "پروفائل پر واپس جائیں")}
             </Button>
           </Card>
+          </div>
         </div>
       )}
 

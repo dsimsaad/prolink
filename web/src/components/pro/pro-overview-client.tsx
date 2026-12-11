@@ -141,7 +141,9 @@ export function ProOverviewClient({
     if (profile.bio.trim().length < 30) missing.push(t("pro.checklist.bio"));
     if (profile.category_ids.length === 0) missing.push(t("pro.checklist.category"));
     if (profile.area_ids.length === 0) missing.push(t("pro.checklist.area"));
-    if (!profile.base_location) missing.push(t("pro.checklist.location"));
+    if (!profile.base_location && profile.default_area_id === null) {
+      missing.push(t("pro.checklist.location"));
+    }
     if (!profile.phone.trim()) missing.push(t("pro.checklist.phone"));
 
     const totalSteps = 6;

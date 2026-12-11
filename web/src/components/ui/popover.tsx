@@ -38,6 +38,12 @@ export function Popover({
   const containerRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const onOpenChangeRef = useRef(onOpenChange);
+  const [pos, setPos] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+    ready: boolean;
+  }>({ left: 12, ready: false });
 
   useEffect(() => {
     onOpenChangeRef.current = onOpenChange;
@@ -58,17 +64,13 @@ export function Popover({
       return;
     }
 
+    const gap = 10;
     const popoverHeight = popover.offsetHeight || 220;
     const popoverWidth = popover.offsetWidth || 288;
     const isRtl = document.documentElement.dir === "rtl";
     const openUp =
-      rect.bottom + 8 + popoverHeight > window.innerHeight &&
-      rect.top > popoverHeight;
-
-    popover.style.top = openUp ? "auto" : `${Math.round(rect.bottom + 8)}px`;
-    popover.style.bottom = openUp
-      ? `${Math.round(window.innerHeight - rect.top + 8)}px`
-      : "auto";
+      rect.bottom + gap + popoverHeight > window.innerHeight &&
+      rect.top > popoverHeight + gap;
 
     const alignPhysicalLeft = isRtl ? align === "right" : align === "left";
     const desiredLeft = alignPhysicalLeft
@@ -78,9 +80,21 @@ export function Popover({
       Math.max(12, desiredLeft),
       Math.max(12, window.innerWidth - popoverWidth - 12)
     );
-    popover.style.left = `${Math.round(clampedLeft)}px`;
-    popover.style.right = "auto";
-    popover.style.visibility = "visible";
+
+    const nextTop = openUp ? undefined : Math.round(rect.bottom + gap);
+    const nextBottom = openUp
+      ? Math.round(window.innerHeight - rect.top + gap)
+      : undefined;
+    const nextLeft = Math.round(clampedLeft);
+
+    setPos((prev) =>
+      prev.ready &&
+      prev.top === nextTop &&
+      prev.bottom === nextBottom &&
+      prev.left === nextLeft
+        ? prev
+        : { top: nextTop, bottom: nextBottom, left: nextLeft, ready: true }
+    );
   }, [align]);
 
   useLayoutEffect(() => {
@@ -158,9 +172,19 @@ export function Popover({
       ref={popoverRef}
       role="dialog"
       aria-label={ariaLabel}
-      style={{ visibility: "hidden" }}
+      style={{
+        top: pos.top !== undefined ? `${pos.top}px` : "auto",
+        bottom: pos.bottom !== undefined ? `${pos.bottom}px` : "auto",
+        left: `${pos.left}px`,
+        right: "auto",
+        opacity: pos.ready ? 1 : 0,
+        pointerEvents: pos.ready ? "auto" : "none",
+        isolation: "isolate",
+        color: "var(--text)",
+      }}
       className={cn(
-        "dash-popover-in fixed z-[70] max-w-[calc(100vw-1.5rem)] rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-popover)]",
+        "fixed z-[80] max-w-[calc(100vw-1.5rem)] rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-popover)]",
+        pos.ready && "dash-popover-in",
         widthClass
       )}
     >
@@ -229,6 +253,12 @@ export function ActionMenu({
   );
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+    ready: boolean;
+  }>({ left: 8, ready: false });
 
   const updatePosition = useCallback(() => {
     const container = containerRef.current;
@@ -245,17 +275,13 @@ export function ActionMenu({
       return;
     }
 
+    const gap = 10;
     const menuHeight = menu.offsetHeight || 160;
     const menuWidth = menu.offsetWidth || 224;
     const isRtl = document.documentElement.dir === "rtl";
     const openUp =
-      rect.bottom + 8 + menuHeight > window.innerHeight &&
-      rect.top > menuHeight;
-
-    menu.style.top = openUp ? "auto" : `${Math.round(rect.bottom + 8)}px`;
-    menu.style.bottom = openUp
-      ? `${Math.round(window.innerHeight - rect.top + 8)}px`
-      : "auto";
+      rect.bottom + gap + menuHeight > window.innerHeight &&
+      rect.top > menuHeight + gap;
 
     // Logical alignment: align="right" means inline-end (right in LTR, left in RTL)
     const alignPhysicalLeft = isRtl ? align === "right" : align === "left";
@@ -266,9 +292,21 @@ export function ActionMenu({
       Math.max(8, desiredLeft),
       Math.max(8, window.innerWidth - menuWidth - 8)
     );
-    menu.style.left = `${Math.round(clampedLeft)}px`;
-    menu.style.right = "auto";
-    menu.style.visibility = "visible";
+
+    const nextTop = openUp ? undefined : Math.round(rect.bottom + gap);
+    const nextBottom = openUp
+      ? Math.round(window.innerHeight - rect.top + gap)
+      : undefined;
+    const nextLeft = Math.round(clampedLeft);
+
+    setPos((prev) =>
+      prev.ready &&
+      prev.top === nextTop &&
+      prev.bottom === nextBottom &&
+      prev.left === nextLeft
+        ? prev
+        : { top: nextTop, bottom: nextBottom, left: nextLeft, ready: true }
+    );
   }, [align, setOpen]);
 
   useLayoutEffect(() => {
@@ -369,27 +407,41 @@ export function ActionMenu({
       role="menu"
       aria-label={ariaLabel}
       onKeyDown={handleMenuKeyDown}
-      style={{ visibility: "hidden" }}
+      style={{
+        top: pos.top !== undefined ? `${pos.top}px` : "auto",
+        bottom: pos.bottom !== undefined ? `${pos.bottom}px` : "auto",
+        left: `${pos.left}px`,
+        right: "auto",
+        opacity: pos.ready ? 1 : 0,
+        pointerEvents: pos.ready ? "auto" : "none",
+        isolation: "isolate",
+        color: "var(--text)",
+      }}
       className={cn(
-        "dash-popover-in fixed z-[70] rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-[var(--shadow-popover)]",
+        "fixed z-[80] rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-[var(--shadow-popover)]",
+        pos.ready && "dash-popover-in",
         widthClass
       )}
     >
       {header && (
-        <div className="mb-1 border-b border-[var(--border)] px-2.5 py-2">
+        <div className="mb-1 border-b border-[var(--border)] px-2.5 py-2 text-[var(--text)]">
           {header}
         </div>
       )}
 
       <div className="space-y-0.5">
         {items.map((item) => {
+          const isDestructive = item.tone === "destructive";
           const itemClass = cn(
-            "flex w-full min-h-[40px] sm:min-h-[36px] items-center gap-2.5 rounded-full px-3 py-1.5 text-start text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+            "flex w-full min-h-[40px] sm:min-h-[36px] items-center gap-2.5 rounded-full px-3 py-1.5 text-start text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
             item.disabled && "cursor-not-allowed opacity-50",
-            item.tone === "destructive"
-              ? "text-[var(--danger)] hover:bg-[var(--danger-soft)]"
-              : "text-[var(--text)] hover:bg-[var(--surface-muted)]"
+            isDestructive
+              ? "!text-[var(--danger)] hover:bg-[var(--danger-soft)]"
+              : "!text-[var(--text)] hover:bg-[var(--surface-muted)]"
           );
+          const itemStyle = {
+            color: isDestructive ? "var(--danger)" : "var(--text)",
+          };
 
           return (
             <div key={item.key}>
@@ -400,6 +452,7 @@ export function ActionMenu({
                 <Link
                   href={item.href}
                   role="menuitem"
+                  style={itemStyle}
                   onClick={() => {
                     setOpen(false);
                     item.onClick?.();
@@ -407,11 +460,28 @@ export function ActionMenu({
                   className={itemClass}
                 >
                   {item.icon && (
-                    <span className="shrink-0 text-[var(--text-muted)]" aria-hidden="true">
+                    <span
+                      className={cn(
+                        "shrink-0",
+                        isDestructive
+                          ? "!text-[var(--danger)]"
+                          : "!text-[var(--text-muted)]"
+                      )}
+                      aria-hidden="true"
+                    >
                       {item.icon}
                     </span>
                   )}
-                  <span className="truncate">{item.label}</span>
+                  <span
+                    className={cn(
+                      "truncate",
+                      isDestructive
+                        ? "!text-[var(--danger)]"
+                        : "!text-[var(--text)]"
+                    )}
+                  >
+                    {item.label}
+                  </span>
                 </Link>
               ) : (
                 <button
@@ -419,6 +489,7 @@ export function ActionMenu({
                   role="menuitem"
                   disabled={item.disabled}
                   aria-disabled={item.disabled || undefined}
+                  style={itemStyle}
                   onClick={() => {
                     if (item.disabled) return;
                     setOpen(false);
@@ -430,16 +501,25 @@ export function ActionMenu({
                     <span
                       className={cn(
                         "shrink-0",
-                        item.tone === "destructive"
-                          ? "text-[var(--danger)]"
-                          : "text-[var(--text-muted)]"
+                        isDestructive
+                          ? "!text-[var(--danger)]"
+                          : "!text-[var(--text-muted)]"
                       )}
                       aria-hidden="true"
                     >
                       {item.icon}
                     </span>
                   )}
-                  <span className="truncate">{item.label}</span>
+                  <span
+                    className={cn(
+                      "truncate",
+                      isDestructive
+                        ? "!text-[var(--danger)]"
+                        : "!text-[var(--text)]"
+                    )}
+                  >
+                    {item.label}
+                  </span>
                 </button>
               )}
             </div>

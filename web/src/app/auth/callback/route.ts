@@ -97,7 +97,7 @@ export async function GET(request: Request) {
         const destination =
           profile?.role === "admin"
             ? "/admin"
-            : hasExplicit
+            : hasExplicit && rawNext !== "/dashboard"
               ? explicitDestination
               : await resolveDefaultPortalDestination(
                   supabase,

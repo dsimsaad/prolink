@@ -1099,7 +1099,7 @@ export function MessageList({
         role="log"
         aria-label="Conversation messages"
         onScroll={handleScroll}
-        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-4 sm:px-5"
+        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pt-4 pb-0 sm:px-5"
       >
         {hasOlder && (
           <div className="mb-3 text-center">
@@ -1126,7 +1126,7 @@ export function MessageList({
             </p>
           </div>
         ) : (
-          <div className="space-y-0.5">
+          <div className="flex min-h-full flex-col justify-end space-y-0.5 pb-1">
             {timelineEntries.map((entry) => {
               if (entry.kind === "date") {
                 return (

@@ -3,7 +3,7 @@ import {
   Hammer,
   PaintRoller,
   Settings,
-  Sparkles,
+  SprayCan,
   Wind,
   Wrench,
   Zap,
@@ -31,7 +31,7 @@ export function CategoryIcon({
     case "brick-wall":
       return <BrickWall className={className} aria-hidden="true" />;
     case "sparkles":
-      return <Sparkles className={className} aria-hidden="true" />;
+      return <SprayCan className={className} aria-hidden="true" />;
     case "settings":
       return <Settings className={className} aria-hidden="true" />;
   }

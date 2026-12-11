@@ -9,8 +9,8 @@ import {
   CheckCircle2,
   FileText,
   Lock,
-  Sparkles,
   Star,
+  Target,
   Trophy,
 } from "lucide-react";
 import {
@@ -253,7 +253,7 @@ export function ProLevelClient({
                   </span>
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full border border-[var(--secondary-border)] bg-[var(--secondary-soft)] px-2.5 py-1 tabular-nums text-[var(--secondary-ink)]">
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Target className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>
                     {t("levels.challengesCount", {
                       done: completedChallengesCount,

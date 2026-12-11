@@ -374,8 +374,7 @@ export async function fetchMarketplaceProfessionalDetail(
     id: String(r.id),
     job_id: String(r.job_id),
     job_title: null,
-    reviewer_first_name:
-      reviewerNameMap.get(String(r.reviewer_id)) ?? "Customer",
+    reviewer_first_name: "Anonymous customer",
     rating: Number(r.rating),
     comment: r.comment ? String(r.comment) : null,
     created_at: String(r.created_at),

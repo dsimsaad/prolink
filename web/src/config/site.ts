@@ -54,7 +54,7 @@ export const siteConfig = {
         "Water pump & overhead tank piping",
         "Geyser inlet/outlet plumbing connections",
       ],
-      image: "/images/trades/plumbing.webp",
+      image: "/images/services/plumbing.webp?v=3",
       imageAlt:
         "Hands in work gloves fitting a threaded metal pipe onto a white residential radiator with blue plumbing wrenches nearby",
       tileHue: "cobalt",
@@ -134,7 +134,7 @@ export const siteConfig = {
         "Water dripping & condensate drain cleaning",
         "Thermostat, capacitor & fan motor troubleshooting",
       ],
-      image: "/images/trades/ac-repair-and-installation.webp",
+      image: "/images/services/ac-repair.webp?v=3",
       imageAlt:
         "White wall-mounted split air conditioner unit installed near the ceiling of a clean residential room",
       tileHue: "sage",
@@ -174,7 +174,7 @@ export const siteConfig = {
         "Move-in / move-out & post-paint cleanup",
         "Window glass, grille & balcony washing",
       ],
-      image: "/images/trades/home-cleaning.webp",
+      image: "/images/services/home-cleaning.jpg?v=3",
       imageAlt:
         "Person wearing protective household gloves spraying surface cleaner onto a microfiber cloth beside a kitchen stove",
       tileHue: "saffron",

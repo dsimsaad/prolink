@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { ResponsiveContainer } from "recharts";
+import {
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Sector,
+  type PieSectorShapeProps,
+} from "recharts";
 import { BarChart3 } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import type { StatAccent } from "@/components/ui/stat-card";
@@ -511,6 +518,208 @@ export function AnalyticsLegend({
           <span>{item.label}</span>
         </span>
       ))}
+    </div>
+  );
+}
+
+export interface InteractiveDonutSlice {
+  id: string;
+  name: string;
+  value: number;
+  color: string;
+  centerValue: string;
+  centerSublabel?: string;
+  listValue: ReactNode;
+  hideFromPie?: boolean;
+}
+
+export function InteractiveDonutChart({
+  slices,
+  defaultCenterValue,
+  defaultCenterLabel,
+  height = 235,
+  innerRadius = 62,
+  outerRadius = 88,
+  listLayout = "stack",
+  maxListItems,
+  summaryRow,
+  footerExtra,
+}: {
+  slices: InteractiveDonutSlice[];
+  defaultCenterValue: string;
+  defaultCenterLabel: string;
+  height?: number;
+  innerRadius?: number;
+  outerRadius?: number;
+  listLayout?: "stack" | "grid";
+  maxListItems?: number;
+  summaryRow?: ReactNode;
+  footerExtra?: ReactNode;
+}) {
+  const [activeId, setActiveId] = useState<string | null>(null);
+
+  const pieSlices = slices.filter((s) => !s.hideFromPie && s.value > 0);
+  const visibleListSlices =
+    typeof maxListItems === "number" ? slices.slice(0, maxListItems) : slices;
+  const activeSlice =
+    activeId !== null ? slices.find((s) => s.id === activeId) ?? null : null;
+
+  const renderSectorShape = (props: PieSectorShapeProps) => {
+    const slice = pieSlices[props.index];
+    const isExpanded = Boolean(slice && activeId === slice.id);
+    const hasAnyActive = activeId !== null;
+    const baseOuter = Number(props.outerRadius ?? outerRadius);
+    const baseInner = Number(props.innerRadius ?? innerRadius);
+
+    return (
+      <Sector
+        cx={props.cx}
+        cy={props.cy}
+        innerRadius={isExpanded ? Math.max(0, baseInner - 1) : baseInner}
+        outerRadius={isExpanded ? baseOuter + 8 : baseOuter}
+        startAngle={props.startAngle}
+        endAngle={props.endAngle}
+        fill={props.fill}
+        cornerRadius={isExpanded ? 6 : 4}
+        style={{
+          cursor: "pointer",
+          opacity: !hasAnyActive || isExpanded ? 1 : 0.58,
+          transition:
+            "all 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease",
+          filter: isExpanded
+            ? "drop-shadow(0 6px 12px rgba(14, 27, 61, 0.16))"
+            : "none",
+        }}
+      />
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      <div
+        className="relative"
+        onMouseLeave={() => setActiveId(null)}
+      >
+        <AnalyticsChartFrame height={height}>
+          <PieChart>
+            <Pie
+              data={pieSlices}
+              dataKey="value"
+              nameKey="name"
+              cx="50%"
+              cy="50%"
+              innerRadius={innerRadius}
+              outerRadius={outerRadius}
+              paddingAngle={pieSlices.length > 1 ? 3 : 0}
+              strokeWidth={0}
+              shape={renderSectorShape}
+              onMouseEnter={(_, index) => {
+                const slice = pieSlices[index];
+                if (slice) setActiveId(slice.id);
+              }}
+              onMouseLeave={() => setActiveId(null)}
+            >
+              {pieSlices.map((slice) => (
+                <Cell key={slice.id} fill={slice.color} />
+              ))}
+            </Pie>
+          </PieChart>
+        </AnalyticsChartFrame>
+
+        {/* Centered dynamic readout (no floating white tooltip box) */}
+        <div
+          aria-live="polite"
+          className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center"
+        >
+          {activeSlice ? (
+            <div className="flex max-w-[116px] flex-col items-center justify-center transition-all duration-150">
+              <span
+                className="mb-1 inline-block h-2 w-2 rounded-full"
+                style={{ backgroundColor: activeSlice.color }}
+                aria-hidden="true"
+              />
+              <span className="max-w-full truncate text-base font-bold tracking-tight tabular-nums text-[var(--text)] sm:text-lg">
+                {activeSlice.centerValue}
+              </span>
+              <span className="mt-0.5 max-w-full truncate text-[11px] font-semibold text-[var(--text)]">
+                {activeSlice.name}
+              </span>
+              {activeSlice.centerSublabel && (
+                <span className="max-w-full truncate text-[10px] font-medium tabular-nums text-[var(--text-muted)]">
+                  {activeSlice.centerSublabel}
+                </span>
+              )}
+            </div>
+          ) : (
+            <div className="flex max-w-[116px] flex-col items-center justify-center transition-all duration-150">
+              <span className="max-w-full truncate text-xl font-bold tracking-tight tabular-nums text-[var(--text)]">
+                {defaultCenterValue}
+              </span>
+              <span className="mt-0.5 max-w-full truncate text-[11px] font-medium text-[var(--text-muted)]">
+                {defaultCenterLabel}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Distribution cards with bidirectional hover sync */}
+      <div className="space-y-2 border-t border-[var(--border)] pt-3">
+        {summaryRow}
+        <div
+          className={cn(
+            listLayout === "grid"
+              ? "grid grid-cols-2 gap-2"
+              : "space-y-1.5"
+          )}
+        >
+          {visibleListSlices.map((slice) => {
+            const isActive = activeId === slice.id;
+            const isInteractive = !slice.hideFromPie && slice.value > 0;
+            return (
+              <div
+                key={slice.id}
+                onMouseEnter={() => {
+                  if (isInteractive) setActiveId(slice.id);
+                }}
+                onMouseLeave={() => {
+                  if (activeId === slice.id) setActiveId(null);
+                }}
+                className={cn(
+                  "flex items-center justify-between gap-2.5 rounded-[var(--radius-control)] border px-3 py-2 text-xs transition-all duration-150",
+                  isInteractive && "cursor-pointer",
+                  isActive
+                    ? "border-[var(--brand-soft-border)] bg-[var(--brand-soft)]/70 shadow-xs"
+                    : "border-transparent bg-[var(--surface-muted)]/60 hover:bg-[var(--surface-muted)]"
+                )}
+              >
+                <span className="flex min-w-0 items-center gap-2 text-[var(--text)]">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "h-2.5 w-2.5 shrink-0 rounded-full transition-transform duration-150",
+                      isActive && "scale-125"
+                    )}
+                    style={{ backgroundColor: slice.color }}
+                  />
+                  <span
+                    className={cn(
+                      "truncate",
+                      isActive ? "font-semibold text-[var(--ink)]" : "font-medium"
+                    )}
+                  >
+                    {slice.name}
+                  </span>
+                </span>
+                <span className="shrink-0 tabular-nums text-[var(--text)]">
+                  {slice.listValue}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        {footerExtra}
+      </div>
     </div>
   );
 }

@@ -14,6 +14,7 @@ import {
   type GenderValue,
 } from "@/utils/gender";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { Select } from "@/components/ui/form-controls";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
 import {
   findNearestAreaPreview,
@@ -1457,27 +1458,16 @@ export function ProfessionalApplicationWizard({
               >
                 {t("gender.label")} <span style={{ color: "var(--danger)" }}>*</span>
               </label>
-              <select
+              <Select
                 id="pro-app-gender"
                 required
                 value={gender}
+                hasError={Boolean(step1Errors.gender)}
                 onChange={(e) => {
                   setGender(e.target.value as GenderValue | "");
                   if (step1Errors.gender) {
                     setStep1Errors((prev) => ({ ...prev, gender: "" }));
                   }
-                }}
-                aria-invalid={Boolean(step1Errors.gender)}
-                style={{
-                  width: "100%",
-                  padding: "11px 14px",
-                  borderRadius: "8px",
-                  border: step1Errors.gender
-                    ? "1px solid var(--danger)"
-                    : "1px solid var(--border)",
-                  fontSize: "14px",
-                  color: "var(--ink)",
-                  background: "white",
                 }}
               >
                 <option value="">{t("gender.placeholder")}</option>
@@ -1486,7 +1476,7 @@ export function ProfessionalApplicationWizard({
                     {t(getGenderTranslationKey(val))}
                   </option>
                 ))}
-              </select>
+              </Select>
               {step1Errors.gender && (
                 <p
                   role="alert"
@@ -1737,11 +1727,11 @@ export function ProfessionalApplicationWizard({
                 Primary Profession / Service Category{" "}
                 <span style={{ color: "var(--danger)" }}>*</span>
               </label>
-              <select
+              <Select
                 id="pro-primary-category"
                 value={primaryCategoryId}
+                hasError={Boolean(step2Errors.categories)}
                 onChange={(e) => handlePrimaryCategoryChange(e.target.value)}
-                className={`pro-application-select ${step2Errors.categories ? "has-error" : ""}`}
               >
                 <option value="">Select your primary profession...</option>
                 {categories.map((cat) => (
@@ -1749,7 +1739,7 @@ export function ProfessionalApplicationWizard({
                     {cat.name}
                   </option>
                 ))}
-              </select>
+              </Select>
 
               {isOtherCategorySelected && (
                 <div className="pro-custom-profession-field">
@@ -2090,7 +2080,7 @@ export function ProfessionalApplicationWizard({
                 >
                   Current Availability
                 </label>
-                <select
+                <Select
                   id="pro-availability"
                   value={availability}
                   onChange={(e) =>
@@ -2098,15 +2088,6 @@ export function ProfessionalApplicationWizard({
                       e.target.value as "available" | "busy" | "offline"
                     )
                   }
-                  style={{
-                    width: "100%",
-                    padding: "11px 14px",
-                    borderRadius: "8px",
-                    border: "1px solid var(--border)",
-                    fontSize: "14px",
-                    color: "var(--ink)",
-                    background: "white",
-                  }}
                 >
                   <option value="available">
                     Available for Immediate Jobs
@@ -2114,7 +2095,7 @@ export function ProfessionalApplicationWizard({
                   <option value="busy">
                     Available for Scheduled Bookings
                   </option>
-                </select>
+                </Select>
               </div>
             </div>
 

@@ -197,6 +197,15 @@ export async function fetchProfessionalProfileData(
         }))
       : [];
 
+  const proRatingCount = Number(proRow?.rating_count ?? 0);
+  const proRatingSum = Number(proRow?.rating_sum ?? 0);
+  const computedAvgRating =
+    proRatingCount > 0 && proRatingSum > 0
+      ? Number((proRatingSum / proRatingCount).toFixed(2))
+      : proRatingCount > 0
+        ? Number(proRow?.avg_rating_bayes ?? 0)
+        : null;
+
   const profile: ProfessionalProfileFullData = {
     profile_id: professionalId,
     full_name: String(profileRow?.full_name || "Professional"),
@@ -210,8 +219,10 @@ export async function fetchProfessionalProfileData(
     availability,
     verified: Boolean(proRow?.verified),
     status: proRow?.status ?? "approved",
+    applied_at: proRow?.applied_at ?? null,
     reviewed_at: proRow?.reviewed_at ?? null,
-    rating_count: Number(proRow?.rating_count ?? 0),
+    rating_count: proRatingCount,
+    avg_rating: computedAvgRating,
     avg_rating_bayes: Number(proRow?.avg_rating_bayes ?? 0),
     xp: levelOverview.xp,
     level: levelOverview.level,
@@ -1079,8 +1090,7 @@ export async function fetchProfessionalReviews(
     job_id: String(r.job_id),
     job_title: jobTitleMap.get(String(r.job_id)) ?? "Completed job",
     reviewer_id: String(r.reviewer_id),
-    reviewer_name:
-      reviewerNameMap.get(String(r.reviewer_id)) ?? "Customer",
+    reviewer_name: "Anonymous customer",
     professional_id: String(r.professional_id),
     rating: Number(r.rating),
     comment: r.comment ? String(r.comment) : null,

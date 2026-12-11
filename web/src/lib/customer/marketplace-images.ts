@@ -8,7 +8,7 @@ export interface TradeTheme {
 const TRADE_IMAGES: Array<{ keywords: string[]; image: string }> = [
   {
     keywords: ["plumb", "pipe", "leak", "water", "drain"],
-    image: "/images/trades/plumbing.webp",
+    image: "/images/services/plumbing.webp?v=3",
   },
   {
     keywords: ["electr", "wiring", "ups", "generator", "switch"],
@@ -24,7 +24,7 @@ const TRADE_IMAGES: Array<{ keywords: string[]; image: string }> = [
   },
   {
     keywords: ["ac", "air conditioner", "hvac", "cooling"],
-    image: "/images/trades/ac-repair-and-installation.webp",
+    image: "/images/services/ac-repair.webp?v=3",
   },
   {
     keywords: ["mason", "tile", "marble", "brick", "cement"],
@@ -32,7 +32,7 @@ const TRADE_IMAGES: Array<{ keywords: string[]; image: string }> = [
   },
   {
     keywords: ["clean", "maid", "deep clean", "sanit"],
-    image: "/images/trades/home-cleaning.webp",
+    image: "/images/services/home-cleaning.jpg?v=3",
   },
   {
     keywords: ["appliance", "fridge", "washing machine", "oven"],
@@ -48,7 +48,7 @@ const TRADE_IMAGES: Array<{ keywords: string[]; image: string }> = [
   },
   {
     keywords: ["tutor", "tuition"],
-    image: "/images/services/home-tutoring.jpg",
+    image: "/images/services/home-tutoring.jpg?v=2",
   },
 ];
 
@@ -56,30 +56,27 @@ const DEFAULT_PRO_PORTRAITS: Array<{ keywords: string[]; images: string[] }> = [
   {
     keywords: ["plumb", "pipe", "water", "drain"],
     images: [
-      "/portal/pro_plumber_action_1791024711564.jpg",
-      "/images/trades/plumbing.webp",
+      "/images/services/plumbing.webp?v=3",
+      "/portal/pro_plumber_action_1791024711564.jpg?v=2",
     ],
   },
   {
     keywords: ["electr", "wiring", "ups", "generator"],
     images: [
-      "/portal/pro_electrician_headshot_1791024696030.jpg",
+      "/images/home-hero.webp",
       "/images/trades/electrical.webp",
     ],
   },
   {
     keywords: ["ac", "air conditioner", "hvac", "cooling"],
     images: [
-      "/portal/pro_ac_repair_1791024725723.jpg",
-      "/images/trades/ac-repair-and-installation.webp",
+      "/images/services/ac-repair.webp?v=3",
+      "/portal/pro_ac_repair_1791024725723.jpg?v=2",
     ],
   },
   {
     keywords: ["clean", "maid", "deep clean"],
-    images: [
-      "/portal/pro_cleaner_interior_1791024743673.jpg",
-      "/images/trades/home-cleaning.webp",
-    ],
+    images: ["/images/services/home-cleaning.jpg?v=3"],
   },
   {
     keywords: ["paint"],
@@ -87,10 +84,7 @@ const DEFAULT_PRO_PORTRAITS: Array<{ keywords: string[]; images: string[] }> = [
   },
   {
     keywords: ["carpen", "wood", "furniture"],
-    images: [
-      "/images/trades/carpentry.webp",
-      "/portal/hero_craftsman_pro_1791024679723.jpg",
-    ],
+    images: ["/images/trades/carpentry.webp"],
   },
   {
     keywords: ["mason", "tile", "marble"],
@@ -103,10 +97,10 @@ const DEFAULT_PRO_PORTRAITS: Array<{ keywords: string[]; images: string[] }> = [
 ];
 
 const FALLBACK_PRO_IMAGES = [
-  "/portal/hero_craftsman_pro_1791024679723.jpg",
-  "/images/hero-technician.jpg",
-  "/portal/pro_electrician_headshot_1791024696030.jpg",
-  "/portal/pro_plumber_action_1791024711564.jpg",
+  "/portal/pro_plumber_action_1791024711564.jpg?v=2",
+  "/portal/pro_ac_repair_1791024725723.jpg?v=2",
+  "/images/home-hero.webp",
+  "/images/trades/electrical.webp",
 ];
 
 const TRADE_THEMES: Array<{ keywords: string[]; theme: TradeTheme }> = [
@@ -206,7 +200,7 @@ export function getJobCardImage(categoryName: string): string {
       return item.image;
     }
   }
-  return "/images/hero-technician.jpg";
+  return "/images/home-hero.webp";
 }
 
 export function getDefaultProfessionalImage(

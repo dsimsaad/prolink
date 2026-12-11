@@ -28,6 +28,7 @@ import {
   type LandingSignInTarget,
 } from "./landing-sign-in-modal";
 import { RevealBlock, RevealGroup, RevealText } from "@/components/motion";
+import { clearClientAuthStorage } from "@/lib/preferences/cookies";
 import { SiteFooter } from "./site-footer";
 import { useNavigationAccount } from "./use-navigation-account";
 import { siteConfig } from "@/config/site";
@@ -175,6 +176,7 @@ export function LandingPage() {
     const params = new URLSearchParams(window.location.search);
     if (params.get("signed_out") === "1") {
       justSignedOutRef.current = true;
+      clearClientAuthStorage();
       params.delete("signed_out");
       const nextSearch = params.toString();
       const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
@@ -191,15 +193,11 @@ export function LandingPage() {
         window.location.replace("/admin");
         return;
       }
-      const modeCookie = document.cookie
-        .split("; ")
-        .find((c) => c.startsWith("prolink_mode="))
-        ?.split("=")[1];
       const hasProPortal =
         proState === "approved" ||
         proState === "pending" ||
         proState === "rejected";
-      if (hasProPortal && modeCookie !== "hire") {
+      if (hasProPortal) {
         window.location.replace("/pro");
         return;
       }
@@ -488,8 +486,8 @@ export function LandingPage() {
                   onFocus={() => setDropdownOpen(true)}
                   onKeyDown={handleSearchKeyDown}
                   placeholder={pick(
-                    "What do you need help with? (e.g. AC, plumber, electrician)",
-                    "آپ کو کس کام میں مدد چاہیے؟ (مثلاً اے سی، پلمبر، الیکٹریشن)"
+                    "What do you need help with?",
+                    "آپ کو کس کام میں مدد چاہیے؟"
                   )}
                   aria-label={pick(
                     "What do you need help with?",

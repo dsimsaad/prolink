@@ -160,8 +160,10 @@ export interface ProfessionalProfileFullData {
   availability: ProfessionalAvailability;
   verified: boolean;
   status: "pending" | "approved" | "rejected" | "suspended";
+  applied_at?: string | null;
   reviewed_at: string | null;
   rating_count: number;
+  avg_rating?: number | null;
   avg_rating_bayes: number;
   xp: number;
   level: number;

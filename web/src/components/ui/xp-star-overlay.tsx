@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Sparkles, TrendingDown, X } from "lucide-react";
+import { Award, TrendingDown, X } from "lucide-react";
 import { getProfessionalLevelInfo } from "@/lib/levels/xp";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import type { XpStarAnimationPayload } from "./xp-star-popup";
@@ -207,7 +207,7 @@ export function XpStarOverlay({
 
           {isLevelUp && active.levelAfter && (
             <span className="prolink-celeb-badge mb-2 inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--ink)] shadow-sm">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <Award className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
                 {t("levels.anim.levelUpBadge", { level: active.levelAfter })}
               </span>
