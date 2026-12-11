@@ -4980,8 +4980,64 @@ html[dir="rtl"] .tr-project-card:hover .service-link-arrow {
   }
 
   .tr-projects-grid {
-    grid-template-columns: 1fr;
-    gap: 16px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    max-width: 332px;
+    margin-inline: auto;
+  }
+
+  .tr-project-card {
+    height: auto;
+    aspect-ratio: 1 / 1;
+    border-radius: var(--radius-sm);
+  }
+
+  .tr-project-media {
+    aspect-ratio: auto;
+    flex: 1 1 0;
+    min-height: 68px;
+  }
+
+  .tr-project-body {
+    flex: 0 0 auto;
+    padding: 9px 10px 10px;
+  }
+
+  .tr-project-head {
+    gap: 6px;
+  }
+
+  .tr-project-icon {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+  }
+
+  .tr-project-icon svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .tr-project-body h3 {
+    font-size: 12.5px;
+    line-height: 1.22;
+  }
+
+  .tr-project-body p {
+    margin-top: 3px;
+    font-size: 10.5px;
+    line-height: 1.3;
+  }
+
+  .tr-project-body .service-link {
+    padding-top: 6px;
+    font-size: 11px;
+    gap: 4px;
+  }
+
+  .tr-project-body .service-link svg {
+    width: 12px;
+    height: 12px;
   }
 
   .tr-how-photo {

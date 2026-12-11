@@ -185,15 +185,53 @@
 
 @media (max-width: 640px) {
   .faqs-main-container {
-    padding: 36px 20px 56px;
+    padding: 28px 16px 52px;
+  }
+  .faqs-category-filter {
+    gap: 6px;
+    margin-bottom: 24px;
+  }
+  .faqs-tab-btn {
+    min-height: 34px;
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+  .faqs-accordion-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .faqs-accordion-group > *:has(> .faqs-accordion-card.open),
+  .faqs-accordion-card.open {
+    grid-column: 1 / -1;
+  }
+  .faqs-accordion-card {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--radius-sm);
   }
   .faqs-question-trigger {
-    padding: 18px 20px;
-    font-size: 15.5px;
+    flex: 1;
+    min-height: 58px;
+    padding: 12px 11px;
+    gap: 8px;
+    align-items: flex-start;
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+  .faqs-accordion-card.open .faqs-question-trigger {
+    flex: 0 0 auto;
+  }
+  .faqs-chevron-icon {
+    width: 15px;
+    height: 15px;
+    margin-top: 2px;
   }
   .faqs-answer-content {
-    padding: 0 20px 20px;
-    font-size: 14px;
+    padding: 0 12px 14px;
+    font-size: 13px;
+    line-height: 1.6;
   }
   .faqs-support-cta-box {
     padding: 36px 0 0;

@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Calendar,
   KeyRound,
+  LogOut,
   Mail,
   Pencil,
   Phone,
@@ -28,10 +29,14 @@ import { InlineAlert } from "@/components/ui/inline-alert";
 import { KeyValueList } from "@/components/ui/key-value-list";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { clearClientAuthStorage } from "@/lib/preferences/cookies";
+import { clearOAuthDestination } from "@/utils/oauth-navigation";
 
 export default function AdminProfilePage() {
   const { adminId, adminName, adminEmail, refreshProfile } = useAdminViewer();
   const { toast } = useToast();
+  const { t } = useLanguage();
 
   const [fullName, setFullName] = useState(adminName);
   const [phone, setPhone] = useState("");
@@ -88,6 +93,12 @@ export default function AdminProfilePage() {
     }, 0);
     return () => clearTimeout(timer);
   }, [loadProfile]);
+
+  function handleSignOut() {
+    clearOAuthDestination();
+    clearClientAuthStorage();
+    window.location.replace("/auth/sign-out");
+  }
 
   function enterEditMode() {
     setFormPhone(phone.replace(/\D/g, "").slice(0, 11));
@@ -299,13 +310,24 @@ export default function AdminProfilePage() {
                 password.
               </p>
             </div>
-            <Button
-              variant="primary"
-              onClick={enterEditMode}
-              icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
-            >
-              Edit profile
-            </Button>
+            <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
+              <Button
+                variant="primary"
+                onClick={enterEditMode}
+                icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+              >
+                Edit profile
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={handleSignOut}
+                icon={<LogOut className="h-4 w-4" aria-hidden="true" />}
+                className="sm:hidden"
+              >
+                {t("nav.signOut")}
+              </Button>
+            </div>
           </Card>
         </div>
       ) : (

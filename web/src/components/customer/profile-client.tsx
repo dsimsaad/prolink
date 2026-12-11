@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Home,
   KeyRound,
+  LogOut,
   Mail,
   MapPin,
   Pencil,
@@ -56,6 +57,8 @@ import {
   isValidCustomerAddress,
 } from "@/utils/customer-profile";
 import { updateUserGender } from "@/lib/api/professional";
+import { clearClientAuthStorage } from "@/lib/preferences/cookies";
+import { clearOAuthDestination } from "@/utils/oauth-navigation";
 
 interface ProfileClientProps {
   customerId: string;
@@ -172,6 +175,12 @@ export function ProfileClient({
 
   const formattedSavedPhone =
     formatPakistaniMobilePhone(savedPhone) || "Not added yet";
+
+  function handleSignOut() {
+    clearOAuthDestination();
+    clearClientAuthStorage();
+    window.location.replace("/auth/sign-out");
+  }
 
   function enterEditMode() {
     setPin(savedCoords);
@@ -624,13 +633,24 @@ export function ProfileClient({
                 {pick("Manage your profile settings", "اپنے پروفائل کی سیٹنگز تبدیل کریں")}
               </h3>
             </div>
-            <Button
-              variant="primary"
-              onClick={enterEditMode}
-              icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
-            >
-              {pick("Edit profile", "پروفائل میں ترمیم کریں")}
-            </Button>
+            <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
+              <Button
+                variant="primary"
+                onClick={enterEditMode}
+                icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+              >
+                {pick("Edit profile", "پروفائل میں ترمیم کریں")}
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={handleSignOut}
+                icon={<LogOut className="h-4 w-4" aria-hidden="true" />}
+                className="sm:hidden"
+              >
+                {t("nav.signOut")}
+              </Button>
+            </div>
           </Card>
         </div>
       ) : (

@@ -147,6 +147,7 @@
 }
 
 .about-value-card {
+  height: 100%;
   border-radius: var(--radius-lg);
   background: var(--surface-white);
   box-shadow: var(--shadow-card);
@@ -217,9 +218,27 @@
 @media (max-width: 960px) {
   .about-story-grid {
     grid-template-columns: 1fr;
+    gap: 32px;
+  }
+  .about-facts-panel {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .about-fact-item {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+    padding: 16px 12px;
   }
   .about-values-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .about-value-card {
+    padding: 20px 16px;
+    gap: 10px;
   }
   .about-cta-banner {
     flex-direction: column;
@@ -230,13 +249,71 @@
 
 @media (max-width: 640px) {
   .about-main-container {
-    padding-inline: 20px;
+    padding-inline: 14px;
   }
   .about-story-section,
   .about-values-section {
-    padding: 52px 0;
+    padding: 44px 0;
   }
   .about-facts-panel {
-    padding: 20px;
+    padding: 10px;
+    gap: 8px;
+    border-radius: var(--radius-card);
+  }
+  .about-fact-item {
+    gap: 6px;
+    padding: 10px 7px;
+    border-radius: var(--radius-sm);
+  }
+  .about-fact-item .icon-tile {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+  }
+  .about-fact-item .icon-tile svg {
+    width: 15px;
+    height: 15px;
+  }
+  .about-fact-item strong {
+    font-size: 11px;
+    line-height: 1.25;
+    overflow-wrap: break-word;
+  }
+  .about-fact-item div span,
+  .about-fact-item .about-fact-detail {
+    margin-top: 3px;
+    font-size: 10px;
+    line-height: 1.35;
+    overflow-wrap: break-word;
+  }
+  .about-values-grid {
+    gap: 8px;
+  }
+  .about-value-card {
+    align-items: center;
+    text-align: center;
+    padding: 12px 8px;
+    gap: 7px;
+    border-radius: var(--radius-card);
+  }
+  .about-value-card .icon-tile {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+  }
+  .about-value-card .icon-tile svg {
+    width: 15px;
+    height: 15px;
+  }
+  .about-value-card h3 {
+    font-size: 11.5px;
+    line-height: 1.25;
+    margin: 0;
+    overflow-wrap: break-word;
+  }
+  .about-value-card p {
+    font-size: 10px;
+    line-height: 1.38;
+    overflow-wrap: break-word;
   }
 }

@@ -10,6 +10,7 @@ import {
   Camera,
   CheckCircle2,
   KeyRound,
+  LogOut,
   MapPin,
   Pencil,
   Phone,
@@ -76,6 +77,8 @@ import { LevelBadge } from "@/components/ui/level-badge";
 import { RatingDisplay } from "@/components/ui/rating-display";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
+import { clearClientAuthStorage } from "@/lib/preferences/cookies";
+import { clearOAuthDestination } from "@/utils/oauth-navigation";
 
 interface ProProfileClientProps {
   initialProfile: ProfessionalProfileFullData;
@@ -295,6 +298,12 @@ export function ProProfileClient({
     }
     return out;
   }, [activeCoverage, areas]);
+
+  function handleSignOut() {
+    clearOAuthDestination();
+    clearClientAuthStorage();
+    window.location.replace("/auth/sign-out");
+  }
 
   function enterEditMode() {
     setBio(savedSnapshot.bio);
@@ -1004,13 +1013,24 @@ export function ProProfileClient({
                 and Professional portals.
               </p>
             </div>
-            <Button
-              variant="primary"
-              onClick={enterEditMode}
-              icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
-            >
-              Edit profile
-            </Button>
+            <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
+              <Button
+                variant="primary"
+                onClick={enterEditMode}
+                icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+              >
+                Edit profile
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={handleSignOut}
+                icon={<LogOut className="h-4 w-4" aria-hidden="true" />}
+                className="sm:hidden"
+              >
+                {t("nav.signOut")}
+              </Button>
+            </div>
           </Card>
         </div>
       ) : (

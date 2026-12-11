@@ -389,27 +389,6 @@ export function ChatApp({
     setPrevInitialId(initialConversationId);
     setSelectedId(initialConversationId);
   }
-  const [viewportHeightPx, setViewportHeightPx] = useState<number | null>(null);
-
-  // Keep composer above mobile on-screen keyboard via visualViewport height tracking
-  useEffect(() => {
-    if (typeof window === "undefined" || !window.visualViewport) return;
-    const vv = window.visualViewport;
-    const update = () => {
-      if (window.innerWidth < 640) {
-        setViewportHeightPx(Math.round(vv.height));
-      } else {
-        setViewportHeightPx(null);
-      }
-    };
-    update();
-    vv.addEventListener("resize", update);
-    window.addEventListener("resize", update);
-    return () => {
-      vv.removeEventListener("resize", update);
-      window.removeEventListener("resize", update);
-    };
-  }, []);
 
   const inbox = useInbox(userId, selectedId);
 
@@ -432,16 +411,8 @@ export function ChatApp({
 
   const showThreadOnSmall = Boolean(selectedId);
 
-  const mobileStyle =
-    viewportHeightPx !== null
-      ? { height: `${Math.max(320, viewportHeightPx - 128)}px` }
-      : undefined;
-
   return (
-    <div
-      style={mobileStyle}
-      className="chat-root flex h-full w-full min-h-0 overflow-hidden bg-[var(--md-surface)]"
-    >
+    <div className="chat-root flex h-full w-full min-h-0 overflow-hidden bg-[var(--md-surface)]">
       {/* Left pane: Conversation List (360px on desktop, full width on <1024px when no thread selected) */}
       <section
         aria-label={t("chat.title")}

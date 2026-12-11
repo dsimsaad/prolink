@@ -81,7 +81,7 @@ export function ConversationList({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("chat.searchPlaceholder")}
-            className="h-10 w-full rounded-full bg-[var(--md-surface-container-high)] ps-10 pe-9 text-sm text-[var(--md-on-surface)] placeholder:text-[var(--text-placeholder)] focus:outline-2 focus:outline-offset-2 focus:outline-[var(--md-primary)]"
+            className="h-10 w-full rounded-full bg-[var(--md-surface-container-high)] ps-10 pe-9 text-base sm:text-sm text-[var(--md-on-surface)] placeholder:text-[var(--text-placeholder)] focus:outline-2 focus:outline-offset-2 focus:outline-[var(--md-primary)]"
           />
           {search && (
             <button

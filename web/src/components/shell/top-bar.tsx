@@ -90,6 +90,7 @@ export function TopBar({ config }: { config: PortalConfig }) {
     savingAvailability,
     updateAvailability,
     level,
+    unreadMessages,
     unreadNotifications,
     recentNotifications,
     ensureRecentNotificationsLoaded,
@@ -98,6 +99,10 @@ export function TopBar({ config }: { config: PortalConfig }) {
     markAllNotificationsRead,
     setMobileDrawerOpen,
   } = usePortalViewer();
+
+  const messagesInBottomTabs = config.bottomTabs.some(
+    (item) => item.icon === "messages"
+  );
 
   const hasProPortal =
     professionalState === "approved" ||
@@ -233,16 +238,24 @@ export function TopBar({ config }: { config: PortalConfig }) {
       {/* Start: mobile menu button, restricted brand logo, Work|Hire switch, and section label */}
       <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
         {!isProApplicationRestricted && (
-          <IconButton
-            label={t("nav.openNavigation")}
-            variant="secondary"
-            size="sm"
-            tooltip={false}
-            onClick={() => setMobileDrawerOpen(true)}
-            className="shrink-0 sm:hidden"
-          >
-            <Menu className="h-[18px] w-[18px]" aria-hidden="true" />
-          </IconButton>
+          <div className="relative shrink-0 sm:hidden">
+            <IconButton
+              label={t("nav.openNavigation")}
+              variant="secondary"
+              size="sm"
+              tooltip={false}
+              onClick={() => setMobileDrawerOpen(true)}
+            >
+              <Menu className="h-[18px] w-[18px]" aria-hidden="true" />
+            </IconButton>
+            {!messagesInBottomTabs && unreadMessages > 0 && (
+              <CountBadge
+                count={unreadMessages}
+                label={t("shell.unreadMessages", { count: unreadMessages })}
+                className="pointer-events-none absolute -end-1 -top-1 scale-90"
+              />
+            )}
+          </div>
         )}
 
         {isProApplicationRestricted && (
@@ -483,53 +496,55 @@ export function TopBar({ config }: { config: PortalConfig }) {
           )}
         </Popover>
 
-        {/* User Menu */}
-        <ActionMenu
-          ariaLabel={t("shell.userMenu")}
-          items={userMenuItems}
-          widthClass="w-60"
-          header={
-            <div className="flex items-center gap-2.5">
-              <Avatar name={name} size="md" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-[var(--text)]">
-                  {name}
-                </p>
-                {email && (
-                  <p className="truncate text-xs text-[var(--text-muted)]">
-                    {email}
+        {/* User Menu (hidden on mobile when lower tab bar provides direct Profile link) */}
+        <div className={cn(!isProApplicationRestricted && "hidden sm:inline-flex")}>
+          <ActionMenu
+            ariaLabel={t("shell.userMenu")}
+            items={userMenuItems}
+            widthClass="w-60"
+            header={
+              <div className="flex items-center gap-2.5">
+                <Avatar name={name} size="md" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-[var(--text)]">
+                    {name}
                   </p>
-                )}
-              </div>
-            </div>
-          }
-          trigger={(props) => (
-            <button
-              type="button"
-              {...props}
-              aria-label={t("shell.openUserMenu")}
-              className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] p-0 text-sm text-[var(--text)] transition-colors duration-150 hover:bg-[var(--surface-muted)] sm:w-auto sm:gap-1.5 sm:p-1 sm:pe-2"
-            >
-              <Avatar name={name} size="sm" />
-              {portal === "professional" && professionalState === "approved" && (
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-[var(--surface)] sm:hidden",
-                    availInfo.dotClass
+                  {email && (
+                    <p className="truncate text-xs text-[var(--text-muted)]">
+                      {email}
+                    </p>
                   )}
-                />
-              )}
-              <ChevronDown
-                className={cn(
-                  "hidden sm:block h-3.5 w-3.5 text-[var(--text-muted)] transition-transform duration-150",
-                  props["aria-expanded"] && "rotate-180"
+                </div>
+              </div>
+            }
+            trigger={(props) => (
+              <button
+                type="button"
+                {...props}
+                aria-label={t("shell.openUserMenu")}
+                className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] p-0 text-sm text-[var(--text)] transition-colors duration-150 hover:bg-[var(--surface-muted)] sm:w-auto sm:gap-1.5 sm:p-1 sm:pe-2"
+              >
+                <Avatar name={name} size="sm" />
+                {portal === "professional" && professionalState === "approved" && (
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-[var(--surface)] sm:hidden",
+                      availInfo.dotClass
+                    )}
+                  />
                 )}
-                aria-hidden="true"
-              />
-            </button>
-          )}
-        />
+                <ChevronDown
+                  className={cn(
+                    "hidden sm:block h-3.5 w-3.5 text-[var(--text-muted)] transition-transform duration-150",
+                    props["aria-expanded"] && "rotate-180"
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+            )}
+          />
+        </div>
       </div>
       </header>
     </div>

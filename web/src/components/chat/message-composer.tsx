@@ -139,9 +139,9 @@ export function MessageComposer({
     }
   }
 
-  // Focus composer when thread changes or empty state focuses
+  // Focus composer when thread changes on desktop (avoid auto-opening mobile keyboard on thread entry)
   useEffect(() => {
-    if (!disabled) {
+    if (!disabled && typeof window !== "undefined" && window.innerWidth >= 640) {
       textareaRef.current?.focus();
     }
   }, [autoFocusTrigger, disabled]);
@@ -745,7 +745,7 @@ export function MessageComposer({
               void handleFiles(pastedFiles);
             }
           }}
-          className="h-9 max-h-36 min-h-[36px] flex-1 resize-none overflow-y-hidden border-0 bg-transparent py-1.5 text-sm leading-5 text-[var(--md-on-surface)] placeholder:text-[var(--text-placeholder)] focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed"
+          className="h-9 max-h-36 min-h-[36px] flex-1 resize-none overflow-y-hidden border-0 bg-transparent py-1.5 text-base leading-5 sm:text-sm text-[var(--md-on-surface)] placeholder:text-[var(--text-placeholder)] focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed"
         />
 
         {body.length >= CHAT_COUNTER_VISIBLE_AFTER && (

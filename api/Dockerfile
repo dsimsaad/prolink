@@ -4,10 +4,16 @@ WORKDIR /src
 # Copy project files first so NuGet restore layer is cached across source edits
 COPY ProLink.Engine/ProLink.Engine.csproj ProLink.Engine/
 COPY ProLink.Api/ProLink.Api.csproj ProLink.Api/
-RUN dotnet restore ProLink.Api/ProLink.Api.csproj
+RUN dotnet restore ProLink.Api/ProLink.Api.csproj \
+    --use-current-runtime \
+    -p:PublishReadyToRun=true \
+    -p:SelfContained=false
 
 COPY . .
-RUN dotnet publish ProLink.Api/ProLink.Api.csproj -c Release --no-restore \
+RUN dotnet publish ProLink.Api/ProLink.Api.csproj -c Release \
+    --use-current-runtime \
+    --no-self-contained \
+    --no-restore \
     -p:PublishReadyToRun=true \
     -p:InvariantGlobalization=true \
     -p:TieredPGO=false \

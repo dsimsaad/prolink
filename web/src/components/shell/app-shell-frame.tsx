@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { MoreHorizontal, Star } from "lucide-react";
+import { Star } from "lucide-react";
 import type { ProfessionalAvailability } from "@/lib/pro/types";
 import { cn } from "@/components/ui/cn";
 import { CountBadge } from "@/components/ui/badge";
@@ -117,15 +117,128 @@ export function AppShellFrame({
     pathname === "/pro/messages" ||
     pathname.startsWith("/pro/messages/");
 
-  const messagesInBottomTabs = config.bottomTabs.some(
-    (t) => t.icon === "messages"
+  const [mobileChatViewport, setMobileChatViewport] = useState<{
+    height: number;
+    offsetTop: number;
+    keyboardOpen: boolean;
+  } | null>(null);
+
+  // Pin mobile chat shell to the visual viewport so opening the on-screen
+  // keyboard (search box or composer) never pushes the top bar/search off-screen
+  // or leaves blank whitespace underneath.
+  useEffect(() => {
+    if (!isMessagesWorkspace || typeof window === "undefined") return;
+
+    const vv = window.visualViewport;
+    let baselineHeight = Math.max(window.innerHeight, vv?.height ?? 0);
+    let lastWidth = window.innerWidth;
+    let focusTimer: number | null = null;
+
+    const update = () => {
+      if (window.innerWidth >= 640) {
+        setMobileChatViewport(null);
+        return;
+      }
+
+      const currentHeight = Math.round(vv ? vv.height : window.innerHeight);
+      const currentOffsetTop = Math.round(vv ? vv.offsetTop : 0);
+
+      if (
+        Math.abs(window.innerWidth - lastWidth) > 10 ||
+        currentHeight > baselineHeight
+      ) {
+        baselineHeight = currentHeight;
+        lastWidth = window.innerWidth;
+      }
+
+      const activeEl = document.activeElement;
+      const inputFocused =
+        activeEl instanceof HTMLInputElement ||
+        activeEl instanceof HTMLTextAreaElement;
+
+      const keyboardOpen =
+        inputFocused && baselineHeight - currentHeight > 110;
+
+      setMobileChatViewport((prev) => {
+        if (
+          prev &&
+          prev.height === currentHeight &&
+          prev.offsetTop === currentOffsetTop &&
+          prev.keyboardOpen === keyboardOpen
+        ) {
+          return prev;
+        }
+        return {
+          height: currentHeight,
+          offsetTop: currentOffsetTop,
+          keyboardOpen,
+        };
+      });
+
+      if (inputFocused && window.scrollY !== 0) {
+        window.scrollTo(0, 0);
+      }
+    };
+
+    const handleFocusChange = () => {
+      update();
+      if (focusTimer !== null) window.clearTimeout(focusTimer);
+      focusTimer = window.setTimeout(update, 150);
+    };
+
+    const raf = requestAnimationFrame(update);
+    vv?.addEventListener("resize", update);
+    vv?.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    document.addEventListener("focusin", handleFocusChange);
+    document.addEventListener("focusout", handleFocusChange);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      if (focusTimer !== null) window.clearTimeout(focusTimer);
+      vv?.removeEventListener("resize", update);
+      vv?.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      document.removeEventListener("focusin", handleFocusChange);
+      document.removeEventListener("focusout", handleFocusChange);
+    };
+  }, [isMessagesWorkspace]);
+
+  const activeMobileChatViewport = isMessagesWorkspace
+    ? mobileChatViewport
+    : null;
+  const hideBottomBarForKeyboard = Boolean(
+    activeMobileChatViewport?.keyboardOpen
   );
+
+  const profileTabItem = {
+    label: "Profile",
+    labelKey: "nav.profile" as const,
+    href: config.profileHref,
+    icon: "profile" as const,
+  };
+  const midIndex = Math.floor(config.bottomTabs.length / 2);
+  const mobileBottomItems = [
+    ...config.bottomTabs.slice(0, midIndex),
+    profileTabItem,
+    ...config.bottomTabs.slice(midIndex),
+  ];
 
   return (
     <div
+      style={
+        activeMobileChatViewport
+          ? {
+              top: `${activeMobileChatViewport.offsetTop}px`,
+              height: `${activeMobileChatViewport.height}px`,
+            }
+          : undefined
+      }
       className={cn(
         "portal-root flex flex-col sm:h-screen sm:flex-row sm:overflow-hidden",
-        isMessagesWorkspace ? "h-dvh overflow-hidden" : "min-h-screen"
+        isMessagesWorkspace
+          ? "fixed inset-x-0 top-0 h-dvh overflow-hidden sm:static sm:inset-auto"
+          : "min-h-screen"
       )}
     >
       <a
@@ -146,7 +259,9 @@ export function AppShellFrame({
           className={cn(
             "relative z-0 min-h-0 flex-1 focus:outline-none",
             isMessagesWorkspace
-              ? "overflow-hidden pb-16 pt-2 sm:pb-0"
+              ? hideBottomBarForKeyboard
+                ? "overflow-hidden pb-0 pt-2 sm:pb-0"
+                : "overflow-hidden pb-16 pt-2 sm:pb-0"
               : isProApplicationRestricted
                 ? "overflow-y-auto pb-10"
                 : "overflow-y-auto pb-24 sm:pb-0"
@@ -372,13 +487,13 @@ export function AppShellFrame({
         </form>
       </Dialog>
 
-      {/* Mobile Bottom Tab Bar (max 5 items: 4 main + More) */}
-      {!isProApplicationRestricted && (
+      {/* Mobile Bottom Tab Bar (5 direct links with Profile in the center) */}
+      {!isProApplicationRestricted && !hideBottomBarForKeyboard && (
       <nav
         aria-label={`${config.roleLabel} quick navigation`}
         className="fixed inset-x-0 bottom-0 z-30 flex min-h-16 items-center justify-around border-t border-[var(--border)] bg-[var(--surface)] px-1 pb-[env(safe-area-inset-bottom)] sm:hidden"
       >
-        {config.bottomTabs.map((item) => {
+        {mobileBottomItems.map((item) => {
           const active = isNavItemActive(item, pathname);
           const badgeCount =
             item.icon === "messages" && unreadMessages > 0 ? unreadMessages : 0;
@@ -406,23 +521,6 @@ export function AppShellFrame({
             </Link>
           );
         })}
-
-        <button
-          type="button"
-          onClick={() => setMobileDrawerOpen(true)}
-          aria-expanded={mobileDrawerOpen}
-          className="relative flex min-h-[44px] min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-[11px] font-medium text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
-        >
-          <MoreHorizontal className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-          <span>{t("common.more")}</span>
-          {!messagesInBottomTabs && unreadMessages > 0 && (
-            <CountBadge
-              count={unreadMessages}
-              label={t("shell.unreadMessages", { count: unreadMessages })}
-              className="absolute end-2 top-0.5 scale-90"
-            />
-          )}
-        </button>
       </nav>
       )}
     </div>

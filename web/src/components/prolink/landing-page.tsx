@@ -918,7 +918,7 @@ export function LandingPage() {
                         alt={category.imageAlt}
                         fill
                         quality={72}
-                        sizes="(max-width: 640px) 92vw, (max-width: 960px) 46vw, 30vw"
+                        sizes="(max-width: 640px) 44vw, (max-width: 960px) 46vw, 30vw"
                       />
                     </div>
                     <div className="tr-project-body">

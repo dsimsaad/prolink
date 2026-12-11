@@ -16,6 +16,7 @@ import {
   CheckCheck,
   Clock,
   Lock,
+  Reply,
   RotateCcw,
   ShieldAlert,
   SmilePlus,
@@ -136,6 +137,10 @@ interface MessageRowProps {
   ) => void;
 }
 
+const SWIPE_LOCK_PX = 8;
+const SWIPE_TRIGGER_PX = 54;
+const SWIPE_MAX_PX = 76;
+
 const MessageRow = memo(function MessageRow({
   message: msg,
   showHeader,
@@ -168,6 +173,167 @@ const MessageRow = memo(function MessageRow({
   const isOwn = msg.sender_id === userId;
   const senderDisplayName = isOwn ? userName : otherUserName;
   const isDeleted = Boolean(msg.deleted_at);
+  const canSwipeReply =
+    !isClosed && !isDeleted && msg.delivery_status === "sent";
+
+  const swipeRowRef = useRef<HTMLDivElement>(null);
+  const swipeBadgeRef = useRef<HTMLDivElement>(null);
+  const swipeStateRef = useRef<{
+    active: boolean;
+    startX: number;
+    startY: number;
+    dir: 1 | -1;
+    lock: "pending" | "horizontal" | "vertical";
+    triggered: boolean;
+  }>({
+    active: false,
+    startX: 0,
+    startY: 0,
+    dir: 1,
+    lock: "pending",
+    triggered: false,
+  });
+
+  function handleRowTouchStart(e: React.TouchEvent<HTMLElement>) {
+    onTouchStartMsg(msg.id);
+
+    if (
+      !canSwipeReply ||
+      typeof window === "undefined" ||
+      window.innerWidth >= 640 ||
+      e.touches.length !== 1
+    ) {
+      swipeStateRef.current.active = false;
+      return;
+    }
+
+    const target = e.target;
+    if (
+      target instanceof Element &&
+      target.closest('input[type="range"], [role="slider"]')
+    ) {
+      swipeStateRef.current.active = false;
+      return;
+    }
+
+    const touch = e.touches[0];
+    const dir: 1 | -1 = document.documentElement.dir === "rtl" ? -1 : 1;
+    swipeStateRef.current = {
+      active: true,
+      startX: touch.clientX,
+      startY: touch.clientY,
+      dir,
+      lock: "pending",
+      triggered: false,
+    };
+
+    if (swipeRowRef.current) {
+      swipeRowRef.current.style.transition = "none";
+    }
+    if (swipeBadgeRef.current) {
+      swipeBadgeRef.current.style.transition = "background-color 150ms ease, color 150ms ease";
+    }
+  }
+
+  function handleRowTouchMove(e: React.TouchEvent<HTMLElement>) {
+    const state = swipeStateRef.current;
+    if (!state.active || e.touches.length !== 1) return;
+
+    const touch = e.touches[0];
+    const dx = touch.clientX - state.startX;
+    const dy = touch.clientY - state.startY;
+
+    if (Math.abs(dx) > SWIPE_LOCK_PX || Math.abs(dy) > SWIPE_LOCK_PX) {
+      onTouchEndMsg();
+    }
+
+    if (state.lock === "pending") {
+      if (Math.abs(dx) < SWIPE_LOCK_PX && Math.abs(dy) < SWIPE_LOCK_PX) {
+        return;
+      }
+      if (Math.abs(dy) >= Math.abs(dx)) {
+        state.lock = "vertical";
+        return;
+      }
+      state.lock = "horizontal";
+    }
+
+    if (state.lock !== "horizontal") return;
+
+    const rawForward = dx * state.dir;
+    if (rawForward <= 0) {
+      state.triggered = false;
+      if (swipeRowRef.current) {
+        swipeRowRef.current.style.transform = "translate3d(0, 0, 0)";
+      }
+      if (swipeBadgeRef.current) {
+        swipeBadgeRef.current.style.opacity = "0";
+        swipeBadgeRef.current.style.transform = "translateY(-50%) scale(0.55)";
+        swipeBadgeRef.current.dataset.ready = "false";
+      }
+      return;
+    }
+
+    const offset =
+      rawForward <= SWIPE_TRIGGER_PX
+        ? rawForward
+        : Math.min(
+            SWIPE_MAX_PX,
+            SWIPE_TRIGGER_PX + (rawForward - SWIPE_TRIGGER_PX) * 0.28
+          );
+    const reached = offset >= SWIPE_TRIGGER_PX;
+
+    if (reached && !state.triggered) {
+      state.triggered = true;
+      try {
+        navigator.vibrate?.(12);
+      } catch {
+        // Ignore if vibration is unsupported or blocked
+      }
+    } else if (!reached && state.triggered) {
+      state.triggered = false;
+    }
+
+    if (swipeRowRef.current) {
+      swipeRowRef.current.style.transform = `translate3d(${offset * state.dir}px, 0, 0)`;
+    }
+    if (swipeBadgeRef.current) {
+      const progress = Math.min(1, offset / SWIPE_TRIGGER_PX);
+      const scale = state.triggered ? 1.14 : 0.55 + progress * 0.45;
+      swipeBadgeRef.current.style.opacity = String(progress);
+      swipeBadgeRef.current.style.transform = `translateY(-50%) scale(${scale})`;
+      swipeBadgeRef.current.dataset.ready = state.triggered ? "true" : "false";
+    }
+  }
+
+  function finishRowSwipe(shouldTriggerReply: boolean) {
+    onTouchEndMsg();
+    const state = swipeStateRef.current;
+    if (!state.active) return;
+
+    const didTrigger = shouldTriggerReply && state.lock === "horizontal" && state.triggered;
+    state.active = false;
+    state.lock = "pending";
+    state.triggered = false;
+
+    if (swipeRowRef.current) {
+      swipeRowRef.current.style.transition =
+        "transform 260ms cubic-bezier(0.22, 1, 0.36, 1)";
+      swipeRowRef.current.style.transform = "translate3d(0, 0, 0)";
+    }
+    if (swipeBadgeRef.current) {
+      swipeBadgeRef.current.style.transition =
+        "opacity 200ms ease, transform 200ms ease, background-color 150ms ease, color 150ms ease";
+      swipeBadgeRef.current.style.opacity = "0";
+      swipeBadgeRef.current.style.transform = "translateY(-50%) scale(0.55)";
+      swipeBadgeRef.current.dataset.ready = "false";
+    }
+
+    if (didTrigger) {
+      onCloseTouch();
+      onReply(msg);
+    }
+  }
 
   const reactionGroups = useMemo(() => {
     const groups = new Map<string, { count: number; mine: boolean }>();
@@ -207,15 +373,36 @@ const MessageRow = memo(function MessageRow({
     <article
       ref={(el) => registerMessageRef(msg.id, el)}
       tabIndex={0}
-      onTouchStart={() => onTouchStartMsg(msg.id)}
-      onTouchEnd={onTouchEndMsg}
+      onTouchStart={handleRowTouchStart}
+      onTouchMove={handleRowTouchMove}
+      onTouchEnd={() => finishRowSwipe(true)}
+      onTouchCancel={() => finishRowSwipe(false)}
       className={cn(
-        "group/msg relative flex items-start gap-2.5 rounded-[12px] px-2 py-0.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--md-primary)]",
-        isOwn ? "flex-row-reverse justify-start" : "justify-start",
+        "group/msg relative rounded-[12px] px-2 py-0.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--md-primary)] touch-pan-y sm:touch-auto",
         showHeader && "mt-3 pt-1.5",
         isHighlighted && "bg-[var(--md-primary-container)]/50"
       )}
     >
+      {/* Mobile-only WhatsApp-style swipe-to-reply indicator */}
+      {canSwipeReply && (
+        <div
+          ref={swipeBadgeRef}
+          aria-hidden="true"
+          data-ready="false"
+          style={{ opacity: 0, transform: "translateY(-50%) scale(0.55)" }}
+          className="pointer-events-none absolute start-2 top-1/2 z-0 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--md-surface-container-high)] text-[var(--md-primary)] shadow-xs data-[ready=true]:bg-[var(--md-primary)] data-[ready=true]:text-[var(--md-on-primary)] sm:hidden"
+        >
+          <Reply className="h-4 w-4" />
+        </div>
+      )}
+
+      <div
+        ref={swipeRowRef}
+        className={cn(
+          "relative z-10 flex items-start gap-2.5 will-change-transform sm:static sm:z-auto sm:will-change-auto",
+          isOwn ? "flex-row-reverse justify-start" : "justify-start"
+        )}
+      >
       {!isOwn && (
         <div className="w-8 shrink-0 pt-0.5">
           {showHeader ? (
@@ -511,6 +698,7 @@ const MessageRow = memo(function MessageRow({
           onRequestDelete={onRequestDelete}
           onReportMessage={onReportMessage}
         />
+      </div>
       </div>
     </article>
   );
@@ -911,7 +1099,7 @@ export function MessageList({
         role="log"
         aria-label="Conversation messages"
         onScroll={handleScroll}
-        className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-5"
+        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-4 sm:px-5"
       >
         {hasOlder && (
           <div className="mb-3 text-center">

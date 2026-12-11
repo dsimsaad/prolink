@@ -104,7 +104,7 @@ export function ThreadSearch({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search messages in this conversation..."
-            className="h-9 w-full rounded-full bg-[var(--md-surface-container-high)] pl-9 pr-4 text-sm text-[var(--md-on-surface)] placeholder:text-[var(--text-placeholder)] focus:outline-2 focus:outline-offset-2 focus:outline-[var(--md-primary)]"
+            className="h-9 w-full rounded-full bg-[var(--md-surface-container-high)] pl-9 pr-4 text-base sm:text-sm text-[var(--md-on-surface)] placeholder:text-[var(--text-placeholder)] focus:outline-2 focus:outline-offset-2 focus:outline-[var(--md-primary)]"
           />
         </div>
         <IconButton label="Close search" tooltip={false} onClick={onClose}>
