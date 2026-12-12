@@ -274,7 +274,7 @@ export default function AdminJobsPage() {
                   type="search"
                   value={keyword}
                   onChange={(e) => setKeyword(e.target.value)}
-                  placeholder="Keyword search (e.g. inverter, leak, geyser)"
+                  placeholder="Keyword search..."
                   className="pl-9 pr-8"
                 />
                 {keyword && (

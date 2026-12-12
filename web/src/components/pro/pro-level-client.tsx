@@ -302,7 +302,7 @@ export function ProLevelClient({
       <Card className="space-y-4">
         <CardHeader title={t("levels.badgesTitle")} />
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:auto-rows-fr sm:grid-cols-2 lg:grid-cols-3">
           {LEVEL_RANK_MILESTONES.map((milestone) => {
             const unlocked = levelInfo.level >= milestone.minLevel;
             const isCurrent = levelInfo.tier.key === milestone.tier.key;
@@ -314,7 +314,7 @@ export function ProLevelClient({
               <div
                 key={milestone.tier.key}
                 className={cn(
-                  "flex items-center gap-3.5 rounded-2xl border p-3.5 transition-colors",
+                  "flex h-full items-center gap-3.5 rounded-2xl border p-3.5 transition-colors",
                   isCurrent
                     ? "border-[var(--accent)] bg-[var(--surface-cream)] ring-2 ring-[var(--accent)]/20"
                     : unlocked
@@ -405,7 +405,7 @@ export function ProLevelClient({
           </div>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-3 md:auto-rows-fr md:grid-cols-2">
           {visibleChallenges.map((challenge) => {
             const Icon = challengeIcon(challenge.category);
             const title =
@@ -417,7 +417,7 @@ export function ProLevelClient({
               <div
                 key={challenge.id}
                 className={cn(
-                  "flex flex-col justify-between gap-3 rounded-2xl border p-4 transition-colors",
+                  "flex h-full flex-col justify-between gap-3 rounded-2xl border p-4 transition-colors",
                   challenge.isCompleted
                     ? "border-[var(--brand-soft-border)] bg-[var(--surface-tint)]/60"
                     : "border-[var(--border)] bg-[var(--surface)]"

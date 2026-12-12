@@ -270,7 +270,7 @@ export function AnalyticsChartCard({
   return (
     <section
       className={cn(
-        "min-w-0 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 shadow-[0_6px_22px_-10px_color-mix(in_srgb,_var(--ink)_8%,_transparent)] transition-shadow duration-200 hover:shadow-[0_12px_28px_-10px_color-mix(in_srgb,_var(--brand)_12%,_transparent)]",
+        "flex h-full min-w-0 flex-col rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 shadow-[0_6px_22px_-10px_color-mix(in_srgb,_var(--ink)_8%,_transparent)] transition-shadow duration-200 hover:shadow-[0_12px_28px_-10px_color-mix(in_srgb,_var(--brand)_12%,_transparent)]",
         className
       )}
     >
@@ -293,7 +293,7 @@ export function AnalyticsChartCard({
         </div>
         {headerRight && <div className="shrink-0">{headerRight}</div>}
       </div>
-      <div className="min-w-0 w-full">{children}</div>
+      <div className="min-w-0 w-full flex-1">{children}</div>
       {footer && (
         <div className="mt-4 border-t border-[var(--border)] pt-3">
           {footer}

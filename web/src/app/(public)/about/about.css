@@ -143,6 +143,7 @@
 .about-values-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 24px;
 }
 
@@ -223,9 +224,11 @@
   .about-facts-panel {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
     gap: 12px;
   }
   .about-fact-item {
+    height: 100%;
     flex-direction: column;
     align-items: center;
     text-align: center;

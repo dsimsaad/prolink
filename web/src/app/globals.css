@@ -271,10 +271,6 @@
     padding-right: 16px;
   }
 
-  html[dir="rtl"] .text-link::after {
-    transform-origin: right center;
-  }
-
   html[dir="rtl"] .skip-link {
     left: auto;
     right: 20px;
@@ -513,7 +509,7 @@ h3:where(:not(.portal-root *)) {
   color: var(--brand);
 }
 
-/* Animated underline link */
+/* Interactive arrow-nudge link */
 .text-link {
   position: relative;
   display: inline-flex;
@@ -523,25 +519,33 @@ h3:where(:not(.portal-root *)) {
   color: var(--brand);
   font-weight: 600;
   font-size: 14px;
+  text-decoration: none;
+  transition: color var(--duration-fast) ease;
 }
 
-.text-link::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 8px;
-  height: 2px;
-  border-radius: var(--radius-pill);
-  background: currentColor;
-  transform: scaleX(0);
-  transform-origin: left center;
-  transition: transform var(--duration-base) var(--ease-out-smooth);
+.text-link:hover,
+.text-link:focus-visible {
+  color: var(--brand-hover);
+  text-decoration: none;
 }
 
-.text-link:hover::after,
-.text-link:focus-visible::after {
-  transform: scaleX(1);
+.text-link svg {
+  transition: transform var(--duration-fast) var(--ease-out-smooth);
+}
+
+.text-link:hover svg,
+.text-link:focus-visible svg {
+  transform: translateX(4px);
+}
+
+html[dir="rtl"] .text-link:hover svg.rtl-flip,
+html[dir="rtl"] .text-link:focus-visible svg.rtl-flip {
+  transform: translateX(-4px) scaleX(-1);
+}
+
+html[dir="rtl"] .text-link:hover svg:not(.rtl-flip),
+html[dir="rtl"] .text-link:focus-visible svg:not(.rtl-flip) {
+  transform: translateX(-4px);
 }
 
 .skip-link {
@@ -996,10 +1000,12 @@ html[dir="rtl"] .hero-offset-shape {
 .service-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 24px;
 }
 
 .service-card {
+  height: 100%;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -1056,7 +1062,7 @@ html[dir="rtl"] .hero-offset-shape {
 }
 
 html[dir="rtl"] .service-card:hover .service-link-arrow {
-  transform: translateX(-4px);
+  transform: translateX(-4px) scaleX(-1);
 }
 
 .service-link-arrow {
@@ -1068,6 +1074,7 @@ html[dir="rtl"] .service-card:hover .service-link-arrow {
   position: relative;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 24px;
   margin-top: 40px;
 }
@@ -1084,6 +1091,7 @@ html[dir="rtl"] .service-card:hover .service-link-arrow {
 .step-card {
   position: relative;
   z-index: 1;
+  height: 100%;
   display: flex;
   flex-direction: column;
   padding: 26px 22px;
@@ -1165,11 +1173,13 @@ html[dir="rtl"] .service-card:hover .service-link-arrow {
 .feature-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 26px;
   margin-top: 38px;
 }
 
 .feature-card {
+  height: 100%;
   background: var(--surface-white);
   border-radius: var(--radius-lg);
   padding: 30px 28px;
@@ -2693,6 +2703,7 @@ html[dir="rtl"] .prolink-form-field select {
   }
   .feature-grid {
     grid-template-columns: 1fr;
+    grid-auto-rows: auto;
     gap: 20px;
   }
   .sign-in-page,
@@ -2732,11 +2743,13 @@ html[dir="rtl"] .prolink-form-field select {
   }
   .service-grid {
     grid-template-columns: 1fr;
+    grid-auto-rows: auto;
     gap: 16px;
   }
   /* Vertical dotted connector on mobile How It Works */
   .steps-grid {
     grid-template-columns: 1fr;
+    grid-auto-rows: auto;
     gap: 18px;
     padding-left: 0;
   }
@@ -3026,8 +3039,7 @@ html[dir="rtl"] .top-progress-bar {
 }
 
 /* Consistent coral underline/outline on portal & public inline links (normal text preserved) */
-.dash-page-enter a:hover,
-.text-link:hover {
+.dash-page-enter a:hover {
   text-decoration-color: var(--secondary);
 }
 
@@ -4255,6 +4267,25 @@ input[type="range"]::-moz-range-thumb {
   color: var(--brand-hover);
 }
 
+.tr-search-dropdown-footer svg {
+  transition: transform var(--duration-fast) var(--ease-out-smooth);
+}
+
+.tr-search-dropdown-footer:hover svg,
+.tr-search-dropdown-footer:focus-visible svg {
+  transform: translateX(4px);
+}
+
+html[dir="rtl"] .tr-search-dropdown-footer:hover svg.rtl-flip,
+html[dir="rtl"] .tr-search-dropdown-footer:focus-visible svg.rtl-flip {
+  transform: translateX(-4px) scaleX(-1);
+}
+
+html[dir="rtl"] .tr-search-dropdown-footer:hover svg:not(.rtl-flip),
+html[dir="rtl"] .tr-search-dropdown-footer:focus-visible svg:not(.rtl-flip) {
+  transform: translateX(-4px);
+}
+
 .tr-search-loading,
 .tr-search-empty {
   padding: 18px 12px;
@@ -4503,10 +4534,12 @@ input[type="range"]::-moz-range-thumb {
 .tr-projects-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 24px;
 }
 
 .tr-project-card {
+  height: 100%;
   display: flex;
   flex-direction: column;
   background: var(--surface-white);
@@ -4582,7 +4615,7 @@ input[type="range"]::-moz-range-thumb {
 }
 
 html[dir="rtl"] .tr-project-card:hover .service-link-arrow {
-  transform: translateX(-4px);
+  transform: translateX(-4px) scaleX(-1);
 }
 
 /* Trust Section (Clean Typographic 3-Column Rhythm) */
@@ -4593,8 +4626,13 @@ html[dir="rtl"] .tr-project-card:hover .service-link-arrow {
 .tr-trust-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 40px;
   margin-top: 38px;
+}
+
+.tr-trust-item {
+  height: 100%;
 }
 
 .tr-trust-item h3 {
@@ -4919,6 +4957,7 @@ html[dir="rtl"] .tr-project-card:hover .service-link-arrow {
 
   .tr-trust-grid {
     grid-template-columns: 1fr;
+    grid-auto-rows: auto;
     gap: 28px;
   }
 
@@ -4981,6 +5020,7 @@ html[dir="rtl"] .tr-project-card:hover .service-link-arrow {
 
   .tr-projects-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: auto;
     gap: 12px;
     max-width: 332px;
     margin-inline: auto;
@@ -5076,7 +5116,9 @@ html[lang="ur"] .tr-hero-desc {
   .tr-showcase-img-layer,
   .tr-showcase-frame,
   .tr-category-tab::after,
-  .tr-project-card {
+  .tr-project-card,
+  .text-link svg,
+  .tr-search-dropdown-footer svg {
     transition: none !important;
   }
 }

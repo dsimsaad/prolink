@@ -58,7 +58,7 @@ import {
   isValidCustomerAddress,
 } from "@/utils/customer-profile";
 import { updateUserGender } from "@/lib/api/professional";
-import { clearOAuthDestination } from "@/utils/oauth-navigation";
+import { performClientSignOut } from "@/lib/auth/client-sign-out";
 
 interface ProfileClientProps {
   customerId: string;
@@ -177,8 +177,7 @@ export function ProfileClient({
     formatPakistaniMobilePhone(savedPhone) || "Not added yet";
 
   function handleSignOut() {
-    clearOAuthDestination();
-    window.location.replace("/auth/sign-out");
+    void performClientSignOut();
   }
 
   function enterEditMode() {

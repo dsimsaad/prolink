@@ -199,7 +199,7 @@ export function AdminAnalyticsSection({
       {loading && !data ? (
         <div className="space-y-6">
           {variant === "analytics" && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:auto-rows-fr sm:grid-cols-2 lg:grid-cols-3">
               <SkeletonCard />
               <SkeletonCard />
               <SkeletonCard />
@@ -221,7 +221,7 @@ export function AdminAnalyticsSection({
           >
             {/* Modern KPI Cards (shown only on the dedicated Analytics page) */}
             {variant === "analytics" && (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-4 sm:auto-rows-fr sm:grid-cols-2 lg:grid-cols-4">
                 <AnalyticsKpiCard
                   label={pick(
                     `ProLink profit (${data.commissionRatePct}% fee)`,

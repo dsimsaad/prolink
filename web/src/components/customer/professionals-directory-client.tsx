@@ -1122,7 +1122,7 @@ export function ProfessionalsDirectoryClient({
               title="No approved professionals listed yet"
               description="Post a job request so professionals can send you quotes as they join your area."
               action={
-                <Button variant="coral" onClick={navigateToPostJob}>
+                <Button variant="primary" onClick={navigateToPostJob}>
                   {t("customer.overview.postJob")}
                 </Button>
               }
@@ -1139,7 +1139,7 @@ export function ProfessionalsDirectoryClient({
                   <Button variant="secondary" onClick={resetAllFilters}>
                     Clear filters
                   </Button>
-                  <Button variant="coral" onClick={navigateToPostJob}>
+                  <Button variant="primary" onClick={navigateToPostJob}>
                     {t("customer.overview.postJob")}
                   </Button>
                 </div>
@@ -1148,7 +1148,7 @@ export function ProfessionalsDirectoryClient({
           </Card>
         ) : (
           <div className="space-y-5">
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid gap-5 sm:auto-rows-fr sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {pagedProfessionals.map((pro) => (
                 <ProfessionalShowcaseCard
                   key={pro.profile_id}
@@ -1327,8 +1327,8 @@ export function ProfessionalsDirectoryClient({
       <div className="fixed bottom-20 end-5 z-20 sm:bottom-6 sm:end-6">
         <Button
           onClick={navigateToPostJob}
-          variant="coral"
-          className="h-12 px-5 shadow-[0_14px_30px_-6px_color-mix(in_srgb,_var(--secondary)_45%,_transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-6px_color-mix(in_srgb,_var(--secondary)_55%,_transparent)]"
+          variant="primary"
+          className="h-12 px-5 shadow-[0_14px_30px_-6px_color-mix(in_srgb,_var(--primary)_45%,_transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-6px_color-mix(in_srgb,_var(--primary)_55%,_transparent)]"
           icon={<Plus className="h-4 w-4" aria-hidden="true" />}
         >
           {t("customer.overview.postJob")}

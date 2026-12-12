@@ -63,8 +63,8 @@ export function ServicesClient() {
               type="text"
               className="services-search-input"
               placeholder={pick(
-                "Search by trade or household task (e.g. pipe leak, breaker, AC, brick...)",
-                "خدمت یا گھریلو کام تلاش کریں (مثلاً پائپ لیکیج، بریکر، اے سی، پینٹ)..."
+                "Search by trade or household task...",
+                "خدمت یا گھریلو کام تلاش کریں..."
               )}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}

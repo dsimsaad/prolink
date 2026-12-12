@@ -523,7 +523,7 @@ export function MapPicker({
                   }}
                   onKeyDown={handleSearchKeyDown}
                   aria-label="Type your location in Lahore"
-                  placeholder="Type your location (e.g. Gulberg, DHA Phase 5, Model Town)..."
+                  placeholder="Type your location..."
                   className="min-h-[44px] w-full rounded-full border-[1.5px] border-[var(--border)] bg-[var(--surface-tint)] pl-10 pr-9 text-sm text-[var(--text)] placeholder:text-[var(--muted)] shadow-[0_1px_2px_color-mix(in_srgb,_var(--ink)_4%,_transparent)] transition-all duration-150 hover:border-[var(--brand-soft-border)] hover:bg-[var(--surface-white)] focus:border-[var(--brand)] focus:bg-[var(--surface-white)] focus:outline-none focus:ring-4 focus:ring-[var(--brand)]/12"
                 />
                 {searchingPlaces && (

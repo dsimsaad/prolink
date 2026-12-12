@@ -28,7 +28,14 @@ import {
   type LandingSignInTarget,
 } from "./landing-sign-in-modal";
 import { RevealBlock, RevealGroup, RevealText } from "@/components/motion";
-import { clearClientAuthStorage } from "@/lib/preferences/cookies";
+import {
+  clearClientAuthStorage,
+  hasSupabaseAuthCookieClient,
+} from "@/lib/preferences/cookies";
+import {
+  clearSigningOutClient,
+  isSigningOutClient,
+} from "@/lib/auth/client-sign-out";
 import { SiteFooter } from "./site-footer";
 import { useNavigationAccount } from "./use-navigation-account";
 import { siteConfig } from "@/config/site";
@@ -174,17 +181,24 @@ export function LandingPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get("signed_out") === "1") {
+    if (params.get("signed_out") === "1" || isSigningOutClient()) {
       justSignedOutRef.current = true;
       clearClientAuthStorage();
-      params.delete("signed_out");
-      const nextSearch = params.toString();
-      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
-      window.history.replaceState(null, "", nextUrl);
+      clearSigningOutClient();
+      if (params.has("signed_out")) {
+        params.delete("signed_out");
+        const nextSearch = params.toString();
+        const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+        window.history.replaceState(null, "", nextUrl);
+      }
       return;
     }
 
-    if (justSignedOutRef.current) {
+    if (
+      justSignedOutRef.current ||
+      isSigningOutClient() ||
+      !hasSupabaseAuthCookieClient()
+    ) {
       return;
     }
 

@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ArrowRight, CheckCircle2, Compass } from "lucide-react";
 import type {
   OpportunityJobRow,
@@ -11,6 +11,11 @@ import type {
   ProfessionalProfileFullData,
 } from "@/lib/pro/types";
 import type { ProAnalyticsData } from "@/lib/analytics/types";
+import {
+  computeProOverviewAnalyticsForPeriod,
+  type ProOverviewPeriod,
+} from "@/lib/pro/analytics-compute";
+import { formatNumberPk, formatPkrCompact } from "@/lib/analytics/format";
 
 const ProAnalyticsSection = dynamic(
   () =>
@@ -35,6 +40,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Progress } from "@/components/ui/progress";
 import { StatCard } from "@/components/ui/stat-card";
 import { StatusChip } from "@/components/ui/status-chip";
+import { SegmentedControl } from "@/components/ui/tabs";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export function ProOverviewClient({
@@ -43,20 +49,36 @@ export function ProOverviewClient({
   offers,
   assignedJobs,
   analytics,
+  nowIso,
 }: {
   profile: ProfessionalProfileFullData;
   opportunities: OpportunityJobRow[];
   offers: ProfessionalOfferRow[];
   assignedJobs: ProfessionalAssignedJobRow[];
   analytics: ProAnalyticsData;
+  nowIso?: string;
 }) {
-  const { t, translateCategory } = useLanguage();
+  const { t, pick, translateCategory } = useLanguage();
+  const [period, setPeriod] = useState<ProOverviewPeriod>("monthly");
+
+  const referenceNow = useMemo(
+    () => (nowIso ? new Date(nowIso) : new Date()),
+    [nowIso]
+  );
+
+  const periodAnalytics = useMemo(
+    () =>
+      computeProOverviewAnalyticsForPeriod({
+        period,
+        offers,
+        assignedJobs,
+        fallbackAnalytics: analytics,
+        now: referenceNow,
+      }),
+    [period, offers, assignedJobs, analytics, referenceNow]
+  );
 
   const {
-    matchingOpportunitiesCount,
-    pendingOffersCount,
-    activeJobsCount,
-    completedJobsCount,
     missingItems,
     completedChecklistSteps,
     totalChecklistSteps,
@@ -76,13 +98,6 @@ export function ProOverviewClient({
       }
     }
 
-    let pendingCount = 0;
-    for (const o of offers) {
-      if (o.status === "pending") pendingCount += 1;
-    }
-
-    let activeCount = 0;
-    let completedCount = 0;
     const readyToStart: Array<{
       id: string;
       title: string;
@@ -96,7 +111,6 @@ export function ProOverviewClient({
 
     for (const j of assignedJobs) {
       if (j.status === "Assigned") {
-        activeCount += 1;
         readyToStart.push({
           id: `start-${j.id}`,
           title: j.title,
@@ -114,7 +128,6 @@ export function ProOverviewClient({
           href: `/pro/jobs/${j.id}`,
         });
       } else if (j.status === "In progress") {
-        activeCount += 1;
         inProgress.push({
           id: `progress-${j.id}`,
           title: j.title,
@@ -131,8 +144,6 @@ export function ProOverviewClient({
           ctaLabel: t("common.manage"),
           href: `/pro/jobs/${j.id}`,
         });
-      } else if (j.status === "Completed") {
-        completedCount += 1;
       }
     }
 
@@ -161,16 +172,12 @@ export function ProOverviewClient({
     }));
 
     return {
-      matchingOpportunitiesCount: matched.length,
-      pendingOffersCount: pendingCount,
-      activeJobsCount: activeCount,
-      completedJobsCount: completedCount,
       missingItems: missing,
       completedChecklistSteps: totalSteps - missing.length,
       totalChecklistSteps: totalSteps,
       attentionItems: [...readyToStart, ...inProgress, ...matchItems],
     };
-  }, [profile, opportunities, offers, assignedJobs, t, translateCategory]);
+  }, [profile, opportunities, assignedJobs, t, translateCategory]);
 
   const isFirstTimePro = offers.length === 0 && assignedJobs.length === 0;
 
@@ -178,6 +185,18 @@ export function ProOverviewClient({
     <div className="space-y-6">
       <PageHeader
         title={t("pro.overview.title")}
+        actions={
+          <SegmentedControl
+            ariaLabel={pick("Overview time period", "جائزے کی مدت")}
+            value={period}
+            onChange={setPeriod}
+            options={[
+              { key: "monthly", label: pick("Monthly", "ماہانہ") },
+              { key: "yearly", label: pick("Yearly", "سالانہ") },
+              { key: "lifetime", label: pick("Lifetime", "مجموعی") },
+            ]}
+          />
+        }
         primaryAction={{
           label: t("pro.overview.browseOpportunities"),
           href: "/pro/opportunities",
@@ -209,39 +228,35 @@ export function ProOverviewClient({
 
       <section
         aria-label={t("pro.overview.metricsLabel")}
-        className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
+        className="grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
       >
         <StatCard
-          label={t("pro.stat.newOpportunities")}
-          value={matchingOpportunitiesCount}
-          caption={t("pro.stat.newOpportunitiesCaption")}
-          href="/pro/opportunities"
+          label={pick("Revenue", "آمدنی")}
+          value={formatPkrCompact(periodAnalytics.totalRevenuePkr)}
+          href="/pro/performance"
           accent="emerald"
-          mascotPose="search"
+          mascotPose="confident"
         />
         <StatCard
-          label={t("pro.stat.pendingOffers")}
-          value={pendingOffersCount}
-          caption={t("pro.stat.pendingOffersCaption")}
-          href="/pro/offers"
+          label={pick("Profit", "منافع")}
+          value={formatPkrCompact(periodAnalytics.netProfitPkr)}
+          href="/pro/performance"
           accent="amber"
           mascotPose="checklist"
         />
         <StatCard
-          label={t("pro.stat.activeJobs")}
-          value={activeJobsCount}
-          caption={t("pro.stat.activeJobsCaption")}
-          href="/pro/jobs"
-          accent="sky"
-          mascotSprite="run"
-        />
-        <StatCard
-          label={t("pro.stat.completedJobs")}
-          value={completedJobsCount}
-          caption={t("pro.stat.completedJobsCaption")}
+          label={pick("Jobs completed", "مکمل کام")}
+          value={formatNumberPk(periodAnalytics.completedJobs)}
           href="/pro/jobs?tab=completed"
           accent="teal"
           mascotPose="celebrate"
+        />
+        <StatCard
+          label={t("pro.stat.activeJobs")}
+          value={formatNumberPk(periodAnalytics.activeJobs)}
+          href="/pro/jobs"
+          accent="sky"
+          mascotSprite="run"
         />
       </section>
 
@@ -324,7 +339,7 @@ export function ProOverviewClient({
         </Card>
       )}
 
-      <ProAnalyticsSection data={analytics} />
+      <ProAnalyticsSection data={periodAnalytics} period={period} />
     </div>
   );
 }

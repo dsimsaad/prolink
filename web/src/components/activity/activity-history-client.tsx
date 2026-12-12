@@ -608,7 +608,7 @@ export function ActivityHistoryClient({
                           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)]">
                             <Link
                               href={item.jobHref}
-                              className="group/link inline-flex max-w-full items-center gap-1 font-medium text-[var(--primary)] transition-colors hover:underline hover:decoration-[var(--secondary)] focus-visible:outline-[var(--secondary)]"
+                              className="group/link inline-flex max-w-full items-center gap-1 font-medium text-[var(--primary)] transition-colors hover:text-[var(--primary-hover)] focus-visible:outline-[var(--secondary)]"
                             >
                               <span className="truncate">{item.jobTitle}</span>
                               <ArrowUpRight

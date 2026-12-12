@@ -43,9 +43,20 @@ function buildLandingRedirectUrl(request: NextRequest): string {
 }
 
 async function handleSignOutRequest(request: NextRequest) {
-  const response = NextResponse.redirect(buildLandingRedirectUrl(request), {
-    status: 303,
-  });
+  const url = new URL(request.url);
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  const isHttps = url.protocol === "https:" || forwardedProto === "https";
+  const isFetchSignOut =
+    request.method === "POST" &&
+    request.headers.get("x-prolink-signout") === "fetch";
+
+  const response = isFetchSignOut
+    ? NextResponse.json({ ok: true }, { status: 200 })
+    : NextResponse.redirect(buildLandingRedirectUrl(request), { status: 303 });
   response.headers.set("Cache-Control", "no-store, max-age=0");
 
   if (supabaseUrl && supabaseKey) {
@@ -71,7 +82,10 @@ async function handleSignOutRequest(request: NextRequest) {
           },
         },
       });
-      await supabase.auth.signOut();
+      await Promise.race([
+        supabase.auth.signOut(),
+        new Promise((resolve) => setTimeout(resolve, 2500)),
+      ]);
     } catch {
       // Ignore remote logout errors; cookies are cleared below regardless.
     }
@@ -90,6 +104,8 @@ async function handleSignOutRequest(request: NextRequest) {
         maxAge: 0,
         expires: new Date(0),
         sameSite: "lax",
+        secure: isHttps,
+        httpOnly: cookie.name === LAST_ACTIVE_COOKIE_NAME,
       });
     }
   }

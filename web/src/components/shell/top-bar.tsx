@@ -35,7 +35,7 @@ import { useLanguage } from "@/lib/i18n/LanguageContext";
 import type { TranslationKey } from "@/lib/i18n/en";
 import { writeModeCookie } from "@/lib/preferences/cookies";
 import { persistAccountMode } from "@/lib/preferences/account-preferences";
-import { clearOAuthDestination } from "@/utils/oauth-navigation";
+import { performClientSignOut } from "@/lib/auth/client-sign-out";
 
 function subscribeToMinute(onStoreChange: () => void) {
   const id = window.setInterval(onStoreChange, 60_000);
@@ -146,8 +146,7 @@ export function TopBar({ config }: { config: PortalConfig }) {
   const isHome = pathname === config.homeHref;
 
   function handleSignOut() {
-    clearOAuthDestination();
-    window.location.replace("/auth/sign-out");
+    void performClientSignOut();
   }
 
   const userMenuItems: MenuItem[] = [

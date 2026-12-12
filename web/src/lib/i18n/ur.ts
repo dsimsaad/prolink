@@ -300,7 +300,7 @@ export const ur: Record<TranslationKey, string> = {
   "services.eyebrow": "خدمات کی فہرست",
   "services.title": "{city} میں گھریلو خدمات",
   "services.subtitle": "ProLink پر دستیاب تمام 8 بنیادی خدمات دیکھیں۔ مقامی ماہرین سے شفاف PKR پیشکشیں حاصل کرنے کے لیے کام پوسٹ کریں۔",
-  "services.searchPlaceholder": "خدمت یا کام تلاش کریں (مثلاً اے سی، وائرنگ، لیکیج)...",
+  "services.searchPlaceholder": "خدمت یا کام تلاش کریں...",
   "services.postJobInCategory": "{category} کا کام پوسٹ کریں",
   "services.findCategoryPros": "ماہرین دیکھیں",
   "services.commonTasks": "عام کام",

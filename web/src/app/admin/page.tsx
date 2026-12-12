@@ -229,7 +229,7 @@ export default function AdminOverviewPage() {
       )}
 
       {loading && !stats ? (
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <SkeletonCard />
           <SkeletonCard />
           <SkeletonCard />
@@ -239,10 +239,10 @@ export default function AdminOverviewPage() {
         stats && (
           <section
             aria-label={t("admin.overview.statsLabel")}
-            className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
+            className="grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
           >
             <StatCard
-              label={pick("Revenue generated", "کل آمدنی")}
+              label={pick("Revenue", "آمدنی")}
               value={formatPkrCompact(revenueSummary.totalGmvPkr)}
               href="/admin/analytics"
               accent="emerald"

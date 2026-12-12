@@ -30,7 +30,7 @@ import { KeyValueList } from "@/components/ui/key-value-list";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { clearOAuthDestination } from "@/utils/oauth-navigation";
+import { performClientSignOut } from "@/lib/auth/client-sign-out";
 
 export default function AdminProfilePage() {
   const { adminId, adminName, adminEmail, refreshProfile } = useAdminViewer();
@@ -94,8 +94,7 @@ export default function AdminProfilePage() {
   }, [loadProfile]);
 
   function handleSignOut() {
-    clearOAuthDestination();
-    window.location.replace("/auth/sign-out");
+    void performClientSignOut();
   }
 
   function enterEditMode() {

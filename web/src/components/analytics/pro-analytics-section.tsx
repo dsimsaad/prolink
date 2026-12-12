@@ -24,6 +24,7 @@ import {
   YAxis,
 } from "recharts";
 import type { ProAnalyticsData } from "@/lib/analytics/types";
+import type { ProOverviewPeriod } from "@/lib/pro/analytics-compute";
 import {
   ANALYTICS_COLORS,
   AnalyticsChartCard,
@@ -57,9 +58,11 @@ const TREND_MODE_OPTIONS: readonly { key: TrendMode; label: string }[] = [
 export function ProAnalyticsSection({
   data,
   variant = "overview",
+  period,
 }: {
   data: ProAnalyticsData;
   variant?: "overview" | "full";
+  period?: ProOverviewPeriod;
 }) {
   const { pick } = useLanguage();
   const [monthWindow, setMonthWindow] = useState<MonthWindow>(
@@ -67,11 +70,16 @@ export function ProAnalyticsSection({
   );
   const [trendMode, setTrendMode] = useState<TrendMode>("earnings");
 
-  const visibleTrend = useMemo(
-    () =>
-      monthWindow === "6m" ? data.monthlyTrend.slice(-6) : data.monthlyTrend,
-    [data.monthlyTrend, monthWindow]
-  );
+  const visibleTrend = useMemo(() => {
+    if (variant === "overview" && period) {
+      return data.monthlyTrend;
+    }
+    return monthWindow === "6m"
+      ? data.monthlyTrend.slice(-6)
+      : data.monthlyTrend;
+  }, [data.monthlyTrend, monthWindow, period, variant]);
+
+  const activePeriod: ProOverviewPeriod = period ?? "monthly";
 
   const hasMonthlyActivity = visibleTrend.some(
     (point) =>
@@ -80,6 +88,382 @@ export function ProAnalyticsSection({
       point.offersSent > 0 ||
       point.cancelledJobs > 0
   );
+
+  const hasRevenueActivity = visibleTrend.some(
+    (point) => point.earningsPkr > 0 || point.completedJobs > 0
+  );
+
+  const hasActivityTrend = visibleTrend.some(
+    (point) =>
+      point.offersSent > 0 ||
+      point.completedJobs > 0 ||
+      point.cancelledJobs > 0
+  );
+
+  const revenueTitle =
+    activePeriod === "monthly"
+      ? pick("Monthly revenue & profit", "ماہانہ آمدنی اور منافع")
+      : activePeriod === "yearly"
+        ? pick("Yearly revenue & profit", "سالانہ آمدنی اور منافع")
+        : pick("Lifetime revenue & profit", "مجموعی آمدنی اور منافع");
+
+  const activityTitle =
+    activePeriod === "monthly"
+      ? pick("Monthly activity & offers", "ماہانہ سرگرمی اور پیشکشیں")
+      : activePeriod === "yearly"
+        ? pick("Yearly activity & offers", "سالانہ سرگرمی اور پیشکشیں")
+        : pick("Lifetime activity & offers", "مجموعی سرگرمی اور پیشکشیں");
+
+  const peakLabel =
+    activePeriod === "monthly"
+      ? pick("Peak week:", "مصروف ترین ہفتہ:")
+      : activePeriod === "yearly"
+        ? pick("Peak month:", "مصروف ترین مہینہ:")
+        : pick("Peak year:", "مصروف ترین سال:");
+
+  const revenueLegendItems = [
+    {
+      label: pick("Your net profit (90%)", "آپ کا خالص منافع (90%)"),
+      color: ANALYTICS_COLORS.positive,
+      shape: "square" as const,
+    },
+    {
+      label: pick("Platform fee (10%)", "پلیٹ فارم فیس (10%)"),
+      color: ANALYTICS_COLORS.amber,
+      shape: "square" as const,
+    },
+    {
+      label: pick("Completed jobs", "مکمل کام"),
+      color: ANALYTICS_COLORS.primary,
+      shape: "circle" as const,
+    },
+  ];
+
+  const activityLegendItems = [
+    {
+      label: pick("Offers sent", "بھیجی گئی پیشکشیں"),
+      color: ANALYTICS_COLORS.sky,
+      shape: "square" as const,
+    },
+    {
+      label: pick("Completed jobs", "مکمل کام"),
+      color: ANALYTICS_COLORS.primary,
+      shape: "square" as const,
+    },
+    {
+      label: pick("Cancelled", "منسوخ"),
+      color: ANALYTICS_COLORS.neutral,
+      shape: "square" as const,
+    },
+  ];
+
+  const renderRevenueChart = () => (
+    <AnalyticsChartFrame height={variant === "full" ? 300 : 280}>
+      <ComposedChart
+        data={visibleTrend}
+        margin={{ top: 10, right: 8, left: -4, bottom: 0 }}
+      >
+        <CartesianGrid
+          strokeDasharray="3 3"
+          vertical={false}
+          stroke={ANALYTICS_COLORS.grid}
+        />
+        <XAxis
+          dataKey="monthLabel"
+          tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
+          axisLine={false}
+          tickLine={false}
+        />
+        <YAxis
+          yAxisId="earnings"
+          tickFormatter={(val) => formatPkrCompact(Number(val))}
+          tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
+          axisLine={false}
+          tickLine={false}
+          width={48}
+        />
+        <YAxis
+          yAxisId="jobs"
+          orientation="right"
+          allowDecimals={false}
+          tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
+          axisLine={false}
+          tickLine={false}
+          width={30}
+        />
+        <Tooltip
+          cursor={{ fill: ANALYTICS_COLORS.hoverFill, opacity: 0.6 }}
+          content={
+            <AnalyticsTooltip
+              labelFormatter={(lbl) => {
+                const match = visibleTrend.find(
+                  (m) => m.monthLabel === String(lbl)
+                );
+                return match
+                  ? `${match.fullLabel} · Total ${formatPkrExact(match.earningsPkr)}`
+                  : String(lbl);
+              }}
+              valueFormatter={(val, key) =>
+                key === "netProfitPkr" ||
+                key === "platformFeePkr" ||
+                key === "earningsPkr"
+                  ? formatPkrExact(val)
+                  : `${val} ${val === 1 ? "job" : "jobs"}`
+              }
+            />
+          }
+        />
+        <Bar
+          yAxisId="earnings"
+          dataKey="netProfitPkr"
+          stackId="revenue"
+          name="Your net profit (90%)"
+          fill={ANALYTICS_COLORS.positive}
+          radius={[0, 0, 0, 0]}
+          maxBarSize={36}
+        />
+        <Bar
+          yAxisId="earnings"
+          dataKey="platformFeePkr"
+          stackId="revenue"
+          name="Platform fee (10%)"
+          fill={ANALYTICS_COLORS.amber}
+          radius={[6, 6, 0, 0]}
+          maxBarSize={36}
+        />
+        <Line
+          yAxisId="jobs"
+          type="monotone"
+          dataKey="completedJobs"
+          name="Completed jobs"
+          stroke={ANALYTICS_COLORS.primary}
+          strokeWidth={2.5}
+          dot={{
+            r: 4,
+            fill: "var(--surface-white)",
+            stroke: ANALYTICS_COLORS.primary,
+            strokeWidth: 2,
+          }}
+          activeDot={{ r: 5, fill: ANALYTICS_COLORS.primary }}
+        />
+      </ComposedChart>
+    </AnalyticsChartFrame>
+  );
+
+  const renderActivityChart = () => (
+    <AnalyticsChartFrame height={variant === "full" ? 300 : 280}>
+      <BarChart
+        data={visibleTrend}
+        margin={{ top: 10, right: 8, left: -12, bottom: 0 }}
+        barGap={4}
+      >
+        <CartesianGrid
+          strokeDasharray="3 3"
+          vertical={false}
+          stroke={ANALYTICS_COLORS.grid}
+        />
+        <XAxis
+          dataKey="monthLabel"
+          tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
+          axisLine={false}
+          tickLine={false}
+        />
+        <YAxis
+          allowDecimals={false}
+          tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
+          axisLine={false}
+          tickLine={false}
+          width={36}
+        />
+        <Tooltip
+          cursor={{ fill: ANALYTICS_COLORS.hoverFill, opacity: 0.6 }}
+          content={
+            <AnalyticsTooltip
+              labelFormatter={(lbl) => {
+                const match = visibleTrend.find(
+                  (m) => m.monthLabel === String(lbl)
+                );
+                return match?.fullLabel ?? String(lbl);
+              }}
+            />
+          }
+        />
+        <Bar
+          dataKey="offersSent"
+          name="Offers sent"
+          fill={ANALYTICS_COLORS.sky}
+          radius={[6, 6, 0, 0]}
+          maxBarSize={22}
+        />
+        <Bar
+          dataKey="completedJobs"
+          name="Completed jobs"
+          fill={ANALYTICS_COLORS.primary}
+          radius={[6, 6, 0, 0]}
+          maxBarSize={22}
+        />
+        <Bar
+          dataKey="cancelledJobs"
+          name="Cancelled"
+          fill={ANALYTICS_COLORS.neutral}
+          radius={[6, 6, 0, 0]}
+          maxBarSize={22}
+        />
+      </BarChart>
+    </AnalyticsChartFrame>
+  );
+
+  const renderRevenueVsProfitCard = () => {
+    const hasAreaData =
+      variant === "overview" ? hasRevenueActivity : hasMonthlyActivity;
+
+    return (
+      <AnalyticsChartCard
+        title={pick(
+          "Total revenue vs. your net profit",
+          "کل آمدنی بمقابلہ آپ کا خالص منافع"
+        )}
+        className="lg:col-span-12"
+        headerRight={
+          <AnalyticsLegend
+            items={[
+              {
+                label: pick("Total revenue (100%)", "کل آمدنی (100%)"),
+                color: ANALYTICS_COLORS.primary,
+                shape: "circle",
+              },
+              {
+                label: pick("Your net profit (90%)", "خالص منافع (90%)"),
+                color: ANALYTICS_COLORS.positive,
+                shape: "square",
+              },
+              {
+                label: pick("Platform fee (10%)", "پلیٹ فارم فیس (10%)"),
+                color: ANALYTICS_COLORS.amber,
+                shape: "circle",
+              },
+            ]}
+          />
+        }
+      >
+        {!hasAreaData ? (
+          <AnalyticsEmptyChart
+            icon={<Wallet className="h-5 w-5" />}
+            title={
+              variant === "overview"
+                ? pick(
+                    "No revenue recorded in this period",
+                    "اس مدت میں کوئی آمدنی ریکارڈ نہیں ہوئی"
+                  )
+                : "No revenue history yet"
+            }
+            description={
+              variant === "overview"
+                ? pick(
+                    "Complete jobs in this period to compare your gross revenue against your 90% net profit and 10% platform commission.",
+                    "اس مدت میں مکمل کاموں کی کل آمدنی، 90% خالص منافع اور 10% پلیٹ فارم فیس کا موازنہ دیکھنے کے لیے کام مکمل کریں۔"
+                  )
+                : "Complete jobs to compare your monthly gross revenue against your 90% net profit and 10% platform commission."
+            }
+            height={240}
+          />
+        ) : (
+          <AnalyticsChartFrame height={260}>
+            <AreaChart
+              data={visibleTrend}
+              margin={{ top: 10, right: 12, left: -4, bottom: 0 }}
+            >
+              <defs>
+                <linearGradient id="proNetProfitFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop
+                    offset="5%"
+                    stopColor={ANALYTICS_COLORS.positive}
+                    stopOpacity={0.28}
+                  />
+                  <stop
+                    offset="95%"
+                    stopColor={ANALYTICS_COLORS.positive}
+                    stopOpacity={0.02}
+                  />
+                </linearGradient>
+                <linearGradient id="proGrossRevFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop
+                    offset="5%"
+                    stopColor={ANALYTICS_COLORS.primary}
+                    stopOpacity={0.14}
+                  />
+                  <stop
+                    offset="95%"
+                    stopColor={ANALYTICS_COLORS.primary}
+                    stopOpacity={0.01}
+                  />
+                </linearGradient>
+              </defs>
+              <CartesianGrid
+                strokeDasharray="3 3"
+                vertical={false}
+                stroke={ANALYTICS_COLORS.grid}
+              />
+              <XAxis
+                dataKey="monthLabel"
+                tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
+                axisLine={false}
+                tickLine={false}
+              />
+              <YAxis
+                tickFormatter={(val) => formatPkrCompact(Number(val))}
+                tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
+                axisLine={false}
+                tickLine={false}
+                width={48}
+              />
+              <Tooltip
+                content={
+                  <AnalyticsTooltip
+                    labelFormatter={(lbl) => {
+                      const match = visibleTrend.find(
+                        (m) => m.monthLabel === String(lbl)
+                      );
+                      return match?.fullLabel ?? String(lbl);
+                    }}
+                    valueFormatter={(val) => formatPkrExact(val)}
+                  />
+                }
+              />
+              <Area
+                type="monotone"
+                dataKey="earningsPkr"
+                name="Total revenue (100%)"
+                stroke={ANALYTICS_COLORS.primary}
+                strokeWidth={2}
+                strokeDasharray="4 3"
+                fill="url(#proGrossRevFill)"
+                activeDot={{ r: 4, fill: ANALYTICS_COLORS.primary }}
+              />
+              <Area
+                type="monotone"
+                dataKey="netProfitPkr"
+                name="Your net profit (90%)"
+                stroke={ANALYTICS_COLORS.positive}
+                strokeWidth={2.5}
+                fill="url(#proNetProfitFill)"
+                activeDot={{ r: 5, fill: ANALYTICS_COLORS.positive }}
+              />
+              <Area
+                type="monotone"
+                dataKey="platformFeePkr"
+                name="Platform fee (10%)"
+                stroke={ANALYTICS_COLORS.amber}
+                strokeWidth={2}
+                fillOpacity={0}
+                activeDot={{ r: 4, fill: ANALYTICS_COLORS.amber }}
+              />
+            </AreaChart>
+          </AnalyticsChartFrame>
+        )}
+      </AnalyticsChartCard>
+    );
+  };
 
   const hasServiceDistribution = data.serviceDistribution.length > 0;
   const hasFunnelActivity = data.offerFunnel.some((stage) => stage.count > 0);
@@ -119,7 +503,7 @@ export function ProAnalyticsSection({
     >
       {/* KPI Strip (shown only on the dedicated Performance page) */}
       {variant === "full" && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:auto-rows-fr sm:grid-cols-3">
           <AnalyticsKpiCard
             label={pick("Total revenue (100%)", "کل آمدنی (100%)")}
             value={formatPkrExact(data.totalRevenuePkr)}
@@ -143,241 +527,99 @@ export function ProAnalyticsSection({
         </div>
       )}
 
-      {/* Row 1: Monthly Revenue, Profit & Activity Trend + Revenue Split */}
+      {/* Row 1: Revenue & Profit Trend + Revenue Split (Overview separates Revenue & Activity) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <AnalyticsChartCard
-          title={pick("Monthly revenue, profit & job trends", "ماہانہ آمدنی، خالص منافع اور کاموں کے رجحانات")}
-          className={variant === "full" ? "lg:col-span-8" : "lg:col-span-7"}
-          headerRight={
-            <div className="flex flex-wrap items-center gap-2">
-              <AnalyticsSegmentedFilter
-                ariaLabel="Chart metric view"
-                options={TREND_MODE_OPTIONS}
-                value={trendMode}
-                onChange={setTrendMode}
+        {variant === "overview" ? (
+          <AnalyticsChartCard
+            title={revenueTitle}
+            className="lg:col-span-7"
+            footer={
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <AnalyticsLegend items={revenueLegendItems} />
+                {data.mostActiveMonth && (
+                  <p className="text-xs text-[var(--text-muted)]">
+                    {peakLabel}{" "}
+                    <span className="font-semibold text-[var(--text)]">
+                      {data.mostActiveMonth.fullLabel}
+                    </span>{" "}
+                    ({data.mostActiveMonth.completedJobs} completed ·{" "}
+                    {data.mostActiveMonth.offersSent} quotes)
+                  </p>
+                )}
+              </div>
+            }
+          >
+            {!hasRevenueActivity ? (
+              <AnalyticsEmptyChart
+                icon={<TrendingUp className="h-5 w-5" />}
+                title={pick(
+                  "No revenue recorded in this period",
+                  "اس مدت میں کوئی آمدنی ریکارڈ نہیں ہوئی"
+                )}
+                description={pick(
+                  "Complete customer jobs in this period to track gross revenue, 90% net profit, and 10% platform fee.",
+                  "کل آمدنی، 90% خالص منافع اور 10% پلیٹ فارم فیس دیکھنے کے لیے اس مدت میں کام مکمل کریں۔"
+                )}
               />
-              <AnalyticsSegmentedFilter
-                ariaLabel="Monthly trend window"
-                options={WINDOW_OPTIONS}
-                value={monthWindow}
-                onChange={setMonthWindow}
-              />
-            </div>
-          }
-          footer={
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <AnalyticsLegend
-                items={
-                  trendMode === "earnings"
-                    ? [
-                        {
-                          label: pick("Your net profit (90%)", "آپ کا خالص منافع (90%)"),
-                          color: ANALYTICS_COLORS.positive,
-                          shape: "square",
-                        },
-                        {
-                          label: pick("Platform fee (10%)", "پلیٹ فارم فیس (10%)"),
-                          color: ANALYTICS_COLORS.amber,
-                          shape: "square",
-                        },
-                        {
-                          label: pick("Completed jobs", "مکمل کام"),
-                          color: ANALYTICS_COLORS.primary,
-                          shape: "circle",
-                        },
-                      ]
-                    : [
-                        {
-                          label: "Offers sent",
-                          color: ANALYTICS_COLORS.sky,
-                          shape: "square",
-                        },
-                        {
-                          label: "Completed jobs",
-                          color: ANALYTICS_COLORS.primary,
-                          shape: "square",
-                        },
-                        {
-                          label: "Cancelled",
-                          color: ANALYTICS_COLORS.neutral,
-                          shape: "square",
-                        },
-                      ]
-                }
-              />
-              {data.mostActiveMonth && (
-                <p className="text-xs text-[var(--text-muted)]">
-                  Peak month:{" "}
-                  <span className="font-semibold text-[var(--text)]">
-                    {data.mostActiveMonth.fullLabel}
-                  </span>{" "}
-                  ({data.mostActiveMonth.completedJobs} completed ·{" "}
-                  {data.mostActiveMonth.offersSent} quotes)
-                </p>
-              )}
-            </div>
-          }
-        >
-          {!hasMonthlyActivity ? (
-            <AnalyticsEmptyChart
-              icon={<TrendingUp className="h-5 w-5" />}
-              title="No monthly activity recorded yet"
-              description="Send quotes and complete customer jobs to unlock monthly gross revenue, 90% net profit, and 10% platform fee tracking."
-            />
-          ) : trendMode === "earnings" ? (
-            <AnalyticsChartFrame height={variant === "full" ? 300 : 280}>
-              <ComposedChart
-                data={visibleTrend}
-                margin={{ top: 10, right: 8, left: -4, bottom: 0 }}
-              >
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  vertical={false}
-                  stroke={ANALYTICS_COLORS.grid}
+            ) : (
+              renderRevenueChart()
+            )}
+          </AnalyticsChartCard>
+        ) : (
+          <AnalyticsChartCard
+            title={pick("Monthly revenue, profit & job trends", "ماہانہ آمدنی، خالص منافع اور کاموں کے رجحانات")}
+            className="lg:col-span-8"
+            headerRight={
+              <div className="flex flex-wrap items-center gap-2">
+                <AnalyticsSegmentedFilter
+                  ariaLabel="Chart metric view"
+                  options={TREND_MODE_OPTIONS}
+                  value={trendMode}
+                  onChange={setTrendMode}
                 />
-                <XAxis
-                  dataKey="monthLabel"
-                  tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
-                  axisLine={false}
-                  tickLine={false}
+                <AnalyticsSegmentedFilter
+                  ariaLabel="Monthly trend window"
+                  options={WINDOW_OPTIONS}
+                  value={monthWindow}
+                  onChange={setMonthWindow}
                 />
-                <YAxis
-                  yAxisId="earnings"
-                  tickFormatter={(val) => formatPkrCompact(Number(val))}
-                  tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
-                  axisLine={false}
-                  tickLine={false}
-                  width={48}
-                />
-                <YAxis
-                  yAxisId="jobs"
-                  orientation="right"
-                  allowDecimals={false}
-                  tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
-                  axisLine={false}
-                  tickLine={false}
-                  width={30}
-                />
-                <Tooltip
-                  cursor={{ fill: ANALYTICS_COLORS.hoverFill, opacity: 0.6 }}
-                  content={
-                    <AnalyticsTooltip
-                      labelFormatter={(lbl) => {
-                        const match = visibleTrend.find(
-                          (m) => m.monthLabel === String(lbl)
-                        );
-                        return match
-                          ? `${match.fullLabel} · Total ${formatPkrExact(match.earningsPkr)}`
-                          : String(lbl);
-                      }}
-                      valueFormatter={(val, key) =>
-                        key === "netProfitPkr" ||
-                        key === "platformFeePkr" ||
-                        key === "earningsPkr"
-                          ? formatPkrExact(val)
-                          : `${val} ${val === 1 ? "job" : "jobs"}`
-                      }
-                    />
+              </div>
+            }
+            footer={
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <AnalyticsLegend
+                  items={
+                    trendMode === "earnings"
+                      ? revenueLegendItems
+                      : activityLegendItems
                   }
                 />
-                <Bar
-                  yAxisId="earnings"
-                  dataKey="netProfitPkr"
-                  stackId="revenue"
-                  name="Your net profit (90%)"
-                  fill={ANALYTICS_COLORS.positive}
-                  radius={[0, 0, 0, 0]}
-                  maxBarSize={36}
-                />
-                <Bar
-                  yAxisId="earnings"
-                  dataKey="platformFeePkr"
-                  stackId="revenue"
-                  name="Platform fee (10%)"
-                  fill={ANALYTICS_COLORS.amber}
-                  radius={[6, 6, 0, 0]}
-                  maxBarSize={36}
-                />
-                <Line
-                  yAxisId="jobs"
-                  type="monotone"
-                  dataKey="completedJobs"
-                  name="Completed jobs"
-                  stroke={ANALYTICS_COLORS.primary}
-                  strokeWidth={2.5}
-                  dot={{
-                    r: 4,
-                    fill: "var(--surface-white)",
-                    stroke: ANALYTICS_COLORS.primary,
-                    strokeWidth: 2,
-                  }}
-                  activeDot={{ r: 5, fill: ANALYTICS_COLORS.primary }}
-                />
-              </ComposedChart>
-            </AnalyticsChartFrame>
-          ) : (
-            <AnalyticsChartFrame height={variant === "full" ? 300 : 280}>
-              <BarChart
-                data={visibleTrend}
-                margin={{ top: 10, right: 8, left: -12, bottom: 0 }}
-                barGap={4}
-              >
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  vertical={false}
-                  stroke={ANALYTICS_COLORS.grid}
-                />
-                <XAxis
-                  dataKey="monthLabel"
-                  tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  allowDecimals={false}
-                  tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
-                  axisLine={false}
-                  tickLine={false}
-                  width={36}
-                />
-                <Tooltip
-                  cursor={{ fill: ANALYTICS_COLORS.hoverFill, opacity: 0.6 }}
-                  content={
-                    <AnalyticsTooltip
-                      labelFormatter={(lbl) => {
-                        const match = visibleTrend.find(
-                          (m) => m.monthLabel === String(lbl)
-                        );
-                        return match?.fullLabel ?? String(lbl);
-                      }}
-                    />
-                  }
-                />
-                <Bar
-                  dataKey="offersSent"
-                  name="Offers sent"
-                  fill={ANALYTICS_COLORS.sky}
-                  radius={[6, 6, 0, 0]}
-                  maxBarSize={22}
-                />
-                <Bar
-                  dataKey="completedJobs"
-                  name="Completed jobs"
-                  fill={ANALYTICS_COLORS.primary}
-                  radius={[6, 6, 0, 0]}
-                  maxBarSize={22}
-                />
-                <Bar
-                  dataKey="cancelledJobs"
-                  name="Cancelled"
-                  fill={ANALYTICS_COLORS.neutral}
-                  radius={[6, 6, 0, 0]}
-                  maxBarSize={22}
-                />
-              </BarChart>
-            </AnalyticsChartFrame>
-          )}
-        </AnalyticsChartCard>
+                {data.mostActiveMonth && (
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Peak month:{" "}
+                    <span className="font-semibold text-[var(--text)]">
+                      {data.mostActiveMonth.fullLabel}
+                    </span>{" "}
+                    ({data.mostActiveMonth.completedJobs} completed ·{" "}
+                    {data.mostActiveMonth.offersSent} quotes)
+                  </p>
+                )}
+              </div>
+            }
+          >
+            {!hasMonthlyActivity ? (
+              <AnalyticsEmptyChart
+                icon={<TrendingUp className="h-5 w-5" />}
+                title="No monthly activity recorded yet"
+                description="Send quotes and complete customer jobs to unlock monthly gross revenue, 90% net profit, and 10% platform fee tracking."
+              />
+            ) : trendMode === "earnings" ? (
+              renderRevenueChart()
+            ) : (
+              renderActivityChart()
+            )}
+          </AnalyticsChartCard>
+        )}
 
         {/* Revenue vs. Net Profit Split Donut (90% Pro / 10% Platform) */}
         <AnalyticsChartCard
@@ -434,119 +676,7 @@ export function ProAnalyticsSection({
         </AnalyticsChartCard>
 
         {/* Full-mode: Gross Revenue vs. Net Profit Comparison Area Chart */}
-        {variant === "full" && (
-          <AnalyticsChartCard
-            title={pick("Total revenue vs. your net profit", "کل آمدنی بمقابلہ آپ کا خالص منافع")}
-            className="lg:col-span-12"
-            headerRight={
-              <AnalyticsLegend
-                items={[
-                  {
-                    label: pick("Total revenue (100%)", "کل آمدنی (100%)"),
-                    color: ANALYTICS_COLORS.primary,
-                    shape: "circle",
-                  },
-                  {
-                    label: pick("Your net profit (90%)", "خالص منافع (90%)"),
-                    color: ANALYTICS_COLORS.positive,
-                    shape: "square",
-                  },
-                  {
-                    label: pick("Platform fee (10%)", "پلیٹ فارم فیس (10%)"),
-                    color: ANALYTICS_COLORS.amber,
-                    shape: "circle",
-                  },
-                ]}
-              />
-            }
-          >
-            {!hasMonthlyActivity ? (
-              <AnalyticsEmptyChart
-                icon={<Wallet className="h-5 w-5" />}
-                title="No revenue history yet"
-                description="Complete jobs to compare your monthly gross revenue against your 90% net profit and 10% platform commission."
-                height={240}
-              />
-            ) : (
-              <AnalyticsChartFrame height={260}>
-                <AreaChart
-                  data={visibleTrend}
-                  margin={{ top: 10, right: 12, left: -4, bottom: 0 }}
-                >
-                  <defs>
-                    <linearGradient id="proNetProfitFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={ANALYTICS_COLORS.positive} stopOpacity={0.28} />
-                      <stop offset="95%" stopColor={ANALYTICS_COLORS.positive} stopOpacity={0.02} />
-                    </linearGradient>
-                    <linearGradient id="proGrossRevFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={ANALYTICS_COLORS.primary} stopOpacity={0.14} />
-                      <stop offset="95%" stopColor={ANALYTICS_COLORS.primary} stopOpacity={0.01} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    vertical={false}
-                    stroke={ANALYTICS_COLORS.grid}
-                  />
-                  <XAxis
-                    dataKey="monthLabel"
-                    tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tickFormatter={(val) => formatPkrCompact(Number(val))}
-                    tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
-                    axisLine={false}
-                    tickLine={false}
-                    width={48}
-                  />
-                  <Tooltip
-                    content={
-                      <AnalyticsTooltip
-                        labelFormatter={(lbl) => {
-                          const match = visibleTrend.find(
-                            (m) => m.monthLabel === String(lbl)
-                          );
-                          return match?.fullLabel ?? String(lbl);
-                        }}
-                        valueFormatter={(val) => formatPkrExact(val)}
-                      />
-                    }
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="earningsPkr"
-                    name="Total revenue (100%)"
-                    stroke={ANALYTICS_COLORS.primary}
-                    strokeWidth={2}
-                    strokeDasharray="4 3"
-                    fill="url(#proGrossRevFill)"
-                    activeDot={{ r: 4, fill: ANALYTICS_COLORS.primary }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="netProfitPkr"
-                    name="Your net profit (90%)"
-                    stroke={ANALYTICS_COLORS.positive}
-                    strokeWidth={2.5}
-                    fill="url(#proNetProfitFill)"
-                    activeDot={{ r: 5, fill: ANALYTICS_COLORS.positive }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="platformFeePkr"
-                    name="Platform fee (10%)"
-                    stroke={ANALYTICS_COLORS.amber}
-                    strokeWidth={2}
-                    fillOpacity={0}
-                    activeDot={{ r: 4, fill: ANALYTICS_COLORS.amber }}
-                  />
-                </AreaChart>
-              </AnalyticsChartFrame>
-            )}
-          </AnalyticsChartCard>
-        )}
+        {variant === "full" && renderRevenueVsProfitCard()}
 
         {/* Service Distribution (Donut Chart) */}
         <AnalyticsChartCard
@@ -588,6 +718,45 @@ export function ProAnalyticsSection({
             />
           )}
         </AnalyticsChartCard>
+
+        {/* Overview-mode: Activity & Offers placed beside Service distribution on the bottom-right */}
+        {variant === "overview" && (
+          <AnalyticsChartCard
+            title={activityTitle}
+            className="lg:col-span-7"
+            footer={
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <AnalyticsLegend items={activityLegendItems} />
+                {data.mostActiveMonth && (
+                  <p className="text-xs text-[var(--text-muted)]">
+                    {peakLabel}{" "}
+                    <span className="font-semibold text-[var(--text)]">
+                      {data.mostActiveMonth.fullLabel}
+                    </span>{" "}
+                    ({data.mostActiveMonth.completedJobs} completed ·{" "}
+                    {data.mostActiveMonth.offersSent} quotes)
+                  </p>
+                )}
+              </div>
+            }
+          >
+            {!hasActivityTrend ? (
+              <AnalyticsEmptyChart
+                icon={<Briefcase className="h-5 w-5" />}
+                title={pick(
+                  "No activity recorded in this period",
+                  "اس مدت میں کوئی سرگرمی ریکارڈ نہیں ہوئی"
+                )}
+                description={pick(
+                  "Send quotes and complete jobs in this period to view offers sent, completed jobs, and cancellations.",
+                  "بھیجی گئی پیشکشیں، مکمل کام اور منسوخی دیکھنے کے لیے اس مدت میں کام کریں۔"
+                )}
+              />
+            ) : (
+              renderActivityChart()
+            )}
+          </AnalyticsChartCard>
+        )}
 
         {/* Full-mode: Most Profitable Service Categories (7 cols alongside Service Distribution) */}
         {variant === "full" && (
@@ -707,93 +876,97 @@ export function ProAnalyticsSection({
         )}
       </div>
 
-      {/* Row 2: Offer Conversion Funnel (+ Job Outcomes Breakdown in full mode) */}
+      {/* Row 2: Total revenue vs. net profit on Overview, or Offer Funnel + Job Outcomes in full mode */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <AnalyticsChartCard
-          title="Offer conversion funnel"
-          className={variant === "full" ? "lg:col-span-6" : "lg:col-span-12"}
-        >
-          {!hasFunnelActivity ? (
-            <AnalyticsEmptyChart
-              icon={<Briefcase className="h-5 w-5" />}
-              title="No offer activity yet"
-              description="Send quotes on open customer opportunities to track how offers convert into completed work."
-              height={220}
-            />
-          ) : (
-            <div className="space-y-4">
-              <AnalyticsChartFrame height={200}>
-                <BarChart
-                  data={data.offerFunnel}
-                  layout="vertical"
-                  margin={{ top: 6, right: 20, left: 6, bottom: 6 }}
-                >
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    horizontal={false}
-                    stroke={ANALYTICS_COLORS.grid}
-                  />
-                  <XAxis
-                    type="number"
-                    allowDecimals={false}
-                    tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    type="category"
-                    dataKey="stage"
-                    width={92}
-                    tick={{
-                      fontSize: 12,
-                      fill: "var(--text)",
-                      fontWeight: 500,
-                    }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip
-                    cursor={{ fill: ANALYTICS_COLORS.hoverFill, opacity: 0.6 }}
-                    content={
-                      <AnalyticsTooltip
-                        valueFormatter={(val) => formatNumberPk(val)}
-                      />
-                    }
-                  />
-                  <Bar
-                    dataKey="count"
-                    name="Count"
-                    radius={[0, 8, 8, 0]}
-                    barSize={26}
+        {variant === "overview" ? (
+          renderRevenueVsProfitCard()
+        ) : (
+          <AnalyticsChartCard
+            title="Offer conversion funnel"
+            className="lg:col-span-6"
+          >
+            {!hasFunnelActivity ? (
+              <AnalyticsEmptyChart
+                icon={<Briefcase className="h-5 w-5" />}
+                title="No offer activity yet"
+                description="Send quotes on open customer opportunities to track how offers convert into completed work."
+                height={220}
+              />
+            ) : (
+              <div className="space-y-4">
+                <AnalyticsChartFrame height={200}>
+                  <BarChart
+                    data={data.offerFunnel}
+                    layout="vertical"
+                    margin={{ top: 6, right: 20, left: 6, bottom: 6 }}
                   >
-                    {data.offerFunnel.map((entry) => (
-                      <Cell key={entry.stage} fill={entry.fill} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </AnalyticsChartFrame>
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      horizontal={false}
+                      stroke={ANALYTICS_COLORS.grid}
+                    />
+                    <XAxis
+                      type="number"
+                      allowDecimals={false}
+                      tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      type="category"
+                      dataKey="stage"
+                      width={92}
+                      tick={{
+                        fontSize: 12,
+                        fill: "var(--text)",
+                        fontWeight: 500,
+                      }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      cursor={{ fill: ANALYTICS_COLORS.hoverFill, opacity: 0.6 }}
+                      content={
+                        <AnalyticsTooltip
+                          valueFormatter={(val) => formatNumberPk(val)}
+                        />
+                      }
+                    />
+                    <Bar
+                      dataKey="count"
+                      name="Count"
+                      radius={[0, 8, 8, 0]}
+                      barSize={26}
+                    >
+                      {data.offerFunnel.map((entry) => (
+                        <Cell key={entry.stage} fill={entry.fill} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </AnalyticsChartFrame>
 
-              <div className="grid grid-cols-3 gap-2.5 border-t border-[var(--border)] pt-3">
-                {data.offerFunnel.map((step) => (
-                  <div
-                    key={step.stage}
-                    className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-muted)]/60 px-3 py-2.5 text-center"
-                  >
-                    <p className="truncate text-xs font-medium text-[var(--text-muted)]">
-                      {step.stage}
-                    </p>
-                    <p className="mt-1 text-base font-bold tabular-nums text-[var(--text)]">
-                      {formatNumberPk(step.count)}
-                      <span className="ml-1 text-xs font-medium text-[var(--text-muted)]">
-                        ({step.conversionPct}%)
-                      </span>
-                    </p>
-                  </div>
-                ))}
+                <div className="grid grid-cols-3 gap-2.5 border-t border-[var(--border)] pt-3">
+                  {data.offerFunnel.map((step) => (
+                    <div
+                      key={step.stage}
+                      className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-muted)]/60 px-3 py-2.5 text-center"
+                    >
+                      <p className="truncate text-xs font-medium text-[var(--text-muted)]">
+                        {step.stage}
+                      </p>
+                      <p className="mt-1 text-base font-bold tabular-nums text-[var(--text)]">
+                        {formatNumberPk(step.count)}
+                        <span className="ml-1 text-xs font-medium text-[var(--text-muted)]">
+                          ({step.conversionPct}%)
+                        </span>
+                      </p>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
-        </AnalyticsChartCard>
+            )}
+          </AnalyticsChartCard>
+        )}
 
         {variant === "full" && (
           <AnalyticsChartCard

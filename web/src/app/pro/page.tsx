@@ -22,6 +22,7 @@ async function ProfessionalOverviewContent({
       offers={offers}
       assignedJobs={assignedJobs}
       analytics={analytics}
+      nowIso={new Date().toISOString()}
     />
   );
 }

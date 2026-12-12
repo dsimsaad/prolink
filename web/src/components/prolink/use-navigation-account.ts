@@ -11,12 +11,28 @@ import {
   type ReactNode,
 } from "react";
 import type { ProfessionalState } from "@/utils/professional";
-import { hasSupabaseAuthCookieClient } from "@/lib/preferences/cookies";
 import {
-  clearOAuthDestination,
+  clearClientAuthStorage,
+  hasSupabaseAuthCookieClient,
+} from "@/lib/preferences/cookies";
+import {
+  isSigningOutClient,
+  performClientSignOut,
+} from "@/lib/auth/client-sign-out";
+import {
   finishOAuthNavigation,
   recoverOAuthCallback,
 } from "@/utils/oauth-navigation";
+
+function isSignedOutLanding(): boolean {
+  if (typeof window === "undefined") return false;
+  if (isSigningOutClient()) return true;
+  try {
+    return new URLSearchParams(window.location.search).get("signed_out") === "1";
+  } catch {
+    return false;
+  }
+}
 
 interface Account {
   isLoggedIn: boolean;
@@ -50,11 +66,24 @@ const hasSupabaseConfig =
 export function NavigationAccountProvider({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<Account>(() => ({
     ...signedOut,
-    isChecking: hasSupabaseConfig && hasSupabaseAuthCookieClient(),
+    isChecking:
+      hasSupabaseConfig &&
+      !isSignedOutLanding() &&
+      hasSupabaseAuthCookieClient(),
   }));
   const [refreshVersion, setRefreshVersion] = useState(0);
 
   useEffect(() => {
+    if (isSignedOutLanding()) {
+      clearClientAuthStorage();
+      queueMicrotask(() => {
+        setAccount((prev) =>
+          prev.isLoggedIn || prev.isChecking ? signedOut : prev
+        );
+      });
+      return;
+    }
+
     if (recoverOAuthCallback()) return;
 
     let active = true;
@@ -164,9 +193,8 @@ export function NavigationAccountProvider({ children }: { children: ReactNode })
   }, [refreshVersion]);
 
   const handleSignOut = useCallback(async () => {
-    clearOAuthDestination();
     setAccount(signedOut);
-    window.location.replace("/auth/sign-out");
+    await performClientSignOut();
   }, []);
 
   const refreshAccount = useCallback(() => {

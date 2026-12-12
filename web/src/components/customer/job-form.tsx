@@ -578,8 +578,8 @@ export function JobForm({
                   onChange={(e) => handleCategorySearchChange(e.target.value)}
                   onKeyDown={handleCategorySearchKeyDown}
                   placeholder={pick(
-                    "Search e.g. Plumbing, Electrical, AC",
-                    "تلاش کریں مثلاً پلمبنگ، الیکٹریکل، اے سی"
+                    "Search categories...",
+                    "کیٹیگری تلاش کریں..."
                   )}
                 />
               )}

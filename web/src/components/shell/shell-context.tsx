@@ -52,6 +52,7 @@ import {
   syncProfessionalChallengesClient,
 } from "@/lib/levels/challenges-client";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { isSigningOutClient } from "@/lib/auth/client-sign-out";
 
 export interface PortalViewerContextValue {
   portal: PortalId;
@@ -612,7 +613,7 @@ export function PortalViewerProvider({
                 xpDelta: XP_REWARDS.JOB_COMPLETED,
                 jobTitle,
               });
-              router.refresh();
+              if (!isSigningOutClient()) router.refresh();
             }
           } else if (row.type === "review_received") {
             const ratingVal =
@@ -639,7 +640,7 @@ export function PortalViewerProvider({
                   rating: ratingVal,
                   jobTitle,
                 });
-                router.refresh();
+                if (!isSigningOutClient()) router.refresh();
               }
             }
           }
@@ -751,7 +752,7 @@ export function PortalViewerProvider({
             jobTitle: item.title,
           });
         }
-        if (syncRes.awarded.length > 0) {
+        if (syncRes.awarded.length > 0 && !isSigningOutClient()) {
           router.refresh();
         }
       }

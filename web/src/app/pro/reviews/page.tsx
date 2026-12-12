@@ -37,7 +37,7 @@ export default async function ProfessionalReviewsPage() {
 
       <section
         aria-label="Rating summary"
-        className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
+        className="grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
       >
         <StatCard
           label="Average rating"
@@ -121,10 +121,13 @@ export default async function ProfessionalReviewsPage() {
                   </span>
                   <Link
                     href={`/pro/jobs/${rev.job_id}`}
-                    className="inline-flex items-center gap-1 font-medium text-[var(--primary)] hover:underline"
+                    className="group inline-flex items-center gap-1 font-medium text-[var(--primary)] transition-colors hover:text-[var(--primary-hover)]"
                   >
                     <span>Open job</span>
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    <ExternalLink
+                      className="h-3 w-3 transition-transform duration-150 group-hover:translate-x-1 rtl:group-hover:-translate-x-1"
+                      aria-hidden="true"
+                    />
                   </Link>
                 </div>
               </div>

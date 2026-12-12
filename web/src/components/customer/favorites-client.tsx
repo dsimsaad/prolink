@@ -222,7 +222,7 @@ export function FavoritesClient({
       />
 
       {/* Summary Strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+      <div className="grid auto-rows-fr grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatCard
           label={t("favorites.stat.saved")}
           value={savedProfessionals.length}
@@ -364,7 +364,7 @@ export function FavoritesClient({
           />
         </Card>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-5 sm:auto-rows-fr sm:grid-cols-2 lg:grid-cols-3">
           {filteredProfessionals.map((pro) => {
             const primaryCategory = pro.category_names[0] ?? "Home Service";
             const theme = getTradeTheme(primaryCategory);

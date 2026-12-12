@@ -77,6 +77,8 @@ export function hasSupabaseAuthCookieClient(): boolean {
  */
 export function clearClientAuthStorage(): void {
   if (typeof document !== "undefined") {
+    const isHttps =
+      typeof window !== "undefined" && window.location.protocol === "https:";
     for (const part of document.cookie.split(";")) {
       const key = part.trim().split("=")[0];
       if (
@@ -86,6 +88,9 @@ export function clearClientAuthStorage(): void {
           key === "prolink_oauth_next")
       ) {
         document.cookie = `${key}=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`;
+        if (isHttps) {
+          document.cookie = `${key}=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; Secure`;
+        }
       }
     }
   }

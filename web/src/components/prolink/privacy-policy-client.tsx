@@ -230,13 +230,13 @@ export function PrivacyPolicyClient() {
             </div>
 
             {/* Key Privacy Highlights */}
-            <div className="mx-auto mt-10 grid max-w-4xl gap-4 sm:grid-cols-3">
+            <div className="mx-auto mt-10 grid max-w-4xl gap-4 sm:auto-rows-fr sm:grid-cols-3">
               {highlights.map((item) => {
                 const Icon = item.icon;
                 return (
                   <div
                     key={item.title}
-                    className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[0_8px_24px_-14px_color-mix(in_srgb,_var(--ink)_10%,_transparent)]"
+                    className="flex h-full flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[0_8px_24px_-14px_color-mix(in_srgb,_var(--ink)_10%,_transparent)]"
                   >
                     <span
                       className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${item.tileHue}`}

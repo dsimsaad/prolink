@@ -38,7 +38,7 @@ export function CustomerOverviewClient({
   jobs: CustomerJobRow[];
   recentEvents: CustomerRecentEvent[];
 }) {
-  const { t } = useLanguage();
+  const { t, pick } = useLanguage();
   const { navigateToPostJob } = useCustomerProfileGate();
 
   const {
@@ -179,7 +179,7 @@ export function CustomerOverviewClient({
 
       <section
         aria-label={t("customer.overview.metricsLabel")}
-        className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
+        className="grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
       >
         <StatCard
           label={t("customer.stat.activeJobs")}
@@ -233,25 +233,31 @@ export function CustomerOverviewClient({
         </Card>
       ) : (
         <div className="grid gap-6 lg:grid-cols-12">
-          <Card className="lg:col-span-7">
+          <Card className="flex flex-col lg:col-span-7">
             <CardHeader
               title={t("customer.needsAttention.title")}
               action={
                 <Link
                   href="/dashboard/jobs"
-                  className="text-sm font-medium text-[var(--primary)] hover:underline"
+                  className="group inline-flex items-center gap-1 text-sm font-medium text-[var(--primary)] transition-colors hover:text-[var(--primary-hover)]"
                 >
-                  {t("customer.needsAttention.allJobs")}
+                  <span>{t("customer.needsAttention.allJobs")}</span>
+                  <ArrowRight
+                    className="rtl-flip h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-1 rtl:group-hover:-translate-x-1"
+                    aria-hidden="true"
+                  />
                 </Link>
               }
             />
 
             {attentionItems.length === 0 ? (
-              <EmptyState
-                icon={<CheckCircle2 className="h-6 w-6" />}
-                title={t("customer.needsAttention.emptyTitle")}
-                description={t("customer.needsAttention.emptyDesc")}
-              />
+              <div className="flex flex-1 flex-col justify-center">
+                <EmptyState
+                  icon={<CheckCircle2 className="h-6 w-6" />}
+                  title={t("customer.needsAttention.emptyTitle")}
+                  description={t("customer.needsAttention.emptyDesc")}
+                />
+              </div>
             ) : (
               <ul className="divide-y divide-[var(--border)]">
                 {attentionItems.slice(0, 5).map((item) => (
@@ -296,19 +302,35 @@ export function CustomerOverviewClient({
             )}
           </Card>
 
-          <Card className="lg:col-span-5">
-            <CardHeader title={t("customer.recentActivity.title")} />
+          <Card className="flex flex-col lg:col-span-5">
+            <CardHeader
+              title={t("customer.recentActivity.title")}
+              action={
+                <Link
+                  href="/dashboard/activity"
+                  className="group inline-flex items-center gap-1 text-sm font-medium text-[var(--primary)] transition-colors hover:text-[var(--primary-hover)]"
+                >
+                  <span>{pick("All activities", "تمام سرگرمیاں")}</span>
+                  <ArrowRight
+                    className="rtl-flip h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-1 rtl:group-hover:-translate-x-1"
+                    aria-hidden="true"
+                  />
+                </Link>
+              }
+            />
 
             {recentEvents.length === 0 ? (
-              <EmptyState
-                icon={<Clock className="h-6 w-6" />}
-                title={t("customer.recentActivity.emptyTitle")}
-                description={t("customer.recentActivity.emptyDesc")}
-              />
+              <div className="flex flex-1 flex-col justify-center">
+                <EmptyState
+                  icon={<Clock className="h-6 w-6" />}
+                  title={t("customer.recentActivity.emptyTitle")}
+                  description={t("customer.recentActivity.emptyDesc")}
+                />
+              </div>
             ) : (
               <div className="pt-4">
                 <Timeline
-                  items={recentEvents.map((ev) => ({
+                  items={recentEvents.slice(0, 5).map((ev) => ({
                     id: ev.id,
                     title: ev.job_title,
                     badge: <StatusChip status={ev.to_status} />,

@@ -571,21 +571,27 @@ html[dir="rtl"] .contact-select-wrap select {
   gap: 7px;
   padding: 10px 18px;
   border-radius: var(--radius-pill);
-  background: var(--secondary-soft);
-  border: 1px solid var(--secondary-border);
-  color: var(--secondary-ink);
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-soft-border);
+  color: var(--brand);
   font-size: 13px;
   font-weight: 500;
   text-decoration: none;
   transition:
     background-color var(--duration-fast) ease,
-    border-color var(--duration-fast) ease;
+    border-color var(--duration-fast) ease,
+    color var(--duration-fast) ease;
 }
 
 .contact-direct-mail-btn:hover {
-  background: color-mix(in srgb, var(--secondary) 16%, var(--surface-white));
-  border-color: var(--secondary);
-  color: var(--secondary-ink);
+  background: color-mix(in srgb, var(--brand) 16%, var(--surface-white));
+  border-color: var(--brand);
+  color: var(--brand-hover);
+}
+
+.contact-direct-mail-btn:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 
 /* Trust footer info beneath form */
@@ -799,7 +805,12 @@ html[dir="rtl"] .contact-select-wrap select {
     order: 2;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    grid-auto-rows: 1fr;
     gap: 14px;
+  }
+
+  .contact-card {
+    height: 100%;
   }
 
   .contact-main-container {
@@ -834,9 +845,11 @@ html[dir="rtl"] .contact-select-wrap select {
 
   .contact-info-stack {
     grid-template-columns: 1fr;
+    grid-auto-rows: auto;
   }
 
   .contact-card {
+    height: auto;
     padding: 18px 18px;
   }
 

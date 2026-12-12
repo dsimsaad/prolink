@@ -298,7 +298,7 @@ export const en = {
   "services.eyebrow": "Trade Directory",
   "services.title": "Household services in {city}",
   "services.subtitle": "Explore all 8 core trades available on ProLink. Post a job to receive itemised PKR quotes from verified local professionals.",
-  "services.searchPlaceholder": "Search services or tasks (e.g. AC, wiring, pipe leak)...",
+  "services.searchPlaceholder": "Search services or tasks...",
   "services.postJobInCategory": "Post a {category} job",
   "services.findCategoryPros": "Find pros",
   "services.commonTasks": "Common tasks",

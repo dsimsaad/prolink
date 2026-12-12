@@ -396,14 +396,14 @@ export function InsightsView({
             height={180}
           />
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:auto-rows-fr md:grid-cols-2">
             {vm.recommendations.map((rec) => {
               const style = INSIGHT_CARD_ACCENTS[rec.accent];
               return (
                 <article
                   key={rec.id}
                   className={cn(
-                    "flex flex-col justify-between gap-3 rounded-[var(--radius-surface)] border bg-[var(--surface)] p-5 shadow-[0_6px_20px_-10px_color-mix(in_srgb,_var(--ink)_8%,_transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_-10px_color-mix(in_srgb,_var(--brand)_12%,_transparent)]",
+                    "flex h-full flex-col justify-between gap-3 rounded-[var(--radius-surface)] border bg-[var(--surface)] p-5 shadow-[0_6px_20px_-10px_color-mix(in_srgb,_var(--ink)_8%,_transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_-10px_color-mix(in_srgb,_var(--brand)_12%,_transparent)]",
                     style.border
                   )}
                 >
@@ -439,10 +439,13 @@ export function InsightsView({
                     <div className="pt-1">
                       <Link
                         href={rec.actionHref}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline"
+                        className="group inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] transition-colors hover:text-[var(--primary-hover)]"
                       >
                         {rec.actionLabel}
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        <ArrowRight
+                          className="rtl-flip h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-1 rtl:group-hover:-translate-x-1"
+                          aria-hidden="true"
+                        />
                       </Link>
                     </div>
                   )}
