@@ -952,15 +952,11 @@ export function MessageList({
     userId,
   ]);
 
-  // Mark newest seq read when visible, focused, and near bottom
+  // Mark newest seq read when visible and near bottom
   useEffect(() => {
     if (loading || newestServerSeq <= 0) return;
     const triggerRead = () => {
-      if (
-        nearBottom &&
-        document.visibilityState === "visible" &&
-        document.hasFocus()
-      ) {
+      if (nearBottom && document.visibilityState === "visible") {
         onVisibleLatestSeq(newestServerSeq);
       }
     };

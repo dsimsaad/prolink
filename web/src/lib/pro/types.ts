@@ -118,9 +118,10 @@ export interface ProfessionalAssignedJobRow {
 
 export interface ProfessionalReviewRow {
   id: string;
-  job_id: string;
-  job_title: string;
-  reviewer_id: string;
+  is_anonymous: boolean;
+  job_id: string | null;
+  job_title: string | null;
+  reviewer_id: string | null;
   reviewer_name: string;
   professional_id: string;
   rating: number;

@@ -64,7 +64,6 @@ const PRO_FILTER_KEYS: ActivityFilterKey[] = [
   "offers",
   "cancellations",
   "disputes",
-  "reviews",
 ];
 
 const GROUP_ORDER: ActivityDateGroup[] = [
@@ -220,10 +219,22 @@ export function ActivityHistoryClient({
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
 
+  const portalItems = useMemo(() => {
+    if (portal !== "professional") return items;
+    return items.filter(
+      (item) =>
+        item.category !== "reviews" &&
+        item.kind !== "review_received" &&
+        item.kind !== "review_submitted"
+    );
+  }, [items, portal]);
+
   const rangeItems = useMemo(() => {
     const now = new Date();
-    return items.filter((item) => matchesDateRange(item.occurredAt, dateRange, now));
-  }, [items, dateRange]);
+    return portalItems.filter((item) =>
+      matchesDateRange(item.occurredAt, dateRange, now)
+    );
+  }, [portalItems, dateRange]);
 
   const filterKeys =
     portal === "professional" ? PRO_FILTER_KEYS : CUSTOMER_FILTER_KEYS;

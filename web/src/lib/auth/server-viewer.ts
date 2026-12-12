@@ -1,6 +1,11 @@
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
+import {
+  isMissingTargetRoleColumnError,
+  matchesNotificationRole,
+  type NotificationTargetRole,
+} from "@/lib/notifications/role-filter";
 import { normalizeGender, type GenderValue } from "@/utils/gender";
 import type { CustomerCompletenessProfile } from "@/utils/customer-profile";
 import type {
@@ -368,13 +373,51 @@ export const getCachedCustomerCompleteness = cache(
 );
 
 export const getCachedUnreadNotificationsCount = cache(
-  async (userId: string): Promise<number> => {
+  async (
+    userId: string,
+    targetRole?: NotificationTargetRole
+  ): Promise<number> => {
     const supabase = await getServerSupabase();
-    const { count } = await supabase
+    let query = supabase
       .from("notifications")
       .select("id", { count: "estimated", head: true })
       .eq("user_id", userId)
-      .is("read_at", null);
-    return count ?? 0;
+      .is("read_at", null)
+      .neq("type", "review_received")
+      .neq("type", "review");
+
+    if (targetRole) {
+      query = query.eq("target_role", targetRole);
+    }
+
+    const { count, error } = await query;
+    if (!error) {
+      return count ?? 0;
+    }
+
+    if (targetRole && isMissingTargetRoleColumnError(error)) {
+      const { data } = await supabase
+        .from("notifications")
+        .select("type, payload")
+        .eq("user_id", userId)
+        .is("read_at", null)
+        .neq("type", "review_received")
+        .neq("type", "review")
+        .limit(200);
+      return (data ?? []).filter((n) =>
+        matchesNotificationRole(
+          {
+            type: String(n.type ?? ""),
+            payload:
+              n.payload && typeof n.payload === "object"
+                ? (n.payload as Record<string, unknown>)
+                : {},
+          },
+          targetRole
+        )
+      ).length;
+    }
+
+    return 0;
   }
 );

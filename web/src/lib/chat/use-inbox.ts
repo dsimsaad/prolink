@@ -90,6 +90,29 @@ export function useInbox(
     conversationsRef.current = conversations;
   }, [conversations]);
 
+  const optimisticReadSeqRef = useRef<Map<string, number>>(new Map());
+
+  const applyOptimisticRead = useCallback(
+    (rows: ChatConversationSummary[]): ChatConversationSummary[] => {
+      const readMap = optimisticReadSeqRef.current;
+      if (readMap.size === 0) return rows;
+      return rows.map((row) => {
+        const markedSeq = readMap.get(row.id);
+        if (markedSeq === undefined) return row;
+        const latestSeq = row.last_message_seq ?? 0;
+        if (latestSeq <= markedSeq) {
+          return {
+            ...row,
+            my_last_read_seq: Math.max(row.my_last_read_seq, markedSeq),
+            unread_count: 0,
+          };
+        }
+        return row;
+      });
+    },
+    []
+  );
+
   const loadFirstPage = useCallback(async () => {
     if (!userId) return;
     setError(null);
@@ -108,14 +131,14 @@ export function useInbox(
         ? (data as RawInboxRow[]).map(normalizeInboxRow)
         : [];
 
-      setConversations(sortConversations(rows));
+      setConversations(sortConversations(applyOptimisticRead(rows)));
       setHasMore(rows.length >= CHAT_INBOX_PAGE_SIZE);
     } catch (err) {
       setError(mapChatError(err));
     } finally {
       setLoading(false);
     }
-  }, [userId]);
+  }, [userId, applyOptimisticRead]);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -148,7 +171,7 @@ export function useInbox(
       setConversations((prev) => {
         const byId = new Map<string, ChatConversationSummary>();
         for (const item of prev) byId.set(item.id, item);
-        for (const item of rows) byId.set(item.id, item);
+        for (const item of applyOptimisticRead(rows)) byId.set(item.id, item);
         return sortConversations(Array.from(byId.values()));
       });
       setHasMore(rows.length >= CHAT_INBOX_PAGE_SIZE);
@@ -157,19 +180,27 @@ export function useInbox(
     } finally {
       setLoadingMore(false);
     }
-  }, [userId, loadingMore, hasMore, conversations]);
+  }, [userId, loadingMore, hasMore, conversations, applyOptimisticRead]);
 
   const markLocalRead = useCallback((conversationId: string, readSeq: number) => {
+    const prevMarked = optimisticReadSeqRef.current.get(conversationId) ?? 0;
+    const nextMarked = Math.max(prevMarked, readSeq);
+    optimisticReadSeqRef.current.set(conversationId, nextMarked);
     setConversations((prev) =>
-      prev.map((c) =>
-        c.id === conversationId
-          ? {
-              ...c,
-              my_last_read_seq: Math.max(c.my_last_read_seq, readSeq),
-              unread_count: 0,
-            }
-          : c
-      )
+      prev.map((c) => {
+        if (c.id !== conversationId) return c;
+        const resolvedReadSeq = Math.max(
+          c.my_last_read_seq,
+          c.last_message_seq ?? 0,
+          nextMarked
+        );
+        optimisticReadSeqRef.current.set(conversationId, resolvedReadSeq);
+        return {
+          ...c,
+          my_last_read_seq: resolvedReadSeq,
+          unread_count: 0,
+        };
+      })
     );
   }, []);
 

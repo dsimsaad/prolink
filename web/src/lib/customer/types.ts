@@ -130,6 +130,7 @@ export interface CustomerNotificationItem {
   id: string;
   user_id: string;
   type: string;
+  target_role?: "customer" | "professional" | null;
   payload: Record<string, unknown>;
   read_at: string | null;
   created_at: string;

@@ -261,19 +261,23 @@ public interface IAdminRepository
     Task<IReadOnlyList<NotificationRecord>> GetUserNotificationsAsync(
         Guid userId,
         int limit = 50,
+        string? targetRole = null,
         CancellationToken ct = default);
 
     Task<int> GetUnreadNotificationCountAsync(
         Guid userId,
+        string? targetRole = null,
         CancellationToken ct = default);
 
     Task<bool> MarkNotificationReadAsync(
         Guid userId,
         Guid notificationId,
+        string? targetRole = null,
         CancellationToken ct = default);
 
     Task<int> MarkAllNotificationsReadAsync(
         Guid userId,
+        string? targetRole = null,
         CancellationToken ct = default);
 
     Task<AdminAnnouncementRecord> CreateAdminAnnouncementAsync(

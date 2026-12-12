@@ -10,6 +10,7 @@ import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { usePortalViewer } from "@/components/shell/shell-context";
+import { createClient } from "@/utils/supabase/client";
 import { CHAT_EDIT_WINDOW_MS } from "@/lib/chat/config";
 import { useInbox } from "@/lib/chat/use-inbox";
 import { useThread } from "@/lib/chat/use-thread";
@@ -400,6 +401,16 @@ export function ChatApp({
   }, [inbox.loading, inbox.totalUnread, setUnreadMessages]);
 
   function handleSelectConversation(convId: string) {
+    const target = inbox.conversations.find((c) => c.id === convId);
+    const targetSeq = target?.last_message_seq ?? 0;
+    inbox.markLocalRead(convId, targetSeq);
+    if (target && target.unread_count > 0 && targetSeq > 0) {
+      const supabase = createClient();
+      void supabase.rpc("mark_conversation_read", {
+        p_conversation_id: convId,
+        p_up_to_seq: targetSeq,
+      });
+    }
     setSelectedId(convId);
     router.push(`${basePath}/${encodeURIComponent(convId)}`);
   }

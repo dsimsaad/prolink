@@ -522,10 +522,10 @@ export async function fetchAdminJobs(
   if (filters.status) {
     query = query.eq("status", filters.status);
   }
-  if (filters.categoryId) {
+  if (typeof filters.categoryId === "number") {
     query = query.eq("category_id", filters.categoryId);
   }
-  if (filters.areaId) {
+  if (typeof filters.areaId === "number") {
     query = query.eq("area_id", filters.areaId);
   }
   if (filters.urgency) {
@@ -856,19 +856,31 @@ export async function fetchAdminReports(
 
 export async function fetchAdminAreas(
   supabase: SupabaseClient
-): Promise<{ id: number; name: string; city: string }[]> {
+): Promise<{ id: number; name: string; lat: number | null; lng: number | null }[]> {
   const { data, error } = await supabase
     .from("areas")
-    .select("id, name, city")
-    .order("name");
+    .select("id, name, lat, lng")
+    .order("name", { ascending: true });
   if (error) {
     throw new Error(error.message);
   }
-  return ((data ?? []) as { id: number; name: string; city: string }[]).map((a) => ({
-    id: Number(a.id),
-    name: formatAreaDisplayName(a.name),
-    city: a.city,
-  }));
+  return ((data ?? []) as {
+    id: number;
+    name: string;
+    lat: number | null;
+    lng: number | null;
+  }[])
+    .map((a) => {
+      const lat = a.lat !== null && a.lat !== undefined ? Number(a.lat) : null;
+      const lng = a.lng !== null && a.lng !== undefined ? Number(a.lng) : null;
+      return {
+        id: Number(a.id),
+        name: formatAreaDisplayName(a.name, lat, lng),
+        lat,
+        lng,
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export async function resolveReportRpc(

@@ -684,7 +684,8 @@ public sealed class FakeAdminRepository : IAdminRepository
                 "new_job_match",
                 payloadJson,
                 null,
-                now));
+                now,
+                "professional"));
         }
         return Task.CompletedTask;
     }
@@ -1038,10 +1039,14 @@ public sealed class FakeAdminRepository : IAdminRepository
     public Task<IReadOnlyList<NotificationRecord>> GetUserNotificationsAsync(
         Guid userId,
         int limit = 50,
+        string? targetRole = null,
         CancellationToken ct = default)
     {
         IReadOnlyList<NotificationRecord> list = StoredNotifications
-            .Where(n => n.UserId == userId)
+            .Where(n => n.UserId == userId
+                        && n.Type != "review_received"
+                        && n.Type != "review"
+                        && (targetRole is null || string.Equals(n.TargetRole, targetRole, StringComparison.OrdinalIgnoreCase)))
             .OrderByDescending(n => n.CreatedAt)
             .Take(Math.Clamp(limit, 1, 100))
             .ToArray();
@@ -1050,15 +1055,22 @@ public sealed class FakeAdminRepository : IAdminRepository
 
     public Task<int> GetUnreadNotificationCountAsync(
         Guid userId,
+        string? targetRole = null,
         CancellationToken ct = default)
     {
-        int count = StoredNotifications.Count(n => n.UserId == userId && n.ReadAt is null);
+        int count = StoredNotifications.Count(n =>
+            n.UserId == userId
+            && n.ReadAt is null
+            && n.Type != "review_received"
+            && n.Type != "review"
+            && (targetRole is null || string.Equals(n.TargetRole, targetRole, StringComparison.OrdinalIgnoreCase)));
         return Task.FromResult(count);
     }
 
     public Task<bool> MarkNotificationReadAsync(
         Guid userId,
         Guid notificationId,
+        string? targetRole = null,
         CancellationToken ct = default)
     {
         var now = DateTimeOffset.UtcNow;
@@ -1066,7 +1078,8 @@ public sealed class FakeAdminRepository : IAdminRepository
         {
             if (StoredNotifications[i].Id == notificationId
                 && StoredNotifications[i].UserId == userId
-                && StoredNotifications[i].ReadAt is null)
+                && StoredNotifications[i].ReadAt is null
+                && (targetRole is null || string.Equals(StoredNotifications[i].TargetRole, targetRole, StringComparison.OrdinalIgnoreCase)))
             {
                 StoredNotifications[i] = StoredNotifications[i] with { ReadAt = now };
                 return Task.FromResult(true);
@@ -1077,13 +1090,16 @@ public sealed class FakeAdminRepository : IAdminRepository
 
     public Task<int> MarkAllNotificationsReadAsync(
         Guid userId,
+        string? targetRole = null,
         CancellationToken ct = default)
     {
         var now = DateTimeOffset.UtcNow;
         int updated = 0;
         for (int i = 0; i < StoredNotifications.Count; i++)
         {
-            if (StoredNotifications[i].UserId == userId && StoredNotifications[i].ReadAt is null)
+            if (StoredNotifications[i].UserId == userId
+                && StoredNotifications[i].ReadAt is null
+                && (targetRole is null || string.Equals(StoredNotifications[i].TargetRole, targetRole, StringComparison.OrdinalIgnoreCase)))
             {
                 StoredNotifications[i] = StoredNotifications[i] with { ReadAt = now };
                 updated++;

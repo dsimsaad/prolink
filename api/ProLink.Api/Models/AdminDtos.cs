@@ -52,7 +52,8 @@ public sealed record NotificationRecord(
     string Type,
     string PayloadJson,
     DateTimeOffset? ReadAt,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string TargetRole = "customer");
 
 public sealed record CreateAdminAnnouncementRequest(
     string? Audience,

@@ -32,7 +32,7 @@ export default async function ProfessionalLayout({
   const [profileRow, proInfo, unreadCount] = await Promise.all([
     getCachedProfileRow(user.id),
     getCachedProfessionalState(),
-    getCachedUnreadNotificationsCount(user.id),
+    getCachedUnreadNotificationsCount(user.id, "professional"),
   ]);
 
   if (profileRow?.role === "admin" || proInfo.profile?.role === "admin") {

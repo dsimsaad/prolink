@@ -19,6 +19,10 @@ import {
   type ProfessionalXpEvent,
   type XpEventType,
 } from "@/lib/levels/xp";
+import {
+  isMissingTargetRoleColumnError,
+  matchesNotificationRole,
+} from "@/lib/notifications/role-filter";
 import type { ProAnalyticsData } from "@/lib/analytics/types";
 import { computeProfessionalAnalyticsFromData } from "@/lib/pro/analytics";
 import type {
@@ -1056,7 +1060,16 @@ export async function fetchProfessionalReviews(
     .order("created_at", { ascending: false })
     .limit(100);
 
-  const rawReviews = reviewsRes.data ?? [];
+  const rawReviews = (reviewsRes.data ?? []) as Array<{
+    id: string;
+    job_id: string;
+    reviewer_id: string;
+    professional_id: string;
+    rating: number;
+    comment: string | null;
+    created_at: string;
+    is_anonymous?: boolean | null;
+  }>;
   if (rawReviews.length === 0) {
     return {
       reviews: [],
@@ -1065,14 +1078,24 @@ export async function fetchProfessionalReviews(
     };
   }
 
-  const jobIds = Array.from(new Set(rawReviews.map((r) => String(r.job_id))));
+  // Only look up job/customer metadata for explicitly non-anonymous reviews.
+  const nonAnonymousReviews = rawReviews.filter(
+    (r) => r.is_anonymous === false
+  );
+  const jobIds = Array.from(
+    new Set(nonAnonymousReviews.map((r) => String(r.job_id)))
+  );
   const reviewerIds = Array.from(
-    new Set(rawReviews.map((r) => String(r.reviewer_id)))
+    new Set(nonAnonymousReviews.map((r) => String(r.reviewer_id)))
   );
 
   const [jobsRes, profilesRes] = await Promise.all([
-    supabase.from("jobs").select("id, title").in("id", jobIds),
-    supabase.from("profiles").select("id, full_name").in("id", reviewerIds),
+    jobIds.length > 0
+      ? supabase.from("jobs").select("id, title").in("id", jobIds)
+      : Promise.resolve({ data: [] as { id: string; title: string }[] }),
+    reviewerIds.length > 0
+      ? supabase.from("profiles").select("id, full_name").in("id", reviewerIds)
+      : Promise.resolve({ data: [] as { id: string; full_name: string }[] }),
   ]);
 
   const jobTitleMap = new Map<string, string>();
@@ -1085,17 +1108,37 @@ export async function fetchProfessionalReviews(
     reviewerNameMap.set(String(p.id), getFirstName(String(p.full_name || "")));
   }
 
-  const reviews: ProfessionalReviewRow[] = rawReviews.map((r) => ({
-    id: String(r.id),
-    job_id: String(r.job_id),
-    job_title: jobTitleMap.get(String(r.job_id)) ?? "Completed job",
-    reviewer_id: String(r.reviewer_id),
-    reviewer_name: "Anonymous customer",
-    professional_id: String(r.professional_id),
-    rating: Number(r.rating),
-    comment: r.comment ? String(r.comment) : null,
-    created_at: String(r.created_at),
-  }));
+  const reviews: ProfessionalReviewRow[] = rawReviews.map((r) => {
+    const isAnonymous = r.is_anonymous !== false;
+    if (isAnonymous) {
+      return {
+        id: String(r.id),
+        is_anonymous: true,
+        job_id: null,
+        job_title: null,
+        reviewer_id: null,
+        reviewer_name: "Anonymous customer",
+        professional_id: String(r.professional_id),
+        rating: Number(r.rating),
+        comment: r.comment ? String(r.comment) : null,
+        created_at: String(r.created_at),
+      };
+    }
+
+    return {
+      id: String(r.id),
+      is_anonymous: false,
+      job_id: String(r.job_id),
+      job_title: jobTitleMap.get(String(r.job_id)) ?? "Completed job",
+      reviewer_id: String(r.reviewer_id),
+      reviewer_name:
+        reviewerNameMap.get(String(r.reviewer_id)) ?? "Customer",
+      professional_id: String(r.professional_id),
+      rating: Number(r.rating),
+      comment: r.comment ? String(r.comment) : null,
+      created_at: String(r.created_at),
+    };
+  });
 
   const sum = reviews.reduce((acc, r) => acc + r.rating, 0);
   const computedAvg = Number((sum / reviews.length).toFixed(2));
@@ -1281,22 +1324,59 @@ export async function fetchProfessionalNotifications(
 ): Promise<CustomerNotificationItem[]> {
   const supabase = await getServerSupabase();
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("notifications")
-    .select("id, user_id, type, payload, read_at, created_at")
+    .select("id, user_id, type, target_role, payload, read_at, created_at")
     .eq("user_id", professionalId)
+    .eq("target_role", "professional")
+    .neq("type", "review_received")
+    .neq("type", "review")
     .order("created_at", { ascending: false })
     .limit(100);
 
-  return (data ?? []).map((n) => ({
-    id: String(n.id),
-    user_id: String(n.user_id),
-    type: String(n.type),
-    payload:
-      n.payload && typeof n.payload === "object"
-        ? (n.payload as Record<string, unknown>)
-        : {},
-    read_at: n.read_at ? String(n.read_at) : null,
-    created_at: String(n.created_at),
-  }));
+  if (!error) {
+    return (data ?? []).map((n) => ({
+      id: String(n.id),
+      user_id: String(n.user_id),
+      type: String(n.type),
+      target_role:
+        n.target_role === "customer" || n.target_role === "professional"
+          ? n.target_role
+          : "professional",
+      payload:
+        n.payload && typeof n.payload === "object"
+          ? (n.payload as Record<string, unknown>)
+          : {},
+      read_at: n.read_at ? String(n.read_at) : null,
+      created_at: String(n.created_at),
+    }));
+  }
+
+  if (isMissingTargetRoleColumnError(error)) {
+    const fallback = await supabase
+      .from("notifications")
+      .select("id, user_id, type, payload, read_at, created_at")
+      .eq("user_id", professionalId)
+      .neq("type", "review_received")
+      .neq("type", "review")
+      .order("created_at", { ascending: false })
+      .limit(150);
+
+    return (fallback.data ?? [])
+      .map((n) => ({
+        id: String(n.id),
+        user_id: String(n.user_id),
+        type: String(n.type),
+        payload:
+          n.payload && typeof n.payload === "object"
+            ? (n.payload as Record<string, unknown>)
+            : {},
+        read_at: n.read_at ? String(n.read_at) : null,
+        created_at: String(n.created_at),
+      }))
+      .filter((n) => matchesNotificationRole(n, "professional"))
+      .slice(0, 100);
+  }
+
+  return [];
 }

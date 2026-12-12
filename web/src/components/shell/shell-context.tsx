@@ -28,6 +28,11 @@ import {
   markNotificationReadAction,
 } from "@/lib/notifications/actions";
 import {
+  isMissingTargetRoleColumnError,
+  matchesNotificationRole,
+  type NotificationTargetRole,
+} from "@/lib/notifications/role-filter";
+import {
   createPrivateInboxChannel,
   ensureRealtimeAuth,
   subscribeRealtimeAuthRefresh,
@@ -42,8 +47,6 @@ import { useToast } from "@/components/ui/toast";
 import { useXpStarAnimation } from "@/components/ui/xp-star-popup";
 import {
   calculateLevelFromXp,
-  getReviewXpEventType,
-  getXpDeltaForReview,
   XP_REWARDS,
   type XpEventType,
 } from "@/lib/levels/xp";
@@ -382,18 +385,32 @@ export function PortalViewerProvider({
     };
   }, [portal, userId]);
 
+  const notificationRole: NotificationTargetRole | null =
+    portal === "professional"
+      ? "professional"
+      : portal === "customer"
+        ? "customer"
+        : null;
+
   const ensureRecentNotificationsLoaded = useCallback(() => {
     if (!userId || recentLoadedRef.current || recentLoadingRef.current) return;
     recentLoadingRef.current = true;
     const supabase = createClient();
     void (async () => {
       try {
-        const { data, error } = await supabase
+        let query = supabase
           .from("notifications")
-          .select("id, user_id, type, payload, read_at, created_at")
+          .select("id, user_id, type, target_role, payload, read_at, created_at")
           .eq("user_id", userId)
+          .neq("type", "review_received")
+          .neq("type", "review")
           .order("created_at", { ascending: false })
           .limit(5);
+        if (notificationRole) {
+          query = query.eq("target_role", notificationRole);
+        }
+
+        const { data, error } = await query;
 
         if (!error && Array.isArray(data)) {
           recentLoadedRef.current = true;
@@ -402,6 +419,10 @@ export function PortalViewerProvider({
               id: String(n.id),
               user_id: String(n.user_id),
               type: String(n.type),
+              target_role:
+                n.target_role === "customer" || n.target_role === "professional"
+                  ? n.target_role
+                  : notificationRole,
               payload:
                 n.payload && typeof n.payload === "object"
                   ? (n.payload as Record<string, unknown>)
@@ -410,12 +431,55 @@ export function PortalViewerProvider({
               created_at: String(n.created_at),
             }))
           );
+        } else if (notificationRole && isMissingTargetRoleColumnError(error)) {
+          const fallback = await supabase
+            .from("notifications")
+            .select("id, user_id, type, payload, read_at, created_at")
+            .eq("user_id", userId)
+            .neq("type", "review_received")
+            .neq("type", "review")
+            .order("created_at", { ascending: false })
+            .limit(40);
+          if (!fallback.error && Array.isArray(fallback.data)) {
+            recentLoadedRef.current = true;
+            setRecentNotifications(
+              fallback.data
+                .map((n) => ({
+                  id: String(n.id),
+                  user_id: String(n.user_id),
+                  type: String(n.type),
+                  payload:
+                    n.payload && typeof n.payload === "object"
+                      ? (n.payload as Record<string, unknown>)
+                      : {},
+                  read_at: n.read_at ? String(n.read_at) : null,
+                  created_at: String(n.created_at),
+                }))
+                .filter((n) => matchesNotificationRole(n, notificationRole))
+                .slice(0, 5)
+            );
+          }
         }
       } finally {
         recentLoadingRef.current = false;
       }
     })();
-  }, [userId]);
+  }, [userId, notificationRole]);
+
+  const [prevPortal, setPrevPortal] = useState<PortalId>(portal);
+  if (prevPortal !== portal) {
+    setPrevPortal(portal);
+    setRecentNotifications([]);
+    setUnreadCount(initialUnreadNotifications);
+    setMarkedAllReadAt(null);
+    setMarkedReadMap({});
+  }
+
+  // Reset loaded refs whenever workspace mode (portal) changes
+  useEffect(() => {
+    recentLoadedRef.current = false;
+    recentLoadingRef.current = false;
+  }, [portal]);
 
   // Consolidated manual refresh (only runs when refreshViewer() is explicitly called)
   useEffect(() => {
@@ -445,18 +509,36 @@ export function PortalViewerProvider({
                 .eq("profile_id", userId)
                 .maybeSingle()
             : Promise.resolve({ data: null, error: null }),
-          supabase
-            .from("notifications")
-            .select("id", { count: "estimated", head: true })
-            .eq("user_id", userId)
-            .is("read_at", null),
+          (() => {
+            let q = supabase
+              .from("notifications")
+              .select("id", { count: "estimated", head: true })
+              .eq("user_id", userId)
+              .is("read_at", null)
+              .neq("type", "review_received")
+              .neq("type", "review");
+            if (notificationRole) {
+              q = q.eq("target_role", notificationRole);
+            }
+            return q;
+          })(),
           recentLoadedRef.current
-            ? supabase
-                .from("notifications")
-                .select("id, user_id, type, payload, read_at, created_at")
-                .eq("user_id", userId)
-                .order("created_at", { ascending: false })
-                .limit(5)
+            ? (() => {
+                let q = supabase
+                  .from("notifications")
+                  .select(
+                    "id, user_id, type, target_role, payload, read_at, created_at"
+                  )
+                  .eq("user_id", userId)
+                  .neq("type", "review_received")
+                  .neq("type", "review")
+                  .order("created_at", { ascending: false })
+                  .limit(5);
+                if (notificationRole) {
+                  q = q.eq("target_role", notificationRole);
+                }
+                return q;
+              })()
             : Promise.resolve({ data: null, error: null }),
         ]);
 
@@ -525,7 +607,7 @@ export function PortalViewerProvider({
     return () => {
       active = false;
     };
-  }, [portal, userId, refreshTick]);
+  }, [portal, userId, refreshTick, notificationRole]);
 
   // Persistent notifications Realtime subscription (never torn down on refreshTick)
   useEffect(() => {
@@ -545,6 +627,34 @@ export function PortalViewerProvider({
         },
         (change) => {
           if (!active) return;
+
+          const eventRow = (change.new ?? change.old ?? {}) as Record<
+            string,
+            unknown
+          >;
+          const changedType = String(eventRow.type ?? "");
+          const changedTargetRole =
+            typeof eventRow.target_role === "string"
+              ? eventRow.target_role
+              : null;
+          const changedPayload =
+            eventRow.payload && typeof eventRow.payload === "object"
+              ? (eventRow.payload as Record<string, unknown>)
+              : {};
+
+          if (
+            !matchesNotificationRole(
+              {
+                type: changedType,
+                target_role: changedTargetRole,
+                payload: changedPayload,
+              },
+              notificationRole
+            )
+          ) {
+            return;
+          }
+
           setNotificationsVersion((v) => v + 1);
 
           if (change.eventType === "INSERT" && change.new) {
@@ -615,34 +725,6 @@ export function PortalViewerProvider({
               });
               if (!isSigningOutClient()) router.refresh();
             }
-          } else if (row.type === "review_received") {
-            const ratingVal =
-              typeof p.rating === "number"
-                ? p.rating
-                : typeof p.rating === "string" && p.rating.trim() !== ""
-                  ? Number(p.rating)
-                  : NaN;
-            if (Number.isFinite(ratingVal)) {
-              const eventType = getReviewXpEventType(ratingVal);
-              const xpDelta = getXpDeltaForReview(ratingVal);
-              const reviewKey =
-                typeof p.review_id === "string" && p.review_id
-                  ? `review:${p.review_id}`
-                  : typeof p.job_id === "string" && p.job_id
-                    ? `review_job:${p.job_id}`
-                    : `review_notif:${String(row.id ?? "")}`;
-              const jobTitle = typeof p.title === "string" ? p.title : null;
-              if (eventType && xpDelta !== 0) {
-                triggerXpAnimation({
-                  eventKey: reviewKey,
-                  eventType,
-                  xpDelta,
-                  rating: ratingVal,
-                  jobTitle,
-                });
-                if (!isSigningOutClient()) router.refresh();
-              }
-            }
           }
         }
       )
@@ -657,7 +739,14 @@ export function PortalViewerProvider({
       stopAuth();
       void supabase.removeChannel(channel);
     };
-  }, [portal, professionalState, userId, triggerXpAnimation, router]);
+  }, [
+    portal,
+    professionalState,
+    userId,
+    notificationRole,
+    triggerXpAnimation,
+    router,
+  ]);
 
   // Professional XP & Level live listener + unseen celebration queue
   useEffect(() => {
@@ -824,7 +913,14 @@ export function PortalViewerProvider({
       window.clearTimeout(timer);
       void supabase.removeChannel(xpChannel);
     };
-  }, [portal, professionalState, userId, triggerXpAnimation, router]);
+  }, [
+    portal,
+    professionalState,
+    userId,
+    notificationRole,
+    triggerXpAnimation,
+    router,
+  ]);
 
   const updateGender = useCallback(
     async (next: GenderValue): Promise<boolean> => {
@@ -908,7 +1004,11 @@ export function PortalViewerProvider({
         setUnreadCount((c) => Math.max(0, c - 1));
       }
 
-      const result = await markNotificationReadAction(userId, id);
+      const result = await markNotificationReadAction(
+        userId,
+        id,
+        notificationRole ?? undefined
+      );
       if (!result.ok) {
         // Rollback on failure
         setRecentNotifications(prevRecent);
@@ -928,7 +1028,14 @@ export function PortalViewerProvider({
       setMarkedReadMap((prev) => ({ ...prev, [id]: result.readAt }));
       setNotificationsVersion((v) => v + 1);
     },
-    [userId, recentNotifications, unreadCount, markedReadMap, toast]
+    [
+      userId,
+      notificationRole,
+      recentNotifications,
+      unreadCount,
+      markedReadMap,
+      toast,
+    ]
   );
 
   const markAllNotificationsRead = useCallback(
@@ -952,7 +1059,10 @@ export function PortalViewerProvider({
       setUnreadCount(0);
       setMarkedAllReadAt(nowIso);
 
-      const result = await markAllNotificationsReadAction(userId);
+      const result = await markAllNotificationsReadAction(
+        userId,
+        notificationRole ?? undefined
+      );
       setMarkingAllNotificationsRead(false);
 
       if (!result.ok) {
@@ -979,6 +1089,7 @@ export function PortalViewerProvider({
       unreadCount,
       recentNotifications,
       userId,
+      notificationRole,
       markingAllNotificationsRead,
       markedAllReadAt,
       toast,

@@ -2,6 +2,10 @@ import { getServerSupabase } from "@/lib/auth/server-viewer";
 import { getCachedReferenceMaps } from "@/lib/reference/reference-data";
 import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
 import { parseJobImagesColumn, signJobImages } from "@/lib/jobs/images";
+import {
+  isMissingTargetRoleColumnError,
+  matchesNotificationRole,
+} from "@/lib/notifications/role-filter";
 import type {
   AreaOption,
   AssignedProfessionalCardData,
@@ -612,22 +616,59 @@ export async function fetchCustomerNotifications(
 ): Promise<CustomerNotificationItem[]> {
   const supabase = await getServerSupabase();
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("notifications")
-    .select("id, user_id, type, payload, read_at, created_at")
+    .select("id, user_id, type, target_role, payload, read_at, created_at")
     .eq("user_id", customerId)
+    .eq("target_role", "customer")
+    .neq("type", "review_received")
+    .neq("type", "review")
     .order("created_at", { ascending: false })
     .limit(100);
 
-  return (data ?? []).map((n) => ({
-    id: String(n.id),
-    user_id: String(n.user_id),
-    type: String(n.type),
-    payload:
-      n.payload && typeof n.payload === "object"
-        ? (n.payload as Record<string, unknown>)
-        : {},
-    read_at: n.read_at ? String(n.read_at) : null,
-    created_at: String(n.created_at),
-  }));
+  if (!error) {
+    return (data ?? []).map((n) => ({
+      id: String(n.id),
+      user_id: String(n.user_id),
+      type: String(n.type),
+      target_role:
+        n.target_role === "customer" || n.target_role === "professional"
+          ? n.target_role
+          : "customer",
+      payload:
+        n.payload && typeof n.payload === "object"
+          ? (n.payload as Record<string, unknown>)
+          : {},
+      read_at: n.read_at ? String(n.read_at) : null,
+      created_at: String(n.created_at),
+    }));
+  }
+
+  if (isMissingTargetRoleColumnError(error)) {
+    const fallback = await supabase
+      .from("notifications")
+      .select("id, user_id, type, payload, read_at, created_at")
+      .eq("user_id", customerId)
+      .neq("type", "review_received")
+      .neq("type", "review")
+      .order("created_at", { ascending: false })
+      .limit(150);
+
+    return (fallback.data ?? [])
+      .map((n) => ({
+        id: String(n.id),
+        user_id: String(n.user_id),
+        type: String(n.type),
+        payload:
+          n.payload && typeof n.payload === "object"
+            ? (n.payload as Record<string, unknown>)
+            : {},
+        read_at: n.read_at ? String(n.read_at) : null,
+        created_at: String(n.created_at),
+      }))
+      .filter((n) => matchesNotificationRole(n, "customer"))
+      .slice(0, 100);
+  }
+
+  return [];
 }

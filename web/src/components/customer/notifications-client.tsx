@@ -8,6 +8,10 @@ import {
   markAllNotificationsReadAction,
   markNotificationReadAction,
 } from "@/lib/notifications/actions";
+import {
+  isMissingTargetRoleColumnError,
+  matchesNotificationRole,
+} from "@/lib/notifications/role-filter";
 import { usePortalViewer } from "@/components/shell/shell-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -48,25 +52,65 @@ export function NotificationsClient({
     const refreshNotifications = async () => {
       const { data, error } = await supabase
         .from("notifications")
-        .select("id, user_id, type, payload, read_at, created_at")
+        .select("id, user_id, type, target_role, payload, read_at, created_at")
         .eq("user_id", activeUserId)
+        .eq("target_role", mode)
+        .neq("type", "review_received")
+        .neq("type", "review")
         .order("created_at", { ascending: false })
         .limit(100);
 
-      if (!active || error || !Array.isArray(data)) return;
-      setRawItems(
-        data.map((n) => ({
-          id: String(n.id),
-          user_id: String(n.user_id),
-          type: String(n.type),
-          payload:
-            n.payload && typeof n.payload === "object"
-              ? (n.payload as Record<string, unknown>)
-              : {},
-          read_at: n.read_at ? String(n.read_at) : null,
-          created_at: String(n.created_at),
-        }))
-      );
+      if (!active) return;
+
+      if (!error && Array.isArray(data)) {
+        setRawItems(
+          data.map((n) => ({
+            id: String(n.id),
+            user_id: String(n.user_id),
+            type: String(n.type),
+            target_role:
+              n.target_role === "customer" || n.target_role === "professional"
+                ? n.target_role
+                : mode,
+            payload:
+              n.payload && typeof n.payload === "object"
+                ? (n.payload as Record<string, unknown>)
+                : {},
+            read_at: n.read_at ? String(n.read_at) : null,
+            created_at: String(n.created_at),
+          }))
+        );
+        return;
+      }
+
+      if (isMissingTargetRoleColumnError(error)) {
+        const fallback = await supabase
+          .from("notifications")
+          .select("id, user_id, type, payload, read_at, created_at")
+          .eq("user_id", activeUserId)
+          .neq("type", "review_received")
+          .neq("type", "review")
+          .order("created_at", { ascending: false })
+          .limit(150);
+
+        if (!active || fallback.error || !Array.isArray(fallback.data)) return;
+        setRawItems(
+          fallback.data
+            .map((n) => ({
+              id: String(n.id),
+              user_id: String(n.user_id),
+              type: String(n.type),
+              payload:
+                n.payload && typeof n.payload === "object"
+                  ? (n.payload as Record<string, unknown>)
+                  : {},
+              read_at: n.read_at ? String(n.read_at) : null,
+              created_at: String(n.created_at),
+            }))
+            .filter((n) => matchesNotificationRole(n, mode))
+            .slice(0, 100)
+        );
+      }
     };
 
     const timer = setTimeout(() => {
@@ -77,14 +121,16 @@ export function NotificationsClient({
       active = false;
       clearTimeout(timer);
     };
-  }, [activeUserId, portalViewer.notificationsVersion]);
+  }, [activeUserId, mode, portalViewer.notificationsVersion]);
 
   const items = useMemo(() => {
     const markedAllMs = portalViewer.markedAllReadAt
       ? Date.parse(portalViewer.markedAllReadAt)
       : Number.NaN;
 
-    return rawItems.map((n) => {
+    return rawItems
+      .filter((n) => matchesNotificationRole(n, mode))
+      .map((n) => {
       if (n.read_at) return n;
       const localAt = localReadMap[n.id];
       if (localAt) return { ...n, read_at: localAt };
@@ -104,6 +150,7 @@ export function NotificationsClient({
     localReadMap,
     portalViewer.markedReadMap,
     portalViewer.markedAllReadAt,
+    mode,
   ]);
 
   const unreadCount = items.filter((i) => !i.read_at).length;
@@ -147,7 +194,11 @@ export function NotificationsClient({
     );
     setLocalReadMap((prev) => ({ ...prev, [notificationId]: nowIso }));
 
-    const result = await markNotificationReadAction(activeUserId, notificationId);
+    const result = await markNotificationReadAction(
+      activeUserId,
+      notificationId,
+      mode
+    );
 
     if (!result.ok) {
       setRawItems(prevRaw);
@@ -187,7 +238,7 @@ export function NotificationsClient({
       prev.map((n) => (n.read_at ? n : { ...n, read_at: nowIso }))
     );
 
-    const result = await markAllNotificationsReadAction(activeUserId);
+    const result = await markAllNotificationsReadAction(activeUserId, mode);
 
     if (!result.ok) {
       setRawItems(prevRaw);

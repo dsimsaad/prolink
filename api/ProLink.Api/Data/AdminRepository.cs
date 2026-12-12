@@ -2414,13 +2414,16 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
     public async Task<IReadOnlyList<NotificationRecord>> GetUserNotificationsAsync(
         Guid userId,
         int limit = 50,
+        string? targetRole = null,
         CancellationToken ct = default)
     {
         int safeLimit = Math.Clamp(limit, 1, 100);
         const string sql = @"
-            SELECT id, user_id, type, payload::text, read_at, created_at
+            SELECT id, user_id, type, payload::text, read_at, created_at, target_role
             FROM public.notifications
             WHERE user_id = @userId
+              AND type NOT IN ('review_received', 'review')
+              AND (@targetRole::text IS NULL OR target_role = @targetRole::text)
             ORDER BY created_at DESC
             LIMIT @limit;";
 
@@ -2429,6 +2432,7 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
         await conn.OpenAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
+        cmd.Parameters.AddWithValue("targetRole", (object?)targetRole ?? DBNull.Value);
         cmd.Parameters.AddWithValue("limit", safeLimit);
 
         await using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -2440,7 +2444,8 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
                 reader.GetString(2),
                 reader.IsDBNull(3) ? "{}" : reader.GetString(3),
                 reader.IsDBNull(4) ? null : reader.GetFieldValue<DateTimeOffset>(4),
-                reader.GetFieldValue<DateTimeOffset>(5)));
+                reader.GetFieldValue<DateTimeOffset>(5),
+                reader.IsDBNull(6) ? "customer" : reader.GetString(6)));
         }
 
         return results;
@@ -2448,18 +2453,22 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
 
     public async Task<int> GetUnreadNotificationCountAsync(
         Guid userId,
+        string? targetRole = null,
         CancellationToken ct = default)
     {
         const string sql = @"
             SELECT COUNT(*)::int
             FROM public.notifications
             WHERE user_id = @userId
-              AND read_at IS NULL;";
+              AND read_at IS NULL
+              AND type NOT IN ('review_received', 'review')
+              AND (@targetRole::text IS NULL OR target_role = @targetRole::text);";
 
         await using var conn = CreateConnection();
         await conn.OpenAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
+        cmd.Parameters.AddWithValue("targetRole", (object?)targetRole ?? DBNull.Value);
 
         object? result = await cmd.ExecuteScalarAsync(ct);
         return result is int count ? count : Convert.ToInt32(result ?? 0);
@@ -2468,6 +2477,7 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
     public async Task<bool> MarkNotificationReadAsync(
         Guid userId,
         Guid notificationId,
+        string? targetRole = null,
         CancellationToken ct = default)
     {
         const string sql = @"
@@ -2475,13 +2485,15 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
             SET read_at = now()
             WHERE id = @notificationId
               AND user_id = @userId
-              AND read_at IS NULL;";
+              AND read_at IS NULL
+              AND (@targetRole::text IS NULL OR target_role = @targetRole::text);";
 
         await using var conn = CreateConnection();
         await conn.OpenAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("notificationId", notificationId);
         cmd.Parameters.AddWithValue("userId", userId);
+        cmd.Parameters.AddWithValue("targetRole", (object?)targetRole ?? DBNull.Value);
 
         int affected = await cmd.ExecuteNonQueryAsync(ct);
         return affected > 0;
@@ -2489,18 +2501,21 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
 
     public async Task<int> MarkAllNotificationsReadAsync(
         Guid userId,
+        string? targetRole = null,
         CancellationToken ct = default)
     {
         const string sql = @"
             UPDATE public.notifications
             SET read_at = now()
             WHERE user_id = @userId
-              AND read_at IS NULL;";
+              AND read_at IS NULL
+              AND (@targetRole::text IS NULL OR target_role = @targetRole::text);";
 
         await using var conn = CreateConnection();
         await conn.OpenAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
+        cmd.Parameters.AddWithValue("targetRole", (object?)targetRole ?? DBNull.Value);
 
         return await cmd.ExecuteNonQueryAsync(ct);
     }

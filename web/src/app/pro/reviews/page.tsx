@@ -3,7 +3,10 @@ import { redirect } from "next/navigation";
 import { Award, ExternalLink, MessageSquare, Star, ThumbsUp } from "lucide-react";
 import { getCachedUser } from "@/lib/auth/server-viewer";
 import { fetchProfessionalReviews } from "@/lib/pro/queries";
-import { formatKarachiDateTime } from "@/lib/customer/format";
+import {
+  formatKarachiDateTime,
+  formatKarachiMonthYear,
+} from "@/lib/customer/format";
 import { PageHeader } from "@/components/shell/page-header";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -102,33 +105,49 @@ export default async function ProfessionalReviewsPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <RatingDisplay singleRating={rev.rating} />
                     <span className="text-[13px] text-[var(--text-muted)]">
-                      Anonymous customer
+                      {rev.reviewer_name}
                     </span>
                   </div>
-                  <h2 className="text-sm font-semibold text-[var(--text)]">
-                    <Link
-                      href={`/pro/jobs/${rev.job_id}`}
-                      className="hover:text-[var(--primary)] hover:underline"
-                    >
-                      {rev.job_title}
-                    </Link>
-                  </h2>
+                  {rev.is_anonymous ? (
+                    <div>
+                      <span className="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-muted)]">
+                        Verified Service
+                      </span>
+                    </div>
+                  ) : (
+                    <h2 className="text-sm font-semibold text-[var(--text)]">
+                      {rev.job_id ? (
+                        <Link
+                          href={`/pro/jobs/${rev.job_id}`}
+                          className="hover:text-[var(--primary)] hover:underline"
+                        >
+                          {rev.job_title ?? "Completed job"}
+                        </Link>
+                      ) : (
+                        <span>{rev.job_title ?? "Completed job"}</span>
+                      )}
+                    </h2>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-3 text-xs text-[var(--text-muted)]">
                   <span className="tabular-nums">
-                    {formatKarachiDateTime(rev.created_at)}
+                    {rev.is_anonymous
+                      ? formatKarachiMonthYear(rev.created_at)
+                      : formatKarachiDateTime(rev.created_at)}
                   </span>
-                  <Link
-                    href={`/pro/jobs/${rev.job_id}`}
-                    className="group inline-flex items-center gap-1 font-medium text-[var(--primary)] transition-colors hover:text-[var(--primary-hover)]"
-                  >
-                    <span>Open job</span>
-                    <ExternalLink
-                      className="h-3 w-3 transition-transform duration-150 group-hover:translate-x-1 rtl:group-hover:-translate-x-1"
-                      aria-hidden="true"
-                    />
-                  </Link>
+                  {!rev.is_anonymous && rev.job_id && (
+                    <Link
+                      href={`/pro/jobs/${rev.job_id}`}
+                      className="group inline-flex items-center gap-1 font-medium text-[var(--primary)] transition-colors hover:text-[var(--primary-hover)]"
+                    >
+                      <span>Open job</span>
+                      <ExternalLink
+                        className="h-3 w-3 transition-transform duration-150 group-hover:translate-x-1 rtl:group-hover:-translate-x-1"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  )}
                 </div>
               </div>
 

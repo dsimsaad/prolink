@@ -218,8 +218,8 @@ export async function fetchPortalActivityHistory(
       }));
     }
   } else {
-    // Professional portal: assigned jobs + offers submitted + reviews received
-    const [assignedJobsRes, proOffersRes, proReviewsRes] = await Promise.all([
+    // Professional portal: assigned jobs + offers submitted (exclude reviews to protect reviewer anonymity)
+    const [assignedJobsRes, proOffersRes] = await Promise.all([
       supabase
         .from("jobs")
         .select(
@@ -236,14 +236,6 @@ export async function fetchPortalActivityHistory(
         .eq("professional_id", userId)
         .order("created_at", { ascending: false })
         .limit(300),
-      supabase
-        .from("reviews")
-        .select(
-          "id, job_id, reviewer_id, professional_id, rating, comment, created_at"
-        )
-        .eq("professional_id", userId)
-        .order("created_at", { ascending: false })
-        .limit(200),
     ]);
 
     for (const row of assignedJobsRes.data ?? []) {
@@ -263,21 +255,9 @@ export async function fetchPortalActivityHistory(
     }
 
     offersList = (proOffersRes.data ?? []) as OfferRowRaw[];
-    reviewsList = (proReviewsRes.data ?? []).map((r) => ({
-      id: String(r.id),
-      job_id: String(r.job_id),
-      reviewer_id: String(r.reviewer_id),
-      professional_id: String(r.professional_id),
-      rating: Number(r.rating),
-      comment: r.comment ? String(r.comment) : null,
-      created_at: String(r.created_at),
-    }));
 
     const missingJobIds = Array.from(
-      new Set([
-        ...offersList.map((o) => String(o.job_id)),
-        ...reviewsList.map((r) => String(r.job_id)),
-      ])
+      new Set(offersList.map((o) => String(o.job_id)))
     ).filter((id) => !jobsMap.has(id));
 
     const assignedJobIds = Array.from(jobsMap.keys());
@@ -597,37 +577,33 @@ export async function fetchPortalActivityHistory(
     }
   }
 
-  // 3. Reviews
-  for (const review of reviewsList) {
-    const job = jobsMap.get(review.job_id);
-    const proName = profilesMap.get(review.professional_id)?.fullName || null;
-    const customerName = getFirstName(
-      profilesMap.get(review.reviewer_id)?.fullName
-    );
+  // 3. Reviews (customer portal only; excluded from professional activity to protect reviewer anonymity)
+  if (portal === "customer") {
+    for (const review of reviewsList) {
+      const job = jobsMap.get(review.job_id);
+      const proName = profilesMap.get(review.professional_id)?.fullName || null;
 
-    items.push({
-      id: `review-${review.id}`,
-      occurredAt: review.created_at,
-      category: "reviews",
-      kind: portal === "customer" ? "review_submitted" : "review_received",
-      jobId: review.job_id,
-      jobTitle: job?.title ?? "Service request",
-      jobHref:
-        portal === "customer"
-          ? `/dashboard/jobs/${review.job_id}`
-          : `/pro/reviews`,
-      categoryName: job?.categoryName ?? null,
-      areaName: job?.areaName ?? null,
-      fromStatus: null,
-      toStatus: null,
-      note: review.comment,
-      actorRole: portal === "customer" ? "you" : "customer",
-      actorName: portal === "customer" ? null : customerName,
-      counterpartName: portal === "customer" ? proName : customerName,
-      amountPkr: null,
-      inspectionFeePkr: null,
-      rating: review.rating,
-    });
+      items.push({
+        id: `review-${review.id}`,
+        occurredAt: review.created_at,
+        category: "reviews",
+        kind: "review_submitted",
+        jobId: review.job_id,
+        jobTitle: job?.title ?? "Service request",
+        jobHref: `/dashboard/jobs/${review.job_id}`,
+        categoryName: job?.categoryName ?? null,
+        areaName: job?.areaName ?? null,
+        fromStatus: null,
+        toStatus: null,
+        note: review.comment,
+        actorRole: "you",
+        actorName: null,
+        counterpartName: proName,
+        amountPkr: null,
+        inspectionFeePkr: null,
+        rating: review.rating,
+      });
+    }
   }
 
   // Sort strictly newest-first

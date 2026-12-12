@@ -287,6 +287,9 @@ export function useThread(
   const lastTypingSentRef = useRef<number>(0);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const readDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastMarkedReadSeqRef = useRef<number>(0);
+  const pendingReadSeqRef = useRef<number>(0);
+  const lastPersistedReadSeqRef = useRef<number>(0);
   const hasSubscribedOnceRef = useRef(false);
   const sentTimingsRef = useRef<Map<string, { startedAt: number; sendRttMs: number | null; bytes: number }>>(
     new Map()
@@ -404,6 +407,61 @@ export function useThread(
       return map;
     },
     []
+  );
+
+  const persistMarkRead = useCallback(
+    async (seq: number) => {
+      if (!conversationId || !userId || seq <= 0) return;
+      if (seq <= lastPersistedReadSeqRef.current) return;
+      lastPersistedReadSeqRef.current = seq;
+      const supabase = createClient();
+      const { data, error: rpcErr } = await supabase.rpc(
+        "mark_conversation_read",
+        {
+          p_conversation_id: conversationId,
+          p_up_to_seq: seq,
+        }
+      );
+      if (!rpcErr && data !== null && data !== undefined) {
+        const nextSeq = Number(data);
+        lastMarkedReadSeqRef.current = Math.max(
+          lastMarkedReadSeqRef.current,
+          nextSeq
+        );
+        lastPersistedReadSeqRef.current = Math.max(
+          lastPersistedReadSeqRef.current,
+          nextSeq
+        );
+        setDetail((prev) => {
+          if (!prev) return prev;
+          const updated =
+            prev.customer_id === userId
+              ? {
+                  ...prev,
+                  customer_last_read_seq: Math.max(
+                    prev.customer_last_read_seq,
+                    nextSeq
+                  ),
+                }
+              : {
+                  ...prev,
+                  professional_last_read_seq: Math.max(
+                    prev.professional_last_read_seq,
+                    nextSeq
+                  ),
+                };
+          detailRef.current = updated;
+          return updated;
+        });
+        onReadRef.current?.(conversationId, nextSeq);
+      } else {
+        // Allow retry if the RPC failed
+        if (lastPersistedReadSeqRef.current === seq) {
+          lastPersistedReadSeqRef.current = 0;
+        }
+      }
+    },
+    [conversationId, userId]
   );
 
   const loadInitialThread = useCallback(async () => {
@@ -547,7 +605,38 @@ export function useThread(
         normalizeServerMessage(m, reactionMap.get(String(m.id)) ?? [])
       );
 
-      setDetail(nextDetail);
+      const latestLoadedSeq =
+        normalized.length > 0 ? normalized[normalized.length - 1].seq : 0;
+      const targetReadSeq = Math.max(
+        latestLoadedSeq,
+        nextDetail.last_message_seq ?? 0
+      );
+      const myReadSeq =
+        nextDetail.customer_id === userId
+          ? nextDetail.customer_last_read_seq
+          : nextDetail.professional_last_read_seq;
+
+      const resolvedDetail: ChatConversationDetail =
+        targetReadSeq > myReadSeq
+          ? nextDetail.customer_id === userId
+            ? { ...nextDetail, customer_last_read_seq: targetReadSeq }
+            : { ...nextDetail, professional_last_read_seq: targetReadSeq }
+          : nextDetail;
+
+      detailRef.current = resolvedDetail;
+      lastMarkedReadSeqRef.current = Math.max(
+        lastMarkedReadSeqRef.current,
+        myReadSeq,
+        targetReadSeq
+      );
+      if (targetReadSeq <= myReadSeq) {
+        lastPersistedReadSeqRef.current = Math.max(
+          lastPersistedReadSeqRef.current,
+          myReadSeq
+        );
+      }
+
+      setDetail(resolvedDetail);
       setMessages(normalized);
       setHasOlder((msgsRes.data ?? []).length >= CHAT_PAGE_SIZE);
       setJobEvents(
@@ -560,6 +649,13 @@ export function useThread(
           at: String(ev.at),
         }))
       );
+
+      if (targetReadSeq > myReadSeq) {
+        onReadRef.current?.(conversationId, targetReadSeq);
+        void persistMarkRead(targetReadSeq);
+      } else if (myReadSeq > 0) {
+        onReadRef.current?.(conversationId, myReadSeq);
+      }
 
       void hydrateAttachments(normalized);
       void hydrateMissingReplies(normalized);
@@ -574,6 +670,7 @@ export function useThread(
     loadReactionsForIds,
     hydrateAttachments,
     hydrateMissingReplies,
+    persistMarkRead,
   ]);
 
   const catchUpThread = useCallback(
@@ -1251,35 +1348,46 @@ export function useThread(
           ? curDetail.customer_last_read_seq
           : curDetail.professional_last_read_seq;
 
-      if (seq <= myReadSeq) return;
+      if (seq <= Math.max(myReadSeq, lastMarkedReadSeqRef.current)) return;
+
+      lastMarkedReadSeqRef.current = seq;
+      pendingReadSeqRef.current = Math.max(pendingReadSeqRef.current, seq);
+
+      setDetail((prev) => {
+        if (!prev) return prev;
+        const updated =
+          prev.customer_id === userId
+            ? {
+                ...prev,
+                customer_last_read_seq: Math.max(
+                  prev.customer_last_read_seq,
+                  seq
+                ),
+              }
+            : {
+                ...prev,
+                professional_last_read_seq: Math.max(
+                  prev.professional_last_read_seq,
+                  seq
+                ),
+              };
+        detailRef.current = updated;
+        return updated;
+      });
+      onReadRef.current?.(conversationId, seq);
 
       if (readDebounceRef.current) {
         clearTimeout(readDebounceRef.current);
       }
       readDebounceRef.current = setTimeout(() => {
-        void (async () => {
-          const supabase = createClient();
-          const { data, error: rpcErr } = await supabase.rpc(
-            "mark_conversation_read",
-            {
-              p_conversation_id: conversationId,
-              p_up_to_seq: seq,
-            }
-          );
-          if (!rpcErr && data !== null && data !== undefined) {
-            const nextSeq = Number(data);
-            setDetail((prev) => {
-              if (!prev) return prev;
-              return prev.customer_id === userId
-                ? { ...prev, customer_last_read_seq: nextSeq }
-                : { ...prev, professional_last_read_seq: nextSeq };
-            });
-            onReadRef.current?.(conversationId, nextSeq);
-          }
-        })();
+        readDebounceRef.current = null;
+        const target = pendingReadSeqRef.current;
+        if (target > lastPersistedReadSeqRef.current) {
+          void persistMarkRead(target);
+        }
       }, CHAT_READ_RECEIPT_DEBOUNCE_MS);
     },
-    [conversationId, userId]
+    [conversationId, userId, persistMarkRead]
   );
 
   const notifyTyping = useCallback(
@@ -1322,10 +1430,16 @@ export function useThread(
       clearTimeout(initialTimer);
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
-      if (readDebounceRef.current) clearTimeout(readDebounceRef.current);
+      if (readDebounceRef.current) {
+        clearTimeout(readDebounceRef.current);
+        readDebounceRef.current = null;
+        if (pendingReadSeqRef.current > lastPersistedReadSeqRef.current) {
+          void persistMarkRead(pendingReadSeqRef.current);
+        }
+      }
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     };
-  }, [loadInitialThread, flushOfflineQueue, catchUpThread]);
+  }, [loadInitialThread, flushOfflineQueue, catchUpThread, persistMarkRead]);
 
   // Warn on page unload only while unsent or failed messages remain in memory
   useEffect(() => {

@@ -78,6 +78,18 @@ export function formatKarachiDateTime(iso: string | null | undefined): string {
   return `${day} ${month} ${year}, ${hour}:${minute} ${period}`.trim();
 }
 
+export function formatKarachiMonthYear(iso: string | null | undefined): string {
+  if (!iso) {
+    return "—";
+  }
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) {
+    return "—";
+  }
+  const { month, year } = getKarachiParts(parsed);
+  return `${month} ${year}`;
+}
+
 export function formatEtaMinutes(etaMinutes: number): string {
   if (etaMinutes < 60) {
     return `${etaMinutes} mins`;

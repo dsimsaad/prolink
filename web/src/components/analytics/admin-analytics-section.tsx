@@ -40,10 +40,11 @@ import {
   AnalyticsSegmentedFilter,
   AnalyticsTooltip,
   InteractiveDonutChart,
+  WrappedXAxisTick,
+  computeWrappedXAxisHeight,
   formatNumberPk,
   formatPkrCompact,
   formatPkrExact,
-  truncateLabel,
 } from "@/components/analytics/analytics-primitives";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 
@@ -914,10 +915,21 @@ export function AdminAnalyticsSection({
                     description="Once verified professionals or jobs exist in active trade categories, the comparison will appear here."
                   />
                 ) : (
-                  <AnalyticsChartFrame height={260}>
+                  <AnalyticsChartFrame
+                    height={
+                      225 +
+                      computeWrappedXAxisHeight(
+                        data.supplyVsDemand.map((d) => d.categoryName),
+                        10,
+                        3,
+                        14,
+                        24
+                      )
+                    }
+                  >
                     <BarChart
                       data={data.supplyVsDemand}
-                      margin={{ top: 10, right: 8, left: -14, bottom: 4 }}
+                      margin={{ top: 10, right: 10, left: -14, bottom: 12 }}
                       barGap={4}
                     >
                       <CartesianGrid
@@ -927,8 +939,15 @@ export function AdminAnalyticsSection({
                       />
                       <XAxis
                         dataKey="categoryName"
-                        tickFormatter={(val) => truncateLabel(String(val), 11)}
-                        tick={{ fontSize: 11, fill: ANALYTICS_COLORS.axis }}
+                        tick={<WrappedXAxisTick maxCharsPerLine={10} maxLines={3} fontSize={11} lineHeight={14} />}
+                        tickMargin={8}
+                        height={computeWrappedXAxisHeight(
+                          data.supplyVsDemand.map((d) => d.categoryName),
+                          10,
+                          3,
+                          14,
+                          24
+                        )}
                         axisLine={false}
                         tickLine={false}
                         interval={0}

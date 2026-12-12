@@ -53,7 +53,7 @@ export default function AdminJobsPage() {
   const [filterJobIds, setFilterJobIds] = useState<string[] | null>(null);
   const [categories, setCategories] = useState<AdminCategoryRow[]>([]);
   const [areas, setAreas] = useState<
-    { id: number; name: string; city: string }[]
+    { id: number; name: string; lat: number | null; lng: number | null }[]
   >([]);
 
   const [rows, setRows] = useState<AdminJobRow[]>([]);
@@ -63,18 +63,23 @@ export default function AdminJobsPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
     const supabase = createClient();
-    void Promise.all([
+    void Promise.allSettled([
       fetchAdminCategories(supabase),
       fetchAdminAreas(supabase),
-    ])
-      .then(([cats, areaRows]) => {
-        setCategories(cats);
-        setAreas(areaRows);
-      })
-      .catch(() => {
-        // Keep filter dropdowns empty if metadata cannot be loaded.
-      });
+    ]).then(([catsResult, areasResult]) => {
+      if (!active) return;
+      if (catsResult.status === "fulfilled") {
+        setCategories(catsResult.value);
+      }
+      if (areasResult.status === "fulfilled") {
+        setAreas(areasResult.value);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -373,7 +378,7 @@ export default function AdminJobsPage() {
                   <option value="">All areas</option>
                   {areas.map((a) => (
                     <option key={a.id} value={String(a.id)}>
-                      {a.name} ({a.city})
+                      {a.name}
                     </option>
                   ))}
                 </Select>

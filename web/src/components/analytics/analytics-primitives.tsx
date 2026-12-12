@@ -33,6 +33,193 @@ export {
   truncateLabel,
 };
 
+/**
+ * Splits a chart axis label at word and slash boundaries into at most
+ * `maxLines` lines, each targeting `maxCharsPerLine` characters, without
+ * ellipsis truncation.
+ */
+export function wrapChartTickLines(
+  raw: string,
+  maxCharsPerLine = 10,
+  maxLines = 3
+): string[] {
+  const clean = raw
+    .trim()
+    .replace(/\s*\/\s*/g, " / ")
+    .replace(/\s+/g, " ");
+  if (!clean) return [""];
+  if (clean.length <= maxCharsPerLine || maxLines <= 1) {
+    return [clean];
+  }
+
+  const words = clean.split(" ");
+  const lines: string[] = [];
+  let current = "";
+
+  for (let i = 0; i < words.length; i += 1) {
+    const word = words[i];
+    if (!current) {
+      current = word;
+      continue;
+    }
+
+    const candidate = `${current} ${word}`;
+    if (candidate.length <= maxCharsPerLine) {
+      current = candidate;
+    } else if (lines.length < maxLines - 1) {
+      lines.push(current);
+      current = word;
+    } else {
+      // Final allowed line: append remaining words without mid-word chopping
+      current = `${current} ${word}`;
+    }
+  }
+
+  if (current) {
+    lines.push(current);
+  }
+
+  return lines;
+}
+
+/**
+ * Computes the required Recharts XAxis height for multi-line wrapped labels
+ * so tick text never touches the baseline or clips against the card bottom.
+ */
+export function computeWrappedXAxisHeight(
+  labels: readonly string[],
+  maxCharsPerLine = 10,
+  maxLines = 3,
+  lineHeight = 14,
+  basePadding = 24
+): number {
+  let maxLineCount = 1;
+  for (const label of labels) {
+    const count = wrapChartTickLines(label, maxCharsPerLine, maxLines).length;
+    if (count > maxLineCount) {
+      maxLineCount = count;
+    }
+  }
+  return Math.max(44, maxLineCount * lineHeight + basePadding);
+}
+
+/**
+ * Computes a comfortable chart height for layout="vertical" bar charts
+ * so multi-line Y-axis labels never crowd adjacent rows.
+ */
+export function computeVerticalChartHeight(
+  rowCount: number,
+  minHeight = 250,
+  rowHeight = 42
+): number {
+  return Math.max(minHeight, rowCount * rowHeight + 28);
+}
+
+export interface WrappedTickProps {
+  x?: number;
+  y?: number;
+  width?: number;
+  visibleTicksCount?: number;
+  payload?: { value?: string | number };
+  maxCharsPerLine?: number;
+  maxLines?: number;
+  fontSize?: number;
+  lineHeight?: number;
+  fill?: string;
+  fontWeight?: number | string;
+}
+
+export function WrappedXAxisTick({
+  x = 0,
+  y = 0,
+  width,
+  visibleTicksCount,
+  payload,
+  maxCharsPerLine = 10,
+  maxLines = 3,
+  fontSize = 11,
+  lineHeight = 14,
+  fill = ANALYTICS_COLORS.axis,
+}: WrappedTickProps) {
+  const text = String(payload?.value ?? "");
+  const slotWidth =
+    typeof width === "number" &&
+    width > 0 &&
+    typeof visibleTicksCount === "number" &&
+    visibleTicksCount > 0
+      ? width / visibleTicksCount
+      : null;
+
+  // Enforce a >= 14px horizontal gutter between neighboring tick columns
+  const effectiveMaxChars = slotWidth
+    ? Math.max(
+        7,
+        Math.min(
+          maxCharsPerLine,
+          Math.floor((slotWidth - 14) / (fontSize * 0.6))
+        )
+      )
+    : maxCharsPerLine;
+
+  const lines = wrapChartTickLines(text, effectiveMaxChars, maxLines);
+
+  return (
+    <g transform={`translate(${x},${y})`}>
+      <text
+        x={0}
+        y={0}
+        dy={12}
+        textAnchor="middle"
+        fill={fill}
+        fontSize={fontSize}
+        style={{ unicodeBidi: "plaintext" }}
+      >
+        {lines.map((line, index) => (
+          <tspan key={index} x={0} dy={index === 0 ? 0 : lineHeight}>
+            {line}
+          </tspan>
+        ))}
+      </text>
+    </g>
+  );
+}
+
+export function WrappedYAxisTick({
+  x = 0,
+  y = 0,
+  payload,
+  maxCharsPerLine = 18,
+  maxLines = 2,
+  fontSize = 12,
+  lineHeight = 14,
+  fill = "var(--text)",
+  fontWeight = 500,
+}: WrappedTickProps) {
+  const text = String(payload?.value ?? "");
+  const lines = wrapChartTickLines(text, maxCharsPerLine, maxLines);
+  const startDy = -((lines.length - 1) * lineHeight) / 2 + 4;
+
+  return (
+    <g transform={`translate(${x},${y})`}>
+      <text
+        x={-6}
+        y={0}
+        textAnchor="end"
+        fill={fill}
+        fontSize={fontSize}
+        fontWeight={fontWeight}
+        style={{ unicodeBidi: "plaintext" }}
+      >
+        {lines.map((line, index) => (
+          <tspan key={index} x={-6} dy={index === 0 ? startDy : lineHeight}>
+            {line}
+          </tspan>
+        ))}
+      </text>
+    </g>
+  );
+}
+
 const KPI_ACCENT_STYLES: Record<
   StatAccent,
   {
@@ -704,7 +891,7 @@ export function InteractiveDonutChart({
                   />
                   <span
                     className={cn(
-                      "truncate",
+                      "break-words leading-snug",
                       isActive ? "font-semibold text-[var(--ink)]" : "font-medium"
                     )}
                   >

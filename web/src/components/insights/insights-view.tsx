@@ -49,10 +49,13 @@ import {
   AnalyticsSectionHeader,
   AnalyticsTooltip,
   InteractiveDonutChart,
+  WrappedXAxisTick,
+  WrappedYAxisTick,
+  computeVerticalChartHeight,
+  computeWrappedXAxisHeight,
   formatNumberPk,
   formatPkrCompact,
   formatPkrExact,
-  truncateLabel,
 } from "@/components/analytics/analytics-primitives";
 
 const TIMEFRAME_OPTIONS: readonly { key: InsightsTimeframe; label: string }[] = [
@@ -488,11 +491,17 @@ export function InsightsView({
               />
             ) : (
               <div className="space-y-4">
-                <AnalyticsChartFrame height={260}>
+                <AnalyticsChartFrame
+                  height={computeVerticalChartHeight(
+                    vm.topDemandCategories.slice(0, 8).length,
+                    260,
+                    44
+                  )}
+                >
                   <BarChart
                     data={vm.topDemandCategories.slice(0, 8)}
                     layout="vertical"
-                    margin={{ top: 6, right: 20, left: 6, bottom: 6 }}
+                    margin={{ top: 6, right: 20, left: 8, bottom: 6 }}
                   >
                     <CartesianGrid
                       strokeDasharray="3 3"
@@ -510,13 +519,9 @@ export function InsightsView({
                     <YAxis
                       type="category"
                       dataKey="categoryName"
-                      width={132}
-                      tickFormatter={(v) => truncateLabel(String(v), 18)}
-                      tick={{
-                        fontSize: 12,
-                        fill: "var(--text)",
-                        fontWeight: 500,
-                      }}
+                      width={144}
+                      interval={0}
+                      tick={<WrappedYAxisTick maxCharsPerLine={18} maxLines={2} fontSize={12} lineHeight={14} />}
                       axisLine={false}
                       tickLine={false}
                     />
@@ -674,11 +679,17 @@ export function InsightsView({
               />
             ) : (
               <div className="space-y-4">
-                <AnalyticsChartFrame height={260}>
+                <AnalyticsChartFrame
+                  height={computeVerticalChartHeight(
+                    vm.topRevenueCategories.slice(0, 8).length,
+                    260,
+                    44
+                  )}
+                >
                   <BarChart
                     data={vm.topRevenueCategories.slice(0, 8)}
                     layout="vertical"
-                    margin={{ top: 6, right: 20, left: 6, bottom: 6 }}
+                    margin={{ top: 6, right: 20, left: 8, bottom: 6 }}
                   >
                     <CartesianGrid
                       strokeDasharray="3 3"
@@ -697,13 +708,9 @@ export function InsightsView({
                     <YAxis
                       type="category"
                       dataKey="categoryName"
-                      width={132}
-                      tickFormatter={(v) => truncateLabel(String(v), 18)}
-                      tick={{
-                        fontSize: 12,
-                        fill: "var(--text)",
-                        fontWeight: 500,
-                      }}
+                      width={144}
+                      interval={0}
+                      tick={<WrappedYAxisTick maxCharsPerLine={18} maxLines={2} fontSize={12} lineHeight={14} />}
                       axisLine={false}
                       tickLine={false}
                     />
@@ -1057,10 +1064,21 @@ export function InsightsView({
                 }).`}
               />
             ) : (
-              <AnalyticsChartFrame height={270}>
+              <AnalyticsChartFrame
+                height={
+                  235 +
+                  computeWrappedXAxisHeight(
+                    forecastChartData.map((d) => d.categoryName),
+                    10,
+                    3,
+                    14,
+                    24
+                  )
+                }
+              >
                 <BarChart
                   data={forecastChartData}
-                  margin={{ top: 10, right: 10, left: -12, bottom: 4 }}
+                  margin={{ top: 10, right: 12, left: -12, bottom: 12 }}
                   barGap={4}
                 >
                   <CartesianGrid
@@ -1070,8 +1088,15 @@ export function InsightsView({
                   />
                   <XAxis
                     dataKey="categoryName"
-                    tickFormatter={(v) => truncateLabel(String(v), 11)}
-                    tick={{ fontSize: 11, fill: ANALYTICS_COLORS.axis }}
+                    tick={<WrappedXAxisTick maxCharsPerLine={10} maxLines={3} fontSize={11} lineHeight={14} />}
+                    tickMargin={8}
+                    height={computeWrappedXAxisHeight(
+                      forecastChartData.map((d) => d.categoryName),
+                      10,
+                      3,
+                      14,
+                      24
+                    )}
                     axisLine={false}
                     tickLine={false}
                     interval={0}
@@ -1256,10 +1281,21 @@ export function InsightsView({
               />
             ) : (
               <div className="space-y-5">
-                <AnalyticsChartFrame height={270}>
+                <AnalyticsChartFrame
+                  height={
+                    235 +
+                    computeWrappedXAxisHeight(
+                      supplyDemandChartData.map((d) => d.categoryName),
+                      10,
+                      3,
+                      14,
+                      24
+                    )
+                  }
+                >
                   <BarChart
                     data={supplyDemandChartData}
-                    margin={{ top: 10, right: 12, left: -12, bottom: 4 }}
+                    margin={{ top: 10, right: 12, left: -12, bottom: 12 }}
                     barGap={4}
                   >
                     <CartesianGrid
@@ -1269,8 +1305,15 @@ export function InsightsView({
                     />
                     <XAxis
                       dataKey="categoryName"
-                      tickFormatter={(v) => truncateLabel(String(v), 13)}
-                      tick={{ fontSize: 12, fill: ANALYTICS_COLORS.axis }}
+                      tick={<WrappedXAxisTick maxCharsPerLine={10} maxLines={3} fontSize={11} lineHeight={14} />}
+                      tickMargin={8}
+                      height={computeWrappedXAxisHeight(
+                        supplyDemandChartData.map((d) => d.categoryName),
+                        10,
+                        3,
+                        14,
+                        24
+                      )}
                       axisLine={false}
                       tickLine={false}
                       interval={0}
@@ -1516,10 +1559,21 @@ export function InsightsView({
                 description="Service area demand and coverage charts appear once jobs or professionals are assigned to areas."
               />
             ) : (
-              <AnalyticsChartFrame height={270}>
+              <AnalyticsChartFrame
+                height={
+                  235 +
+                  computeWrappedXAxisHeight(
+                    topAreaDemand.map((d) => d.areaName),
+                    10,
+                    3,
+                    14,
+                    24
+                  )
+                }
+              >
                 <BarChart
                   data={topAreaDemand}
-                  margin={{ top: 10, right: 10, left: -12, bottom: 4 }}
+                  margin={{ top: 10, right: 12, left: -12, bottom: 12 }}
                   barGap={4}
                 >
                   <CartesianGrid
@@ -1529,8 +1583,15 @@ export function InsightsView({
                   />
                   <XAxis
                     dataKey="areaName"
-                    tickFormatter={(v) => truncateLabel(String(v), 12)}
-                    tick={{ fontSize: 11, fill: ANALYTICS_COLORS.axis }}
+                    tick={<WrappedXAxisTick maxCharsPerLine={10} maxLines={3} fontSize={11} lineHeight={14} />}
+                    tickMargin={8}
+                    height={computeWrappedXAxisHeight(
+                      topAreaDemand.map((d) => d.areaName),
+                      10,
+                      3,
+                      14,
+                      24
+                    )}
                     axisLine={false}
                     tickLine={false}
                     interval={0}

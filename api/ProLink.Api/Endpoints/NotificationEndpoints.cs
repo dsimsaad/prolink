@@ -13,6 +13,7 @@ public static class NotificationEndpoints
 
         group.MapGet("", async (
             int? limit,
+            string? role,
             HttpContext ctx,
             IAdminRepository repo,
             CancellationToken ct) =>
@@ -22,9 +23,14 @@ public static class NotificationEndpoints
                 return Results.Unauthorized();
             }
 
+            if (!TryNormalizeRole(role, out string? targetRole))
+            {
+                return Results.BadRequest(new ApiErrorResponse("invalid_role", "Role must be 'customer' or 'professional'."));
+            }
+
             int requestedLimit = Math.Clamp(limit ?? 50, 1, 100);
-            var notificationsTask = repo.GetUserNotificationsAsync(userId, requestedLimit, ct);
-            var unreadCountTask = repo.GetUnreadNotificationCountAsync(userId, ct);
+            var notificationsTask = repo.GetUserNotificationsAsync(userId, requestedLimit, targetRole, ct);
+            var unreadCountTask = repo.GetUnreadNotificationCountAsync(userId, targetRole, ct);
             await Task.WhenAll(notificationsTask, unreadCountTask);
 
             var rows = await notificationsTask;
@@ -39,6 +45,8 @@ public static class NotificationEndpoints
                     id = n.Id,
                     user_id = n.UserId,
                     type = n.Type,
+                    target_role = n.TargetRole,
+                    targetRole = n.TargetRole,
                     payload = ParsePayloadElement(n.PayloadJson),
                     read_at = n.ReadAt,
                     created_at = n.CreatedAt,
@@ -54,6 +62,7 @@ public static class NotificationEndpoints
 
         group.MapPost("/{id}/read", async (
             string id,
+            string? role,
             HttpContext ctx,
             IAdminRepository repo,
             CancellationToken ct) =>
@@ -68,7 +77,12 @@ public static class NotificationEndpoints
                 return Results.BadRequest(new ApiErrorResponse("invalid_id", "Notification ID must be a valid UUID."));
             }
 
-            bool markedRead = await repo.MarkNotificationReadAsync(userId, notificationId, ct);
+            if (!TryNormalizeRole(role, out string? targetRole))
+            {
+                return Results.BadRequest(new ApiErrorResponse("invalid_role", "Role must be 'customer' or 'professional'."));
+            }
+
+            bool markedRead = await repo.MarkNotificationReadAsync(userId, notificationId, targetRole, ct);
             return Results.Ok(new
             {
                 notificationId,
@@ -78,6 +92,7 @@ public static class NotificationEndpoints
         });
 
         group.MapPost("/mark-all-read", async (
+            string? role,
             HttpContext ctx,
             IAdminRepository repo,
             CancellationToken ct) =>
@@ -87,13 +102,37 @@ public static class NotificationEndpoints
                 return Results.Unauthorized();
             }
 
-            int updatedCount = await repo.MarkAllNotificationsReadAsync(userId, ct);
+            if (!TryNormalizeRole(role, out string? targetRole))
+            {
+                return Results.BadRequest(new ApiErrorResponse("invalid_role", "Role must be 'customer' or 'professional'."));
+            }
+
+            int updatedCount = await repo.MarkAllNotificationsReadAsync(userId, targetRole, ct);
             return Results.Ok(new
             {
                 updatedCount,
                 readAt = DateTimeOffset.UtcNow,
             });
         });
+    }
+
+    private static bool TryNormalizeRole(string? rawRole, out string? normalized)
+    {
+        if (string.IsNullOrWhiteSpace(rawRole))
+        {
+            normalized = null;
+            return true;
+        }
+
+        string clean = rawRole.Trim().ToLowerInvariant();
+        if (clean is "customer" or "professional")
+        {
+            normalized = clean;
+            return true;
+        }
+
+        normalized = null;
+        return false;
     }
 
     private static bool TryGetUserId(HttpContext ctx, out Guid userId)

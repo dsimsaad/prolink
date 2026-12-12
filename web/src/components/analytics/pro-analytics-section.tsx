@@ -35,10 +35,11 @@ import {
   AnalyticsSegmentedFilter,
   AnalyticsTooltip,
   InteractiveDonutChart,
+  WrappedYAxisTick,
+  computeVerticalChartHeight,
   formatNumberPk,
   formatPkrCompact,
   formatPkrExact,
-  truncateLabel,
 } from "@/components/analytics/analytics-primitives";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 
@@ -772,11 +773,17 @@ export function ProAnalyticsSection({
               />
             ) : (
               <div className="space-y-4">
-                <AnalyticsChartFrame height={250}>
+                <AnalyticsChartFrame
+                  height={computeVerticalChartHeight(
+                    mostProfitableCategories.length,
+                    250,
+                    44
+                  )}
+                >
                   <BarChart
                     data={mostProfitableCategories}
                     layout="vertical"
-                    margin={{ top: 6, right: 18, left: 6, bottom: 6 }}
+                    margin={{ top: 6, right: 18, left: 8, bottom: 6 }}
                   >
                     <CartesianGrid
                       strokeDasharray="3 3"
@@ -793,13 +800,9 @@ export function ProAnalyticsSection({
                     <YAxis
                       type="category"
                       dataKey="categoryName"
-                      width={120}
-                      tickFormatter={(val) => truncateLabel(String(val), 16)}
-                      tick={{
-                        fontSize: 12,
-                        fill: "var(--text)",
-                        fontWeight: 500,
-                      }}
+                      width={136}
+                      interval={0}
+                      tick={<WrappedYAxisTick maxCharsPerLine={16} maxLines={2} fontSize={12} lineHeight={14} />}
                       axisLine={false}
                       tickLine={false}
                     />
