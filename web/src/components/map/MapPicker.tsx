@@ -26,6 +26,7 @@ import {
   type MapCoverageCircle,
   type MapDemandCircle,
   type MapOpportunityMarker,
+  type MapSegmentCircle,
   type ServiceAreaBounds,
 } from "@/lib/geo/helpers";
 import {
@@ -47,6 +48,7 @@ export interface MapPickerProps {
   coverageCircles?: MapCoverageCircle[];
   markers?: MapOpportunityMarker[];
   demandCircles?: MapDemandCircle[];
+  segmentCircles?: MapSegmentCircle[];
   onMarkerNavigate?: (href: string) => void;
   heightClassName?: string;
   instructionsText?: string;
@@ -76,6 +78,7 @@ export function MapPicker({
   coverageCircles,
   markers,
   demandCircles,
+  segmentCircles,
   onMarkerNavigate,
   heightClassName = "h-72",
 }: MapPickerProps) {
@@ -363,6 +366,7 @@ export function MapPicker({
       coverageCircles,
       markers,
       demandCircles,
+      segmentCircles,
       onNavigate: onMarkerNavigate,
       onPickDragEnd: (lat, lng) => {
         if (!applyCandidatePoint(lat, lng)) {
@@ -374,6 +378,7 @@ export function MapPicker({
             coverageCircles,
             markers,
             demandCircles,
+            segmentCircles,
             onNavigate: onMarkerNavigate,
           });
         }
@@ -390,6 +395,7 @@ export function MapPicker({
     coverageCircles,
     markers,
     demandCircles,
+    segmentCircles,
     onMarkerNavigate,
     applyCandidatePoint,
   ]);

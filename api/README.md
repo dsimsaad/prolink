@@ -41,7 +41,8 @@ Set the following environment variables in Render or your local shell (never com
 - `PORT`: HTTP port to bind (default `5080`).
 - `SUPABASE_URL`: Base URL of the Supabase project (used to derive the JWKS endpoint `${SUPABASE_URL}/auth/v1/.well-known/jwks.json`).
 - `DATABASE_URL`: Supabase session-pooler Postgres URI. Read from the environment only. Because this connection runs as the database owner role (`postgres`) which bypasses RLS, all `/admin` endpoints enforce the `"Admin"` authorization policy and all `/jobs` endpoints enforce the `"Customer"` authorization policy plus explicit `customer_id` ownership checks.
-- `INSIGHT_URL`: Optional base URL of the Python Insight microservice (`POST /classify`) used by `GET /jobs/suggest-category` with a 3-second timeout.
+- `INSIGHT_URL`: Base URL of the Python Insight microservice (`POST /classify`, `POST /anomaly/scan`, `POST /segments/recompute`).
+- `INSIGHT_API_KEY`: Shared secret sent in the `X-Insight-Key` header on bulk admin requests to the Python Insight service.
 - `ALLOWED_ORIGINS`: Comma-separated list of allowed CORS origins (default `http://localhost:3000`).
 - `RateLimiting__PermitLimit`: Maximum requests allowed per sliding window on `/admin`, `/jobs`, and `/pro` endpoints (default `60`).
 - `RateLimiting__WindowSeconds`: Sliding window duration in seconds (default `60`).

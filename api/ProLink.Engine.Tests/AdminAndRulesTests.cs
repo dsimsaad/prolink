@@ -74,18 +74,21 @@ public sealed class AdminAndRulesTests
         var items = new[]
         {
             new ReviewQueueItem("app:1", ReviewItemKind.Application, "1", "Pending Pro", "Plumbing", now.AddHours(-2), "/admin/applications"),
+            new ReviewQueueItem("anom:1", ReviewItemKind.Anomaly, "4", "Unusual budget", "Score 0.88", now.AddHours(-3), "/admin/insights/anomalies"),
             new ReviewQueueItem("rep:1", ReviewItemKind.Report, "2", "Open Report", "Late arrival", now.AddHours(-5), "/admin/reports"),
             new ReviewQueueItem("dis:1", ReviewItemKind.Dispute, "3", "Disputed Job", "Leak", now.AddHours(-1), "/admin/disputes/3"),
         };
 
         queue.Load(items, now);
-        Assert.Equal(3, queue.Count);
+        Assert.Equal(4, queue.Count);
 
-        var top2 = queue.Peek(2);
-        Assert.Equal(2, top2.Length);
-        Assert.Equal("dis:1", top2[0].Key);
-        Assert.Equal("rep:1", top2[1].Key);
-        Assert.Equal(3, queue.Count);
+        var top4 = queue.Peek(4);
+        Assert.Equal(4, top4.Length);
+        Assert.Equal("dis:1", top4[0].Key);
+        Assert.Equal("rep:1", top4[1].Key);
+        Assert.Equal("anom:1", top4[2].Key);
+        Assert.Equal("app:1", top4[3].Key);
+        Assert.Equal(4, queue.Count);
 
         // If report ages by 120 hours, its priority drops below dispute (200 - 125 = 75 vs 100 - 121 = -21 if both age, or test older report)
         var agedItems = new[]

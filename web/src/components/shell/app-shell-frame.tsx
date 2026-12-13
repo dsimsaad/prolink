@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Star } from "lucide-react";
+import { MoreHorizontal, Star } from "lucide-react";
 import type { ProfessionalAvailability } from "@/lib/pro/types";
 import { cn } from "@/components/ui/cn";
 import { CountBadge } from "@/components/ui/badge";
@@ -218,11 +218,14 @@ export function AppShellFrame({
     icon: "profile" as const,
   };
   const midIndex = Math.floor(config.bottomTabs.length / 2);
-  const mobileBottomItems = [
-    ...config.bottomTabs.slice(0, midIndex),
-    profileTabItem,
-    ...config.bottomTabs.slice(midIndex),
-  ];
+  const mobileBottomItems =
+    portal === "admin"
+      ? config.bottomTabs
+      : [
+          ...config.bottomTabs.slice(0, midIndex),
+          profileTabItem,
+          ...config.bottomTabs.slice(midIndex),
+        ];
 
   return (
     <div
@@ -521,6 +524,30 @@ export function AppShellFrame({
             </Link>
           );
         })}
+        {portal === "admin" && (
+          <button
+            type="button"
+            onClick={() => setMobileDrawerOpen(true)}
+            aria-label={t("shell.nav.more")}
+            className={cn(
+              "relative flex min-h-[44px] min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-[11px] font-medium hover:bg-[var(--surface-muted)]",
+              pathname.startsWith("/admin/insights") ||
+                pathname.startsWith("/admin/market-insights") ||
+                pathname.startsWith("/admin/analytics") ||
+                pathname.startsWith("/admin/audit") ||
+                pathname.startsWith("/admin/categories") ||
+                pathname.startsWith("/admin/disputes") ||
+                pathname.startsWith("/admin/reports") ||
+                pathname.startsWith("/admin/network") ||
+                pathname.startsWith("/admin/profile")
+                ? "text-[var(--primary)] font-semibold"
+                : "text-[var(--text-muted)] hover:text-[var(--text)]"
+            )}
+          >
+            <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+            <span className="truncate max-w-full">{t("shell.nav.more")}</span>
+          </button>
+        )}
       </nav>
       )}
     </div>

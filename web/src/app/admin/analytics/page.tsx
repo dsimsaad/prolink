@@ -127,9 +127,9 @@ export default function AdminAnalyticsPage() {
         title="Analytics"
         titleKey="admin.analytics.title"
         primaryAction={{
-          label: "Platform insights",
-          labelKey: "admin.insights.title",
-          href: "/admin/insights",
+          label: "Market insights",
+          labelKey: "admin.marketInsights.title",
+          href: "/admin/market-insights",
           icon: <LineChart className="h-4 w-4" aria-hidden="true" />,
         }}
       />

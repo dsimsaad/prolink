@@ -1,0 +1,658 @@
+{
+  "model_name": "Multinomial Naive Bayes",
+  "version": "1.0.0",
+  "trained_at": "2026-12-13T06:58:51+00:00",
+  "library_versions": {
+    "python": "3.13.7",
+    "scikit_learn": "1.7.2",
+    "numpy": "2.3.5",
+    "joblib": "1.5.2",
+    "pydantic": "2.12.5"
+  },
+  "dataset": {
+    "source": "synthetic",
+    "synthetic": true,
+    "n_total": 948,
+    "n_train": 758,
+    "n_test": 190,
+    "duplicates_removed": 12,
+    "label_counts": {
+      "AC repair and installation": 118,
+      "Appliance repair": 118,
+      "Carpentry": 118,
+      "Electrical": 120,
+      "Home cleaning": 119,
+      "Masonry": 119,
+      "Painting": 117,
+      "Plumbing": 119
+    },
+    "split": "stratified_80_20",
+    "random_state": 42
+  },
+  "metrics": {
+    "accuracy": 1.0,
+    "macro_precision": 1.0,
+    "macro_recall": 1.0,
+    "macro_f1": 1.0,
+    "cv_macro_f1_mean": 1.0,
+    "cv_macro_f1_std": 0.0,
+    "per_class": [
+      {
+        "label": "AC repair and installation",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 23
+      },
+      {
+        "label": "Appliance repair",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 24
+      },
+      {
+        "label": "Carpentry",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 24
+      },
+      {
+        "label": "Electrical",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 24
+      },
+      {
+        "label": "Home cleaning",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 24
+      },
+      {
+        "label": "Masonry",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 24
+      },
+      {
+        "label": "Painting",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 23
+      },
+      {
+        "label": "Plumbing",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 24
+      }
+    ]
+  },
+  "baselines": [
+    {
+      "name": "majority_class",
+      "accuracy": 0.1263,
+      "macro_f1": 0.028,
+      "cv_macro_f1_mean": null,
+      "cv_macro_f1_std": null
+    },
+    {
+      "name": "keyword_rules",
+      "accuracy": 0.8,
+      "macro_f1": 0.7279,
+      "cv_macro_f1_mean": null,
+      "cv_macro_f1_std": null
+    },
+    {
+      "name": "multinomial_nb",
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "cv_macro_f1_mean": 1.0,
+      "cv_macro_f1_std": 0.0
+    },
+    {
+      "name": "logistic_regression",
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "cv_macro_f1_mean": 1.0,
+      "cv_macro_f1_std": 0.0
+    },
+    {
+      "name": "linear_svm",
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "cv_macro_f1_mean": 1.0,
+      "cv_macro_f1_std": 0.0
+    }
+  ],
+  "confusion_matrix": {
+    "labels": [
+      "AC repair and installation",
+      "Appliance repair",
+      "Carpentry",
+      "Electrical",
+      "Home cleaning",
+      "Masonry",
+      "Painting",
+      "Plumbing"
+    ],
+    "counts": [
+      [
+        23,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        24,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        24,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        24,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        24,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        24,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        23,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        24
+      ]
+    ],
+    "normalized": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "top_features": {
+    "AC repair and installation": [
+      {
+        "term": "ac",
+        "weight": 2.4702
+      },
+      {
+        "term": "split",
+        "weight": 2.1745
+      },
+      {
+        "term": "indoor",
+        "weight": 2.0253
+      },
+      {
+        "term": "unit",
+        "weight": 1.8702
+      },
+      {
+        "term": "air",
+        "weight": 1.8537
+      },
+      {
+        "term": "conditioner",
+        "weight": 1.8537
+      },
+      {
+        "term": "air conditioner",
+        "weight": 1.8537
+      },
+      {
+        "term": "condenser",
+        "weight": 1.7768
+      },
+      {
+        "term": "refrigerant",
+        "weight": 1.7293
+      },
+      {
+        "term": "refrigerant gas",
+        "weight": 1.7293
+      }
+    ],
+    "Appliance repair": [
+      {
+        "term": "oven",
+        "weight": 1.9092
+      },
+      {
+        "term": "heater",
+        "weight": 1.7864
+      },
+      {
+        "term": "fridge",
+        "weight": 1.7374
+      },
+      {
+        "term": "dishwasher",
+        "weight": 1.5955
+      },
+      {
+        "term": "cycle",
+        "weight": 1.5953
+      },
+      {
+        "term": "control",
+        "weight": 1.5628
+      },
+      {
+        "term": "freezer",
+        "weight": 1.5342
+      },
+      {
+        "term": "dryer",
+        "weight": 1.5224
+      },
+      {
+        "term": "gasket",
+        "weight": 1.5064
+      },
+      {
+        "term": "microwave",
+        "weight": 1.5022
+      }
+    ],
+    "Carpentry": [
+      {
+        "term": "wooden",
+        "weight": 2.3178
+      },
+      {
+        "term": "hinges",
+        "weight": 2.1393
+      },
+      {
+        "term": "hinges location",
+        "weight": 1.9896
+      },
+      {
+        "term": "timber",
+        "weight": 1.9198
+      },
+      {
+        "term": "door",
+        "weight": 1.8552
+      },
+      {
+        "term": "build",
+        "weight": 1.8064
+      },
+      {
+        "term": "cabinet",
+        "weight": 1.8013
+      },
+      {
+        "term": "custom",
+        "weight": 1.7659
+      },
+      {
+        "term": "and fit",
+        "weight": 1.7405
+      },
+      {
+        "term": "the wooden",
+        "weight": 1.7207
+      }
+    ],
+    "Electrical": [
+      {
+        "term": "switch",
+        "weight": 2.1529
+      },
+      {
+        "term": "wiring",
+        "weight": 2.1325
+      },
+      {
+        "term": "power",
+        "weight": 1.9656
+      },
+      {
+        "term": "switch location",
+        "weight": 1.9527
+      },
+      {
+        "term": "led",
+        "weight": 1.8698
+      },
+      {
+        "term": "wiring location",
+        "weight": 1.76
+      },
+      {
+        "term": "connect",
+        "weight": 1.7596
+      },
+      {
+        "term": "dimmer",
+        "weight": 1.7036
+      },
+      {
+        "term": "wiring and",
+        "weight": 1.6613
+      },
+      {
+        "term": "ceiling fan",
+        "weight": 1.6404
+      }
+    ],
+    "Home cleaning": [
+      {
+        "term": "dust",
+        "weight": 2.243
+      },
+      {
+        "term": "cleaning",
+        "weight": 2.0335
+      },
+      {
+        "term": "scrub",
+        "weight": 1.8879
+      },
+      {
+        "term": "glass",
+        "weight": 1.8878
+      },
+      {
+        "term": "steam",
+        "weight": 1.8167
+      },
+      {
+        "term": "clean",
+        "weight": 1.775
+      },
+      {
+        "term": "deep",
+        "weight": 1.7628
+      },
+      {
+        "term": "floors",
+        "weight": 1.6987
+      },
+      {
+        "term": "clear",
+        "weight": 1.6939
+      },
+      {
+        "term": "wipe",
+        "weight": 1.691
+      }
+    ],
+    "Masonry": [
+      {
+        "term": "cement",
+        "weight": 2.1523
+      },
+      {
+        "term": "concrete",
+        "weight": 2.0201
+      },
+      {
+        "term": "brick",
+        "weight": 1.9291
+      },
+      {
+        "term": "tiles",
+        "weight": 1.7495
+      },
+      {
+        "term": "screed",
+        "weight": 1.6869
+      },
+      {
+        "term": "ceramic",
+        "weight": 1.6765
+      },
+      {
+        "term": "rebuild",
+        "weight": 1.6469
+      },
+      {
+        "term": "mason",
+        "weight": 1.6079
+      },
+      {
+        "term": "cracks",
+        "weight": 1.5859
+      },
+      {
+        "term": "damaged",
+        "weight": 1.5718
+      }
+    ],
+    "Painting": [
+      {
+        "term": "paint",
+        "weight": 2.3537
+      },
+      {
+        "term": "repaint",
+        "weight": 2.1534
+      },
+      {
+        "term": "coats",
+        "weight": 2.0714
+      },
+      {
+        "term": "coats location",
+        "weight": 1.9046
+      },
+      {
+        "term": "enamel",
+        "weight": 1.8313
+      },
+      {
+        "term": "apply",
+        "weight": 1.7466
+      },
+      {
+        "term": "paint and",
+        "weight": 1.7064
+      },
+      {
+        "term": "and apply",
+        "weight": 1.7064
+      },
+      {
+        "term": "exterior",
+        "weight": 1.6952
+      },
+      {
+        "term": "putty",
+        "weight": 1.6735
+      }
+    ],
+    "Plumbing": [
+      {
+        "term": "pipe",
+        "weight": 1.9851
+      },
+      {
+        "term": "tap",
+        "weight": 1.8043
+      },
+      {
+        "term": "water",
+        "weight": 1.764
+      },
+      {
+        "term": "valve",
+        "weight": 1.764
+      },
+      {
+        "term": "and needs",
+        "weight": 1.7353
+      },
+      {
+        "term": "sink",
+        "weight": 1.7214
+      },
+      {
+        "term": "toilet",
+        "weight": 1.717
+      },
+      {
+        "term": "plumbing",
+        "weight": 1.7073
+      },
+      {
+        "term": "mixer",
+        "weight": 1.683
+      },
+      {
+        "term": "blocked",
+        "weight": 1.5613
+      }
+    ]
+  },
+  "grouped_split_macro_f1": 0.5607,
+  "limitations": [
+    "Trained and evaluated on synthetic template-generated data rather than real marketplace postings; do not treat these numbers as real-world accuracy.",
+    "Grouped split by template_id achieved macro-F1 0.561 (drop of 0.439 vs stratified split), showing sensitivity to unseen phrasings.",
+    "Short or multilingual (Urdu/Roman Urdu) customer descriptions outside English training vocabulary fall back to General / Uncategorized below confidence 0.35."
+  ],
+  "warnings": [
+    "Synthetic dataset only."
+  ]
+}

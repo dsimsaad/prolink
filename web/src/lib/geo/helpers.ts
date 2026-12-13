@@ -61,6 +61,25 @@ export interface MapDemandCircle {
   jobCount: number;
 }
 
+export type SegmentColorTone =
+  | "brand"
+  | "secondary"
+  | "accent"
+  | "neutral"
+  | "insufficient";
+
+export interface MapSegmentCircle {
+  areaId: number;
+  name: string;
+  lat: number;
+  lng: number;
+  segmentLabel: string;
+  tone: SegmentColorTone;
+  jobCount: number;
+  jobsPerWeek: number;
+  insufficientData: boolean;
+}
+
 export const DEFAULT_TILE_URL =
   "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 

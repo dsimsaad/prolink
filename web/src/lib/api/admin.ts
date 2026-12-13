@@ -23,12 +23,14 @@ import type {
   AdminAnnouncementAudience,
   AdminAnnouncementResultDto,
   AllowedJobActionsDto,
+  AnomalyScanResponseDto,
   AuditPageResponse,
   AuditSummaryResponse,
   EngineReloadResponse,
   FunnelAnalyticsDto,
   RankedGroupCountDto,
   ReviewQueueResponse,
+  SegmentRecomputeResponseDto,
   UserSearchHitDto,
   UserSuggestionDto,
 } from "@/lib/admin/types";
@@ -466,4 +468,26 @@ export async function sendAdminAnnouncement(
     }
     throw err;
   }
+}
+
+export async function runAdminAnomalyScan(
+  days = 7,
+  options?: AdminRequestOptions
+): Promise<AnomalyScanResponseDto> {
+  const safeDays = Math.max(1, Math.min(30, Math.round(days)));
+  return requestAdminApi<AnomalyScanResponseDto>(
+    `/admin/anomalies/scan?days=${safeDays}`,
+    { method: "POST" },
+    options
+  );
+}
+
+export async function recomputeAdminAreaSegments(
+  options?: AdminRequestOptions
+): Promise<SegmentRecomputeResponseDto> {
+  return requestAdminApi<SegmentRecomputeResponseDto>(
+    "/admin/segments/recompute",
+    { method: "POST" },
+    options
+  );
 }

@@ -20,7 +20,7 @@ export default async function CustomerNotificationsPage() {
         titleKey="customer.notifications.title"
       />
 
-      <NotificationsClient initialItems={notifications} />
+      <NotificationsClient initialItems={notifications} viewerId={user.id} />
     </div>
   );
 }

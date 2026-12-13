@@ -4,12 +4,13 @@ import {
   type NotificationTargetRole,
 } from "@/lib/notifications/role-filter";
 
-function isMissingRpcError(error: { code?: string; message?: string } | null): boolean {
+function isFallbackRpcError(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false;
-  if (error.code === "PGRST202") return true;
+  if (error.code === "PGRST202" || error.code === "PGRST203") return true;
   const msg = error.message ?? "";
   return (
     msg.includes("Could not find the function") ||
+    msg.includes("Could not choose the best candidate function") ||
     msg.includes("does not exist")
   );
 }
@@ -29,15 +30,12 @@ export async function markNotificationReadAction(
   }
 
   const supabase = createClient();
-  const rpcArgs = targetRole
-    ? { p_notification_id: notificationId, p_target_role: targetRole }
-    : { p_notification_id: notificationId };
-  let { error: rpcError } = await supabase.rpc(
-    "mark_notification_read",
-    rpcArgs
-  );
+  let { error: rpcError } = await supabase.rpc("mark_notification_read", {
+    p_notification_id: notificationId,
+    p_target_role: targetRole ?? null,
+  });
 
-  if (rpcError && targetRole && isMissingRpcError(rpcError)) {
+  if (rpcError && isFallbackRpcError(rpcError)) {
     const legacyRes = await supabase.rpc("mark_notification_read", {
       p_notification_id: notificationId,
     });
@@ -48,7 +46,7 @@ export async function markNotificationReadAction(
     return { ok: true, readAt: nowIso };
   }
 
-  if (!isMissingRpcError(rpcError)) {
+  if (!isFallbackRpcError(rpcError)) {
     return { ok: false, readAt: nowIso, error: rpcError.message };
   }
 
@@ -94,26 +92,27 @@ export async function markAllNotificationsReadAction(
   }
 
   const supabase = createClient();
-  let { error: rpcError } = targetRole
-    ? await supabase.rpc("mark_all_notifications_read", {
-        p_target_role: targetRole,
-      })
-    : await supabase.rpc("mark_all_notifications_read");
+  let { error: rpcError } = await supabase.rpc("mark_all_notifications_read", {
+    p_target_role: targetRole ?? null,
+  });
 
-  if (rpcError && targetRole && isMissingRpcError(rpcError)) {
-    // Role-scoped RPC not yet deployed; try direct role-filtered UPDATE first
-    const directRes = await supabase
-      .from("notifications")
-      .update({ read_at: nowIso })
-      .eq("user_id", userId)
-      .eq("target_role", targetRole)
-      .is("read_at", null);
-    if (!directRes.error) {
-      return { ok: true, readAt: nowIso };
+  if (rpcError && isFallbackRpcError(rpcError)) {
+    if (targetRole) {
+      // Role-scoped RPC not yet deployed; try direct role-filtered UPDATE first
+      const directRes = await supabase
+        .from("notifications")
+        .update({ read_at: nowIso })
+        .eq("user_id", userId)
+        .eq("target_role", targetRole)
+        .is("read_at", null);
+      if (!directRes.error) {
+        return { ok: true, readAt: nowIso };
+      }
+      if (!isMissingTargetRoleColumnError(directRes.error)) {
+        return { ok: false, readAt: nowIso, error: directRes.error.message };
+      }
     }
-    if (!isMissingTargetRoleColumnError(directRes.error)) {
-      return { ok: false, readAt: nowIso, error: directRes.error.message };
-    }
+
     const legacyRpc = await supabase.rpc("mark_all_notifications_read");
     rpcError = legacyRpc.error;
   }
@@ -122,7 +121,7 @@ export async function markAllNotificationsReadAction(
     return { ok: true, readAt: nowIso };
   }
 
-  if (!isMissingRpcError(rpcError)) {
+  if (!isFallbackRpcError(rpcError)) {
     return { ok: false, readAt: nowIso, error: rpcError.message };
   }
 

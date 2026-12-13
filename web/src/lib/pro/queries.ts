@@ -19,10 +19,7 @@ import {
   type ProfessionalXpEvent,
   type XpEventType,
 } from "@/lib/levels/xp";
-import {
-  isMissingTargetRoleColumnError,
-  matchesNotificationRole,
-} from "@/lib/notifications/role-filter";
+import { fetchUserNotifications } from "@/lib/notifications/queries";
 import type { ProAnalyticsData } from "@/lib/analytics/types";
 import { computeProfessionalAnalyticsFromData } from "@/lib/pro/analytics";
 import type {
@@ -1322,61 +1319,5 @@ export async function fetchProfessionalOverviewData(
 export async function fetchProfessionalNotifications(
   professionalId: string
 ): Promise<CustomerNotificationItem[]> {
-  const supabase = await getServerSupabase();
-
-  const { data, error } = await supabase
-    .from("notifications")
-    .select("id, user_id, type, target_role, payload, read_at, created_at")
-    .eq("user_id", professionalId)
-    .eq("target_role", "professional")
-    .neq("type", "review_received")
-    .neq("type", "review")
-    .order("created_at", { ascending: false })
-    .limit(100);
-
-  if (!error) {
-    return (data ?? []).map((n) => ({
-      id: String(n.id),
-      user_id: String(n.user_id),
-      type: String(n.type),
-      target_role:
-        n.target_role === "customer" || n.target_role === "professional"
-          ? n.target_role
-          : "professional",
-      payload:
-        n.payload && typeof n.payload === "object"
-          ? (n.payload as Record<string, unknown>)
-          : {},
-      read_at: n.read_at ? String(n.read_at) : null,
-      created_at: String(n.created_at),
-    }));
-  }
-
-  if (isMissingTargetRoleColumnError(error)) {
-    const fallback = await supabase
-      .from("notifications")
-      .select("id, user_id, type, payload, read_at, created_at")
-      .eq("user_id", professionalId)
-      .neq("type", "review_received")
-      .neq("type", "review")
-      .order("created_at", { ascending: false })
-      .limit(150);
-
-    return (fallback.data ?? [])
-      .map((n) => ({
-        id: String(n.id),
-        user_id: String(n.user_id),
-        type: String(n.type),
-        payload:
-          n.payload && typeof n.payload === "object"
-            ? (n.payload as Record<string, unknown>)
-            : {},
-        read_at: n.read_at ? String(n.read_at) : null,
-        created_at: String(n.created_at),
-      }))
-      .filter((n) => matchesNotificationRole(n, "professional"))
-      .slice(0, 100);
-  }
-
-  return [];
+  return fetchUserNotifications(professionalId);
 }

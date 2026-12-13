@@ -7,6 +7,7 @@ public enum ReviewItemKind
     Dispute = 1,
     Report = 2,
     Application = 3,
+    Anomaly = 4,
 }
 
 public sealed record ReviewQueueItem(
@@ -19,9 +20,9 @@ public sealed record ReviewQueueItem(
     string Link,
     double PriorityScore = 0);
 
-// Priority queue of items needing administrator attention (disputes, open reports, pending applications).
+// Priority queue of items needing administrator attention (disputes, open reports, open anomaly flags, pending applications).
 // Uses IndexedPriorityQueue where lower priority numbers are more urgent: disputes start at 100, reports at 200,
-// applications at 300, minus 1 point for every hour spent waiting so older items naturally bubble up.
+// anomaly flags at 250, applications at 300, minus 1 point for every hour spent waiting so older items naturally bubble up.
 // Complexity: Load/Refresh is O(n log n), Peek(k) is O(k log n), Remove is O(log n), RecalculatePriorities is O(n log n).
 public sealed class ReviewQueue
 {
@@ -164,6 +165,7 @@ public sealed class ReviewQueue
         {
             ReviewItemKind.Dispute => 100.0,
             ReviewItemKind.Report => 200.0,
+            ReviewItemKind.Anomaly => 250.0,
             ReviewItemKind.Application => 300.0,
             _ => 400.0,
         };

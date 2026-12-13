@@ -321,13 +321,16 @@ public sealed class AdminEngineService
         var pendingAppsTask = _repository.GetPendingApplicationsAsync(ct);
         var openReportsTask = _repository.GetOpenReportsAsync(ct);
         var disputedJobsTask = _repository.GetDisputedJobsAsync(ct);
-        await Task.WhenAll(pendingAppsTask, openReportsTask, disputedJobsTask);
+        var openAnomaliesTask = _repository.GetOpenAnomalyFlagsAsync(ct);
+        await Task.WhenAll(pendingAppsTask, openReportsTask, disputedJobsTask, openAnomaliesTask);
 
         var pendingApps = await pendingAppsTask;
         var openReports = await openReportsTask;
         var disputedJobs = await disputedJobsTask;
+        var openAnomalies = await openAnomaliesTask;
 
-        var items = new List<ReviewQueueItem>(pendingApps.Count + openReports.Count + disputedJobs.Count);
+        var items = new List<ReviewQueueItem>(
+            pendingApps.Count + openReports.Count + disputedJobs.Count + openAnomalies.Count);
 
         for (int i = 0; i < disputedJobs.Count; i++)
         {
@@ -355,6 +358,24 @@ public sealed class AdminEngineService
                 "/admin/reports"));
         }
 
+        for (int i = 0; i < openAnomalies.Count; i++)
+        {
+            var f = openAnomalies[i];
+            string firstReason = ExtractFirstReason(f.ReasonsJson);
+            string title = FormatAnomalyRuleTitle(f.Rule);
+            string subtitle = string.IsNullOrWhiteSpace(firstReason)
+                ? $"Score {f.Score:F2} · Signal for review"
+                : $"Score {f.Score:F2} · {firstReason}";
+            items.Add(new ReviewQueueItem(
+                $"anomaly:{f.Id}",
+                ReviewItemKind.Anomaly,
+                f.Id.ToString(),
+                title,
+                subtitle,
+                f.CreatedAt,
+                "/admin/insights/anomalies"));
+        }
+
         for (int i = 0; i < pendingApps.Count; i++)
         {
             var a = pendingApps[i];
@@ -369,5 +390,36 @@ public sealed class AdminEngineService
         }
 
         return items;
+    }
+
+    private static string FormatAnomalyRuleTitle(string rule)
+    {
+        return rule switch
+        {
+            "job_budget_outlier" => "Unusual budget",
+            "offer_price_outlier" => "Unusual offer price",
+            "job_velocity" => "High job posting velocity",
+            "offer_velocity" => "High offer velocity",
+            "duplicate_jobs" => "Repeated job postings",
+            "high_cancel_dispute_rate" => "High cancellation or dispute rate",
+            "isolation_forest" => "Unusual activity hint",
+            _ => "Unusual activity signal",
+        };
+    }
+
+    private static string ExtractFirstReason(string reasonsJson)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(string.IsNullOrWhiteSpace(reasonsJson) ? "[]" : reasonsJson);
+            if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Array && doc.RootElement.GetArrayLength() > 0)
+            {
+                return doc.RootElement[0].GetString() ?? string.Empty;
+            }
+        }
+        catch (System.Text.Json.JsonException)
+        {
+        }
+        return string.Empty;
     }
 }

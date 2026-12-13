@@ -4,6 +4,7 @@ import type {
   MapCoverageCircle,
   MapDemandCircle,
   MapOpportunityMarker,
+  MapSegmentCircle,
 } from "@/lib/geo/helpers";
 
 export interface MapLayerInput {
@@ -13,6 +14,7 @@ export interface MapLayerInput {
   coverageCircles?: MapCoverageCircle[];
   markers?: MapOpportunityMarker[];
   demandCircles?: MapDemandCircle[];
+  segmentCircles?: MapSegmentCircle[];
   onPickDragEnd?: (lat: number, lng: number) => void;
   onNavigate?: (href: string) => void;
 }
@@ -132,6 +134,40 @@ function addDemandCircles(group: L.LayerGroup, items: MapDemandCircle[]): void {
   }
 }
 
+function addSegmentCircles(group: L.LayerGroup, items: MapSegmentCircle[]): void {
+  const palette = {
+    brand: readCssToken("--brand") || "var(--brand)",
+    secondary: readCssToken("--secondary") || "var(--secondary)",
+    accent: readCssToken("--accent") || "var(--accent)",
+    neutral: readCssToken("--neutral") || "var(--neutral)",
+    insufficient: readCssToken("--border-strong") || "var(--border-strong)",
+  };
+
+  let maxDemand = 1;
+  for (const item of items) {
+    if (item.jobsPerWeek > maxDemand) {
+      maxDemand = item.jobsPerWeek;
+    }
+  }
+
+  for (const item of items) {
+    const color = palette[item.tone];
+    const ratio = item.jobsPerWeek / maxDemand;
+    const radius = item.insufficientData ? 450 : 600 + Math.round(ratio * 900);
+    const ring = L.circle([item.lat, item.lng], {
+      radius,
+      color,
+      weight: item.insufficientData ? 1.5 : 2,
+      dashArray: item.insufficientData ? "4 4" : undefined,
+      fillColor: color,
+      fillOpacity: item.insufficientData ? 0.08 : 0.28,
+    });
+    const label = `${item.name} — ${item.segmentLabel} (${item.jobsPerWeek.toFixed(1)} jobs/wk, ${item.jobCount} total)`;
+    ring.bindTooltip(label, { direction: "top" });
+    ring.addTo(group);
+  }
+}
+
 export function syncMapLayers(
   group: L.LayerGroup,
   input: MapLayerInput
@@ -155,6 +191,13 @@ export function syncMapLayers(
     addDemandCircles(group, input.demandCircles);
     for (const d of input.demandCircles) {
       points.push([d.lat, d.lng]);
+    }
+  }
+
+  if (input.segmentCircles && input.segmentCircles.length > 0) {
+    addSegmentCircles(group, input.segmentCircles);
+    for (const s of input.segmentCircles) {
+      points.push([s.lat, s.lng]);
     }
   }
 

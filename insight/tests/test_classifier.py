@@ -1,40 +1,51 @@
-"""Offline tests for training, persistence, confidence, and corrupt artifacts."""
+"""Offline tests for pre-trained classifier loading, inference, version safety, and keyword fallback."""
 
+from __future__ import annotations
+
+import logging
 from pathlib import Path
-from unittest.mock import Mock
 
+import joblib
 import numpy as np
 import pytest
 
-import app.classifier as module
 from app.classifier import FALLBACK_CATEGORY, JobClassifier
-from app.schemas import TrainingJob
+from app.keyword_rules import classify_with_keywords
 from generator.synthetic_data import SERVICE_EXAMPLES, generate_synthetic_jobs
+from training.classifier_eval import (
+    load_synthetic_as_labeled_records,
+    save_classifier_artifacts,
+    train_and_evaluate,
+)
 
 
 @pytest.fixture
-def classifier(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> JobClassifier:
-    """Train in a temporary directory without accessing a live database."""
-    monkeypatch.setattr(module, "fetch_training_jobs", lambda: [])
-    model = JobClassifier(tmp_path / "classifier.pkl")
-    model.load_or_train()
+def trained_classifier(tmp_path: Path) -> JobClassifier:
+    records = load_synthetic_as_labeled_records(samples_per_category=24, seed=42)
+    outcome = train_and_evaluate(records, source="synthetic", version="1.0.0-test", seed=42)
+    joblib_path, card_path = save_classifier_artifacts(outcome, tmp_path)
+    model = JobClassifier(model_path=joblib_path, card_path=card_path)
+    model.load()
     return model
 
 
-@pytest.mark.parametrize(("title", "description", "category"), [
-    ("Leaking sink pipe", "Need a plumber to fix the bathroom tap and water drain.", "Plumbing"),
-    ("AC not cooling", "Air conditioner needs gas refill and compressor service.", "AC repair and installation"),
-    ("Circuit breaker tripping", "Electrical wiring sparks at the power socket.", "Electrical"),
-])
-def test_known_jobs(classifier: JobClassifier, title: str, description: str, category: str) -> None:
-    result = classifier.classify(title, description)
+@pytest.mark.parametrize(
+    ("title", "description", "category"),
+    [
+        ("Leaking sink pipe", "Need a plumber to fix the bathroom tap and water drain.", "Plumbing"),
+        ("AC not cooling", "Air conditioner needs gas refill and compressor service.", "AC repair and installation"),
+        ("Circuit breaker tripping", "Electrical wiring sparks at the power socket.", "Electrical"),
+    ],
+)
+def test_known_jobs(trained_classifier: JobClassifier, title: str, description: str, category: str) -> None:
+    result = trained_classifier.classify(title, description)
     assert result.suggested_category == category
     assert result.confidence >= 0.35
     assert result.is_fallback is False
 
 
-def test_unknown_vocabulary(classifier: JobClassifier) -> None:
-    result = classifier.classify("qzxvbnm", "asdfghjkl")
+def test_unknown_vocabulary(trained_classifier: JobClassifier) -> None:
+    result = trained_classifier.classify("qzxvbnm", "asdfghjkl")
     assert result.suggested_category == FALLBACK_CATEGORY
     assert result.confidence == 0.0
     assert result.is_fallback is True
@@ -42,77 +53,65 @@ def test_unknown_vocabulary(classifier: JobClassifier) -> None:
 
 @pytest.mark.parametrize(("confidence", "expected_fallback"), [(0.349, True), (0.35, False)])
 def test_exact_confidence_boundary(
-    classifier: JobClassifier, confidence: float, expected_fallback: bool,
+    trained_classifier: JobClassifier,
+    confidence: float,
+    expected_fallback: bool,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    estimator = classifier.pipeline.named_steps["classifier"]
-    remainder = (1 - confidence) / (len(estimator.classes_) - 1)
-    scores = np.full((1, len(estimator.classes_)), remainder)
+    assert trained_classifier.pipeline is not None
+    estimator = trained_classifier.pipeline.named_steps["classifier"]
+    n_classes = len(estimator.classes_)
+    remainder = (1.0 - confidence) / (n_classes - 1)
+    scores = np.full((1, n_classes), remainder)
     scores[0, 0] = confidence
-    monkeypatch.setattr(estimator, "predict_proba", lambda _: scores)
-    result = classifier.classify("plumbing", "leaking tap")
+    if hasattr(estimator, "predict_proba"):
+        monkeypatch.setattr(estimator, "predict_proba", lambda _: scores)
+    else:
+        log_scores = np.log(np.clip(scores, 1e-9, 1.0))
+        monkeypatch.setattr(estimator, "decision_function", lambda _: log_scores)
+    result = trained_classifier.classify("plumbing", "leaking tap")
     assert result.is_fallback is expected_fallback
     assert (result.suggested_category == FALLBACK_CATEGORY) is expected_fallback
 
 
-def test_reload_skips_database_and_training(classifier: JobClassifier, monkeypatch: pytest.MonkeyPatch) -> None:
-    database = Mock(side_effect=AssertionError("A saved model should avoid the database"))
-    monkeypatch.setattr(module, "fetch_training_jobs", database)
-    reloaded = JobClassifier(classifier.model_path)
-    reloaded.load_or_train()
-    assert reloaded.classify("Leaking tap", "plumber needed") == classifier.classify("Leaking tap", "plumber needed")
-    database.assert_not_called()
+def test_missing_artifact_falls_back_to_keyword_rules(tmp_path: Path) -> None:
+    model = JobClassifier(
+        model_path=tmp_path / "missing.joblib",
+        card_path=tmp_path / "missing.json",
+    )
+    model.load()
+    assert model.pipeline is None
+    assert model.model_card is None
+    res = model.classify("Leaking pipe", "Need a plumber for faucet repair")
+    assert res.suggested_category == "Plumbing"
+    assert res.is_fallback is False
 
 
-def test_corrupt_model_retrains(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    path = tmp_path / "classifier.pkl"
-    path.write_bytes(b"not a pickle")
-    monkeypatch.setattr(module, "fetch_training_jobs", lambda: [])
-    model = JobClassifier(path)
-    model.load_or_train()
-    assert model.training_source == "synthetic"
-    assert model.classify("leaking pipe", "plumbing repair").is_fallback is False
+def test_sklearn_version_mismatch_refuses_load_with_log(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    records = load_synthetic_as_labeled_records(samples_per_category=24, seed=42)
+    outcome = train_and_evaluate(records, source="synthetic", version="1.0.0-test", seed=42)
+    joblib_path, card_path = save_classifier_artifacts(outcome, tmp_path)
+
+    payload = joblib.load(joblib_path)
+    payload["sklearn_version"] = "0.0.0-mismatch"
+    joblib.dump(payload, joblib_path)
+
+    model = JobClassifier(model_path=joblib_path, card_path=card_path)
+    with caplog.at_level(logging.ERROR):
+        model.load()
+
+    assert model.pipeline is None
+    assert "Refusing to load classifier artifact built with scikit-learn 0.0.0-mismatch" in caplog.text
+    assert model.classify("Breaker tripping", "Electrician needed for socket wiring").suggested_category == "Electrical"
 
 
-def test_database_records_are_used(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    records = [
-        TrainingJob(title="tap leak", description="plumbing water pipe repair", category="Plumbing"),
-        TrainingJob(title="power socket", description="electric wiring breaker repair", category="Electrical"),
-    ] * 5
-    monkeypatch.setattr(module, "fetch_training_jobs", lambda: records)
-    model = JobClassifier(tmp_path / "classifier.pkl")
-    model.load_or_train()
-    assert model.training_source == "supabase"
-    assert set(model.pipeline.classes_) == {"Plumbing", "Electrical"}
-
-
-def test_one_class_is_augmented(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    record = TrainingJob(title="tap", description="plumbing repair", category="Plumbing")
-    monkeypatch.setattr(module, "fetch_training_jobs", lambda: [record])
-    model = JobClassifier(tmp_path / "classifier.pkl")
-    model.load_or_train()
-    assert model.training_source == "supabase+synthetic"
-
-
-def test_unusable_database_text_falls_back(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    records = [
-        TrainingJob(title="!!!", description="...", category="Plumbing"),
-        TrainingJob(title="???", description="...", category="Electrical"),
-    ]
-    monkeypatch.setattr(module, "fetch_training_jobs", lambda: records)
-    model = JobClassifier(tmp_path / "classifier.pkl")
-    model.load_or_train()
-    assert model.training_source == "synthetic"
-
-
-def test_read_only_storage_serves_from_memory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(module, "fetch_training_jobs", lambda: [])
-    monkeypatch.setattr(module.os, "replace", Mock(side_effect=PermissionError))
-    model = JobClassifier(tmp_path / "classifier.pkl")
-    model.load_or_train()
-    assert model.pipeline is not None
-    assert not model.model_path.exists()
-    assert not list(tmp_path.glob("*.tmp"))
+def test_keyword_rules_cover_all_categories() -> None:
+    res = classify_with_keywords("Unknown title", "zxcvbnm qwertypoi")
+    assert res.suggested_category == FALLBACK_CATEGORY
+    assert res.is_fallback is True
 
 
 def test_generator_is_balanced_and_reproducible() -> None:

@@ -9,8 +9,8 @@ import {
   markNotificationReadAction,
 } from "@/lib/notifications/actions";
 import {
+  isHiddenNotificationType,
   isMissingTargetRoleColumnError,
-  matchesNotificationRole,
 } from "@/lib/notifications/role-filter";
 import { usePortalViewer } from "@/components/shell/shell-context";
 import { Button } from "@/components/ui/button";
@@ -54,7 +54,6 @@ export function NotificationsClient({
         .from("notifications")
         .select("id, user_id, type, target_role, payload, read_at, created_at")
         .eq("user_id", activeUserId)
-        .eq("target_role", mode)
         .neq("type", "review_received")
         .neq("type", "review")
         .order("created_at", { ascending: false })
@@ -64,21 +63,23 @@ export function NotificationsClient({
 
       if (!error && Array.isArray(data)) {
         setRawItems(
-          data.map((n) => ({
-            id: String(n.id),
-            user_id: String(n.user_id),
-            type: String(n.type),
-            target_role:
-              n.target_role === "customer" || n.target_role === "professional"
-                ? n.target_role
-                : mode,
-            payload:
-              n.payload && typeof n.payload === "object"
-                ? (n.payload as Record<string, unknown>)
-                : {},
-            read_at: n.read_at ? String(n.read_at) : null,
-            created_at: String(n.created_at),
-          }))
+          data
+            .map((n) => ({
+              id: String(n.id),
+              user_id: String(n.user_id),
+              type: String(n.type),
+              target_role:
+                n.target_role === "customer" || n.target_role === "professional"
+                  ? n.target_role
+                  : null,
+              payload:
+                n.payload && typeof n.payload === "object"
+                  ? (n.payload as Record<string, unknown>)
+                  : {},
+              read_at: n.read_at ? String(n.read_at) : null,
+              created_at: String(n.created_at),
+            }))
+            .filter((n) => !isHiddenNotificationType(n.type))
         );
         return;
       }
@@ -91,7 +92,7 @@ export function NotificationsClient({
           .neq("type", "review_received")
           .neq("type", "review")
           .order("created_at", { ascending: false })
-          .limit(150);
+          .limit(100);
 
         if (!active || fallback.error || !Array.isArray(fallback.data)) return;
         setRawItems(
@@ -100,6 +101,7 @@ export function NotificationsClient({
               id: String(n.id),
               user_id: String(n.user_id),
               type: String(n.type),
+              target_role: null,
               payload:
                 n.payload && typeof n.payload === "object"
                   ? (n.payload as Record<string, unknown>)
@@ -107,8 +109,7 @@ export function NotificationsClient({
               read_at: n.read_at ? String(n.read_at) : null,
               created_at: String(n.created_at),
             }))
-            .filter((n) => matchesNotificationRole(n, mode))
-            .slice(0, 100)
+            .filter((n) => !isHiddenNotificationType(n.type))
         );
       }
     };
@@ -121,7 +122,7 @@ export function NotificationsClient({
       active = false;
       clearTimeout(timer);
     };
-  }, [activeUserId, mode, portalViewer.notificationsVersion]);
+  }, [activeUserId, portalViewer.notificationsVersion]);
 
   const items = useMemo(() => {
     const markedAllMs = portalViewer.markedAllReadAt
@@ -129,7 +130,7 @@ export function NotificationsClient({
       : Number.NaN;
 
     return rawItems
-      .filter((n) => matchesNotificationRole(n, mode))
+      .filter((n) => !isHiddenNotificationType(n.type))
       .map((n) => {
       if (n.read_at) return n;
       const localAt = localReadMap[n.id];
@@ -150,7 +151,6 @@ export function NotificationsClient({
     localReadMap,
     portalViewer.markedReadMap,
     portalViewer.markedAllReadAt,
-    mode,
   ]);
 
   const unreadCount = items.filter((i) => !i.read_at).length;
@@ -196,8 +196,7 @@ export function NotificationsClient({
 
     const result = await markNotificationReadAction(
       activeUserId,
-      notificationId,
-      mode
+      notificationId
     );
 
     if (!result.ok) {
@@ -238,7 +237,7 @@ export function NotificationsClient({
       prev.map((n) => (n.read_at ? n : { ...n, read_at: nowIso }))
     );
 
-    const result = await markAllNotificationsReadAction(activeUserId, mode);
+    const result = await markAllNotificationsReadAction(activeUserId);
 
     if (!result.ok) {
       setRawItems(prevRaw);

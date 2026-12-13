@@ -498,3 +498,31 @@ Use a real phone over mobile data (4G/LTE in Pakistan) after deploying all chang
 - [ ] **Realtime delivery & optimistic UI:** Send a chat message from a second session, mark notifications read, and toggle pro availability (`/pro/profile`); verify live badge/message delivery without opening duplicate `inbox:` WebSocket channels and instant UI updates with clean error rollback on offline failure.
 - [ ] **Sleeping backend resilience:** Trigger a job creation or offer mutation while the Render C# service is asleep (`> 3s` cold start); verify the non-blocking inline `"The server is waking up. This can take up to a minute."` banner appears after 3 seconds, retries once automatically, and completes or falls back cleanly without blocking the rest of the page.
 
+---
+
+## 18. Insights (Model Card, Anomaly Signals & Area Segments) Verification Checklist
+
+Verify all checks below as an **admin** account and as a **non-admin** account across **`375px`**, **`768px`**, and **`1280px`** viewports:
+
+### A. Navigation, Provenance Banner & Service Resilience
+- [ ] **Navigation entry**: On desktop (`1280px`), click **Insights** in the admin sidebar and confirm `/admin/insights` redirects to `/admin/insights/model` with three primary M3 tabs (**Model**, **Anomalies**, **Segments**). On mobile (`375px`), tap **More** in the bottom bar to open the drawer and open **Insights**.
+- [ ] **Synthetic data provenance banner**: Whenever any tab displays `synthetic` or `demo` provenance, confirm the prominent banner appears at the top reading: `"Based on synthetic demo data. Do not treat these numbers as real-world results."`
+- [ ] **Python wake-up & unavailable state**: With the Render Python `insight/` service asleep (`> 3s` cold start), open `/admin/insights/model` or trigger a scan/recompute and confirm the friendly waking-up banner appears; stop/misconfigure Python (`INSIGHT_URL` unreachable or invalid key) and confirm C# returns `503` (`insight_unavailable`) with `"The analysis service is not available right now."` and writes zero rows to `anomaly_flags`, `insight_snapshots`, or `admin_actions`.
+
+### B. Model Tab (`/admin/insights/model`)
+- [ ] **Model card metrics**: Verify header metadata (`Multinomial Naive Bayes`, version, UTC `trained_at`, source badge), stat cards (`Macro F1`, `Macro Precision`, `Macro Recall`, `Accuracy`, `5-Fold CV Mean ± Std`), baseline comparison table (`majority_class`, `keyword_rules`, ML candidates), per-class F1 bar chart & table, accessible confusion matrix table (counts, row percentages, hover titles, diagonal emphasis), top-10 feature chips with weight bars, Limitations list, and collapsible metric glossary. Confirm no retraining button is shown.
+
+### C. Anomalies Tab (`/admin/insights/anomalies`) & Overview Queue
+- [ ] **Word-choice & non-punitive framing**: Confirm copy strictly says `"unusual activity"` and `"signals for review"` (never `fraud`, `fraudster`, `scam`, or `AI`), alongside the card `"Signals are hints for review, not accusations. Nothing happens automatically."`
+- [ ] **Run scan & view flags**: Select a lookback window (`1`–`30` days), click **Run scan**, confirm the snackbar displays inserted/updated/kept counts, and inspect rows (linked to `/admin/jobs/[id]`), rule labels, score bars, plain-sentence reasons, and numeric evidence.
+- [ ] **Dismiss & Confirm dialogs**: Click **Dismiss** or **Confirm** from the row menu; verify submitting an empty or `< 5` character note is rejected with validation feedback, and submitting `>= 5` characters succeeds, updates status, and inserts an `admin_actions` audit entry (`dismissed` flags remain dismissed on subsequent scans unless score rises by `> 0.20`).
+- [ ] **Overview "Needs attention" queue**: Navigate to `/admin` and verify open anomaly flags appear in the unified **Needs attention** review queue alongside reports/disputes/applications.
+
+### D. Segments Tab (`/admin/insights/segments`)
+- [ ] **Recompute & RLS snapshot load**: Click **Recompute segments**; confirm `insight_snapshots` (`kind = 'area_segments'`) updates and renders cluster summary cards (suggested focus, area count, demand, completion rate, supply ratio), the lazy-loaded Leaflet map with segment-colored area circles + text legend + neutral outlines for `"Insufficient data"` areas, sortable area table, and methods card (`k`, silhouette score, stability ARI, window, computed timestamp). Reload while Python is stopped and confirm the stored snapshot still renders.
+
+### E. Access Control & Responsive Layouts (`375px`, `768px`, `1280px`)
+- [ ] **Non-admin denial**: Signed in as a customer or professional (non-admin), visit `/admin/insights/model`, `/admin/insights/anomalies`, `/admin/insights/segments`, call `POST /admin/anomalies/scan` and `POST /admin/segments/recompute`, and query `anomaly_flags`, `insight_snapshots`, or `admin_review_anomaly_flag`; confirm every route/endpoint/RPC denies access (`401`/`403`/redirect/RLS error).
+- [ ] **Responsive layout check**: Inspect all three Insights tabs at `375px`, `768px`, and `1280px` ensuring zero horizontal page overflow, readable confusion matrix scrolling on small screens, accessible mobile drawer navigation, and unobstructed dialogs.
+
+

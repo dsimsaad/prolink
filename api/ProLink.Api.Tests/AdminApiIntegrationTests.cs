@@ -1189,6 +1189,121 @@ public sealed class FakeAdminRepository : IAdminRepository
 
     public readonly Dictionary<Guid, (string Bio, int Years, string Availability, string? Phone)> UpdatedProProfiles = new();
 
+    public sealed class FakeAnomalyFlagRow
+    {
+        public Guid Id { get; set; }
+        public Guid? ScanId { get; set; }
+        public string EntityType { get; set; } = string.Empty;
+        public Guid EntityId { get; set; }
+        public string Rule { get; set; } = string.Empty;
+        public decimal Score { get; set; }
+        public string ReasonsJson { get; set; } = "[]";
+        public string EvidenceJson { get; set; } = "{}";
+        public string Provenance { get; set; } = "live";
+        public string Status { get; set; } = "open";
+        public DateTimeOffset CreatedAt { get; set; }
+    }
+
+    public readonly List<FakeAnomalyFlagRow> StoredAnomalyFlags = new();
+    public readonly List<AnomalyJobScanRow> ScanJobsInput = new();
+    public readonly List<AnomalyOfferScanRow> ScanOffersInput = new();
+    public readonly List<(Guid AdminId, string Action, string TargetId, string Details)> InsightAuditEntries = new();
+    public readonly List<AreaSegmentFeatureRow> AreaSegmentFeatures = new();
+    public readonly Dictionary<string, (string PayloadJson, string Provenance)> StoredSnapshots = new();
+
+    public Task<IReadOnlyList<AreaSegmentFeatureRow>> GetAreaSegmentFeaturesAsync(
+        int windowDays = 90,
+        CancellationToken ct = default)
+    {
+        return Task.FromResult<IReadOnlyList<AreaSegmentFeatureRow>>(AreaSegmentFeatures.ToArray());
+    }
+
+    public Task SaveInsightSnapshotAsync(
+        Guid adminId,
+        string kind,
+        string payloadJson,
+        string provenance,
+        string auditAction,
+        string auditDetailsJson,
+        CancellationToken ct = default)
+    {
+        StoredSnapshots[kind] = (payloadJson, provenance);
+        InsightAuditEntries.Add((adminId, auditAction, kind, auditDetailsJson));
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<OpenAnomalyFlagRecord>> GetOpenAnomalyFlagsAsync(CancellationToken ct = default)
+    {
+        IReadOnlyList<OpenAnomalyFlagRecord> list = StoredAnomalyFlags
+            .Where(f => f.Status == "open")
+            .OrderByDescending(f => f.Score)
+            .ThenBy(f => f.CreatedAt)
+            .Select(f => new OpenAnomalyFlagRecord(f.Id, f.EntityType, f.EntityId, f.Rule, f.Score, f.ReasonsJson, f.CreatedAt))
+            .ToArray();
+        return Task.FromResult(list);
+    }
+
+    public Task<AnomalyScanInputData> GetAnomalyScanInputAsync(
+        int days,
+        int maxTotalRows = 5000,
+        CancellationToken ct = default)
+    {
+        return Task.FromResult(new AnomalyScanInputData(ScanJobsInput.ToArray(), ScanOffersInput.ToArray()));
+    }
+
+    public Task<int> SaveAnomalyScanResultsAsync(
+        Guid adminId,
+        Guid scanId,
+        int days,
+        string provenance,
+        IReadOnlyList<AnomalyFlagUpsertRecord> flags,
+        string summaryJson,
+        CancellationToken ct = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        int affected = 0;
+        foreach (var flag in flags)
+        {
+            var existing = StoredAnomalyFlags.FirstOrDefault(f =>
+                f.EntityType == flag.EntityType &&
+                f.EntityId == flag.EntityId &&
+                f.Rule == flag.Rule);
+
+            if (existing is null)
+            {
+                StoredAnomalyFlags.Add(new FakeAnomalyFlagRow
+                {
+                    Id = Guid.NewGuid(),
+                    ScanId = scanId,
+                    EntityType = flag.EntityType,
+                    EntityId = flag.EntityId,
+                    Rule = flag.Rule,
+                    Score = flag.Score,
+                    ReasonsJson = flag.ReasonsJson,
+                    EvidenceJson = flag.EvidenceJson,
+                    Provenance = flag.Provenance,
+                    Status = "open",
+                    CreatedAt = now,
+                });
+                affected++;
+            }
+            else if (existing.Status == "open" || flag.Score > existing.Score + 0.20m)
+            {
+                existing.ScanId = scanId;
+                existing.Score = flag.Score;
+                existing.ReasonsJson = flag.ReasonsJson;
+                existing.EvidenceJson = flag.EvidenceJson;
+                existing.Provenance = flag.Provenance;
+                existing.Status = "open";
+                existing.CreatedAt = now;
+                affected++;
+            }
+        }
+
+        InsightAuditEntries.Add((adminId, "anomaly_scan", scanId.ToString(), summaryJson));
+        return Task.FromResult(affected);
+    }
+
     public Task<string?> GetUserGenderAsync(Guid userId, CancellationToken ct = default)
     {
         UserGenders.TryGetValue(userId, out string? gender);
@@ -1675,5 +1790,253 @@ public sealed class AdminApiIntegrationTests
         {
             Assert.Equal(1, proAfter.RootElement.GetProperty("unreadCount").GetInt32());
         }
+    }
+
+    private sealed class FakeInsightHttpHandler : HttpMessageHandler
+    {
+        private readonly Func<HttpRequestMessage, HttpResponseMessage> _responder;
+        public string? LastInsightKeyHeader { get; private set; }
+        public string? LastRequestPath { get; private set; }
+
+        public FakeInsightHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> responder)
+        {
+            _responder = responder;
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            LastRequestPath = request.RequestUri?.PathAndQuery;
+            LastInsightKeyHeader = request.Headers.TryGetValues("X-Insight-Key", out var values)
+                ? values.FirstOrDefault()
+                : null;
+            return Task.FromResult(_responder(request));
+        }
+    }
+
+    private static WebApplicationFactory<Program> CreateInsightFactory(
+        FakeAdminRepository repo,
+        HttpMessageHandler handler,
+        int permitLimit = 60)
+    {
+        return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureAppConfiguration((_, config) =>
+            {
+                config.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["RateLimiting:PermitLimit"] = permitLimit.ToString(),
+                    ["RateLimiting:WindowSeconds"] = "60",
+                    ["INSIGHT_URL"] = "http://insight.test",
+                    ["INSIGHT_API_KEY"] = "integration-insight-key",
+                });
+            });
+
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IAdminRepository>();
+                services.AddSingleton<IAdminRepository>(repo);
+
+                services.AddHttpClient<ProLink.Api.Services.IInsightClient, ProLink.Api.Services.InsightClient>()
+                    .ConfigurePrimaryHttpMessageHandler(() => handler);
+
+                services.AddAuthentication(options =>
+                {
+                    options.DefaultAuthenticateScheme = TestAuthHandler.SchemeName;
+                    options.DefaultChallengeScheme = TestAuthHandler.SchemeName;
+                }).AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
+            });
+        });
+    }
+
+    [Fact]
+    public async Task AnomalyScan_EnforcesAdminAuth_RateLimit_Idempotency_DismissedGuard_AndQueueOrder()
+    {
+        var repo = new FakeAdminRepository();
+        var flaggedJobId = Guid.Parse("cccccccc-0000-4000-8000-000000000001");
+        repo.ScanJobsInput.Add(new AnomalyJobScanRow(
+            flaggedJobId,
+            FakeAdminRepository.NormalUserId,
+            null,
+            1,
+            "Plumbing",
+            1,
+            80_000m,
+            100_000m,
+            "normal",
+            "Open",
+            DateTimeOffset.UtcNow.AddHours(-2),
+            1));
+
+        decimal returnedScore = 0.720m;
+        var handler = new FakeInsightHttpHandler(_ =>
+        {
+            var body = JsonSerializer.Serialize(new
+            {
+                flags = new[]
+                {
+                    new
+                    {
+                        entity_type = "job",
+                        entity_id = flaggedJobId.ToString(),
+                        rule = "job_budget_outlier",
+                        score = returnedScore,
+                        reasons = new[] { "Budget (90,000) is 20.0 times the median for Plumbing." },
+                        evidence = new { ratio_to_median = 20.0, sample_size = 12 },
+                    },
+                },
+                summary = new
+                {
+                    jobs_scored = 1,
+                    offers_scored = 0,
+                    total_flags = 1,
+                    counts_by_rule = new Dictionary<string, int> { ["job_budget_outlier"] = 1 },
+                    iforest_ran = false,
+                    thresholds = new Dictionary<string, double> { ["modified_z_threshold"] = 3.5 },
+                },
+                provenance = new { source = "live", jobs_count = 1, offers_count = 0, scanned_at = DateTimeOffset.UtcNow },
+            });
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json"),
+            };
+        });
+
+        await using var factory = CreateInsightFactory(repo, handler);
+        using var client = factory.CreateClient();
+
+        // 401 without token, 403 for non-admin
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync("/admin/anomalies/scan?days=7", null)).StatusCode);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.NormalUserId.ToString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync("/admin/anomalies/scan?days=7", null)).StatusCode);
+
+        // 400 invalid days
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.AdminId.ToString());
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync("/admin/anomalies/scan?days=99", null)).StatusCode);
+
+        // 1st scan succeeds and sends X-Insight-Key
+        var scan1 = await client.PostAsync("/admin/anomalies/scan?days=7", null);
+        Assert.Equal(HttpStatusCode.OK, scan1.StatusCode);
+        Assert.Equal("integration-insight-key", handler.LastInsightKeyHeader);
+        Assert.Single(repo.StoredAnomalyFlags);
+        Assert.Single(repo.InsightAuditEntries);
+
+        // 2nd scan is idempotent (still 1 flag row)
+        var scan2 = await client.PostAsync("/admin/anomalies/scan?days=7", null);
+        Assert.Equal(HttpStatusCode.OK, scan2.StatusCode);
+        Assert.Single(repo.StoredAnomalyFlags);
+
+        // Review queue contains anomaly flag between report (200) and application (300)
+        using (var qDoc = JsonDocument.Parse(await (await client.GetAsync("/admin/review-queue?limit=20")).Content.ReadAsStringAsync()))
+        {
+            var items = qDoc.RootElement.GetProperty("items");
+            Assert.True(items.GetArrayLength() >= 4);
+            var kinds = Enumerable.Range(0, items.GetArrayLength())
+                .Select(i => items[i].GetProperty("kind").GetString())
+                .ToList();
+            Assert.Contains("anomaly", kinds);
+            Assert.True(kinds.IndexOf("report") < kinds.IndexOf("anomaly"));
+            Assert.True(kinds.IndexOf("anomaly") < kinds.IndexOf("application"));
+        }
+
+        // Dismissed flag stays dismissed when new score <= old + 0.20 (0.85 <= 0.72 + 0.20)
+        repo.StoredAnomalyFlags[0].Status = "dismissed";
+        returnedScore = 0.850m;
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/admin/anomalies/scan?days=7", null)).StatusCode);
+        Assert.Equal("dismissed", repo.StoredAnomalyFlags[0].Status);
+
+        // Dismissed flag reopens when score jumps by > 0.20 (0.96 > 0.72 + 0.20)
+        returnedScore = 0.960m;
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/admin/anomalies/scan?days=7", null)).StatusCode);
+        Assert.Equal("open", repo.StoredAnomalyFlags[0].Status);
+
+        // Calls 5 & 6 succeed; 7th scan within 1 hour hits 429 rate limit
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/admin/anomalies/scan?days=7", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/admin/anomalies/scan?days=7", null)).StatusCode);
+        var limited = await client.PostAsync("/admin/anomalies/scan?days=7", null);
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+    }
+
+    [Fact]
+    public async Task AnomalyScan_WhenPythonUnavailable_Returns503AndWritesNothing()
+    {
+        var repo = new FakeAdminRepository();
+        var handler = new FakeInsightHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+
+        await using var factory = CreateInsightFactory(repo, handler);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.AdminId.ToString());
+
+        var resp = await client.PostAsync("/admin/anomalies/scan?days=7", null);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, resp.StatusCode);
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+        Assert.Equal("insight_unavailable", doc.RootElement.GetProperty("code").GetString());
+        Assert.Empty(repo.StoredAnomalyFlags);
+        Assert.Empty(repo.InsightAuditEntries);
+    }
+
+    [Fact]
+    public async Task SegmentsRecompute_EnforcesAdminAuth_RateLimit_SnapshotUpsert_And503NoWrite()
+    {
+        var repo = new FakeAdminRepository();
+        repo.AreaSegmentFeatures.Add(new AreaSegmentFeatureRow(1, "DHA Phase 5", 30, 2.3m, 1.8m, 0.7m, 2.1m, 4, 1.7m, 5000m));
+
+        var handler = new FakeInsightHttpHandler(_ =>
+        {
+            var body = JsonSerializer.Serialize(new
+            {
+                k = 3,
+                silhouette_score = 0.54,
+                stability_ari = 0.84,
+                agglomerative_ari = 0.81,
+                elbow = new[] { new { k = 2, inertia = 20.0, silhouette = 0.48 }, new { k = 3, inertia = 10.0, silhouette = 0.54 } },
+                clusters = new[] { new { cluster_id = 0, label = "Steady", suggested_focus = "Maintain coverage", area_count = 1, mean_jobs_per_week = 2.3, mean_offers_per_job = 1.8, mean_completion_rate = 0.7, mean_supply_to_demand_ratio = 1.7, mean_median_budget = 5000.0 } },
+                areas = new[] { new { area_id = 1, area_name = "DHA Phase 5", cluster_id = 0, segment_label = "Steady", suggested_focus = "Maintain coverage", insufficient_data = false, job_count = 30, jobs_per_week = 2.3, offers_per_job = 1.8, completion_rate = 0.7, median_hours_to_first_offer = 2.1, active_pros = 4, supply_to_demand_ratio = 1.7, median_budget = 5000.0 } },
+                provenance = new { source = "live", synthetic = false, window_days = 90, areas_total = 1, areas_clustered = 1, areas_insufficient_data = 0, computed_at = DateTimeOffset.UtcNow, random_state = 42, scikit_learn_version = "1.7.2" },
+            });
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json"),
+            };
+        });
+
+        await using var factory = CreateInsightFactory(repo, handler);
+        using var client = factory.CreateClient();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync("/admin/segments/recompute", null)).StatusCode);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.NormalUserId.ToString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync("/admin/segments/recompute", null)).StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.AdminId.ToString());
+
+        // 3 recomputes succeed, 4th hits 429
+        for (int i = 0; i < 3; i++)
+        {
+            var okResp = await client.PostAsync("/admin/segments/recompute", null);
+            Assert.Equal(HttpStatusCode.OK, okResp.StatusCode);
+        }
+        Assert.True(repo.StoredSnapshots.ContainsKey("area_segments"));
+        Assert.Equal(3, repo.InsightAuditEntries.Count(a => a.Action == "area_segments_recompute"));
+
+        var limitedResp = await client.PostAsync("/admin/segments/recompute", null);
+        Assert.Equal(HttpStatusCode.TooManyRequests, limitedResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task SegmentsRecompute_WhenPythonUnavailable_Returns503AndWritesNothing()
+    {
+        var repo = new FakeAdminRepository();
+        repo.AreaSegmentFeatures.Add(new AreaSegmentFeatureRow(1, "DHA Phase 5", 30, 2.3m, 1.8m, 0.7m, 2.1m, 4, 1.7m, 5000m));
+        var handler = new FakeInsightHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+
+        await using var factory = CreateInsightFactory(repo, handler);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.AdminId.ToString());
+
+        var failResp = await client.PostAsync("/admin/segments/recompute", null);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, failResp.StatusCode);
+        using var doc = JsonDocument.Parse(await failResp.Content.ReadAsStringAsync());
+        Assert.Equal("insight_unavailable", doc.RootElement.GetProperty("code").GetString());
+        Assert.Empty(repo.StoredSnapshots);
+        Assert.Empty(repo.InsightAuditEntries);
     }
 }

@@ -30,7 +30,7 @@ export default async function DashboardLayout({
     getCachedProfileRow(user.id),
     getCachedProfessionalState(),
     getCachedCustomerCompleteness(user),
-    getCachedUnreadNotificationsCount(user.id, "customer"),
+    getCachedUnreadNotificationsCount(user.id),
   ]);
 
   if (profile?.is_suspended) {

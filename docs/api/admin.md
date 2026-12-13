@@ -77,7 +77,7 @@ All validation and domain errors return a consistent JSON structure without stac
 ## 3. Priority Review Queue Endpoints
 
 ### `GET /admin/review-queue`
-Returns the most urgent items needing administrator attention (disputed jobs, open reports, and pending professional applications) ordered by `ReviewQueue` (`IndexedPriorityQueue`) using base urgency and an hourly aging bonus.
+Returns the most urgent items needing administrator attention (disputed jobs, open reports, open unusual-activity anomaly flags, and pending professional applications) ordered by `ReviewQueue` (`IndexedPriorityQueue`) using base urgency (`dispute`: `100`, `report`: `200`, `anomaly`: `250`, `application`: `300`) and an hourly aging bonus (`-1.0` per hour waiting).
 - **Caller**: `Admin` policy.
 - **Query Parameters**:
   - `limit` (optional `int`, default `20`, min `1`, max `100`): Maximum number of items to return.
@@ -94,6 +94,16 @@ Returns the most urgent items needing administrator attention (disputed jobs, op
         "createdAt": "2026-10-25T09:00:00Z",
         "priorityScore": 42,
         "link": "/admin/disputes/3fa85f64-5717-4562-b3fc-2c963f66afa6"
+      },
+      {
+        "key": "anomaly:7b9e1c20-0000-4000-8000-000000000009",
+        "kind": "anomaly",
+        "entityId": "7b9e1c20-0000-4000-8000-000000000009",
+        "title": "Unusual budget",
+        "subtitle": "Score 0.91 · Budget midpoint is 12.2 times the median for Plumbing.",
+        "createdAt": "2026-12-13T05:00:00Z",
+        "priorityScore": 248.5,
+        "link": "/admin/insights/anomalies"
       }
     ],
     "totalCount": 12,
@@ -394,3 +404,62 @@ Clears in-memory caches (`LruCache`), rebuilds `ReviewQueue`, `AuditIndex`, `Use
   }
   ```
 - **Error Codes**: `401`, `403`, `429`.
+
+---
+
+## 9. Anomaly Signals & Area Segments Endpoints
+
+### `POST /admin/anomalies/scan`
+Reads recent jobs and offers (up to `5,000` total rows) from PostgreSQL, computes `dup_count_24h` in SQL via a normalized SHA/MD5 text hash (zero job text leaves the API), calls Python `POST /anomaly/scan` with a `10` second timeout and `X-Insight-Key`, and atomically upserts `public.anomaly_flags` plus an `admin_actions` row (`action = 'anomaly_scan'`). Existing `dismissed` or `confirmed` flags stay closed unless the new score exceeds the stored score by more than `0.20`. Refreshes the in-memory `ReviewQueue` on success.
+- **Caller**: `Admin` policy.
+- **Rate Limit**: Dedicated `SlidingWindowLimiter` of `6` requests per hour per admin (in addition to global `/admin` limiter).
+- **Query Parameters**:
+  - `days` (optional `int`, default `7`, min `1`, max `30`): Lookback window in days.
+- **Request Body**: Empty or `{}`.
+- **Response `200 OK`**:
+  ```json
+  {
+    "scanId": "c1d2e3f4-0000-4000-8000-000000000001",
+    "days": 7,
+    "jobsScanned": 120,
+    "offersScanned": 245,
+    "flagsReturned": 4,
+    "flagsUpserted": 4,
+    "provenance": "live",
+    "scannedAt": "2026-12-13T06:00:00Z",
+    "countsByRule": {
+      "job_budget_outlier": 2,
+      "offer_price_outlier": 2
+    }
+  }
+  ```
+- **Error Codes**:
+  - `400` (`invalid_query`): `days` outside `1..30`.
+  - `401` (`unauthorized`)
+  - `403` (`forbidden`)
+  - `429` (`rate_limit_exceeded`): Exceeded 6 scans per hour.
+  - `503` (`insight_unavailable`): `"The analysis service is not available right now."` (no database writes occur).
+
+### `POST /admin/segments/recompute`
+Aggregates per-area demand, offer competition, completion rate, median hours to first offer, approved active professional supply, supply-to-demand ratio, and median budget over the last `90` days via parameterized SQL, calls Python `POST /segments/recompute` with a `10` second timeout and `X-Insight-Key`, validates the response shape, upserts `public.insight_snapshots` (`kind = 'area_segments'`), and logs an `admin_actions` row (`action = 'area_segments_recompute'`).
+- **Caller**: `Admin` policy.
+- **Rate Limit**: Dedicated `SlidingWindowLimiter` of `3` requests per hour per admin.
+- **Request Body**: Empty or `{}`.
+- **Response `200 OK`**:
+  ```json
+  {
+    "kind": "area_segments",
+    "k": 3,
+    "silhouetteScore": 0.54,
+    "stabilityAri": 0.84,
+    "areasClustered": 10,
+    "areasInsufficientData": 2,
+    "provenance": "live",
+    "computedAt": "2026-12-13T06:00:00Z"
+  }
+  ```
+- **Error Codes**:
+  - `401` (`unauthorized`)
+  - `403` (`forbidden`)
+  - `429` (`rate_limit_exceeded`): Exceeded 3 recomputes per hour.
+  - `503` (`insight_unavailable`): `"The analysis service is not available right now."` (no database writes occur).

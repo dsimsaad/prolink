@@ -34,7 +34,7 @@ function computePriorityScore(severity: number, createdAtIso: string): number {
 export async function fallbackGetReviewQueue(limit = 20): Promise<ReviewQueueResponse> {
   const supabase = createClient();
 
-  const [disputesRes, reportsRes, appsRes] = await Promise.all([
+  const [disputesRes, reportsRes, anomaliesRes, appsRes] = await Promise.all([
     supabase
       .from("jobs")
       .select("id, title, created_at")
@@ -45,6 +45,12 @@ export async function fallbackGetReviewQueue(limit = 20): Promise<ReviewQueueRes
       .select("id, reason, status, created_at")
       .in("status", ["open", "reviewing"])
       .order("created_at", { ascending: true }),
+    supabase
+      .from("anomaly_flags")
+      .select("id, rule, score, reasons, created_at")
+      .eq("status", "open")
+      .order("score", { ascending: false })
+      .limit(50),
     supabase
       .from("professional_profiles")
       .select("profile_id, bio, applied_at")
@@ -83,6 +89,31 @@ export async function fallbackGetReviewQueue(limit = 20): Promise<ReviewQueueRes
         createdAt: rep.created_at,
         priorityScore: computePriorityScore(2, rep.created_at),
         link: "/admin/reports",
+      });
+    }
+  }
+
+  if (!anomaliesRes.error) {
+    for (const flag of (anomaliesRes.data ?? []) as {
+      id: string;
+      rule: string;
+      score: number;
+      reasons: unknown;
+      created_at: string;
+    }[]) {
+      const firstReason =
+        Array.isArray(flag.reasons) && typeof flag.reasons[0] === "string"
+          ? flag.reasons[0]
+          : "Signal for review";
+      items.push({
+        key: `anomaly:${flag.id}`,
+        kind: "anomaly",
+        entityId: flag.id,
+        title: `Signal: ${flag.rule.replace(/_/g, " ")}`,
+        subtitle: `Score ${Number(flag.score).toFixed(2)} · ${firstReason}`,
+        createdAt: flag.created_at,
+        priorityScore: computePriorityScore(1.5, flag.created_at),
+        link: "/admin/insights/anomalies",
       });
     }
   }

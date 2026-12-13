@@ -1,29 +1,8 @@
-# ProLink Insight Service (Python 3.12) Dependencies
-
-# Web & API Framework
-fastapi>=0.110.0
-uvicorn[standard]>=0.28.0
-pydantic>=2.6.0
-python-dotenv>=1.0.1
-supabase>=2.15,<3
-
-# Data Science & Machine Learning
-pandas>=2.2.0
-numpy>=1.26.0
-scikit-learn>=1.4.0
-joblib>=1.3,<2
-matplotlib>=3.8.0
-
-# Synthetic Data Generation
-faker>=24.0.0
-
-# Database Access (PostgreSQL / Supabase)
-psycopg[binary]>=3.1.18
-
-# Notebooks & Exploratory Data Analysis
-jupyter>=1.0.0
-ipykernel>=6.29.0
-
-# Testing & Quality
-pytest>=8.0.0
-httpx>=0.27.0
+# ProLink Insight Service Runtime Dependencies (Python 3.12+)
+fastapi==0.143.0
+uvicorn[standard]==0.54.0
+scikit-learn==1.7.2
+numpy==2.3.5
+joblib==1.5.2
+pydantic==2.12.5
+python-dotenv==1.2.4

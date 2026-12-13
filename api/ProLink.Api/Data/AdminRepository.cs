@@ -2953,4 +2953,389 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
             reader.GetFieldValue<DateTimeOffset>(12),
             reader.GetFieldValue<DateTimeOffset>(13));
     }
+
+    public async Task<IReadOnlyList<OpenAnomalyFlagRecord>> GetOpenAnomalyFlagsAsync(CancellationToken ct = default)
+    {
+        const string sql = @"
+            SELECT id, entity_type, entity_id, rule, score, COALESCE(reasons::text, '[]'), created_at
+            FROM public.anomaly_flags
+            WHERE status = 'open'
+            ORDER BY score DESC, created_at ASC
+            LIMIT 200;";
+
+        var results = new List<OpenAnomalyFlagRecord>();
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        try
+        {
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                results.Add(new OpenAnomalyFlagRecord(
+                    reader.GetGuid(0),
+                    reader.GetString(1),
+                    reader.GetGuid(2),
+                    reader.GetString(3),
+                    reader.GetDecimal(4),
+                    reader.GetString(5),
+                    reader.GetFieldValue<DateTimeOffset>(6)));
+            }
+        }
+        catch (PostgresException ex) when (ex.SqlState == "42P01")
+        {
+            // Table may not be migrated yet in older environments; treat as empty queue slice.
+            return Array.Empty<OpenAnomalyFlagRecord>();
+        }
+
+        return results;
+    }
+
+    public async Task<AnomalyScanInputData> GetAnomalyScanInputAsync(
+        int days,
+        int maxTotalRows = 5000,
+        CancellationToken ct = default)
+    {
+        int safeDays = Math.Clamp(days, 1, 30);
+        int safeMaxTotal = Math.Clamp(maxTotalRows, 100, 5000);
+        int maxJobs = safeMaxTotal / 2;
+
+        // Compute normalized text duplicate counts inside PostgreSQL so job titles and descriptions
+        // never leave the database when assembling the Python scan payload.
+        const string jobsSql = @"
+            WITH recent_jobs AS (
+                SELECT
+                    j.id,
+                    j.customer_id,
+                    j.assigned_professional_id,
+                    j.category_id,
+                    c.name AS category_name,
+                    j.area_id,
+                    j.budget_min,
+                    j.budget_max,
+                    j.urgency,
+                    j.status,
+                    j.created_at,
+                    md5(lower(regexp_replace(trim(coalesce(j.title, '') || ' ' || coalesce(j.description, '')), '\s+', ' ', 'g'))) AS text_hash
+                FROM public.jobs j
+                LEFT JOIN public.categories c ON c.id = j.category_id
+                WHERE j.created_at >= now() - make_interval(days => @days)
+                ORDER BY j.created_at DESC
+                LIMIT @maxJobs
+            )
+            SELECT
+                r.id,
+                r.customer_id,
+                r.assigned_professional_id,
+                r.category_id,
+                r.category_name,
+                r.area_id,
+                r.budget_min,
+                r.budget_max,
+                r.urgency,
+                r.status,
+                r.created_at,
+                (
+                    SELECT COUNT(*)::int
+                    FROM public.jobs j2
+                    WHERE j2.customer_id = r.customer_id
+                      AND j2.created_at >= r.created_at - interval '24 hours'
+                      AND j2.created_at <= r.created_at + interval '24 hours'
+                      AND md5(lower(regexp_replace(trim(coalesce(j2.title, '') || ' ' || coalesce(j2.description, '')), '\s+', ' ', 'g'))) = r.text_hash
+                ) AS dup_count_24h
+            FROM recent_jobs r
+            ORDER BY r.created_at DESC;";
+
+        var jobs = new List<AnomalyJobScanRow>();
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+
+        await using (var jobsCmd = new NpgsqlCommand(jobsSql, conn))
+        {
+            jobsCmd.Parameters.AddWithValue("days", safeDays);
+            jobsCmd.Parameters.AddWithValue("maxJobs", maxJobs);
+            await using var reader = await jobsCmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                jobs.Add(new AnomalyJobScanRow(
+                    reader.GetGuid(0),
+                    reader.GetGuid(1),
+                    reader.IsDBNull(2) ? null : reader.GetGuid(2),
+                    reader.GetInt64(3),
+                    reader.IsDBNull(4) ? null : reader.GetString(4),
+                    reader.GetInt64(5),
+                    reader.IsDBNull(6) ? null : reader.GetDecimal(6),
+                    reader.IsDBNull(7) ? null : reader.GetDecimal(7),
+                    reader.GetString(8),
+                    reader.GetString(9),
+                    reader.GetFieldValue<DateTimeOffset>(10),
+                    reader.GetInt32(11)));
+            }
+        }
+
+        int remainingRows = Math.Max(0, safeMaxTotal - jobs.Count);
+        var offers = new List<AnomalyOfferScanRow>();
+        if (remainingRows > 0)
+        {
+            const string offersSql = @"
+                SELECT
+                    o.id,
+                    o.job_id,
+                    o.professional_id,
+                    j.category_id,
+                    c.name AS category_name,
+                    o.price,
+                    o.inspection_fee,
+                    o.eta_minutes,
+                    o.status,
+                    o.created_at
+                FROM public.offers o
+                JOIN public.jobs j ON j.id = o.job_id
+                LEFT JOIN public.categories c ON c.id = j.category_id
+                WHERE o.created_at >= now() - make_interval(days => @days)
+                ORDER BY o.created_at DESC
+                LIMIT @maxOffers;";
+
+            await using var offersCmd = new NpgsqlCommand(offersSql, conn);
+            offersCmd.Parameters.AddWithValue("days", safeDays);
+            offersCmd.Parameters.AddWithValue("maxOffers", remainingRows);
+            await using var reader = await offersCmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                offers.Add(new AnomalyOfferScanRow(
+                    reader.GetGuid(0),
+                    reader.GetGuid(1),
+                    reader.GetGuid(2),
+                    reader.IsDBNull(3) ? null : reader.GetInt64(3),
+                    reader.IsDBNull(4) ? null : reader.GetString(4),
+                    reader.GetDecimal(5),
+                    reader.GetDecimal(6),
+                    reader.IsDBNull(7) ? null : reader.GetInt32(7),
+                    reader.GetString(8),
+                    reader.GetFieldValue<DateTimeOffset>(9)));
+            }
+        }
+
+        return new AnomalyScanInputData(jobs, offers);
+    }
+
+    public async Task<int> SaveAnomalyScanResultsAsync(
+        Guid adminId,
+        Guid scanId,
+        int days,
+        string provenance,
+        IReadOnlyList<AnomalyFlagUpsertRecord> flags,
+        string summaryJson,
+        CancellationToken ct = default)
+    {
+        const string upsertSql = @"
+            INSERT INTO public.anomaly_flags (
+                scan_id, entity_type, entity_id, rule, score, reasons, evidence, provenance, status, created_at
+            )
+            VALUES (
+                @scanId, @entityType, @entityId, @rule, @score, @reasons::jsonb, @evidence::jsonb, @provenance, 'open', now()
+            )
+            ON CONFLICT (entity_type, entity_id, rule) DO UPDATE
+            SET scan_id = EXCLUDED.scan_id,
+                score = EXCLUDED.score,
+                reasons = EXCLUDED.reasons,
+                evidence = EXCLUDED.evidence,
+                provenance = EXCLUDED.provenance,
+                created_at = now(),
+                status = 'open',
+                reviewed_by = NULL,
+                reviewed_at = NULL,
+                review_note = NULL
+            WHERE public.anomaly_flags.status = 'open'
+               OR EXCLUDED.score > public.anomaly_flags.score + 0.20;";
+
+        const string auditSql = @"
+            INSERT INTO public.admin_actions (admin_id, action, target_type, target_id, details, created_at)
+            VALUES (@adminId, 'anomaly_scan', 'anomaly_scan', @targetId, @details::jsonb, now());";
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        int upserted = 0;
+        for (int i = 0; i < flags.Count; i++)
+        {
+            var flag = flags[i];
+            await using var cmd = new NpgsqlCommand(upsertSql, conn, tx);
+            cmd.Parameters.AddWithValue("scanId", scanId);
+            cmd.Parameters.AddWithValue("entityType", flag.EntityType);
+            cmd.Parameters.AddWithValue("entityId", flag.EntityId);
+            cmd.Parameters.AddWithValue("rule", flag.Rule);
+            cmd.Parameters.AddWithValue("score", flag.Score);
+            cmd.Parameters.Add(new NpgsqlParameter("reasons", NpgsqlDbType.Jsonb) { Value = flag.ReasonsJson });
+            cmd.Parameters.Add(new NpgsqlParameter("evidence", NpgsqlDbType.Jsonb) { Value = flag.EvidenceJson });
+            cmd.Parameters.AddWithValue("provenance", flag.Provenance);
+            upserted += await cmd.ExecuteNonQueryAsync(ct);
+        }
+
+        string detailsJson = JsonSerializer.Serialize(new
+        {
+            days,
+            provenance,
+            flagsReturned = flags.Count,
+            flagsUpserted = upserted,
+            summary = JsonDocument.Parse(string.IsNullOrWhiteSpace(summaryJson) ? "{}" : summaryJson).RootElement,
+        }, WebJsonOptions);
+
+        await using (var auditCmd = new NpgsqlCommand(auditSql, conn, tx))
+        {
+            auditCmd.Parameters.AddWithValue("adminId", adminId);
+            auditCmd.Parameters.AddWithValue("targetId", scanId.ToString());
+            auditCmd.Parameters.Add(new NpgsqlParameter("details", NpgsqlDbType.Jsonb) { Value = detailsJson });
+            await auditCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        await tx.CommitAsync(ct);
+        return upserted;
+    }
+
+    public async Task<IReadOnlyList<AreaSegmentFeatureRow>> GetAreaSegmentFeaturesAsync(
+        int windowDays = 90,
+        CancellationToken ct = default)
+    {
+        int safeDays = Math.Clamp(windowDays, 7, 365);
+        decimal weeks = safeDays / 7.0m;
+
+        const string sql = @"
+            WITH area_jobs AS (
+                SELECT
+                    j.id,
+                    j.area_id,
+                    j.status,
+                    j.created_at,
+                    COALESCE((j.budget_min + j.budget_max) / 2.0, j.budget_max, j.budget_min) AS budget_mid,
+                    (SELECT MIN(o.created_at) FROM public.offers o WHERE o.job_id = j.id) AS first_offer_at,
+                    (SELECT COUNT(*) FROM public.offers o WHERE o.job_id = j.id) AS offer_count
+                FROM public.jobs j
+                WHERE j.created_at >= now() - make_interval(days => @windowDays)
+            ),
+            area_supply AS (
+                SELECT
+                    pa.area_id,
+                    COUNT(DISTINCT pa.professional_id)::int AS active_pros
+                FROM public.professional_areas pa
+                JOIN public.professional_profiles pp ON pp.profile_id = pa.professional_id
+                JOIN public.profiles p ON p.id = pa.professional_id
+                WHERE pp.status = 'approved'
+                  AND COALESCE(p.is_suspended, false) = false
+                GROUP BY pa.area_id
+            ),
+            area_agg AS (
+                SELECT
+                    a.id AS area_id,
+                    a.name AS area_name,
+                    COUNT(aj.id)::int AS job_count,
+                    ROUND((COUNT(aj.id)::numeric / @weeks), 4) AS jobs_per_week,
+                    ROUND(COALESCE(AVG(aj.offer_count), 0)::numeric, 4) AS offers_per_job,
+                    ROUND(
+                        COALESCE(
+                            SUM(CASE WHEN aj.status = 'Completed' THEN 1 ELSE 0 END)::numeric /
+                            NULLIF(SUM(CASE WHEN aj.status NOT IN ('Draft', 'Open') THEN 1 ELSE 0 END), 0),
+                            0
+                        ),
+                        4
+                    ) AS completion_rate,
+                    PERCENTILE_CONT(0.5) WITHIN GROUP (
+                        ORDER BY EXTRACT(EPOCH FROM (aj.first_offer_at - aj.created_at)) / 3600.0
+                    ) FILTER (WHERE aj.first_offer_at IS NOT NULL AND aj.first_offer_at >= aj.created_at) AS median_hours_to_first_offer,
+                    COALESCE(sup.active_pros, 0)::int AS active_pros,
+                    PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY aj.budget_mid)
+                        FILTER (WHERE aj.budget_mid IS NOT NULL AND aj.budget_mid > 0) AS median_budget
+                FROM public.areas a
+                LEFT JOIN area_jobs aj ON aj.area_id = a.id
+                LEFT JOIN area_supply sup ON sup.area_id = a.id
+                GROUP BY a.id, a.name, sup.active_pros
+            )
+            SELECT
+                area_id,
+                area_name,
+                job_count,
+                jobs_per_week,
+                offers_per_job,
+                completion_rate,
+                ROUND(median_hours_to_first_offer::numeric, 4) AS median_hours_to_first_offer,
+                active_pros,
+                ROUND((active_pros::numeric / GREATEST(jobs_per_week, 0.25)), 4) AS supply_to_demand_ratio,
+                ROUND(median_budget::numeric, 2) AS median_budget
+            FROM area_agg
+            ORDER BY area_id ASC
+            LIMIT 200;";
+
+        var rows = new List<AreaSegmentFeatureRow>();
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("windowDays", safeDays);
+        cmd.Parameters.AddWithValue("weeks", weeks);
+
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            rows.Add(new AreaSegmentFeatureRow(
+                reader.GetInt64(0),
+                reader.GetString(1),
+                reader.GetInt32(2),
+                reader.GetDecimal(3),
+                reader.GetDecimal(4),
+                reader.GetDecimal(5),
+                reader.IsDBNull(6) ? null : reader.GetDecimal(6),
+                reader.GetInt32(7),
+                reader.GetDecimal(8),
+                reader.IsDBNull(9) ? null : reader.GetDecimal(9)));
+        }
+
+        return rows;
+    }
+
+    public async Task SaveInsightSnapshotAsync(
+        Guid adminId,
+        string kind,
+        string payloadJson,
+        string provenance,
+        string auditAction,
+        string auditDetailsJson,
+        CancellationToken ct = default)
+    {
+        const string upsertSql = @"
+            INSERT INTO public.insight_snapshots (kind, payload, provenance, computed_at, computed_by)
+            VALUES (@kind, @payload::jsonb, @provenance, now(), @adminId)
+            ON CONFLICT (kind) DO UPDATE
+            SET payload = EXCLUDED.payload,
+                provenance = EXCLUDED.provenance,
+                computed_at = now(),
+                computed_by = EXCLUDED.computed_by;";
+
+        const string auditSql = @"
+            INSERT INTO public.admin_actions (admin_id, action, target_type, target_id, details, created_at)
+            VALUES (@adminId, @auditAction, 'insight_snapshot', @kind, @details::jsonb, now());";
+
+        await using var conn = CreateConnection();
+        await conn.OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        await using (var cmd = new NpgsqlCommand(upsertSql, conn, tx))
+        {
+            cmd.Parameters.AddWithValue("kind", kind);
+            cmd.Parameters.Add(new NpgsqlParameter("payload", NpgsqlDbType.Jsonb) { Value = payloadJson });
+            cmd.Parameters.AddWithValue("provenance", provenance);
+            cmd.Parameters.AddWithValue("adminId", adminId);
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
+
+        await using (var auditCmd = new NpgsqlCommand(auditSql, conn, tx))
+        {
+            auditCmd.Parameters.AddWithValue("adminId", adminId);
+            auditCmd.Parameters.AddWithValue("auditAction", auditAction);
+            auditCmd.Parameters.AddWithValue("kind", kind);
+            auditCmd.Parameters.Add(new NpgsqlParameter("details", NpgsqlDbType.Jsonb) { Value = auditDetailsJson });
+            await auditCmd.ExecuteNonQueryAsync(ct);
+        }
+
+        await tx.CommitAsync(ct);
+    }
 }

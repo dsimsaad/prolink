@@ -2159,6 +2159,166 @@ BEGIN
     END;
 
     -- ==========================================================================
+    -- ANOMALY FLAGS & INSIGHT SNAPSHOTS TESTS (Migration 041)
+    -- ==========================================================================
+    DECLARE
+        v_flag_id uuid := gen_random_uuid();
+        v_cnt integer := 0;
+        v_audit_cnt integer := 0;
+        v_err boolean := false;
+        v_flag_status text;
+    BEGIN
+        INSERT INTO public.anomaly_flags (id, entity_type, entity_id, rule, score, reasons, evidence, provenance)
+        VALUES (
+            v_flag_id,
+            'job',
+            v_open_job_id,
+            'job_budget_outlier',
+            0.850,
+            '["Budget is 8.0 times the median for Plumbing."]'::jsonb,
+            '{"ratio_to_median": 8.0}'::jsonb,
+            'synthetic'
+        );
+
+        INSERT INTO public.insight_snapshots (kind, payload, provenance, computed_by)
+        VALUES ('area_segments', '{"k":3}'::jsonb, 'synthetic', v_a1_id)
+        ON CONFLICT (kind) DO UPDATE SET payload = EXCLUDED.payload;
+
+        -- TEST 62: Non-admin cannot read anomaly_flags or insight_snapshots
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_c1_id), true);
+        BEGIN
+            SET LOCAL ROLE authenticated;
+        EXCEPTION WHEN OTHERS THEN NULL;
+        END;
+        SELECT count(*) INTO v_cnt FROM public.anomaly_flags WHERE id = v_flag_id;
+        IF v_cnt = 0 THEN
+            SELECT count(*) INTO v_cnt FROM public.insight_snapshots WHERE kind = 'area_segments';
+        END IF;
+        BEGIN
+            RESET ROLE;
+        EXCEPTION WHEN OTHERS THEN NULL;
+        END;
+        IF v_cnt = 0 THEN
+            RAISE NOTICE 'TEST 62 [Non-admin cannot SELECT anomaly_flags or insight_snapshots]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 62 [Non-admin SELECT denial]: FAIL (cnt=%)', v_cnt;
+        END IF;
+
+        -- TEST 63: Non-admin cannot call admin_review_anomaly_flag
+        v_err := false;
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_c1_id), true);
+        BEGIN
+            SET LOCAL ROLE authenticated;
+        EXCEPTION WHEN OTHERS THEN NULL;
+        END;
+        BEGIN
+            PERFORM public.admin_review_anomaly_flag(v_flag_id, 'dismissed', 'Customer attempting bypass');
+        EXCEPTION WHEN OTHERS THEN
+            v_err := true;
+        END;
+        BEGIN
+            RESET ROLE;
+        EXCEPTION WHEN OTHERS THEN NULL;
+        END;
+        IF v_err THEN
+            RAISE NOTICE 'TEST 63 [Non-admin blocked from admin_review_anomaly_flag]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 63 [Non-admin review RPC]: FAIL';
+        END IF;
+
+        -- TEST 64: Non-admin cannot directly INSERT/UPDATE anomaly_flags
+        v_err := false;
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_c1_id), true);
+        BEGIN
+            SET LOCAL ROLE authenticated;
+        EXCEPTION WHEN OTHERS THEN NULL;
+        END;
+        BEGIN
+            UPDATE public.anomaly_flags SET status = 'dismissed' WHERE id = v_flag_id;
+            GET DIAGNOSTICS v_cnt = ROW_COUNT;
+            IF v_cnt = 0 THEN
+                v_err := true;
+            END IF;
+        EXCEPTION WHEN OTHERS THEN
+            v_err := true;
+        END;
+        BEGIN
+            RESET ROLE;
+        EXCEPTION WHEN OTHERS THEN NULL;
+        END;
+        IF v_err THEN
+            RAISE NOTICE 'TEST 64 [Client UPDATE on anomaly_flags blocked by RLS]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 64 [Client UPDATE on anomaly_flags]: FAIL';
+        END IF;
+
+        -- TEST 65: Unique constraint blocks duplicate (entity_type, entity_id, rule)
+        v_err := false;
+        BEGIN
+            INSERT INTO public.anomaly_flags (entity_type, entity_id, rule, score)
+            VALUES ('job', v_open_job_id, 'job_budget_outlier', 0.900);
+        EXCEPTION WHEN unique_violation THEN
+            v_err := true;
+        END;
+        IF v_err THEN
+            RAISE NOTICE 'TEST 65 [Unique constraint blocks duplicate (entity_type, entity_id, rule)]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 65 [Unique constraint on anomaly_flags]: FAIL';
+        END IF;
+
+        -- TEST 66: Admin review requires note >= 5 chars
+        v_err := false;
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_a1_id), true);
+        BEGIN
+            SET LOCAL ROLE authenticated;
+        EXCEPTION WHEN OTHERS THEN NULL;
+        END;
+        BEGIN
+            PERFORM public.admin_review_anomaly_flag(v_flag_id, 'dismissed', 'ok');
+        EXCEPTION WHEN OTHERS THEN
+            v_err := true;
+        END;
+        BEGIN
+            RESET ROLE;
+        EXCEPTION WHEN OTHERS THEN NULL;
+        END;
+        IF v_err THEN
+            RAISE NOTICE 'TEST 66 [admin_review_anomaly_flag requires note >= 5 chars]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 66 [Note requirement on review]: FAIL';
+        END IF;
+
+        -- TEST 67: Admin can SELECT anomaly_flags/snapshots, review flag, and write admin_actions row
+        PERFORM set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', v_a1_id), true);
+        BEGIN
+            SET LOCAL ROLE authenticated;
+        EXCEPTION WHEN OTHERS THEN NULL;
+        END;
+        SELECT count(*) INTO v_cnt FROM public.anomaly_flags WHERE id = v_flag_id;
+        IF v_cnt = 1 THEN
+            SELECT count(*) INTO v_cnt FROM public.insight_snapshots WHERE kind = 'area_segments';
+        END IF;
+        PERFORM public.admin_review_anomaly_flag(v_flag_id, 'confirmed', 'Verified extreme budget outlier manually');
+        BEGIN
+            RESET ROLE;
+        EXCEPTION WHEN OTHERS THEN NULL;
+        END;
+
+        SELECT status INTO v_flag_status FROM public.anomaly_flags WHERE id = v_flag_id;
+        SELECT count(*) INTO v_audit_cnt
+        FROM public.admin_actions
+        WHERE target_type = 'anomaly_flag'
+          AND target_id = v_flag_id::text
+          AND action = 'anomaly_flag_confirmed';
+
+        IF v_cnt = 1 AND v_flag_status = 'confirmed' AND v_audit_cnt = 1 THEN
+            RAISE NOTICE 'TEST 67 [Admin SELECT + review updates flag and logs admin_actions row]: PASS';
+        ELSE
+            RAISE WARNING 'TEST 67 [Admin review & audit]: FAIL (cnt=%, status=%, audit=%)', v_cnt, v_flag_status, v_audit_cnt;
+        END IF;
+    END;
+
+    -- ==========================================================================
     -- MANUAL VERIFICATION STEPS FOR REALTIME & STORAGE POLICIES
     -- (Cannot be reliably simulated in a rolled-back SQL Editor transaction
     --  because Supabase Realtime Gateway and Storage API enforce these at the

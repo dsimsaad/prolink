@@ -41,7 +41,7 @@ export interface AreaDemandCount {
 
 export interface ReviewQueueItemDto {
   key: string;
-  kind: "dispute" | "report" | "application";
+  kind: "dispute" | "report" | "anomaly" | "application";
   entityId: string;
   title: string;
   subtitle: string;
@@ -237,4 +237,150 @@ export interface AdminAnnouncementResultDto {
   message: string;
   recipientCount: number;
   createdAt: string;
+}
+
+export interface ModelCardDto {
+  model_name: string;
+  version: string;
+  trained_at: string;
+  library_versions: {
+    python: string;
+    scikit_learn: string;
+    numpy: string;
+    joblib: string;
+    pydantic: string;
+  };
+  dataset: {
+    source: "synthetic" | "survey" | "pilot" | "mixed";
+    synthetic: boolean;
+    n_total: number;
+    n_train: number;
+    n_test: number;
+    duplicates_removed: number;
+    label_counts: Record<string, number>;
+    split: string;
+    random_state: number;
+  };
+  metrics: {
+    accuracy: number;
+    macro_precision: number;
+    macro_recall: number;
+    macro_f1: number;
+    cv_macro_f1_mean: number;
+    cv_macro_f1_std: number;
+    per_class: Array<{
+      label: string;
+      precision: number;
+      recall: number;
+      f1: number;
+      support: number;
+    }>;
+  };
+  baselines: Array<{
+    name: string;
+    accuracy: number;
+    macro_f1: number;
+    cv_macro_f1_mean?: number | null;
+    cv_macro_f1_std?: number | null;
+  }>;
+  confusion_matrix: {
+    labels: string[];
+    counts: number[][];
+    normalized: number[][];
+  };
+  top_features: Record<string, Array<{ term: string; weight: number }>>;
+  grouped_split_macro_f1: number | null;
+  limitations: string[];
+  warnings: string[];
+}
+
+export type AnomalyFlagStatus = "open" | "dismissed" | "confirmed";
+export type AnomalyEntityType = "job" | "offer" | "user";
+
+export interface AnomalyFlagRow {
+  id: string;
+  scan_id: string | null;
+  entity_type: AnomalyEntityType;
+  entity_id: string;
+  rule: string;
+  score: number;
+  reasons: string[];
+  evidence: Record<string, number>;
+  provenance: string;
+  status: AnomalyFlagStatus;
+  created_at: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  review_note: string | null;
+  offer_job_id?: string | null;
+}
+
+export interface AnomalyScanResponseDto {
+  scanId: string;
+  days: number;
+  jobsScanned: number;
+  offersScanned: number;
+  flagsReturned: number;
+  flagsUpserted: number;
+  provenance: string;
+  scannedAt: string;
+  countsByRule: Record<string, number>;
+}
+
+export interface AreaSegmentsSnapshotDto {
+  k: number;
+  silhouette_score: number;
+  stability_ari: number;
+  stability_warning: string | null;
+  agglomerative_ari: number;
+  elbow: Array<{ k: number; inertia: number; silhouette: number }>;
+  clusters: Array<{
+    cluster_id: number;
+    label: string;
+    suggested_focus: string;
+    area_count: number;
+    mean_jobs_per_week: number;
+    mean_offers_per_job: number;
+    mean_completion_rate: number;
+    mean_supply_to_demand_ratio: number;
+    mean_median_budget: number | null;
+  }>;
+  areas: Array<{
+    area_id: number;
+    area_name: string;
+    cluster_id: number | null;
+    segment_label: string;
+    suggested_focus: string;
+    insufficient_data: boolean;
+    job_count: number;
+    jobs_per_week: number;
+    offers_per_job: number;
+    completion_rate: number;
+    median_hours_to_first_offer: number | null;
+    active_pros: number;
+    supply_to_demand_ratio: number;
+    median_budget: number | null;
+  }>;
+  provenance: {
+    source: string;
+    synthetic: boolean;
+    window_days: number;
+    areas_total: number;
+    areas_clustered: number;
+    areas_insufficient_data: number;
+    computed_at: string;
+    random_state: number;
+    scikit_learn_version: string;
+  };
+}
+
+export interface SegmentRecomputeResponseDto {
+  kind: string;
+  k: number;
+  silhouetteScore: number;
+  stabilityAri: number;
+  areasClustered: number;
+  areasInsufficientData: number;
+  provenance: string;
+  computedAt: string;
 }

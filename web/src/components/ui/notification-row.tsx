@@ -5,6 +5,7 @@ import { Check, ExternalLink } from "lucide-react";
 import { formatKarachiDateTime, formatPkr } from "@/lib/customer/format";
 import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
 import type { CustomerNotificationItem } from "@/lib/customer/types";
+import { resolveNotificationTargetRole } from "@/lib/notifications/role-filter";
 import { cn } from "@/components/ui/cn";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { useLanguage, type Language } from "@/lib/i18n/LanguageContext";
@@ -20,6 +21,8 @@ export function formatNotificationContent(
   ctaLabel: string;
 } {
   const isUr = lang === "ur";
+  const itemRole = resolveNotificationTargetRole(item);
+  const isProItem = itemRole === "professional";
   const payload = item.payload ?? {};
   const rawJobId =
     typeof payload.job_id === "string"
@@ -151,9 +154,9 @@ export function formatNotificationContent(
         body: isUr
           ? `ایک صارف نے آپ کو براہِ راست کام کی درخواست بھیجی ہے: "${jobTitle}"۔`
           : `A customer sent a direct job request to you: "${jobTitle}".`,
-        href: mode === "professional" ? proOpportunityHref : customerJobHref,
+        href: isProItem ? proOpportunityHref : customerJobHref,
         ctaLabel:
-          mode === "professional"
+          isProItem
             ? isUr
               ? "درخواست دیکھیں"
               : "Review request"
@@ -188,9 +191,9 @@ export function formatNotificationContent(
       return {
         title: matchTitle,
         body: matchBody,
-        href: mode === "professional" ? proOpportunityHref : customerJobHref,
+        href: isProItem ? proOpportunityHref : customerJobHref,
         ctaLabel:
-          mode === "professional"
+          isProItem
             ? isUr
               ? "موقع دیکھیں"
               : "View opportunity"
@@ -216,13 +219,13 @@ export function formatNotificationContent(
       return {
         title: isUr ? "پیشکش منظور ہو گئی" : "Offer accepted",
         body: isUr
-          ? mode === "professional"
+          ? isProItem
             ? `"${jobTitle}" کے لیے آپ کی پیشکش منظور ہو گئی ہے۔ اب صارف کا رابطہ دستیاب ہے۔`
             : `"${jobTitle}" کے لیے پیشکش منظور ہو گئی ہے۔ اب رابطے کی تفصیلات کام کے صفحے پر دستیاب ہیں۔`
-          : mode === "professional"
+          : isProItem
             ? `Your offer for "${jobTitle}" was accepted. Customer contact details are now available.`
             : `Offer accepted for "${jobTitle}". Contact details are now available on the job page.`,
-        href: mode === "professional" ? proJobHref : customerJobHref,
+        href: isProItem ? proJobHref : customerJobHref,
         ctaLabel: isUr ? "کام کھولیں" : "Open job",
       };
     case "offer_rejected":
@@ -231,9 +234,9 @@ export function formatNotificationContent(
         body: isUr
           ? `صارف نے "${jobTitle}" کے لیے کسی دوسرے ماہر کا انتخاب کیا ہے۔`
           : `The customer selected another professional for "${jobTitle}".`,
-        href: mode === "professional" ? "/pro/offers?tab=rejected" : customerJobHref,
+        href: isProItem ? "/pro/offers?tab=rejected" : customerJobHref,
         ctaLabel:
-          mode === "professional"
+          isProItem
             ? isUr
               ? "پیشکشیں دیکھیں"
               : "View offers"
@@ -247,20 +250,20 @@ export function formatNotificationContent(
         body: isUr
           ? `"${jobTitle}" پر کام شروع ہو چکا ہے۔`
           : `Work has started on "${jobTitle}".`,
-        href: mode === "professional" ? proJobHref : customerJobHref,
+        href: isProItem ? proJobHref : customerJobHref,
         ctaLabel: isUr ? "کام کھولیں" : "Open job",
       };
     case "work_marked_done":
       return {
         title: isUr ? "کام مکمل نشان زد ہو گیا" : "Work marked as done",
         body: isUr
-          ? mode === "professional"
+          ? isProItem
             ? `آپ نے "${jobTitle}" کو مکمل نشان زد کیا ہے۔ صارف کی تصدیق کا انتظار ہے۔`
             : `پروفیشنل نے "${jobTitle}" کو مکمل نشان زد کیا ہے۔ مطمئن ہونے پر براہ کرم تصدیق کریں۔`
-          : mode === "professional"
+          : isProItem
             ? `You marked "${jobTitle}" as done. Waiting for customer confirmation.`
             : `Your professional marked "${jobTitle}" as done. Please confirm if you are satisfied.`,
-        href: mode === "professional" ? proJobHref : customerJobHref,
+        href: isProItem ? proJobHref : customerJobHref,
         ctaLabel: isUr ? "کام کھولیں" : "Open job",
       };
     case "job_status_changed":
@@ -273,7 +276,7 @@ export function formatNotificationContent(
           : statusText
             ? `"${jobTitle}" moved to status: ${statusText}.`
             : `The status of "${jobTitle}" was updated.`,
-        href: mode === "professional" ? proJobHref : customerJobHref,
+        href: isProItem ? proJobHref : customerJobHref,
         ctaLabel: isUr ? "کام کھولیں" : "Open job",
       };
     case "review_received": {
@@ -294,9 +297,9 @@ export function formatNotificationContent(
           : ratingVal !== null
             ? `You received a ${ratingVal}-star review for "${jobTitle}".${xpSuffix}`
             : `A customer left a review for "${jobTitle}".${xpSuffix}`,
-        href: mode === "professional" ? "/pro/reviews" : customerJobHref,
+        href: isProItem ? "/pro/reviews" : customerJobHref,
         ctaLabel:
-          mode === "professional"
+          isProItem
             ? isUr
               ? "ریویوز دیکھیں"
               : "View reviews"
@@ -359,7 +362,7 @@ export function formatNotificationContent(
         body: detail
           ? `"${jobTitle}" was cancelled by an administrator: ${detail}`
           : `"${jobTitle}" was cancelled by an administrator.`,
-        href: mode === "professional" ? proJobHref : customerJobHref,
+        href: isProItem ? proJobHref : customerJobHref,
         ctaLabel: "Open job",
       };
     }
@@ -379,7 +382,7 @@ export function formatNotificationContent(
           : `An administrator resolved the dispute for "${jobTitle}"${
               outcomeText ? ` as ${outcomeText}` : ""
             }.`,
-        href: mode === "professional" ? proJobHref : customerJobHref,
+        href: isProItem ? proJobHref : customerJobHref,
         ctaLabel: "Open job",
       };
     }
@@ -418,7 +421,7 @@ export function formatNotificationContent(
           ? `${subject} was marked ${reportStatus}: ${noteText}`
           : `${subject} status changed to ${reportStatus}.`,
         href: rawJobId
-          ? mode === "professional"
+          ? isProItem
             ? proJobHref
             : customerJobHref
           : null,
@@ -451,7 +454,7 @@ export function formatNotificationContent(
           jobTitle !== "your job"
             ? `Update regarding "${jobTitle}".`
             : "You have a new update on your ProLink account.",
-        href: mode === "professional" ? proJobHref : customerJobHref,
+        href: isProItem ? proJobHref : customerJobHref,
         ctaLabel: "Open job",
       };
   }

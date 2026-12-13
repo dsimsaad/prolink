@@ -13,6 +13,7 @@ import {
   FileText,
   FolderTree,
   History,
+  Layers,
   LayoutDashboard,
   LineChart,
   Mail,
@@ -69,6 +70,8 @@ export function NavIcon({
       return <BarChart3 {...props} />;
     case "insights":
       return <LineChart {...props} />;
+    case "modelInsights":
+      return <Layers {...props} />;
     case "applications":
       return <CheckSquare {...props} />;
     case "disputes":

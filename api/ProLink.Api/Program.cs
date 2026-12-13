@@ -71,7 +71,10 @@ string npgsqlConnectionString = string.IsNullOrWhiteSpace(rawDatabaseUrl)
     : PostgresUriParser.ParseConnectionString(rawDatabaseUrl);
 
 builder.Services.AddHttpClient("Insight");
+builder.Services.AddHttpClient<IInsightClient, InsightClient>();
 builder.Services.AddSingleton<IClock, SystemClock>();
+builder.Services.AddSingleton<AnomalyScanRateLimiter>();
+builder.Services.AddSingleton<SegmentRecomputeRateLimiter>();
 builder.Services.AddSingleton<IAdminRepository>(_ => new AdminRepository(npgsqlConnectionString));
 builder.Services.AddSingleton<AdminRoleCache>();
 builder.Services.AddSingleton<IAuthorizationHandler, AdminAuthorizationHandler>();
@@ -186,6 +189,7 @@ app.MapAdminSearchEndpoints();
 app.MapAdminAnalyticsEndpoints();
 app.MapAdminJobsAndDisputesEndpoints();
 app.MapAdminAnnouncementEndpoints();
+app.MapAdminInsightsEndpoints();
 app.MapCustomerJobsEndpoints();
 app.MapProfessionalEndpoints();
 app.MapNotificationEndpoints();

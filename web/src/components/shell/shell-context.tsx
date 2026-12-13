@@ -28,9 +28,9 @@ import {
   markNotificationReadAction,
 } from "@/lib/notifications/actions";
 import {
+  isHiddenNotificationType,
   isMissingTargetRoleColumnError,
-  matchesNotificationRole,
-  type NotificationTargetRole,
+  resolveNotificationTargetRole,
 } from "@/lib/notifications/role-filter";
 import {
   createPrivateInboxChannel,
@@ -385,20 +385,13 @@ export function PortalViewerProvider({
     };
   }, [portal, userId]);
 
-  const notificationRole: NotificationTargetRole | null =
-    portal === "professional"
-      ? "professional"
-      : portal === "customer"
-        ? "customer"
-        : null;
-
   const ensureRecentNotificationsLoaded = useCallback(() => {
     if (!userId || recentLoadedRef.current || recentLoadingRef.current) return;
     recentLoadingRef.current = true;
     const supabase = createClient();
     void (async () => {
       try {
-        let query = supabase
+        const { data, error } = await supabase
           .from("notifications")
           .select("id, user_id, type, target_role, payload, read_at, created_at")
           .eq("user_id", userId)
@@ -406,32 +399,30 @@ export function PortalViewerProvider({
           .neq("type", "review")
           .order("created_at", { ascending: false })
           .limit(5);
-        if (notificationRole) {
-          query = query.eq("target_role", notificationRole);
-        }
-
-        const { data, error } = await query;
 
         if (!error && Array.isArray(data)) {
           recentLoadedRef.current = true;
           setRecentNotifications(
-            data.map((n) => ({
-              id: String(n.id),
-              user_id: String(n.user_id),
-              type: String(n.type),
-              target_role:
-                n.target_role === "customer" || n.target_role === "professional"
-                  ? n.target_role
-                  : notificationRole,
-              payload:
-                n.payload && typeof n.payload === "object"
-                  ? (n.payload as Record<string, unknown>)
-                  : {},
-              read_at: n.read_at ? String(n.read_at) : null,
-              created_at: String(n.created_at),
-            }))
+            data
+              .map((n) => ({
+                id: String(n.id),
+                user_id: String(n.user_id),
+                type: String(n.type),
+                target_role:
+                  n.target_role === "customer" ||
+                  n.target_role === "professional"
+                    ? n.target_role
+                    : null,
+                payload:
+                  n.payload && typeof n.payload === "object"
+                    ? (n.payload as Record<string, unknown>)
+                    : {},
+                read_at: n.read_at ? String(n.read_at) : null,
+                created_at: String(n.created_at),
+              }))
+              .filter((n) => !isHiddenNotificationType(n.type))
           );
-        } else if (notificationRole && isMissingTargetRoleColumnError(error)) {
+        } else if (isMissingTargetRoleColumnError(error)) {
           const fallback = await supabase
             .from("notifications")
             .select("id, user_id, type, payload, read_at, created_at")
@@ -439,7 +430,7 @@ export function PortalViewerProvider({
             .neq("type", "review_received")
             .neq("type", "review")
             .order("created_at", { ascending: false })
-            .limit(40);
+            .limit(5);
           if (!fallback.error && Array.isArray(fallback.data)) {
             recentLoadedRef.current = true;
             setRecentNotifications(
@@ -448,6 +439,7 @@ export function PortalViewerProvider({
                   id: String(n.id),
                   user_id: String(n.user_id),
                   type: String(n.type),
+                  target_role: null,
                   payload:
                     n.payload && typeof n.payload === "object"
                       ? (n.payload as Record<string, unknown>)
@@ -455,8 +447,7 @@ export function PortalViewerProvider({
                   read_at: n.read_at ? String(n.read_at) : null,
                   created_at: String(n.created_at),
                 }))
-                .filter((n) => matchesNotificationRole(n, notificationRole))
-                .slice(0, 5)
+                .filter((n) => !isHiddenNotificationType(n.type))
             );
           }
         }
@@ -464,7 +455,7 @@ export function PortalViewerProvider({
         recentLoadingRef.current = false;
       }
     })();
-  }, [userId, notificationRole]);
+  }, [userId]);
 
   const [prevPortal, setPrevPortal] = useState<PortalId>(portal);
   if (prevPortal !== portal) {
@@ -509,36 +500,24 @@ export function PortalViewerProvider({
                 .eq("profile_id", userId)
                 .maybeSingle()
             : Promise.resolve({ data: null, error: null }),
-          (() => {
-            let q = supabase
-              .from("notifications")
-              .select("id", { count: "estimated", head: true })
-              .eq("user_id", userId)
-              .is("read_at", null)
-              .neq("type", "review_received")
-              .neq("type", "review");
-            if (notificationRole) {
-              q = q.eq("target_role", notificationRole);
-            }
-            return q;
-          })(),
+          supabase
+            .from("notifications")
+            .select("id", { count: "estimated", head: true })
+            .eq("user_id", userId)
+            .is("read_at", null)
+            .neq("type", "review_received")
+            .neq("type", "review"),
           recentLoadedRef.current
-            ? (() => {
-                let q = supabase
-                  .from("notifications")
-                  .select(
-                    "id, user_id, type, target_role, payload, read_at, created_at"
-                  )
-                  .eq("user_id", userId)
-                  .neq("type", "review_received")
-                  .neq("type", "review")
-                  .order("created_at", { ascending: false })
-                  .limit(5);
-                if (notificationRole) {
-                  q = q.eq("target_role", notificationRole);
-                }
-                return q;
-              })()
+            ? supabase
+                .from("notifications")
+                .select(
+                  "id, user_id, type, target_role, payload, read_at, created_at"
+                )
+                .eq("user_id", userId)
+                .neq("type", "review_received")
+                .neq("type", "review")
+                .order("created_at", { ascending: false })
+                .limit(5)
             : Promise.resolve({ data: null, error: null }),
         ]);
 
@@ -576,18 +555,55 @@ export function PortalViewerProvider({
       }
       if (Array.isArray(recentRes.data)) {
         setRecentNotifications(
-          recentRes.data.map((n) => ({
-            id: String(n.id),
-            user_id: String(n.user_id),
-            type: String(n.type),
-            payload:
-              n.payload && typeof n.payload === "object"
-                ? (n.payload as Record<string, unknown>)
-                : {},
-            read_at: n.read_at ? String(n.read_at) : null,
-            created_at: String(n.created_at),
-          }))
+          recentRes.data
+            .map((n) => ({
+              id: String(n.id),
+              user_id: String(n.user_id),
+              type: String(n.type),
+              target_role:
+                n.target_role === "customer" || n.target_role === "professional"
+                  ? n.target_role
+                  : null,
+              payload:
+                n.payload && typeof n.payload === "object"
+                  ? (n.payload as Record<string, unknown>)
+                  : {},
+              read_at: n.read_at ? String(n.read_at) : null,
+              created_at: String(n.created_at),
+            }))
+            .filter((n) => !isHiddenNotificationType(n.type))
         );
+      } else if (
+        recentLoadedRef.current &&
+        recentRes.error &&
+        isMissingTargetRoleColumnError(recentRes.error)
+      ) {
+        const fallbackRecent = await supabase
+          .from("notifications")
+          .select("id, user_id, type, payload, read_at, created_at")
+          .eq("user_id", userId)
+          .neq("type", "review_received")
+          .neq("type", "review")
+          .order("created_at", { ascending: false })
+          .limit(5);
+        if (active && !fallbackRecent.error && Array.isArray(fallbackRecent.data)) {
+          setRecentNotifications(
+            fallbackRecent.data
+              .map((n) => ({
+                id: String(n.id),
+                user_id: String(n.user_id),
+                type: String(n.type),
+                target_role: null,
+                payload:
+                  n.payload && typeof n.payload === "object"
+                    ? (n.payload as Record<string, unknown>)
+                    : {},
+                read_at: n.read_at ? String(n.read_at) : null,
+                created_at: String(n.created_at),
+              }))
+              .filter((n) => !isHiddenNotificationType(n.type))
+          );
+        }
       }
       if (
         proRes.data &&
@@ -607,7 +623,7 @@ export function PortalViewerProvider({
     return () => {
       active = false;
     };
-  }, [portal, userId, refreshTick, notificationRole]);
+  }, [portal, userId, refreshTick]);
 
   // Persistent notifications Realtime subscription (never torn down on refreshTick)
   useEffect(() => {
@@ -642,16 +658,7 @@ export function PortalViewerProvider({
               ? (eventRow.payload as Record<string, unknown>)
               : {};
 
-          if (
-            !matchesNotificationRole(
-              {
-                type: changedType,
-                target_role: changedTargetRole,
-                payload: changedPayload,
-              },
-              notificationRole
-            )
-          ) {
+          if (isHiddenNotificationType(changedType)) {
             return;
           }
 
@@ -663,6 +670,11 @@ export function PortalViewerProvider({
               id: String(raw.id),
               user_id: String(raw.user_id ?? userId),
               type: String(raw.type ?? ""),
+              target_role:
+                changedTargetRole === "customer" ||
+                changedTargetRole === "professional"
+                  ? changedTargetRole
+                  : null,
               payload:
                 raw.payload && typeof raw.payload === "object"
                   ? (raw.payload as Record<string, unknown>)
@@ -713,7 +725,15 @@ export function PortalViewerProvider({
           };
           const p =
             row.payload && typeof row.payload === "object" ? row.payload : {};
-          if (row.type === "job_status_changed" && p.status === "Completed") {
+          if (
+            row.type === "job_status_changed" &&
+            p.status === "Completed" &&
+            resolveNotificationTargetRole({
+              type: changedType,
+              target_role: changedTargetRole,
+              payload: changedPayload,
+            }) === "professional"
+          ) {
             const jobId = typeof p.job_id === "string" ? p.job_id : String(row.id ?? "");
             const jobTitle = typeof p.title === "string" ? p.title : null;
             if (jobId) {
@@ -743,7 +763,6 @@ export function PortalViewerProvider({
     portal,
     professionalState,
     userId,
-    notificationRole,
     triggerXpAnimation,
     router,
   ]);
@@ -917,7 +936,6 @@ export function PortalViewerProvider({
     portal,
     professionalState,
     userId,
-    notificationRole,
     triggerXpAnimation,
     router,
   ]);
@@ -1004,11 +1022,7 @@ export function PortalViewerProvider({
         setUnreadCount((c) => Math.max(0, c - 1));
       }
 
-      const result = await markNotificationReadAction(
-        userId,
-        id,
-        notificationRole ?? undefined
-      );
+      const result = await markNotificationReadAction(userId, id);
       if (!result.ok) {
         // Rollback on failure
         setRecentNotifications(prevRecent);
@@ -1030,7 +1044,6 @@ export function PortalViewerProvider({
     },
     [
       userId,
-      notificationRole,
       recentNotifications,
       unreadCount,
       markedReadMap,
@@ -1059,10 +1072,7 @@ export function PortalViewerProvider({
       setUnreadCount(0);
       setMarkedAllReadAt(nowIso);
 
-      const result = await markAllNotificationsReadAction(
-        userId,
-        notificationRole ?? undefined
-      );
+      const result = await markAllNotificationsReadAction(userId);
       setMarkingAllNotificationsRead(false);
 
       if (!result.ok) {
@@ -1089,7 +1099,6 @@ export function PortalViewerProvider({
       unreadCount,
       recentNotifications,
       userId,
-      notificationRole,
       markingAllNotificationsRead,
       markedAllReadAt,
       toast,

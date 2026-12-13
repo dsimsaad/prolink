@@ -117,6 +117,12 @@ const STATUS_MAP: Record<string, ChipTone> = {
     dot: "bg-[var(--success)]",
     defaultLabel: "Resolved",
   },
+  confirmed: {
+    bg: "bg-[var(--info-soft)]",
+    text: "text-[var(--info)]",
+    dot: "bg-[var(--info)]",
+    defaultLabel: "Confirmed",
+  },
   dismissed: {
     bg: "bg-[var(--neutral-soft)]",
     text: "text-[var(--neutral)]",
@@ -136,6 +142,12 @@ const STATUS_MAP: Record<string, ChipTone> = {
     text: "text-[var(--warning)]",
     dot: "bg-[var(--warning)]",
     defaultLabel: "Report",
+  },
+  anomaly: {
+    bg: "bg-[var(--warning-soft)]",
+    text: "text-[var(--warning)]",
+    dot: "bg-[var(--accent)]",
+    defaultLabel: "Signal",
   },
   application: {
     bg: "bg-[var(--info-soft)]",

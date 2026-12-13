@@ -310,4 +310,33 @@ public interface IAdminRepository
         string? phone,
         string gender,
         CancellationToken ct = default);
+
+    Task<IReadOnlyList<OpenAnomalyFlagRecord>> GetOpenAnomalyFlagsAsync(CancellationToken ct = default);
+
+    Task<AnomalyScanInputData> GetAnomalyScanInputAsync(
+        int days,
+        int maxTotalRows = 5000,
+        CancellationToken ct = default);
+
+    Task<int> SaveAnomalyScanResultsAsync(
+        Guid adminId,
+        Guid scanId,
+        int days,
+        string provenance,
+        IReadOnlyList<AnomalyFlagUpsertRecord> flags,
+        string summaryJson,
+        CancellationToken ct = default);
+
+    Task<IReadOnlyList<AreaSegmentFeatureRow>> GetAreaSegmentFeaturesAsync(
+        int windowDays = 90,
+        CancellationToken ct = default);
+
+    Task SaveInsightSnapshotAsync(
+        Guid adminId,
+        string kind,
+        string payloadJson,
+        string provenance,
+        string auditAction,
+        string auditDetailsJson,
+        CancellationToken ct = default);
 }

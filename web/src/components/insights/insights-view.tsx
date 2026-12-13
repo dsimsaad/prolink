@@ -277,7 +277,7 @@ export function InsightsView({
   return (
     <div className="space-y-8">
       <PageHeader
-        title={isAdmin ? t("admin.insights.title") : t("pro.insights.title")}
+        title={isAdmin ? t("admin.marketInsights.title") : t("pro.insights.title")}
         primaryAction={
           isAdmin
             ? {

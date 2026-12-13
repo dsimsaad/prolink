@@ -68,3 +68,78 @@ public sealed record AdminAnnouncementRecord(
     string Message,
     int RecipientCount,
     DateTimeOffset CreatedAt);
+
+public sealed record OpenAnomalyFlagRecord(
+    Guid Id,
+    string EntityType,
+    Guid EntityId,
+    string Rule,
+    decimal Score,
+    string ReasonsJson,
+    DateTimeOffset CreatedAt);
+
+public sealed record AnomalyJobScanRow(
+    Guid Id,
+    Guid CustomerId,
+    Guid? AssignedProfessionalId,
+    long CategoryId,
+    string? CategoryName,
+    long AreaId,
+    decimal? BudgetMin,
+    decimal? BudgetMax,
+    string Urgency,
+    string Status,
+    DateTimeOffset CreatedAt,
+    int DupCount24h);
+
+public sealed record AnomalyOfferScanRow(
+    Guid Id,
+    Guid JobId,
+    Guid ProfessionalId,
+    long? CategoryId,
+    string? CategoryName,
+    decimal Price,
+    decimal InspectionFee,
+    int? EtaMinutes,
+    string Status,
+    DateTimeOffset CreatedAt);
+
+public sealed record AnomalyScanInputData(
+    IReadOnlyList<AnomalyJobScanRow> Jobs,
+    IReadOnlyList<AnomalyOfferScanRow> Offers);
+
+public sealed record AnomalyFlagUpsertRecord(
+    string EntityType,
+    Guid EntityId,
+    string Rule,
+    decimal Score,
+    string ReasonsJson,
+    string EvidenceJson,
+    string Provenance);
+
+public sealed record InsightAnomalyScanResult(
+    IReadOnlyList<AnomalyFlagUpsertRecord> Flags,
+    Dictionary<string, int> CountsByRule,
+    string SummaryJson,
+    string Provenance);
+
+public sealed record AreaSegmentFeatureRow(
+    long AreaId,
+    string AreaName,
+    int JobCount,
+    decimal JobsPerWeek,
+    decimal OffersPerJob,
+    decimal CompletionRate,
+    decimal? MedianHoursToFirstOffer,
+    int ActivePros,
+    decimal SupplyToDemandRatio,
+    decimal? MedianBudget);
+
+public sealed record InsightSegmentRecomputeResult(
+    int K,
+    decimal SilhouetteScore,
+    decimal StabilityAri,
+    int AreasClustered,
+    int AreasInsufficientData,
+    string Provenance,
+    string PayloadJson);
