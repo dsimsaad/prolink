@@ -1,96 +1,96 @@
 {
-  "model_name": "Multinomial Naive Bayes",
+  "model_name": "Linear SVM",
   "version": "1.0.0",
-  "trained_at": "2026-12-13T06:58:51+00:00",
+  "trained_at": "2026-12-13T20:14:56+00:00",
   "library_versions": {
-    "python": "3.13.7",
-    "scikit_learn": "1.7.2",
-    "numpy": "2.3.5",
-    "joblib": "1.5.2",
-    "pydantic": "2.12.5"
+    "python": "3.12.14",
+    "scikit_learn": "1.9.1",
+    "numpy": "2.5.4",
+    "joblib": "1.6.0",
+    "pydantic": "2.14.1"
   },
   "dataset": {
     "source": "synthetic",
     "synthetic": true,
-    "n_total": 948,
-    "n_train": 758,
-    "n_test": 190,
-    "duplicates_removed": 12,
+    "n_total": 960,
+    "n_train": 768,
+    "n_test": 192,
+    "duplicates_removed": 0,
     "label_counts": {
-      "AC repair and installation": 118,
-      "Appliance repair": 118,
-      "Carpentry": 118,
+      "AC repair and installation": 120,
+      "Appliance repair": 120,
+      "Carpentry": 120,
       "Electrical": 120,
-      "Home cleaning": 119,
-      "Masonry": 119,
-      "Painting": 117,
-      "Plumbing": 119
+      "Home cleaning": 120,
+      "Masonry": 120,
+      "Painting": 120,
+      "Plumbing": 120
     },
-    "split": "stratified_80_20",
+    "split": "grouped_template_80_20",
     "random_state": 42
   },
   "metrics": {
-    "accuracy": 1.0,
-    "macro_precision": 1.0,
-    "macro_recall": 1.0,
-    "macro_f1": 1.0,
-    "cv_macro_f1_mean": 1.0,
-    "cv_macro_f1_std": 0.0,
+    "accuracy": 0.8594,
+    "macro_precision": 0.8718,
+    "macro_recall": 0.8594,
+    "macro_f1": 0.859,
+    "cv_macro_f1_mean": 0.8036,
+    "cv_macro_f1_std": 0.065,
     "per_class": [
       {
         "label": "AC repair and installation",
-        "precision": 1.0,
+        "precision": 0.8,
         "recall": 1.0,
-        "f1": 1.0,
-        "support": 23
+        "f1": 0.8889,
+        "support": 24
       },
       {
         "label": "Appliance repair",
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1": 1.0,
+        "precision": 0.9091,
+        "recall": 0.8333,
+        "f1": 0.8696,
         "support": 24
       },
       {
         "label": "Carpentry",
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1": 1.0,
+        "precision": 0.7097,
+        "recall": 0.9167,
+        "f1": 0.8,
         "support": 24
       },
       {
         "label": "Electrical",
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1": 1.0,
+        "precision": 0.9444,
+        "recall": 0.7083,
+        "f1": 0.8095,
         "support": 24
       },
       {
         "label": "Home cleaning",
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1": 1.0,
+        "precision": 0.8846,
+        "recall": 0.9583,
+        "f1": 0.92,
         "support": 24
       },
       {
         "label": "Masonry",
         "precision": 1.0,
-        "recall": 1.0,
-        "f1": 1.0,
+        "recall": 0.875,
+        "f1": 0.9333,
         "support": 24
       },
       {
         "label": "Painting",
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1": 1.0,
-        "support": 23
+        "precision": 0.8696,
+        "recall": 0.8333,
+        "f1": 0.8511,
+        "support": 24
       },
       {
         "label": "Plumbing",
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1": 1.0,
+        "precision": 0.8571,
+        "recall": 0.75,
+        "f1": 0.8,
         "support": 24
       }
     ]
@@ -98,38 +98,38 @@
   "baselines": [
     {
       "name": "majority_class",
-      "accuracy": 0.1263,
-      "macro_f1": 0.028,
+      "accuracy": 0.125,
+      "macro_f1": 0.0278,
       "cv_macro_f1_mean": null,
       "cv_macro_f1_std": null
     },
     {
       "name": "keyword_rules",
-      "accuracy": 0.8,
-      "macro_f1": 0.7279,
+      "accuracy": 0.8073,
+      "macro_f1": 0.7204,
       "cv_macro_f1_mean": null,
       "cv_macro_f1_std": null
     },
     {
       "name": "multinomial_nb",
-      "accuracy": 1.0,
-      "macro_f1": 1.0,
-      "cv_macro_f1_mean": 1.0,
-      "cv_macro_f1_std": 0.0
+      "accuracy": 0.8594,
+      "macro_f1": 0.8552,
+      "cv_macro_f1_mean": 0.7596,
+      "cv_macro_f1_std": 0.0848
     },
     {
       "name": "logistic_regression",
-      "accuracy": 1.0,
-      "macro_f1": 1.0,
-      "cv_macro_f1_mean": 1.0,
-      "cv_macro_f1_std": 0.0
+      "accuracy": 0.849,
+      "macro_f1": 0.8469,
+      "cv_macro_f1_mean": 0.7957,
+      "cv_macro_f1_std": 0.0684
     },
     {
       "name": "linear_svm",
-      "accuracy": 1.0,
-      "macro_f1": 1.0,
-      "cv_macro_f1_mean": 1.0,
-      "cv_macro_f1_std": 0.0
+      "accuracy": 0.8594,
+      "macro_f1": 0.859,
+      "cv_macro_f1_mean": 0.8036,
+      "cv_macro_f1_std": 0.065
     }
   ],
   "confusion_matrix": {
@@ -145,73 +145,53 @@
     ],
     "counts": [
       [
-        23,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0
-      ],
-      [
-        0,
         24,
         0,
         0,
         0,
         0,
         0,
-        0
-      ],
-      [
-        0,
-        0,
-        24,
-        0,
-        0,
-        0,
         0,
         0
       ],
       [
         0,
+        20,
+        0,
+        1,
         0,
         0,
-        24,
+        0,
+        3
+      ],
+      [
+        0,
+        0,
+        22,
+        0,
+        2,
+        0,
+        0,
+        0
+      ],
+      [
+        6,
+        1,
+        0,
+        17,
         0,
         0,
         0,
         0
       ],
       [
-        0,
-        0,
-        0,
-        0,
-        24,
-        0,
-        0,
-        0
-      ],
-      [
-        0,
-        0,
-        0,
-        0,
-        0,
-        24,
-        0,
-        0
-      ],
-      [
-        0,
-        0,
         0,
         0,
         0,
         0,
         23,
+        0,
+        1,
         0
       ],
       [
@@ -219,10 +199,30 @@
         0,
         0,
         0,
+        1,
+        21,
+        2,
+        0
+      ],
+      [
+        0,
+        0,
+        4,
         0,
         0,
         0,
-        24
+        20,
+        0
+      ],
+      [
+        0,
+        1,
+        5,
+        0,
+        0,
+        0,
+        0,
+        18
       ]
     ],
     "normalized": [
@@ -238,40 +238,30 @@
       ],
       [
         0.0,
-        1.0,
+        0.8333,
+        0.0,
+        0.0417,
         0.0,
         0.0,
         0.0,
+        0.125
+      ],
+      [
+        0.0,
+        0.0,
+        0.9167,
+        0.0,
+        0.0833,
         0.0,
         0.0,
         0.0
       ],
       [
+        0.25,
+        0.0417,
         0.0,
+        0.7083,
         0.0,
-        1.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0
-      ],
-      [
-        0.0,
-        0.0,
-        0.0,
-        1.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0
-      ],
-      [
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        1.0,
         0.0,
         0.0,
         0.0
@@ -281,9 +271,9 @@
         0.0,
         0.0,
         0.0,
+        0.9583,
         0.0,
-        1.0,
-        0.0,
+        0.0417,
         0.0
       ],
       [
@@ -291,20 +281,30 @@
         0.0,
         0.0,
         0.0,
-        0.0,
-        0.0,
-        1.0,
+        0.0417,
+        0.875,
+        0.0833,
         0.0
       ],
       [
         0.0,
         0.0,
+        0.1667,
+        0.0,
+        0.0,
+        0.0,
+        0.8333,
+        0.0
+      ],
+      [
+        0.0,
+        0.0417,
+        0.2083,
         0.0,
         0.0,
         0.0,
         0.0,
-        0.0,
-        1.0
+        0.75
       ]
     ]
   },
@@ -312,345 +312,345 @@
     "AC repair and installation": [
       {
         "term": "ac",
-        "weight": 2.4702
+        "weight": 2.2366
       },
       {
         "term": "split",
-        "weight": 2.1745
+        "weight": 1.277
       },
       {
         "term": "indoor",
-        "weight": 2.0253
-      },
-      {
-        "term": "unit",
-        "weight": 1.8702
+        "weight": 0.92
       },
       {
         "term": "air",
-        "weight": 1.8537
+        "weight": 0.834
       },
       {
-        "term": "conditioner",
-        "weight": 1.8537
+        "term": "compressor",
+        "weight": 0.8319
       },
       {
-        "term": "air conditioner",
-        "weight": 1.8537
+        "term": "split ac",
+        "weight": 0.8304
       },
       {
-        "term": "condenser",
-        "weight": 1.7768
+        "term": "cooling",
+        "weight": 0.6716
       },
       {
-        "term": "refrigerant",
-        "weight": 1.7293
+        "term": "unit",
+        "weight": 0.6283
       },
       {
-        "term": "refrigerant gas",
-        "weight": 1.7293
+        "term": "indoor ac",
+        "weight": 0.5917
+      },
+      {
+        "term": "coil",
+        "weight": 0.5854
       }
     ],
     "Appliance repair": [
       {
-        "term": "oven",
-        "weight": 1.9092
+        "term": "freezer",
+        "weight": 1.0691
       },
       {
-        "term": "heater",
-        "weight": 1.7864
+        "term": "appliance",
+        "weight": 1.0138
       },
       {
         "term": "fridge",
-        "weight": 1.7374
+        "weight": 1.0091
       },
       {
-        "term": "dishwasher",
-        "weight": 1.5955
+        "term": "repair",
+        "weight": 0.7295
       },
       {
-        "term": "cycle",
-        "weight": 1.5953
-      },
-      {
-        "term": "control",
-        "weight": 1.5628
-      },
-      {
-        "term": "freezer",
-        "weight": 1.5342
-      },
-      {
-        "term": "dryer",
-        "weight": 1.5224
-      },
-      {
-        "term": "gasket",
-        "weight": 1.5064
+        "term": "oven",
+        "weight": 0.719
       },
       {
         "term": "microwave",
-        "weight": 1.5022
+        "weight": 0.7008
+      },
+      {
+        "term": "nahi",
+        "weight": 0.6895
+      },
+      {
+        "term": "heater",
+        "weight": 0.687
+      },
+      {
+        "term": "refrigerator",
+        "weight": 0.6645
+      },
+      {
+        "term": "washing machine",
+        "weight": 0.6348
       }
     ],
     "Carpentry": [
       {
         "term": "wooden",
-        "weight": 2.3178
+        "weight": 1.8066
       },
       {
         "term": "hinges",
-        "weight": 2.1393
-      },
-      {
-        "term": "hinges location",
-        "weight": 1.9896
-      },
-      {
-        "term": "timber",
-        "weight": 1.9198
+        "weight": 1.1036
       },
       {
         "term": "door",
-        "weight": 1.8552
-      },
-      {
-        "term": "build",
-        "weight": 1.8064
+        "weight": 0.9541
       },
       {
         "term": "cabinet",
-        "weight": 1.8013
+        "weight": 0.8977
       },
       {
-        "term": "custom",
-        "weight": 1.7659
+        "term": "timber",
+        "weight": 0.7875
       },
       {
-        "term": "and fit",
-        "weight": 1.7405
+        "term": "swollen",
+        "weight": 0.7431
       },
       {
-        "term": "the wooden",
-        "weight": 1.7207
+        "term": "frame",
+        "weight": 0.7155
+      },
+      {
+        "term": "wood",
+        "weight": 0.6246
+      },
+      {
+        "term": "fit",
+        "weight": 0.6025
+      },
+      {
+        "term": "cupboard",
+        "weight": 0.5806
       }
     ],
     "Electrical": [
       {
-        "term": "switch",
-        "weight": 2.1529
-      },
-      {
         "term": "wiring",
-        "weight": 2.1325
+        "weight": 1.0035
       },
       {
-        "term": "power",
-        "weight": 1.9656
+        "term": "lights",
+        "weight": 0.9305
       },
       {
-        "term": "switch location",
-        "weight": 1.9527
+        "term": "wire",
+        "weight": 0.889
       },
       {
-        "term": "led",
-        "weight": 1.8698
+        "term": "switch",
+        "weight": 0.8838
       },
       {
-        "term": "wiring location",
-        "weight": 1.76
-      },
-      {
-        "term": "connect",
-        "weight": 1.7596
+        "term": "breaker",
+        "weight": 0.8377
       },
       {
         "term": "dimmer",
-        "weight": 1.7036
+        "weight": 0.7688
       },
       {
-        "term": "wiring and",
-        "weight": 1.6613
+        "term": "ups",
+        "weight": 0.7198
+      },
+      {
+        "term": "circuit",
+        "weight": 0.7173
       },
       {
         "term": "ceiling fan",
-        "weight": 1.6404
+        "weight": 0.6752
+      },
+      {
+        "term": "electrician",
+        "weight": 0.6654
       }
     ],
     "Home cleaning": [
       {
-        "term": "dust",
-        "weight": 2.243
+        "term": "glass",
+        "weight": 1.2557
       },
       {
         "term": "cleaning",
-        "weight": 2.0335
-      },
-      {
-        "term": "scrub",
-        "weight": 1.8879
-      },
-      {
-        "term": "glass",
-        "weight": 1.8878
-      },
-      {
-        "term": "steam",
-        "weight": 1.8167
-      },
-      {
-        "term": "clean",
-        "weight": 1.775
+        "weight": 0.9278
       },
       {
         "term": "deep",
-        "weight": 1.7628
+        "weight": 0.8383
       },
       {
-        "term": "floors",
-        "weight": 1.6987
+        "term": "steam",
+        "weight": 0.8197
       },
       {
-        "term": "clear",
-        "weight": 1.6939
+        "term": "vacuum",
+        "weight": 0.812
       },
       {
-        "term": "wipe",
-        "weight": 1.691
+        "term": "carpet",
+        "weight": 0.7878
+      },
+      {
+        "term": "dust",
+        "weight": 0.7844
+      },
+      {
+        "term": "aur",
+        "weight": 0.768
+      },
+      {
+        "term": "sofa",
+        "weight": 0.7291
+      },
+      {
+        "term": "scrub",
+        "weight": 0.6896
       }
     ],
     "Masonry": [
       {
-        "term": "cement",
-        "weight": 2.1523
-      },
-      {
         "term": "concrete",
-        "weight": 2.0201
+        "weight": 1.4992
       },
       {
-        "term": "brick",
-        "weight": 1.9291
-      },
-      {
-        "term": "tiles",
-        "weight": 1.7495
+        "term": "cement",
+        "weight": 1.4103
       },
       {
         "term": "screed",
-        "weight": 1.6869
+        "weight": 0.7655
       },
       {
-        "term": "ceramic",
-        "weight": 1.6765
+        "term": "mortar",
+        "weight": 0.7006
       },
       {
-        "term": "rebuild",
-        "weight": 1.6469
+        "term": "bricks",
+        "weight": 0.7003
       },
       {
-        "term": "mason",
-        "weight": 1.6079
+        "term": "plaster",
+        "weight": 0.6928
       },
       {
-        "term": "cracks",
-        "weight": 1.5859
+        "term": "hain",
+        "weight": 0.6484
       },
       {
-        "term": "damaged",
-        "weight": 1.5718
+        "term": "brick",
+        "weight": 0.6271
+      },
+      {
+        "term": "tiles",
+        "weight": 0.5987
+      },
+      {
+        "term": "cement mortar",
+        "weight": 0.5739
       }
     ],
     "Painting": [
       {
         "term": "paint",
-        "weight": 2.3537
+        "weight": 1.4356
       },
       {
-        "term": "repaint",
-        "weight": 2.1534
-      },
-      {
-        "term": "coats",
-        "weight": 2.0714
-      },
-      {
-        "term": "coats location",
-        "weight": 1.9046
-      },
-      {
-        "term": "enamel",
-        "weight": 1.8313
-      },
-      {
-        "term": "apply",
-        "weight": 1.7466
-      },
-      {
-        "term": "paint and",
-        "weight": 1.7064
-      },
-      {
-        "term": "and apply",
-        "weight": 1.7064
-      },
-      {
-        "term": "exterior",
-        "weight": 1.6952
+        "term": "emulsion",
+        "weight": 1.0711
       },
       {
         "term": "putty",
-        "weight": 1.6735
+        "weight": 1.0385
+      },
+      {
+        "term": "repaint",
+        "weight": 0.9642
+      },
+      {
+        "term": "wall",
+        "weight": 0.8286
+      },
+      {
+        "term": "ceiling",
+        "weight": 0.7778
+      },
+      {
+        "term": "today wooden",
+        "weight": 0.7219
+      },
+      {
+        "term": "rang",
+        "weight": 0.7055
+      },
+      {
+        "term": "weathercoat",
+        "weight": 0.6679
+      },
+      {
+        "term": "room",
+        "weight": 0.6625
       }
     ],
     "Plumbing": [
       {
         "term": "pipe",
-        "weight": 1.9851
+        "weight": 1.4772
       },
       {
         "term": "tap",
-        "weight": 1.8043
+        "weight": 1.1219
       },
       {
         "term": "water",
-        "weight": 1.764
+        "weight": 0.9426
+      },
+      {
+        "term": "leak",
+        "weight": 0.7556
+      },
+      {
+        "term": "geyser",
+        "weight": 0.6973
       },
       {
         "term": "valve",
-        "weight": 1.764
+        "weight": 0.6809
       },
       {
         "term": "and needs",
-        "weight": 1.7353
+        "weight": 0.6474
       },
       {
-        "term": "sink",
-        "weight": 1.7214
+        "term": "bathroom",
+        "weight": 0.6123
       },
       {
-        "term": "toilet",
-        "weight": 1.717
+        "term": "leaking",
+        "weight": 0.61
       },
       {
-        "term": "plumbing",
-        "weight": 1.7073
-      },
-      {
-        "term": "mixer",
-        "weight": 1.683
-      },
-      {
-        "term": "blocked",
-        "weight": 1.5613
+        "term": "the",
+        "weight": 0.5626
       }
     ]
   },
-  "grouped_split_macro_f1": 0.5607,
+  "grouped_split_macro_f1": 0.859,
   "limitations": [
     "Trained and evaluated on synthetic template-generated data rather than real marketplace postings; do not treat these numbers as real-world accuracy.",
-    "Grouped split by template_id achieved macro-F1 0.561 (drop of 0.439 vs stratified split), showing sensitivity to unseen phrasings.",
-    "Short or multilingual (Urdu/Roman Urdu) customer descriptions outside English training vocabulary fall back to General / Uncategorized below confidence 0.35."
+    "Primary evaluation and 5-fold CV are grouped by template_id (macro-F1 0.859) so phrasing templates never leak between train and test splits.",
+    "Synthetic data includes short descriptions and Roman Urdu terms, but out-of-vocabulary or Urdu-script descriptions fall back to General / Uncategorized below confidence 0.35."
   ],
   "warnings": [
     "Synthetic dataset only."

@@ -28,7 +28,14 @@ from sklearn.metrics import (
     f1_score,
     precision_recall_fscore_support,
 )
-from sklearn.model_selection import GroupShuffleSplit, StratifiedKFold, cross_val_score, train_test_split
+from sklearn.model_selection import (
+    GroupKFold,
+    GroupShuffleSplit,
+    StratifiedGroupKFold,
+    StratifiedKFold,
+    cross_val_score,
+    train_test_split,
+)
 from sklearn.naive_bayes import MultinomialNB
 from sklearn.pipeline import Pipeline
 from sklearn.svm import LinearSVC
@@ -225,26 +232,58 @@ def extract_top_features(
     return top_features
 
 
+def _has_usable_template_groups(records: Sequence[LabeledTextRecord]) -> bool:
+    """Return True when every record has a template_id and each class has >= 2 templates."""
+    if not records or not all(r.template_id for r in records):
+        return False
+    groups_by_class: dict[str, set[str]] = {}
+    for rec in records:
+        groups_by_class.setdefault(rec.category, set()).add(rec.template_id or "")
+    return len(groups_by_class) >= 2 and all(len(g) >= 2 for g in groups_by_class.values())
+
+
+def _split_grouped_by_template(
+    records: Sequence[LabeledTextRecord],
+    seed: int,
+) -> tuple[list[LabeledTextRecord], list[LabeledTextRecord]]:
+    """Split ~80/20 grouped by template_id so phrasing templates never leak across splits."""
+    texts = [r.text for r in records]
+    labels = [r.category for r in records]
+    groups = [r.template_id or "" for r in records]
+
+    groups_by_class: dict[str, set[str]] = {}
+    for rec in records:
+        groups_by_class.setdefault(rec.category, set()).add(rec.template_id or "")
+    min_groups_per_class = min(len(g) for g in groups_by_class.values())
+
+    if min_groups_per_class >= 5:
+        splitter = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=seed)
+        train_idx, test_idx = next(splitter.split(texts, labels, groups=groups))
+    else:
+        splitter = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=seed)
+        train_idx, test_idx = next(splitter.split(texts, labels, groups=groups))
+
+    train_set = [records[i] for i in train_idx]
+    test_set = [records[i] for i in test_idx]
+    return train_set, test_set
+
+
 def _compute_grouped_split_macro_f1(
     records: Sequence[LabeledTextRecord],
     model_key: str,
     seed: int,
 ) -> float | None:
-    """Measure template generalization using GroupShuffleSplit on template_id."""
-    groups = [r.template_id for r in records]
-    if not all(groups) or len(set(groups)) < 4:
+    """Measure template generalization using a template-grouped 80/20 split on template_id."""
+    if not _has_usable_template_groups(records):
         return None
-    splitter = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=seed)
-    texts = [r.text for r in records]
-    labels = [r.category for r in records]
-    train_idx, test_idx = next(splitter.split(texts, labels, groups=groups))
-    y_train = [labels[i] for i in train_idx]
-    y_test = [labels[i] for i in test_idx]
+    train_set, test_set = _split_grouped_by_template(records, seed=seed)
+    y_train = [r.category for r in train_set]
+    y_test = [r.category for r in test_set]
     if len(set(y_train)) < 2 or not y_test:
         return None
     pipeline = build_candidate_pipelines(seed)[model_key]
-    pipeline.fit([texts[i] for i in train_idx], y_train)
-    preds = pipeline.predict([texts[i] for i in test_idx])
+    pipeline.fit([r.text for r in train_set], y_train)
+    preds = pipeline.predict([r.text for r in test_set])
     return round(float(f1_score(y_test, preds, average="macro", zero_division=0)), 4)
 
 
@@ -256,7 +295,7 @@ def train_and_evaluate(
     seed: int = 42,
     test_records: Sequence[LabeledTextRecord] | None = None,
 ) -> EvaluationOutcome:
-    """Deduplicate, split stratified 80/20, select via 5-fold CV, and evaluate once on test."""
+    """Deduplicate, split grouped by template_id (80/20), select via grouped 5-fold CV, and evaluate once on test."""
     deduped, removed_train = deduplicate_records(records)
     if len(deduped) < 20:
         raise ValueError("Need at least 20 unique labeled records to train and evaluate")
@@ -270,6 +309,9 @@ def train_and_evaluate(
         train_set = deduped
         test_set = clean_test
         split_label = "explicit_held_out_test"
+    elif _has_usable_template_groups(deduped):
+        train_set, test_set = _split_grouped_by_template(deduped, seed=seed)
+        split_label = "grouped_template_80_20"
     else:
         labels_all = [r.category for r in deduped]
         train_set, test_set = train_test_split(
@@ -289,12 +331,27 @@ def train_and_evaluate(
     y_test = [r.category for r in test_set]
     labels = sorted(set(y_train) | set(y_test))
 
-    min_class_train = min(Counter(y_train).values())
-    n_folds = min(5, min_class_train)
-    if n_folds < 2:
-        raise ValueError("Each class in training split needs at least 2 samples for stratified CV")
+    use_grouped_cv = _has_usable_template_groups(train_set)
+    cv_groups: list[str] | None = None
+    if use_grouped_cv:
+        cv_groups = [r.template_id or "" for r in train_set]
+        groups_by_class: dict[str, set[str]] = {}
+        for rec in train_set:
+            groups_by_class.setdefault(rec.category, set()).add(rec.template_id or "")
+        min_groups_per_class = min(len(g) for g in groups_by_class.values())
+        n_folds = min(5, min_groups_per_class)
+        if n_folds >= 2:
+            cv: Any = StratifiedGroupKFold(n_splits=n_folds, shuffle=True, random_state=seed)
+        else:
+            n_folds = min(5, len(set(cv_groups)))
+            cv = GroupKFold(n_splits=n_folds)
+    else:
+        min_class_train = min(Counter(y_train).values())
+        n_folds = min(5, min_class_train)
+        if n_folds < 2:
+            raise ValueError("Each class in training split needs at least 2 samples for stratified CV")
+        cv = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=seed)
 
-    cv = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=seed)
     candidates = build_candidate_pipelines(seed)
 
     cv_scores: dict[str, tuple[float, float]] = {}
@@ -321,7 +378,14 @@ def train_and_evaluate(
     )
 
     for key, candidate in candidates.items():
-        fold_f1 = cross_val_score(candidate, x_train, y_train, cv=cv, scoring="f1_macro")
+        fold_f1 = cross_val_score(
+            candidate,
+            x_train,
+            y_train,
+            cv=cv,
+            groups=cv_groups,
+            scoring="f1_macro",
+        )
         mean_f1 = float(np.mean(fold_f1))
         std_f1 = float(np.std(fold_f1))
         cv_scores[key] = (mean_f1, std_f1)
@@ -373,7 +437,12 @@ def train_and_evaluate(
         np.where(row_sums == 0, 1.0, row_sums),
     )
 
-    grouped_f1 = _compute_grouped_split_macro_f1(deduped, best_key, seed) if test_records is None else None
+    if split_label == "grouped_template_80_20":
+        grouped_f1: float | None = round(macro_f1, 4)
+    elif test_records is None:
+        grouped_f1 = _compute_grouped_split_macro_f1(deduped, best_key, seed)
+    else:
+        grouped_f1 = None
     is_synthetic = source == "synthetic"
 
     misclassified: list[MisclassifiedExample] = []
@@ -399,7 +468,11 @@ def train_and_evaluate(
         warnings.append("Synthetic dataset only.")
     elif source == "mixed":
         limitations.append("Includes synthetic augmentation alongside real job data.")
-    if grouped_f1 is not None:
+    if split_label == "grouped_template_80_20" and grouped_f1 is not None:
+        limitations.append(
+            f"Primary evaluation and {n_folds}-fold CV are grouped by template_id (macro-F1 {grouped_f1:.3f}) so phrasing templates never leak between train and test splits."
+        )
+    elif grouped_f1 is not None:
         drop = round(macro_f1 - grouped_f1, 4)
         limitations.append(
             f"Grouped split by template_id achieved macro-F1 {grouped_f1:.3f} (drop of {drop:.3f} vs stratified split), showing sensitivity to unseen phrasings."
@@ -409,7 +482,7 @@ def train_and_evaluate(
             "Template IDs were unavailable for a grouped generalization split across unseen phrasings."
         )
     limitations.append(
-        "Short or multilingual (Urdu/Roman Urdu) customer descriptions outside English training vocabulary fall back to General / Uncategorized below confidence 0.35."
+        "Synthetic data includes short descriptions and Roman Urdu terms, but out-of-vocabulary or Urdu-script descriptions fall back to General / Uncategorized below confidence 0.35."
     )
 
     label_counts = dict(sorted(Counter([*y_train, *y_test]).items()))

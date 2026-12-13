@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Activity, CheckCircle2, Layers, ShieldAlert, SlidersHorizontal } from "lucide-react";
 import type { ModelCardDto } from "@/lib/admin/types";
 import { fetchWithColdStartHandling } from "@/lib/api/http-client";
@@ -10,7 +10,6 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { cn } from "@/components/ui/cn";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { WakingServerAlert } from "@/components/ui/inline-alert";
-import { StatCard } from "@/components/ui/stat-card";
 
 function formatPct(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
@@ -43,6 +42,48 @@ function formatBaselineName(raw: string): string {
     default:
       return raw.replace(/_/g, " ");
   }
+}
+
+function MetricKpiCard({
+  label,
+  value,
+  caption,
+  icon,
+}: {
+  label: string;
+  value: string;
+  caption: string;
+  icon: ReactNode;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[0_6px_20px_-8px_color-mix(in_srgb,_var(--ink)_8%,_transparent)] sm:p-5">
+      <div className="flex min-w-0 items-start justify-between gap-2">
+        <p
+          className="min-w-0 truncate text-xs font-semibold text-[var(--text-muted)] sm:text-[13px]"
+          title={label}
+        >
+          {label}
+        </p>
+        <span
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand)]"
+          aria-hidden="true"
+        >
+          {icon}
+        </span>
+      </div>
+      <div className="min-w-0 space-y-1">
+        <p className="whitespace-nowrap text-2xl font-bold leading-none tracking-tight tabular-nums text-[var(--text)] xl:text-3xl">
+          {value}
+        </p>
+        <p
+          className="min-w-0 truncate text-xs tabular-nums text-[var(--text-muted)]"
+          title={caption}
+        >
+          {caption}
+        </p>
+      </div>
+    </div>
+  );
 }
 
 export function ModelTabClient({
@@ -147,9 +188,14 @@ export function ModelTabClient({
           }
         />
         <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3 lg:grid-cols-6">
-          <div>
+          <div className="min-w-0">
             <dt className="text-xs text-[var(--text-muted)]">Split strategy</dt>
-            <dd className="font-medium text-[var(--text)]">{card.dataset.split}</dd>
+            <dd
+              className="truncate font-medium text-[var(--text)]"
+              title={card.dataset.split}
+            >
+              {card.dataset.split}
+            </dd>
           </div>
           <div>
             <dt className="text-xs text-[var(--text-muted)]">Train / Test rows</dt>
@@ -186,37 +232,37 @@ export function ModelTabClient({
         </dl>
       </Card>
 
-      {/* Metric StatCards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <StatCard
+      {/* Metric Summary Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+        <MetricKpiCard
           label="Macro F1 (test)"
           value={formatPct(card.metrics.macro_f1)}
           caption={`Score ${formatScore(card.metrics.macro_f1)}`}
-          icon={<CheckCircle2 className="h-5 w-5" />}
+          icon={<CheckCircle2 className="h-4 w-4" />}
         />
-        <StatCard
+        <MetricKpiCard
           label="Macro precision"
           value={formatPct(card.metrics.macro_precision)}
           caption={`Score ${formatScore(card.metrics.macro_precision)}`}
-          icon={<SlidersHorizontal className="h-5 w-5" />}
+          icon={<SlidersHorizontal className="h-4 w-4" />}
         />
-        <StatCard
+        <MetricKpiCard
           label="Macro recall"
           value={formatPct(card.metrics.macro_recall)}
           caption={`Score ${formatScore(card.metrics.macro_recall)}`}
-          icon={<Activity className="h-5 w-5" />}
+          icon={<Activity className="h-4 w-4" />}
         />
-        <StatCard
+        <MetricKpiCard
           label="Accuracy (test)"
           value={formatPct(card.metrics.accuracy)}
           caption={`n_test = ${card.dataset.n_test}`}
-          icon={<Layers className="h-5 w-5" />}
+          icon={<Layers className="h-4 w-4" />}
         />
-        <StatCard
+        <MetricKpiCard
           label="5-fold CV Macro F1"
           value={formatPct(card.metrics.cv_macro_f1_mean)}
-          caption={`± ${formatScore(card.metrics.cv_macro_f1_std)} std (train folds)`}
-          icon={<ShieldAlert className="h-5 w-5" />}
+          caption={`± ${formatScore(card.metrics.cv_macro_f1_std)} std (grouped folds)`}
+          icon={<ShieldAlert className="h-4 w-4" />}
         />
       </div>
 
@@ -449,7 +495,7 @@ export function ModelTabClient({
               </div>
               <div>
                 <dt className="font-semibold text-[var(--text)]">5-fold CV Mean ± SD</dt>
-                <dd>Cross-validation macro F1 computed strictly inside the training split to select the model without touching the test set.</dd>
+                <dd>Grouped cross-validation macro F1 computed strictly inside the training split (grouped by template_id) to select the model without template leakage or touching the test set.</dd>
               </div>
               <div>
                 <dt className="font-semibold text-[var(--text)]">Grouped split Macro F1</dt>

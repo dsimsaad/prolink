@@ -11,6 +11,7 @@ from sklearn.pipeline import Pipeline
 from app.schemas import ModelCard
 from training.classifier_eval import (
     LabeledTextRecord,
+    _split_grouped_by_template,
     build_tfidf_vectorizer,
     deduplicate_records,
     load_synthetic_as_labeled_records,
@@ -26,8 +27,10 @@ def test_model_card_schema_and_metric_bounds() -> None:
 
     assert card.dataset.synthetic is True
     assert card.dataset.source == "synthetic"
+    assert card.dataset.split == "grouped_template_80_20"
     assert card.dataset.n_total == card.dataset.n_train + card.dataset.n_test
     assert card.grouped_split_macro_f1 is not None
+    assert card.grouped_split_macro_f1 == card.metrics.macro_f1
 
     for val in (
         card.metrics.accuracy,
@@ -71,6 +74,18 @@ def test_stratified_split_and_no_duplicate_overlap() -> None:
     test_props = {k: v / len(test_set) for k, v in Counter(r.category for r in test_set).items()}
     for cat in train_props:
         assert abs(train_props[cat] - test_props[cat]) <= 0.05
+
+
+def test_grouped_split_has_no_template_leakage() -> None:
+    records = load_synthetic_as_labeled_records(samples_per_category=40, seed=42)
+    deduped, _ = deduplicate_records(records)
+    train_set, test_set = _split_grouped_by_template(deduped, seed=42)
+
+    train_templates = {r.template_id for r in train_set}
+    test_templates = {r.template_id for r in test_set}
+    assert train_templates.isdisjoint(test_templates)
+    assert {r.category for r in train_set} == {r.category for r in deduped}
+    assert {r.category for r in test_set} == {r.category for r in deduped}
 
 
 def test_pipeline_fit_does_not_leak_test_vocabulary() -> None:
