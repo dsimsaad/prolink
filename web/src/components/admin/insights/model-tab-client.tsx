@@ -5,7 +5,6 @@ import {
   Activity,
   AlertCircle,
   CheckCircle2,
-  Cpu,
   Layers,
   ShieldAlert,
   SlidersHorizontal,
@@ -85,10 +84,6 @@ const METRIC_GUIDE_ITEMS = [
 
 function formatPct(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
-}
-
-function formatScore(value: number): string {
-  return value.toFixed(4);
 }
 
 function confusionCellClass(norm: number, isDiagonal: boolean): string {
@@ -249,129 +244,35 @@ export function ModelTabClient({
     <div className="space-y-6">
       <WakingServerAlert visible={wakingUp} />
 
-      {/* Model Overview Hero Card */}
-      <Card padding="none" className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-tint)]/65 px-5 py-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand)]"
-            >
-              <Cpu className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <h2 className="truncate text-lg font-bold tracking-tight text-[var(--text)]">
-                {card.model_name}
-              </h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                Trained {new Date(card.trained_at).toLocaleString()}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex h-7 items-center rounded-full border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-3 text-xs font-semibold tabular-nums text-[var(--brand)]">
-              v{card.version}
-            </span>
-            <span className="inline-flex h-7 items-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium tabular-nums text-[var(--text-muted)]">
-              {card.dataset.n_train + card.dataset.n_test} samples
-            </span>
-          </div>
-        </div>
-
-        <div className="p-5">
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <div className="min-w-0 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-muted)]/35 px-3.5 py-2.5">
-              <dt className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
-                Split strategy
-              </dt>
-              <dd
-                className="mt-1 truncate text-sm font-semibold text-[var(--text)]"
-                title={card.dataset.split}
-              >
-                {card.dataset.split}
-              </dd>
-            </div>
-            <div className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-muted)]/35 px-3.5 py-2.5">
-              <dt className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
-                Train / Test
-              </dt>
-              <dd className="mt-1 text-sm font-semibold tabular-nums text-[var(--text)]">
-                {card.dataset.n_train} / {card.dataset.n_test}
-              </dd>
-            </div>
-            <div className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-muted)]/35 px-3.5 py-2.5">
-              <dt className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
-                Duplicates removed
-              </dt>
-              <dd className="mt-1 text-sm font-semibold tabular-nums text-[var(--text)]">
-                {card.dataset.duplicates_removed}
-              </dd>
-            </div>
-            <div className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-muted)]/35 px-3.5 py-2.5">
-              <dt className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
-                Grouped split F1
-              </dt>
-              <dd className="mt-1 text-sm font-semibold tabular-nums text-[var(--text)]">
-                {card.grouped_split_macro_f1 !== null
-                  ? formatScore(card.grouped_split_macro_f1)
-                  : "N/A"}
-              </dd>
-            </div>
-            <div className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-muted)]/35 px-3.5 py-2.5">
-              <dt className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
-                scikit-learn
-              </dt>
-              <dd className="mt-1 text-sm font-semibold tabular-nums text-[var(--text)]">
-                {card.library_versions.scikit_learn}
-              </dd>
-            </div>
-            <div className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-muted)]/35 px-3.5 py-2.5">
-              <dt className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
-                Random seed
-              </dt>
-              <dd className="mt-1 text-sm font-semibold tabular-nums text-[var(--text)]">
-                {card.dataset.random_state}
-              </dd>
-            </div>
-          </dl>
-        </div>
-      </Card>
-
       {/* 5-Card KPI Strip using ProLink AnalyticsKpiCard */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <AnalyticsKpiCard
           label="Macro F1 (test)"
           value={formatPct(card.metrics.macro_f1)}
-          subtitle={`Score ${formatScore(card.metrics.macro_f1)}`}
           icon={<CheckCircle2 className="h-5 w-5" />}
           accent="emerald"
         />
         <AnalyticsKpiCard
           label="Macro precision"
           value={formatPct(card.metrics.macro_precision)}
-          subtitle={`Score ${formatScore(card.metrics.macro_precision)}`}
           icon={<SlidersHorizontal className="h-5 w-5" />}
           accent="teal"
         />
         <AnalyticsKpiCard
           label="Macro recall"
           value={formatPct(card.metrics.macro_recall)}
-          subtitle={`Score ${formatScore(card.metrics.macro_recall)}`}
           icon={<Activity className="h-5 w-5" />}
           accent="sky"
         />
         <AnalyticsKpiCard
           label="Accuracy (test)"
           value={formatPct(card.metrics.accuracy)}
-          subtitle={`${card.dataset.n_test} test rows`}
           icon={<Layers className="h-5 w-5" />}
           accent="violet"
         />
         <AnalyticsKpiCard
           label="5-fold CV Macro F1"
           value={formatPct(card.metrics.cv_macro_f1_mean)}
-          subtitle={`± ${formatScore(card.metrics.cv_macro_f1_std)} std`}
           icon={<ShieldAlert className="h-5 w-5" />}
           accent="amber"
         />

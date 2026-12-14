@@ -42,6 +42,7 @@ import {
   emitInboxSubscribed,
   type InboxMessageBroadcastPayload,
 } from "@/lib/chat/inbox-bus";
+import { fetchAdminUnreadSupportCount } from "@/lib/support/queries";
 import type { PortalId } from "@/components/shell/portal-config";
 import { useToast } from "@/components/ui/toast";
 import { useXpStarAnimation } from "@/components/ui/xp-star-popup";
@@ -86,6 +87,8 @@ export interface PortalViewerContextValue {
   unreadMessages: number;
   setUnreadMessages: (next: number) => void;
   refreshUnreadMessages: () => void;
+  unreadSupport: number;
+  refreshUnreadSupport: () => void;
   recentNotifications: CustomerNotificationItem[];
   ensureRecentNotificationsLoaded: () => void;
   markingAllNotificationsRead: boolean;
@@ -128,6 +131,8 @@ const PortalViewerContext = createContext<PortalViewerContextValue>({
   unreadMessages: 0,
   setUnreadMessages: () => {},
   refreshUnreadMessages: () => {},
+  unreadSupport: 0,
+  refreshUnreadSupport: () => {},
   recentNotifications: [],
   ensureRecentNotificationsLoaded: () => {},
   markingAllNotificationsRead: false,
@@ -274,6 +279,7 @@ export function PortalViewerProvider({
   const [savingAvailability, setSavingAvailability] = useState(false);
   const [unreadCount, setUnreadCount] = useState(initialUnreadNotifications);
   const [unreadMessages, setUnreadMessages] = useState(0);
+  const [unreadSupport, setUnreadSupport] = useState(0);
   const [recentNotifications, setRecentNotifications] = useState<
     CustomerNotificationItem[]
   >([]);
@@ -302,6 +308,15 @@ export function PortalViewerProvider({
       if (!error && data !== null && data !== undefined) {
         setUnreadMessages(Number(data) || 0);
       }
+    })();
+  }, [userId, portal]);
+
+  const refreshUnreadSupport = useCallback(() => {
+    if (!userId || portal !== "admin") return;
+    void (async () => {
+      const supabase = createClient();
+      const count = await fetchAdminUnreadSupportCount(supabase);
+      setUnreadSupport(count);
     })();
   }, [userId, portal]);
 
@@ -381,6 +396,92 @@ export function PortalViewerProvider({
       document.removeEventListener("visibilitychange", handleVisibility);
       if (inboxChannel) {
         void supabase.removeChannel(inboxChannel);
+      }
+    };
+  }, [portal, userId]);
+
+  useEffect(() => {
+    if (!userId || portal !== "admin") return;
+    let active = true;
+    const supabase = createClient();
+    let supportChannel: ReturnType<typeof supabase.channel> | null = null;
+    let supportDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const loadSupportUnread = async () => {
+      if (
+        !active ||
+        (typeof document !== "undefined" &&
+          document.visibilityState === "hidden")
+      ) {
+        return;
+      }
+      const count = await fetchAdminUnreadSupportCount(supabase);
+      if (active) {
+        setUnreadSupport(count);
+      }
+    };
+
+    const scheduleLoadSupport = () => {
+      if (supportDebounceTimer) clearTimeout(supportDebounceTimer);
+      supportDebounceTimer = setTimeout(() => {
+        void loadSupportUnread();
+      }, 250);
+    };
+
+    const stopAuth = subscribeRealtimeAuthRefresh(supabase, () => {
+      if (supportChannel) {
+        void supabase.removeChannel(supportChannel);
+        supportChannel = null;
+      }
+    });
+
+    const connectSupport = async () => {
+      await ensureRealtimeAuth(supabase);
+      if (!active) return;
+      supportChannel = supabase
+        .channel(`admin-support-badge-${userId}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "support_messages",
+          },
+          () => {
+            if (active) scheduleLoadSupport();
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "support_threads",
+          },
+          () => {
+            if (active) scheduleLoadSupport();
+          }
+        )
+        .subscribe();
+    };
+
+    void loadSupportUnread();
+    void connectSupport();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        scheduleLoadSupport();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      active = false;
+      stopAuth();
+      if (supportDebounceTimer) clearTimeout(supportDebounceTimer);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      if (supportChannel) {
+        void supabase.removeChannel(supportChannel);
       }
     };
   }, [portal, userId]);
@@ -1144,6 +1245,8 @@ export function PortalViewerProvider({
       unreadMessages,
       setUnreadMessages,
       refreshUnreadMessages,
+      unreadSupport,
+      refreshUnreadSupport,
       recentNotifications,
       ensureRecentNotificationsLoaded,
       markingAllNotificationsRead,
@@ -1180,6 +1283,8 @@ export function PortalViewerProvider({
       unreadCount,
       unreadMessages,
       refreshUnreadMessages,
+      unreadSupport,
+      refreshUnreadSupport,
       recentNotifications,
       ensureRecentNotificationsLoaded,
       markingAllNotificationsRead,

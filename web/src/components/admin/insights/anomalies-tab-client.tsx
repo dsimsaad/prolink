@@ -20,7 +20,6 @@ import type {
 import { AdminApiError, runAdminAnomalyScan } from "@/lib/api/admin";
 import { AnalyticsKpiCard } from "@/components/analytics/analytics-primitives";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader } from "@/components/ui/card";
 import { cn } from "@/components/ui/cn";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { Dialog } from "@/components/ui/dialog";
@@ -488,21 +487,18 @@ export function AnomaliesTabClient() {
         <AnalyticsKpiCard
           label="Open signals"
           value={counts.open}
-          subtitle="Waiting for admin review"
           icon={<AlertTriangle className="h-5 w-5" />}
           accent="amber"
         />
         <AnalyticsKpiCard
           label="Confirmed"
           value={counts.confirmed}
-          subtitle="Verified unusual activity"
           icon={<CheckCircle2 className="h-5 w-5" />}
           accent="rose"
         />
         <AnalyticsKpiCard
           label="Dismissed"
           value={counts.dismissed}
-          subtitle="Reviewed and cleared"
           icon={<XCircle className="h-5 w-5" />}
           accent="teal"
         />
@@ -513,24 +509,24 @@ export function AnomaliesTabClient() {
               ? new Date(counts.latestCreated).toLocaleDateString()
               : "None"
           }
-          subtitle={
-            counts.latestCreated
-              ? new Date(counts.latestCreated).toLocaleTimeString()
-              : "Run a scan to inspect recent activity"
-          }
           icon={<Clock className="h-5 w-5" />}
           accent="sky"
         />
       </div>
 
       {/* Scan Controls */}
-      <Card className="space-y-4">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="min-w-0 space-y-2">
-            <CardHeader
-              title="Run unusual-activity scan"
-              className="border-b-0 pb-0"
-            />
+      <div className="space-y-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="h-4 w-1 shrink-0 rounded-full bg-[var(--secondary)]"
+              />
+              <h2 className="text-base font-semibold text-[var(--text)]">
+                Unusual-activity scan
+              </h2>
+            </div>
             {lastScanResult && (
               <p className="inline-flex items-center gap-2 rounded-full border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-3 py-1 text-xs font-medium tabular-nums text-[var(--brand)]">
                 Scanned {lastScanResult.jobsScanned} jobs ·{" "}
@@ -540,24 +536,19 @@ export function AnomaliesTabClient() {
             )}
           </div>
 
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="w-40">
-              <FormField label="Lookback window">
-                {({ id }) => (
-                  <Select
-                    id={id}
-                    value={scanDays}
-                    onChange={(e) => setScanDays(e.target.value)}
-                  >
-                    <option value="1">Last 1 day</option>
-                    <option value="3">Last 3 days</option>
-                    <option value="7">Last 7 days</option>
-                    <option value="14">Last 14 days</option>
-                    <option value="30">Last 30 days</option>
-                  </Select>
-                )}
-              </FormField>
-            </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Select
+              aria-label="Lookback window"
+              value={scanDays}
+              onChange={(e) => setScanDays(e.target.value)}
+              className="w-36"
+            >
+              <option value="1">Last 1 day</option>
+              <option value="3">Last 3 days</option>
+              <option value="7">Last 7 days</option>
+              <option value="14">Last 14 days</option>
+              <option value="30">Last 30 days</option>
+            </Select>
             <Button
               type="button"
               loading={scanning}
@@ -590,7 +581,7 @@ export function AnomaliesTabClient() {
             {scanError}
           </InlineAlert>
         )}
-      </Card>
+      </div>
 
       {/* Signals Table */}
       <DataTable

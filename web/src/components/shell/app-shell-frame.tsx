@@ -26,6 +26,7 @@ import {
 import { usePortalViewer } from "@/components/shell/shell-context";
 import { NavIcon, Sidebar, SidebarNavList } from "@/components/shell/sidebar";
 import { TopBar } from "@/components/shell/top-bar";
+import { SupportChatWidget } from "@/components/support/support-chat-widget";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { writeModeCookie } from "@/lib/preferences/cookies";
 import {
@@ -50,6 +51,7 @@ export function AppShellFrame({
   const config = PORTAL_CONFIGS[portal];
   const { lang, t, translateStatus } = useLanguage();
   const {
+    userId,
     professionalState,
     gender,
     customerProfile,
@@ -538,6 +540,7 @@ export function AppShellFrame({
                 pathname.startsWith("/admin/categories") ||
                 pathname.startsWith("/admin/disputes") ||
                 pathname.startsWith("/admin/reports") ||
+                pathname.startsWith("/admin/support") ||
                 pathname.startsWith("/admin/network") ||
                 pathname.startsWith("/admin/profile")
                 ? "text-[var(--primary)] font-semibold"
@@ -549,6 +552,14 @@ export function AppShellFrame({
           </button>
         )}
       </nav>
+      )}
+
+      {(portal === "customer" || portal === "professional") && userId && (
+        <SupportChatWidget
+          portal={portal}
+          userId={userId}
+          hidden={isMessagesWorkspace}
+        />
       )}
     </div>
   );

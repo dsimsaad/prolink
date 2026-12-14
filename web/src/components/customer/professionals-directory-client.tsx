@@ -1324,15 +1324,16 @@ export function ProfessionalsDirectoryClient({
       </Dialog>
 
       {/* Floating Bottom-End Post a Job Button */}
-      <div className="fixed bottom-20 end-5 z-20 sm:bottom-6 sm:end-6">
-        <Button
+      <div className="fixed bottom-36 end-4 z-20 sm:bottom-22 sm:end-6">
+        <button
+          type="button"
           onClick={navigateToPostJob}
-          variant="primary"
-          className="h-12 px-5 shadow-[0_14px_30px_-6px_color-mix(in_srgb,_var(--primary)_45%,_transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-6px_color-mix(in_srgb,_var(--primary)_55%,_transparent)]"
-          icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+          aria-label={t("customer.overview.postJob")}
+          title={t("customer.overview.postJob")}
+          className="inline-flex h-13 w-13 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--surface-white)] shadow-[0_14px_30px_-6px_color-mix(in_srgb,_var(--primary)_45%,_transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary-hover)] hover:shadow-[0_18px_36px_-6px_color-mix(in_srgb,_var(--primary)_55%,_transparent)] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
         >
-          {t("customer.overview.postJob")}
-        </Button>
+          <Plus className="h-6 w-6" aria-hidden="true" />
+        </button>
       </div>
     </div>
   );

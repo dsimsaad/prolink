@@ -23,6 +23,7 @@ export type NavIconKey =
   | "audit"
   | "network"
   | "contact"
+  | "support"
   | "activity";
 
 export interface PortalNavItem {
@@ -133,6 +134,7 @@ export const PORTAL_CONFIGS: Record<PortalId, PortalConfig> = {
           { label: "Applications", labelKey: "shell.nav.applications", href: "/admin/applications", icon: "applications" },
           { label: "Disputes", labelKey: "shell.nav.disputes", href: "/admin/disputes", icon: "disputes" },
           { label: "Reports", labelKey: "shell.nav.reports", href: "/admin/reports", icon: "reports" },
+          { label: "Support", labelKey: "shell.nav.support", href: "/admin/support", icon: "support" },
         ],
       },
       {

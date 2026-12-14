@@ -13,6 +13,7 @@ import {
   FileText,
   FolderTree,
   History,
+  Headphones,
   Layers,
   LayoutDashboard,
   LineChart,
@@ -90,6 +91,8 @@ export function NavIcon({
       return <Radio {...props} />;
     case "contact":
       return <Mail {...props} />;
+    case "support":
+      return <Headphones {...props} />;
     case "activity":
       return <History {...props} />;
   }
@@ -107,7 +110,7 @@ export function SidebarNavList({
   onSelect?: () => void;
 }) {
   const pathname = usePathname();
-  const { unreadMessages } = usePortalViewer();
+  const { unreadMessages, unreadSupport } = usePortalViewer();
   const { t, isRtl } = useLanguage();
   const totalItems = config.navGroups.reduce(
     (sum, group) => sum + group.items.length,
@@ -139,7 +142,13 @@ export function SidebarNavList({
               const badgeCount =
                 item.icon === "messages" && unreadMessages > 0
                   ? unreadMessages
-                  : 0;
+                  : item.icon === "support" && unreadSupport > 0
+                    ? unreadSupport
+                    : 0;
+              const badgeLabel =
+                item.icon === "support"
+                  ? t("shell.unreadSupport", { count: badgeCount })
+                  : t("shell.unreadMessages", { count: badgeCount });
               const link = (
                 <Link
                   href={item.href}
@@ -175,7 +184,7 @@ export function SidebarNavList({
                   {!collapsed && badgeCount > 0 && (
                     <CountBadge
                       count={badgeCount}
-                      label={t("shell.unreadMessages", { count: badgeCount })}
+                      label={badgeLabel}
                       className={cn(
                         "ms-auto",
                         responsive &&
@@ -186,7 +195,7 @@ export function SidebarNavList({
                   {collapsed && badgeCount > 0 && (
                     <CountBadge
                       count={badgeCount}
-                      label={t("shell.unreadMessages", { count: badgeCount })}
+                      label={badgeLabel}
                       className="absolute -end-0.5 -top-0.5 scale-90"
                     />
                   )}

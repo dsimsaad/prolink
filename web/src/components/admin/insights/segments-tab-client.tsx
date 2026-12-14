@@ -60,14 +60,6 @@ const TONE_SWATCH_CLASSES: Record<SegmentColorTone, string> = {
   insufficient: "border-dashed border-[var(--border-strong)] bg-transparent",
 };
 
-const TONE_TOP_BAR_CLASSES: Record<SegmentColorTone, string> = {
-  brand: "bg-[var(--brand)]",
-  secondary: "bg-[var(--secondary)]",
-  accent: "bg-[var(--accent)]",
-  neutral: "bg-[var(--neutral)]",
-  insufficient: "bg-[var(--border-strong)]",
-};
-
 const TONE_FOCUS_CLASSES: Record<SegmentColorTone, string> = {
   brand:
     "border-[var(--brand-soft-border)] bg-[var(--brand-soft)]/55 text-[var(--brand-deep)]",
@@ -378,28 +370,24 @@ export function SegmentsTabClient() {
             <AnalyticsKpiCard
               label="Market segments"
               value={snapshot.k}
-              subtitle="K-Means clusters"
               icon={<Layers className="h-5 w-5" />}
               accent="emerald"
             />
             <AnalyticsKpiCard
               label="Clustered areas"
               value={`${snapshot.provenance.areas_clustered} / ${snapshot.provenance.areas_total}`}
-              subtitle={`${snapshot.provenance.areas_insufficient_data} low-volume`}
               icon={<MapPin className="h-5 w-5" />}
               accent="sky"
             />
             <AnalyticsKpiCard
               label="Silhouette score"
               value={snapshot.silhouette_score.toFixed(3)}
-              subtitle="Cluster separation"
               icon={<Activity className="h-5 w-5" />}
               accent="teal"
             />
             <AnalyticsKpiCard
               label="Stability ARI"
               value={snapshot.stability_ari.toFixed(3)}
-              subtitle="Subsample consistency"
               icon={<CheckCircle2 className="h-5 w-5" />}
               accent="amber"
             />
@@ -421,71 +409,61 @@ export function SegmentsTabClient() {
               const tone =
                 CLUSTER_TONES[cluster.cluster_id % CLUSTER_TONES.length];
               return (
-                <Card
-                  key={cluster.cluster_id}
-                  padding="none"
-                  className="overflow-hidden"
-                >
+                <Card key={cluster.cluster_id} className="space-y-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "h-3 w-3 shrink-0 rounded-full border",
+                          TONE_SWATCH_CLASSES[tone]
+                        )}
+                      />
+                      <h3 className="text-sm font-semibold text-[var(--text)]">
+                        {cluster.label}
+                      </h3>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-[var(--surface-muted)] px-2.5 py-0.5 text-xs font-semibold tabular-nums text-[var(--text)]">
+                      {cluster.area_count}{" "}
+                      {cluster.area_count === 1 ? "area" : "areas"}
+                    </span>
+                  </div>
+
+                  <dl className="grid grid-cols-3 gap-2">
+                    <div className="rounded-[var(--radius-control)] bg-[var(--surface-muted)]/55 px-2.5 py-2">
+                      <dt className="text-[11px] text-[var(--text-muted)]">
+                        Avg demand
+                      </dt>
+                      <dd className="mt-0.5 text-sm font-bold tabular-nums text-[var(--text)]">
+                        {cluster.mean_jobs_per_week.toFixed(1)}/wk
+                      </dd>
+                    </div>
+                    <div className="rounded-[var(--radius-control)] bg-[var(--surface-muted)]/55 px-2.5 py-2">
+                      <dt className="text-[11px] text-[var(--text-muted)]">
+                        Completion
+                      </dt>
+                      <dd className="mt-0.5 text-sm font-bold tabular-nums text-[var(--text)]">
+                        {(cluster.mean_completion_rate * 100).toFixed(0)}%
+                      </dd>
+                    </div>
+                    <div className="rounded-[var(--radius-control)] bg-[var(--surface-muted)]/55 px-2.5 py-2">
+                      <dt className="text-[11px] text-[var(--text-muted)]">
+                        Supply ratio
+                      </dt>
+                      <dd className="mt-0.5 text-sm font-bold tabular-nums text-[var(--text)]">
+                        {cluster.mean_supply_to_demand_ratio.toFixed(2)}
+                      </dd>
+                    </div>
+                  </dl>
+
                   <div
-                    aria-hidden="true"
-                    className={cn("h-1.5 w-full", TONE_TOP_BAR_CLASSES[tone])}
-                  />
-                  <div className="space-y-4 p-5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            "h-3 w-3 shrink-0 rounded-full border",
-                            TONE_SWATCH_CLASSES[tone]
-                          )}
-                        />
-                        <h3 className="text-sm font-semibold text-[var(--text)]">
-                          {cluster.label}
-                        </h3>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-[var(--surface-muted)] px-2.5 py-0.5 text-xs font-semibold tabular-nums text-[var(--text)]">
-                        {cluster.area_count}{" "}
-                        {cluster.area_count === 1 ? "area" : "areas"}
-                      </span>
-                    </div>
-
-                    <dl className="grid grid-cols-3 gap-2">
-                      <div className="rounded-[var(--radius-control)] bg-[var(--surface-muted)]/55 px-2.5 py-2">
-                        <dt className="text-[11px] text-[var(--text-muted)]">
-                          Avg demand
-                        </dt>
-                        <dd className="mt-0.5 text-sm font-bold tabular-nums text-[var(--text)]">
-                          {cluster.mean_jobs_per_week.toFixed(1)}/wk
-                        </dd>
-                      </div>
-                      <div className="rounded-[var(--radius-control)] bg-[var(--surface-muted)]/55 px-2.5 py-2">
-                        <dt className="text-[11px] text-[var(--text-muted)]">
-                          Completion
-                        </dt>
-                        <dd className="mt-0.5 text-sm font-bold tabular-nums text-[var(--text)]">
-                          {(cluster.mean_completion_rate * 100).toFixed(0)}%
-                        </dd>
-                      </div>
-                      <div className="rounded-[var(--radius-control)] bg-[var(--surface-muted)]/55 px-2.5 py-2">
-                        <dt className="text-[11px] text-[var(--text-muted)]">
-                          Supply ratio
-                        </dt>
-                        <dd className="mt-0.5 text-sm font-bold tabular-nums text-[var(--text)]">
-                          {cluster.mean_supply_to_demand_ratio.toFixed(2)}
-                        </dd>
-                      </div>
-                    </dl>
-
-                    <div
-                      className={cn(
-                        "rounded-[var(--radius-control)] border px-3 py-2 text-xs",
-                        TONE_FOCUS_CLASSES[tone]
-                      )}
-                    >
-                      <span className="font-semibold">Suggested focus: </span>
-                      <span>{cluster.suggested_focus}</span>
-                    </div>
+                    className={cn(
+                      "rounded-[var(--radius-control)] border px-3 py-2 text-xs",
+                      TONE_FOCUS_CLASSES[tone]
+                    )}
+                  >
+                    <span className="font-semibold">Suggested focus: </span>
+                    <span>{cluster.suggested_focus}</span>
                   </div>
                 </Card>
               );
