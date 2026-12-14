@@ -16,7 +16,7 @@ public sealed record DailyAuditCount(string Date, int Count);
 
 // In-memory index of administrative actions kept sorted ascending by timestamp for logarithmic range queries.
 // Needed to serve date-filtered audit log pages and daily action summaries without repeated table scans.
-// Complexity: Load is O(n log n) via MergeSort; CountBetween is O(log n) via BinarySearch; Page is O(log n + pageSize).
+// Complexity: Load is O(n) on pre-sorted input (O(n log n) via MergeSort otherwise); Page is O(log n + pageSize); CountPerDay is O(days * log n).
 public sealed class AuditIndex
 {
     private AuditEntry[] _sorted = Array.Empty<AuditEntry>();
@@ -82,20 +82,6 @@ public sealed class AuditIndex
     {
         int cmp = a.CreatedAt.CompareTo(b.CreatedAt);
         return cmp != 0 ? cmp : string.CompareOrdinal(a.Id, b.Id);
-    }
-
-    public int CountBetween(DateTimeOffset from, DateTimeOffset to)
-    {
-        if (to < from)
-        {
-            return 0;
-        }
-
-        lock (_sync)
-        {
-            var (start, endExclusive) = GetWindowBounds(_sorted, from, to);
-            return endExclusive - start;
-        }
     }
 
     public AuditEntry[] Page(

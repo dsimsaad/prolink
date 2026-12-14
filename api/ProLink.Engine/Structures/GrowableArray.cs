@@ -2,7 +2,7 @@ namespace ProLink.Engine.Structures;
 
 // Dynamic array backed by a raw T[] buffer that doubles when full.
 // Needed by InvertedIndex posting lists to maintain sorted document IDs without framework collections.
-// Complexity: Add is O(1) amortized, InsertAt is O(n), indexer is O(1).
+// Complexity: Add is O(1) amortized, indexer is O(1).
 public sealed class GrowableArray<T>
 {
     private T[] _items;
@@ -41,23 +41,6 @@ public sealed class GrowableArray<T>
     {
         EnsureCapacity(_count + 1);
         _items[_count] = item;
-        _count++;
-    }
-
-    public void InsertAt(int index, T item)
-    {
-        if (index < 0 || index > _count)
-        {
-            throw new ArgumentOutOfRangeException(nameof(index));
-        }
-
-        EnsureCapacity(_count + 1);
-        if (index < _count)
-        {
-            Array.Copy(_items, index, _items, index + 1, _count - index);
-        }
-
-        _items[index] = item;
         _count++;
     }
 

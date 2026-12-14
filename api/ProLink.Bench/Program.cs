@@ -30,20 +30,15 @@ var docs = Enumerable.Range(0, 5_000)
     .ToArray();
 
 InvertedIndex? builtIndex = null;
-Benchmark("InvertedIndex build (5k docs) + 1st Search", () =>
+Benchmark("InvertedIndex build (5k docs) + 1st CountTokenMatches", () =>
 {
     var idx = new InvertedIndex();
     for (int i = 0; i < docs.Length; i++) idx.Add(docs[i].Id, docs[i].Text);
-    idx.Search("plumbing pipe leak");
+    idx.CountTokenMatchesWithQueryCount("plumbing pipe leak", out _);
     builtIndex = idx;
 }, iterations: 10);
 
-Benchmark("InvertedIndex multi-token Search (5k docs)", () =>
-{
-    builtIndex!.Search("urgent plumbing pipe leak");
-}, iterations: 500);
-
-Benchmark("InvertedIndex CountTokenMatchesWithQueryCount", () =>
+Benchmark("InvertedIndex CountTokenMatchesWithQueryCount (5k docs)", () =>
 {
     builtIndex!.CountTokenMatchesWithQueryCount("urgent plumbing pipe leak", out _);
 }, iterations: 500);

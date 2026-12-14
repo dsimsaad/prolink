@@ -23,7 +23,7 @@ public sealed record ReviewQueueItem(
 // Priority queue of items needing administrator attention (disputes, open reports, open anomaly flags, pending applications).
 // Uses IndexedPriorityQueue where lower priority numbers are more urgent: disputes start at 100, reports at 200,
 // anomaly flags at 250, applications at 300, minus 1 point for every hour spent waiting so older items naturally bubble up.
-// Complexity: Load/Refresh is O(n log n), Peek(k) is O(k log n), Remove is O(log n), RecalculatePriorities is O(n log n).
+// Complexity: Load/Refresh is O(n log n), Peek(k) is O(k log n), Remove is O(log n).
 public sealed class ReviewQueue
 {
     private readonly IndexedPriorityQueue<string, double> _queue = new((a, b) => a.CompareTo(b));
@@ -135,27 +135,6 @@ public sealed class ReviewQueue
         {
             _items.Remove(key);
             return _queue.Remove(key);
-        }
-    }
-
-    public void RecalculatePriorities(DateTimeOffset now)
-    {
-        lock (_sync)
-        {
-            var keys = new List<string>(_items.Count);
-            foreach (var pair in _items)
-            {
-                keys.Add(pair.Key);
-            }
-
-            for (int i = 0; i < keys.Count; i++)
-            {
-                string key = keys[i];
-                var current = _items[key];
-                double updatedScore = ComputePriority(current.Kind, current.CreatedAt, now);
-                _items[key] = current with { PriorityScore = Math.Round(updatedScore, 2) };
-                _queue.UpdatePriority(key, updatedScore);
-            }
         }
     }
 

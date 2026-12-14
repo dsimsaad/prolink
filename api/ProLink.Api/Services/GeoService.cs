@@ -90,6 +90,47 @@ public sealed class GeoService
         decimal lng,
         CancellationToken ct = default)
     {
+        decimal gridLat = GeoMath.RoundToGrid(lat, 0.001m);
+        decimal gridLng = GeoMath.RoundToGrid(lng, 0.001m);
+        string cacheKey = $"snap:{gridLat:F5},{gridLng:F5}";
+
+        if (TryGetCached(cacheKey, out AreaRecord? cachedArea) && cachedArea is not null)
+        {
+            return (cachedArea.Id, cachedArea.Name);
+        }
+
+        var areas = await GetAreasAsync(ct);
+        AreaRecord? nearest = null;
+        double bestDistanceKm = double.PositiveInfinity;
+
+        for (int i = 0; i < areas.Count; i++)
+        {
+            var area = areas[i];
+            if (!area.Lat.HasValue || !area.Lng.HasValue)
+            {
+                continue;
+            }
+
+            double distanceKm = GeoMath.HaversineKm(
+                (double)lat,
+                (double)lng,
+                (double)area.Lat.Value,
+                (double)area.Lng.Value);
+
+            if (distanceKm < bestDistanceKm ||
+                (distanceKm == bestDistanceKm && nearest is not null && area.Id < nearest.Id))
+            {
+                bestDistanceKm = distanceKm;
+                nearest = area;
+            }
+        }
+
+        if (nearest is not null)
+        {
+            PutCached(cacheKey, nearest);
+            return (nearest.Id, nearest.Name);
+        }
+
         long? areaId = await _repository.SnapToAreaAsync(lat, lng, ct);
         if (!areaId.HasValue)
         {

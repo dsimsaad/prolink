@@ -87,29 +87,27 @@ public sealed class AlgorithmsAndSearchTests
     }
 
     [Fact]
-    public void InvertedIndex_TwoPointerIntersection_MatchesNaiveSetIntersection()
+    public void InvertedIndex_CountTokenMatchesWithQueryCount_MatchesNaiveTokenCounting()
     {
         var index = new InvertedIndex();
-        Assert.Empty(index.Search(""));
-        Assert.Empty(index.Search("plumbing"));
+        Assert.Empty(index.CountTokenMatchesWithQueryCount("", out int emptyTokens));
+        Assert.Equal(0, emptyTokens);
+        Assert.Empty(index.CountTokenMatchesWithQueryCount("plumbing", out int singleToken));
+        Assert.Equal(1, singleToken);
 
         index.Add("job-1", "Emergency kitchen pipe leak repair");
         index.Add("job-2", "Bathroom pipe leak and tap replacement");
         index.Add("job-3", "Split AC gas refill and leak check");
         index.Add("job-4", "Exterior wall painting");
 
-        string[] pipeLeak = index.Search("PIPE leak");
-        Assert.Equal(new[] { "job-1", "job-2" }, pipeLeak);
-
-        string[] missingToken = index.Search("pipe solar");
-        Assert.Empty(missingToken);
-
-        var counts = index.CountTokenMatches("pipe leak kitchen");
+        var counts = index.CountTokenMatchesWithQueryCount("PIPE leak kitchen", out int queryTokenCount);
+        Assert.Equal(3, queryTokenCount);
         Assert.Equal(3, counts["job-1"]);
         Assert.Equal(2, counts["job-2"]);
         Assert.Equal(1, counts["job-3"]);
+        Assert.False(counts.ContainsKey("job-4"));
 
-        // Randomized test comparing InvertedIndex.Search with naive token containment
+        // Randomized test comparing CountTokenMatchesWithQueryCount with naive token counting
         var rng = new Random(888);
         string[] vocab = { "plumbing", "wiring", "inverter", "leak", "painting", "carpentry", "urgent", "lahore" };
         var rawDocs = new Dictionary<string, HashSet<string>>();
@@ -134,14 +132,22 @@ public sealed class AlgorithmsAndSearchTests
             string w2 = vocab[rng.Next(vocab.Length)];
             string query = $"{w1} {w2}";
 
-            string[] actual = randIndex.Search(query);
-            string[] expected = rawDocs
-                .Where(kv => kv.Value.Contains(w1) && kv.Value.Contains(w2))
-                .Select(kv => kv.Key)
-                .OrderBy(k => k, StringComparer.Ordinal)
-                .ToArray();
+            var actual = randIndex.CountTokenMatchesWithQueryCount(query, out int uniqueCount);
+            var querySet = new HashSet<string>(StringComparer.Ordinal) { w1, w2 };
+            Assert.Equal(querySet.Count, uniqueCount);
 
-            Assert.Equal(expected, actual);
+            foreach (var kv in rawDocs)
+            {
+                int expectedMatches = querySet.Count(t => kv.Value.Contains(t));
+                if (expectedMatches == 0)
+                {
+                    Assert.False(actual.ContainsKey(kv.Key));
+                }
+                else
+                {
+                    Assert.Equal(expectedMatches, actual[kv.Key]);
+                }
+            }
         }
     }
 }

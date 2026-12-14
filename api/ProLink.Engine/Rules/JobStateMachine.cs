@@ -57,11 +57,6 @@ public sealed class JobStateMachine
         Cancelled,
     };
 
-    public bool IsKnownState(string? status)
-    {
-        return !string.IsNullOrWhiteSpace(status) && _adjacency.ContainsKey(status);
-    }
-
     public string[] NextStates(string? fromStatus)
     {
         if (string.IsNullOrWhiteSpace(fromStatus) || !_adjacency.TryGetValue(fromStatus, out var targets))

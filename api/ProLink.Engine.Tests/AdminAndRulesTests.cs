@@ -100,7 +100,9 @@ public sealed class AdminAndRulesTests
         var peeked = queue.Peek(2);
         Assert.Equal("rep:very-old", peeked[0].Key);
 
-        queue.RecalculatePriorities(now.AddHours(10));
+        var agedPeeked = queue.Peek(2, now.AddHours(10));
+        Assert.Equal("rep:very-old", agedPeeked[0].Key);
+        Assert.True(agedPeeked[0].PriorityScore < peeked[0].PriorityScore);
         Assert.True(queue.Remove("rep:very-old"));
         Assert.Equal(1, queue.Count);
     }
@@ -120,7 +122,9 @@ public sealed class AdminAndRulesTests
 
         index.Load(entries);
         Assert.Equal(3, index.Count);
-        Assert.Equal(2, index.CountBetween(baseTime.AddDays(-1).AddHours(-1), baseTime.AddHours(1)));
+        var windowed = index.Page(1, 10, newestFirst: true, from: baseTime.AddDays(-1).AddHours(-1), to: baseTime.AddHours(1), out int windowTotal);
+        Assert.Equal(2, windowTotal);
+        Assert.Equal(new[] { "a3", "a2" }, windowed.Select(x => x.Id).ToArray());
 
         var newestPage = index.Page(1, 2, newestFirst: true, from: null, to: null, out int total);
         Assert.Equal(3, total);

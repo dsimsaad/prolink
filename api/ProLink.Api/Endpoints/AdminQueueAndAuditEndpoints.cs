@@ -44,16 +44,6 @@ public static class AdminQueueAndAuditEndpoints
             });
         });
 
-        group.MapPost("/review-queue/refresh", async (AdminEngineService engine, CancellationToken ct) =>
-        {
-            var (totalCount, refreshedAt) = await engine.RefreshReviewQueueAsync(ct);
-            return Results.Ok(new
-            {
-                totalCount,
-                refreshedAt,
-            });
-        });
-
         group.MapGet("/audit", async (
             string? from,
             string? to,

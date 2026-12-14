@@ -100,16 +100,16 @@ public sealed class StructuresTests
     }
 
     [Fact]
-    public void GrowableArray_AddInsertAndIndex_WorksOnEdgeCases()
+    public void GrowableArray_AddGrowAndIndex_WorksOnEdgeCases()
     {
         var arr = new GrowableArray<int>(1);
         Assert.Equal(0, arr.Count);
         Assert.Throws<ArgumentOutOfRangeException>(() => _ = arr[0]);
 
+        arr.Add(5);
         arr.Add(10);
-        arr.InsertAt(0, 5);
-        arr.InsertAt(2, 20);
-        arr.InsertAt(2, 15);
+        arr.Add(15);
+        arr.Add(20);
 
         Assert.Equal(new[] { 5, 10, 15, 20 }, arr.ToArray());
         arr[1] = 12;

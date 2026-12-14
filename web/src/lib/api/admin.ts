@@ -190,24 +190,6 @@ export async function getAdminReviewQueue(
   }
 }
 
-export async function refreshAdminReviewQueue(
-  options?: AdminRequestOptions
-): Promise<{ totalCount: number; refreshedAt: string }> {
-  try {
-    return await requestAdminApi<{ totalCount: number; refreshedAt: string }>(
-      "/admin/review-queue/refresh",
-      { method: "POST" },
-      options
-    );
-  } catch (err) {
-    if (shouldUseFallback(err)) {
-      const q = await fallbackGetReviewQueue(20);
-      return { totalCount: q.totalCount, refreshedAt: q.refreshedAt };
-    }
-    throw err;
-  }
-}
-
 export async function getAdminAuditLog(
   params: { from?: string; to?: string; page?: number; pageSize?: number },
   options?: AdminRequestOptions

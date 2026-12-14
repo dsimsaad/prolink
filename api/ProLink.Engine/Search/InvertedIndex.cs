@@ -1,11 +1,10 @@
-using ProLink.Engine.Algorithms;
 using ProLink.Engine.Structures;
 
 namespace ProLink.Engine.Search;
 
 // Inverted index mapping each normalized token to a sorted GrowableArray of document IDs.
 // Appends postings in O(1) amortized during bulk indexing and sorts+deduplicates lazily once on first read (O(N * T log N) total).
-// Intersects sorted posting lists starting from the shortest list with a zero-extra-list two-pointer merge.
+// Counts distinct matching query tokens across posting lists in a single pass for ranked search.
 public sealed class InvertedIndex
 {
     private sealed class PostingBucket
@@ -53,64 +52,8 @@ public sealed class InvertedIndex
         }
     }
 
-    // Intersects the posting lists for all tokens in the query using a two-pointer merge, starting from the shortest posting list.
-    public string[] Search(string? query)
-    {
-        string[] uniqueTokens = ExtractUniqueTokens(query);
-        if (uniqueTokens.Length == 0)
-        {
-            return Array.Empty<string>();
-        }
-
-        var lists = new GrowableArray<string>[uniqueTokens.Length];
-
-        for (int i = 0; i < uniqueTokens.Length; i++)
-        {
-            if (!_postings.TryGetValue(uniqueTokens[i], out var bucket) || bucket.Docs.Count == 0)
-            {
-                return Array.Empty<string>();
-            }
-            EnsureSorted(bucket);
-            lists[i] = bucket.Docs;
-        }
-
-        if (lists.Length == 1)
-        {
-            return lists[0].ToArray();
-        }
-
-        // Order posting lists from shortest to longest so intermediate intersections shrink earliest
-        MergeSort.Sort(lists, (a, b) => a.Count.CompareTo(b.Count));
-
-        string[] current = lists[0].ToArray();
-        int currentLen = current.Length;
-        string[] scratch = new string[currentLen];
-
-        for (int i = 1; i < lists.Length && currentLen > 0; i++)
-        {
-            currentLen = IntersectTwoSortedInPlace(current, currentLen, lists[i], scratch);
-            (current, scratch) = (scratch, current);
-        }
-
-        if (currentLen == 0)
-        {
-            return Array.Empty<string>();
-        }
-        if (currentLen == current.Length)
-        {
-            return current;
-        }
-
-        var result = new string[currentLen];
-        Array.Copy(current, 0, result, 0, currentLen);
-        return result;
-    }
-
     // Counts how many distinct query tokens appear in each matching document in one pass.
     // Because posting lists are strictly deduplicated, matchedCount == uniqueTokenCount implies exact intersection.
-    public Dictionary<string, int> CountTokenMatches(string? query) =>
-        CountTokenMatchesWithQueryCount(query, out _);
-
     public Dictionary<string, int> CountTokenMatchesWithQueryCount(string? query, out int uniqueTokenCount)
     {
         string[] uniqueTokens = ExtractUniqueTokens(query);
@@ -158,39 +101,6 @@ public sealed class InvertedIndex
 
         bucket.Docs.SortUniqueInPlace(string.CompareOrdinal);
         bucket.NeedsSort = false;
-    }
-
-    private static int IntersectTwoSortedInPlace(
-        string[] left,
-        int leftLen,
-        GrowableArray<string> right,
-        string[] dest)
-    {
-        int i = 0;
-        int j = 0;
-        int write = 0;
-        int rightCount = right.Count;
-
-        while (i < leftLen && j < rightCount)
-        {
-            int cmp = string.CompareOrdinal(left[i], right[j]);
-            if (cmp == 0)
-            {
-                dest[write++] = left[i];
-                i++;
-                j++;
-            }
-            else if (cmp < 0)
-            {
-                i++;
-            }
-            else
-            {
-                j++;
-            }
-        }
-
-        return write;
     }
 
     private static string[] ExtractUniqueTokens(string? text)
