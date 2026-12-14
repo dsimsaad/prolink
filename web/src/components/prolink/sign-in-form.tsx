@@ -32,6 +32,7 @@ import {
   rememberOAuthDestination,
 } from "@/utils/oauth-navigation";
 import { resolvePostLoginAction } from "@/app/sign-in/actions";
+import { markForceHomeScrollTop } from "@/lib/navigation/home-scroll";
 
 function GoogleIcon({ className = "w-5 h-5" }: { className?: string }) {
   return (
@@ -323,10 +324,15 @@ export function SignInForm({
       <main className="prolink-auth-main">
         {/* Top Header: ProLink logo on start, LanguageToggle + Back to home on end */}
         <header className="prolink-auth-header">
-          <Brand priority />
+          <Brand priority onClick={markForceHomeScrollTop} />
           <div className="flex items-center gap-3">
             <LanguageToggle size="compact" />
-            <Link href="/" className="prolink-auth-back-link">
+            <Link
+              href="/"
+              scroll={true}
+              onClick={markForceHomeScrollTop}
+              className="prolink-auth-back-link"
+            >
               <span>{t("common.backToHome")}</span>
               <span aria-hidden="true" className="arrow rtl-flip inline-block">→</span>
             </Link>

@@ -24,8 +24,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
+import { DeleteMessageDialog } from "@/components/chat/delete-message-dialog";
 import { isChatAudioMime } from "@/lib/chat/attachments";
 import { CHAT_GROUPING_WINDOW_MS } from "@/lib/chat/config";
 import { REACTION_EMOJIS } from "@/lib/chat/emoji";
@@ -1230,30 +1229,12 @@ export function MessageList({
       )}
 
       {/* Delete confirmation dialog */}
-      <Dialog
+      <DeleteMessageDialog
         open={deleteTarget !== null}
-        onClose={() => setDeleteTarget(null)}
-        title="Delete message"
-        description="This message will be replaced with 'Message deleted' for both participants."
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setDeleteTarget(null)}>
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              loading={deleting}
-              onClick={() => void handleConfirmDelete()}
-            >
-              {deleting ? "Deleting..." : "Delete"}
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-[var(--md-on-surface-variant)]">
-          Are you sure you want to delete this message?
-        </p>
-      </Dialog>
+        deleting={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => void handleConfirmDelete()}
+      />
     </div>
   );
 }

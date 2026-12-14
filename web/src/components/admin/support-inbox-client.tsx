@@ -57,6 +57,7 @@ import { InlineAlert } from "@/components/ui/inline-alert";
 import { StatusChip } from "@/components/ui/status-chip";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
+import { DeleteMessageDialog } from "@/components/chat/delete-message-dialog";
 
 type ThreadFilter = "open" | "resolved" | "all";
 
@@ -122,6 +123,16 @@ export function SupportInboxClient() {
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const replyInputRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    const el = replyInputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const maxHeight = 128;
+    const nextHeight = Math.max(40, Math.min(el.scrollHeight, maxHeight));
+    el.style.height = `${nextHeight}px`;
+    el.style.overflowY = el.scrollHeight > maxHeight ? "auto" : "hidden";
+  }, [replyDraft, selectedThreadId]);
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = "smooth") => {
     requestAnimationFrame(() => {
@@ -1059,46 +1070,18 @@ export function SupportInboxClient() {
                                       />
                                     </button>
 
-                                    {confirmDeleteId === msg.id ? (
-                                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--danger-border)] bg-[var(--danger-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--danger)]">
-                                        <span>Delete?</span>
-                                        <button
-                                          type="button"
-                                          disabled={deletingId === msg.id}
-                                          onClick={() =>
-                                            void handleDeleteMessage(msg.id)
-                                          }
-                                          className="font-bold underline disabled:opacity-50"
-                                        >
-                                          Yes
-                                        </button>
-                                        <button
-                                          type="button"
-                                          disabled={deletingId === msg.id}
-                                          onClick={() =>
-                                            setConfirmDeleteId(null)
-                                          }
-                                          className="text-[var(--text-muted)] hover:text-[var(--text)]"
-                                        >
-                                          No
-                                        </button>
-                                      </span>
-                                    ) : (
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setConfirmDeleteId(msg.id)
-                                        }
-                                        title="Delete message"
-                                        aria-label="Delete message"
-                                        className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
-                                      >
-                                        <Trash2
-                                          className="h-3.5 w-3.5"
-                                          aria-hidden="true"
-                                        />
-                                      </button>
-                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteId(msg.id)}
+                                      title="Delete message"
+                                      aria-label="Delete message"
+                                      className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+                                    >
+                                      <Trash2
+                                        className="h-3.5 w-3.5"
+                                        aria-hidden="true"
+                                      />
+                                    </button>
                                   </>
                                 )}
                               </div>
@@ -1146,10 +1129,10 @@ export function SupportInboxClient() {
                       </div>
                     )}
 
-                    <div className="flex items-end gap-2.5">
+                    <div className="flex items-center gap-2.5">
                       <textarea
                         ref={replyInputRef}
-                        rows={2}
+                        rows={1}
                         maxLength={2000}
                         value={replyDraft}
                         onChange={(e) => setReplyDraft(e.target.value)}
@@ -1165,13 +1148,14 @@ export function SupportInboxClient() {
                             : `Reply to ${selectedThread.user_name}`
                         }
                         disabled={sendingReply}
-                        className="max-h-32 min-h-[48px] flex-1 resize-none rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/50 px-3.5 py-2.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--brand)] focus:bg-[var(--surface)] focus:outline-none disabled:opacity-60"
+                        className="h-10 max-h-32 min-h-[40px] flex-1 resize-none overflow-y-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface-muted)]/60 px-4 py-2 text-sm leading-5 text-[var(--text)] placeholder:text-[var(--text-muted)] transition-colors focus:border-[var(--brand)] focus:bg-[var(--surface)] focus:outline-none disabled:opacity-60"
                       />
                       <Button
                         type="submit"
                         variant="primary"
                         loading={sendingReply}
                         disabled={sendingReply || !replyDraft.trim()}
+                        className="shrink-0"
                         icon={
                           <SendHorizontal
                             className="h-4 w-4"
@@ -1213,6 +1197,19 @@ export function SupportInboxClient() {
           </div>
         </div>
       </Card>
+
+      <DeleteMessageDialog
+        open={confirmDeleteId !== null}
+        deleting={deletingId !== null}
+        onCancel={() => {
+          if (!deletingId) setConfirmDeleteId(null);
+        }}
+        onConfirm={() => {
+          if (confirmDeleteId) {
+            void handleDeleteMessage(confirmDeleteId);
+          }
+        }}
+      />
     </div>
   );
 }

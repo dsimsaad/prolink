@@ -127,6 +127,7 @@ export function ProProfileClient({
 }: ProProfileClientProps) {
   const router = useRouter();
   const {
+    level: viewerLevel,
     setAvailabilityState,
     setGenderState,
     setCustomerProfileState,
@@ -753,7 +754,7 @@ export function ProProfileClient({
                           className="h-3 w-3 shrink-0 fill-[var(--accent)] text-[var(--accent-ink)]"
                           aria-hidden="true"
                         />
-                        <span>{t("levels.short", { level: initialProfile.level })}</span>
+                        <span>{t("levels.short", { level: viewerLevel || initialProfile.level })}</span>
                       </span>
                     </div>
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--warning)]">

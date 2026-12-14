@@ -1,11 +1,16 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { HomeNavbar } from "./home-navbar";
 import { NavigationAccountProvider } from "./use-navigation-account";
 import { TopProgressBar } from "./top-progress-bar";
 import { ScrollToTop } from "./scroll-to-top";
+import {
+  consumeForceHomeScrollTop,
+  forceScrollWindowToTop,
+  isAuthReturnPath,
+} from "@/lib/navigation/home-scroll";
 import {
   LanguageProvider,
   useLanguage,
@@ -77,6 +82,69 @@ export function SiteShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const prevPathnameRef = useRef<string | null>(pathname);
+  const managedScrollRestorationRef = useRef(false);
+
+  useLayoutEffect(() => {
+    const prevPath = prevPathnameRef.current;
+    prevPathnameRef.current = pathname;
+
+    if (typeof window === "undefined") return;
+
+    if (isAuthReturnPath(pathname)) {
+      try {
+        if ("scrollRestoration" in window.history) {
+          window.history.scrollRestoration = "manual";
+          managedScrollRestorationRef.current = true;
+        }
+      } catch {
+        // Ignore history restrictions
+      }
+      return;
+    }
+
+    const shouldForceTop =
+      pathname === "/" &&
+      (consumeForceHomeScrollTop() || isAuthReturnPath(prevPath));
+
+    if (shouldForceTop) {
+      try {
+        if ("scrollRestoration" in window.history) {
+          window.history.scrollRestoration = "manual";
+          managedScrollRestorationRef.current = true;
+        }
+      } catch {
+        // Ignore history restrictions
+      }
+
+      forceScrollWindowToTop();
+      let raf2 = 0;
+      const raf1 = window.requestAnimationFrame(() => {
+        forceScrollWindowToTop();
+        raf2 = window.requestAnimationFrame(() => {
+          forceScrollWindowToTop();
+        });
+      });
+      const timer = window.setTimeout(forceScrollWindowToTop, 60);
+
+      return () => {
+        window.cancelAnimationFrame(raf1);
+        if (raf2) window.cancelAnimationFrame(raf2);
+        window.clearTimeout(timer);
+      };
+    }
+
+    if (managedScrollRestorationRef.current) {
+      managedScrollRestorationRef.current = false;
+      try {
+        if ("scrollRestoration" in window.history) {
+          window.history.scrollRestoration = "auto";
+        }
+      } catch {
+        // Ignore history restrictions
+      }
+    }
+  }, [pathname]);
 
   // The marketing navbar belongs strictly to the landing page and public marketing pages
   const isPublicPage =

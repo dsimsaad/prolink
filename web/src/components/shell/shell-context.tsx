@@ -237,8 +237,23 @@ export function PortalViewerProvider({
   const triggerXpAnimation = useXpStarAnimation();
 
   const [name, setName] = useState(initialName);
-  const [xp, setXp] = useState(initialXp);
-  const [level, setLevel] = useState(initialLevel);
+  const [xpState, setXpState] = useState(() => {
+    const safeXp = Math.max(
+      0,
+      Math.floor(Number.isFinite(initialXp) ? initialXp : 0)
+    );
+    const safeLevel = Math.max(
+      1,
+      Math.floor(
+        Number.isFinite(initialLevel) && initialLevel > 0
+          ? initialLevel
+          : calculateLevelFromXp(safeXp)
+      )
+    );
+    return { xp: safeXp, level: safeLevel };
+  });
+  const xp = xpState.xp;
+  const level = xpState.level;
   const initialXpRef = useRef(initialXp);
   useEffect(() => {
     initialXpRef.current = initialXp;
@@ -252,8 +267,19 @@ export function PortalViewerProvider({
     prevInitialXpState.level !== initialLevel
   ) {
     setPrevInitialXpState({ xp: initialXp, level: initialLevel });
-    setXp(initialXp);
-    setLevel(initialLevel);
+    const safeXp = Math.max(
+      0,
+      Math.floor(Number.isFinite(initialXp) ? initialXp : 0)
+    );
+    const safeLevel = Math.max(
+      1,
+      Math.floor(
+        Number.isFinite(initialLevel) && initialLevel > 0
+          ? initialLevel
+          : calculateLevelFromXp(safeXp)
+      )
+    );
+    setXpState({ xp: safeXp, level: safeLevel });
   }
 
   const syncXpLevel = useCallback((nextXp: number, nextLevel?: number) => {
@@ -266,8 +292,11 @@ export function PortalViewerProvider({
           : calculateLevelFromXp(safeXp)
       )
     );
-    setXp(safeXp);
-    setLevel(safeLevel);
+    setXpState((prev) =>
+      prev.xp === safeXp && prev.level === safeLevel
+        ? prev
+        : { xp: safeXp, level: safeLevel }
+    );
   }, []);
   const [gender, setGender] = useState<GenderValue | null>(initialGender);
   const [customerProfile, setCustomerProfile] =
@@ -910,8 +939,7 @@ export function PortalViewerProvider({
           1,
           Number.isFinite(levelAfter) ? levelAfter : calculateLevelFromXp(safeXp)
         );
-        setXp(safeXp);
-        setLevel(safeLevel);
+        setXpState({ xp: safeXp, level: safeLevel });
       }
 
       if (xpDelta === 0) return;
@@ -948,8 +976,14 @@ export function PortalViewerProvider({
       if (!active) return;
 
       if (syncRes.persistedInDb) {
-        setXp(syncRes.xp);
-        setLevel(syncRes.level);
+        const safeXp = Math.max(0, syncRes.xp);
+        const safeLevel = Math.max(
+          1,
+          Number.isFinite(syncRes.level)
+            ? syncRes.level
+            : calculateLevelFromXp(safeXp)
+        );
+        setXpState({ xp: safeXp, level: safeLevel });
         for (const item of syncRes.awarded) {
           triggerXpAnimation({
             eventKey: `challenge:${item.challengeKey}:${userId}`,
@@ -987,10 +1021,9 @@ export function PortalViewerProvider({
 
       if (!syncRes.persistedInDb && !proXpRes.error && proXpRes.data) {
         const dbXp = Math.max(0, Number(proXpRes.data.xp ?? 0));
-        setXp((prev) => {
-          const next = Math.max(prev, dbXp);
-          setLevel(calculateLevelFromXp(next));
-          return next;
+        setXpState((prev) => {
+          const nextXp = Math.max(prev.xp, dbXp);
+          return { xp: nextXp, level: calculateLevelFromXp(nextXp) };
         });
       }
 

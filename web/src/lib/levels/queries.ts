@@ -35,7 +35,7 @@ export const fetchProfessionalLevelOverview = cache(
       getCachedProProfileRow(professionalId),
       supabase
         .from("jobs")
-        .select("id", { count: "estimated", head: true })
+        .select("id", { count: "exact", head: true })
         .eq("assigned_professional_id", professionalId)
         .eq("status", "Completed"),
       supabase
@@ -45,11 +45,11 @@ export const fetchProfessionalLevelOverview = cache(
         .limit(500),
       supabase
         .from("offers")
-        .select("id", { count: "estimated", head: true })
+        .select("id", { count: "exact", head: true })
         .eq("professional_id", professionalId),
       supabase
         .from("professional_login_days")
-        .select("login_date", { count: "estimated", head: true })
+        .select("login_date", { count: "exact", head: true })
         .eq("professional_id", professionalId),
       supabase
         .from("professional_challenge_claims")

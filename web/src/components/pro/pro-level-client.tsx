@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Award,
@@ -76,18 +76,29 @@ export function ProLevelClient({
 }) {
   const router = useRouter();
   const { t, lang } = useLanguage();
-  const { syncXpLevel } = useProViewer();
+  const { xp, syncXpLevel } = useProViewer();
   const triggerXpAnimation = useXpStarAnimation();
 
-  const [xp, setXp] = useState(initialXp);
-  const [prevInitialXp, setPrevInitialXp] = useState(initialXp);
-  if (prevInitialXp !== initialXp) {
-    setPrevInitialXp(initialXp);
-    setXp(initialXp);
-  }
-
+  const syncedInitialXpRef = useRef<number | null>(null);
   const [loginDays, setLoginDays] = useState(initialMetrics.loginDays);
+  const [claimedIds, setClaimedIds] = useState<string[]>(initialClaimedChallengeIds);
+  const [prevInitialClaimedKey, setPrevInitialClaimedKey] = useState(() =>
+    initialClaimedChallengeIds.join(",")
+  );
+  const nextClaimedKey = initialClaimedChallengeIds.join(",");
+  if (prevInitialClaimedKey !== nextClaimedKey) {
+    setPrevInitialClaimedKey(nextClaimedKey);
+    setClaimedIds(initialClaimedChallengeIds);
+  }
   const [activeTab, setActiveTab] = useState<ChallengeFilter>("all");
+
+  // Keep Navbar and Level Page synchronized with latest SSR overview on mount / refresh
+  useEffect(() => {
+    if (syncedInitialXpRef.current !== initialXp) {
+      syncedInitialXpRef.current = initialXp;
+      syncXpLevel(initialXp, calculateLevelFromXp(initialXp));
+    }
+  }, [initialXp, syncXpLevel]);
 
   // Record today's login day & auto-award any completed challenges automatically
   useEffect(() => {
@@ -123,10 +134,17 @@ export function ProLevelClient({
       const nextXp = syncRes.persistedInDb
         ? syncRes.xp
         : Math.max(initialXp, initialXp + extraLocalXp);
-      const nextLevel = calculateLevelFromXp(nextXp);
+      const nextLevel = syncRes.persistedInDb
+        ? Math.max(1, Number(syncRes.level ?? calculateLevelFromXp(nextXp)))
+        : calculateLevelFromXp(nextXp);
 
-      setXp(nextXp);
+      syncedInitialXpRef.current = nextXp;
       syncXpLevel(nextXp, nextLevel);
+
+      if (syncRes.awarded.length > 0) {
+        const awardedKeys = syncRes.awarded.map((a) => a.challengeKey);
+        setClaimedIds((prev) => Array.from(new Set([...prev, ...awardedKeys])));
+      }
 
       for (const item of syncRes.awarded) {
         triggerXpAnimation({
@@ -172,10 +190,7 @@ export function ProLevelClient({
   const tierLabel =
     lang === "ur" ? levelInfo.tier.labelUr : levelInfo.tier.labelEn;
 
-  const claimedSet = useMemo(
-    () => new Set(initialClaimedChallengeIds),
-    [initialClaimedChallengeIds]
-  );
+  const claimedSet = useMemo(() => new Set(claimedIds), [claimedIds]);
   const challenges = useMemo(
     () => buildProfessionalChallenges(metrics, claimedSet),
     [metrics, claimedSet]

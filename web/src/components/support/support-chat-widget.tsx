@@ -45,6 +45,7 @@ import { cn } from "@/components/ui/cn";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { useToast } from "@/components/ui/toast";
+import { DeleteMessageDialog } from "@/components/chat/delete-message-dialog";
 
 function formatMessageTime(iso: string): string {
   const date = new Date(iso);
@@ -312,7 +313,9 @@ export function SupportChatWidget({
           return;
         }
         if (confirmDeleteId) {
-          setConfirmDeleteId(null);
+          if (!deletingId) {
+            setConfirmDeleteId(null);
+          }
           return;
         }
         setOpen(false);
@@ -331,6 +334,7 @@ export function SupportChatWidget({
     editingMessage,
     replyingTo,
     confirmDeleteId,
+    deletingId,
   ]);
 
   useEffect(() => {
@@ -791,42 +795,18 @@ export function SupportChatWidget({
                                   />
                                 </button>
 
-                                {confirmDeleteId === msg.id ? (
-                                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--danger-border)] bg-[var(--danger-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--danger)]">
-                                    <span>Delete?</span>
-                                    <button
-                                      type="button"
-                                      disabled={deletingId === msg.id}
-                                      onClick={() =>
-                                        void handleDeleteMessage(msg.id)
-                                      }
-                                      className="font-bold underline disabled:opacity-50"
-                                    >
-                                      Yes
-                                    </button>
-                                    <button
-                                      type="button"
-                                      disabled={deletingId === msg.id}
-                                      onClick={() => setConfirmDeleteId(null)}
-                                      className="text-[var(--text-muted)] hover:text-[var(--text)]"
-                                    >
-                                      No
-                                    </button>
-                                  </span>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmDeleteId(msg.id)}
-                                    title="Delete message"
-                                    aria-label="Delete message"
-                                    className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
-                                  >
-                                    <Trash2
-                                      className="h-3 w-3"
-                                      aria-hidden="true"
-                                    />
-                                  </button>
-                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(msg.id)}
+                                  title="Delete message"
+                                  aria-label="Delete message"
+                                  className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+                                >
+                                  <Trash2
+                                    className="h-3 w-3"
+                                    aria-hidden="true"
+                                  />
+                                </button>
                               </>
                             )}
                           </div>
@@ -914,6 +894,19 @@ export function SupportChatWidget({
           </form>
         </section>
       )}
+
+      <DeleteMessageDialog
+        open={confirmDeleteId !== null}
+        deleting={deletingId !== null}
+        onCancel={() => {
+          if (!deletingId) setConfirmDeleteId(null);
+        }}
+        onConfirm={() => {
+          if (confirmDeleteId) {
+            void handleDeleteMessage(confirmDeleteId);
+          }
+        }}
+      />
 
       {/* Floating Support Trigger Bubble */}
       <button

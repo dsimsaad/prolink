@@ -92,7 +92,7 @@ export async function recordProfessionalLoginDayClient(
     const supabase = createClient();
     const { data, error } = await supabase.rpc("record_professional_login_day");
     if (!error && typeof data === "number" && data > 0) {
-      return Math.max(data, localCount);
+      return data;
     }
   } catch {
     // Fallback to local login day count when migration is not applied yet

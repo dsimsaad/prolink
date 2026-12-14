@@ -6,16 +6,19 @@ export function Brand({
   variant = "default",
   priority = false,
   href = "/",
+  onClick,
 }: {
   className?: string;
   variant?: "default" | "footer";
   priority?: boolean;
   href?: string;
+  onClick?: () => void;
 }) {
   if (variant === "footer") {
     return (
       <Link
         href={href}
+        onClick={onClick}
         className={`brand ${className}`.trim()}
         aria-label="ProLink home"
         style={{ textDecoration: "none" }}
@@ -41,6 +44,7 @@ export function Brand({
   return (
     <Link
       href={href}
+      onClick={onClick}
       className={`brand ${className}`.trim()}
       aria-label="ProLink home"
       style={{ textDecoration: "none" }}
