@@ -1,12 +1,9 @@
 import type { ModelCardDto } from "@/lib/admin/types";
+import { resolveInsightServiceBaseUrl } from "@/lib/admin/insights-proxy";
 import { ModelTabClient } from "@/components/admin/insights/model-tab-client";
 
 export default async function AdminInsightsModelPage() {
-  const publicUrl = (process.env.NEXT_PUBLIC_INSIGHT_URL ?? "").trim().replace(/\/+$/, "");
-  const serverUrl =
-    publicUrl ||
-    (process.env.INSIGHT_URL ?? "").trim().replace(/\/+$/, "") ||
-    "http://localhost:8000";
+  const serverUrl = resolveInsightServiceBaseUrl();
 
   let initialCard: ModelCardDto | null = null;
   let initialError: string | null = null;
@@ -36,7 +33,6 @@ export default async function AdminInsightsModelPage() {
     <ModelTabClient
       initialCard={initialCard}
       initialError={initialError}
-      insightUrl={publicUrl || serverUrl}
     />
   );
 }

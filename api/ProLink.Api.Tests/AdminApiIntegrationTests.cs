@@ -1210,11 +1210,16 @@ public sealed class FakeAdminRepository : IAdminRepository
     public readonly List<(Guid AdminId, string Action, string TargetId, string Details)> InsightAuditEntries = new();
     public readonly List<AreaSegmentFeatureRow> AreaSegmentFeatures = new();
     public readonly Dictionary<string, (string PayloadJson, string Provenance)> StoredSnapshots = new();
+    public Exception? ThrowOnGetAreaSegmentFeatures { get; set; }
 
     public Task<IReadOnlyList<AreaSegmentFeatureRow>> GetAreaSegmentFeaturesAsync(
         int windowDays = 90,
         CancellationToken ct = default)
     {
+        if (ThrowOnGetAreaSegmentFeatures is not null)
+        {
+            throw ThrowOnGetAreaSegmentFeatures;
+        }
         return Task.FromResult<IReadOnlyList<AreaSegmentFeatureRow>>(AreaSegmentFeatures.ToArray());
     }
 
@@ -2038,5 +2043,139 @@ public sealed class AdminApiIntegrationTests
         Assert.Equal("insight_unavailable", doc.RootElement.GetProperty("code").GetString());
         Assert.Empty(repo.StoredSnapshots);
         Assert.Empty(repo.InsightAuditEntries);
+    }
+
+    [Fact]
+    public async Task AnomalyScan_RetriesOnceOnTransient503AndSucceeds()
+    {
+        var repo = new FakeAdminRepository();
+        int attempts = 0;
+        var handler = new FakeInsightHttpHandler(_ =>
+        {
+            attempts++;
+            if (attempts == 1)
+            {
+                return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+            }
+            var body = JsonSerializer.Serialize(new
+            {
+                flags = Array.Empty<object>(),
+                summary = new
+                {
+                    jobs_scored = 0,
+                    offers_scored = 0,
+                    total_flags = 0,
+                    counts_by_rule = new Dictionary<string, int>(),
+                    iforest_ran = false,
+                    thresholds = new Dictionary<string, double>(),
+                },
+                provenance = new { source = "live", jobs_count = 0, offers_count = 0, scanned_at = DateTimeOffset.UtcNow },
+            });
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json"),
+            };
+        });
+
+        await using var factory = CreateInsightFactory(repo, handler);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.AdminId.ToString());
+
+        var resp = await client.PostAsync("/admin/anomalies/scan?days=7", null);
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        Assert.Equal(2, attempts);
+        Assert.Single(repo.InsightAuditEntries);
+    }
+
+    [Fact]
+    public async Task SegmentsRecompute_Propagates422ValidationFromInsight()
+    {
+        var repo = new FakeAdminRepository();
+        var handler = new FakeInsightHttpHandler(_ =>
+        {
+            var body = JsonSerializer.Serialize(new
+            {
+                code = "insufficient_areas",
+                message = "Need at least 3 areas with >= 5 jobs to cluster (got 1).",
+            });
+            return new HttpResponseMessage(HttpStatusCode.UnprocessableEntity)
+            {
+                Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json"),
+            };
+        });
+
+        await using var factory = CreateInsightFactory(repo, handler);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.AdminId.ToString());
+
+        var resp = await client.PostAsync("/admin/segments/recompute", null);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, resp.StatusCode);
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+        Assert.Equal("insufficient_areas", doc.RootElement.GetProperty("code").GetString());
+        Assert.Contains("Need at least 3 areas", doc.RootElement.GetProperty("message").GetString());
+        Assert.Empty(repo.StoredSnapshots);
+    }
+
+    [Fact]
+    public async Task UnhandledServerError_PreservesCorsHeaderForAllowedOrigin()
+    {
+        var repo = new FakeAdminRepository
+        {
+            ThrowOnGetAreaSegmentFeatures = new InvalidOperationException("Simulated database failure"),
+        };
+        var handler = new FakeInsightHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
+
+        await using var factory = CreateInsightFactory(repo, handler);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.AdminId.ToString());
+
+        using var req = new HttpRequestMessage(HttpMethod.Post, "/admin/segments/recompute");
+        req.Headers.Add("Origin", "http://localhost:3000");
+
+        var resp = await client.SendAsync(req);
+        Assert.Equal(HttpStatusCode.InternalServerError, resp.StatusCode);
+        Assert.True(resp.Headers.TryGetValues("Access-Control-Allow-Origin", out var corsValues));
+        Assert.Contains("http://localhost:3000", corsValues);
+    }
+
+    [Fact]
+    public async Task MissingDatabaseUrlException_Returns503DatabaseNotConfigured_WithCorsHeader()
+    {
+        var repo = new FakeAdminRepository
+        {
+            ThrowOnGetAreaSegmentFeatures = new InvalidOperationException("DATABASE_URL is not configured."),
+        };
+        var handler = new FakeInsightHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
+
+        await using var factory = CreateInsightFactory(repo, handler);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.AdminId.ToString());
+
+        using var req = new HttpRequestMessage(HttpMethod.Post, "/admin/segments/recompute");
+        req.Headers.Add("Origin", "http://localhost:3000");
+
+        var resp = await client.SendAsync(req);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, resp.StatusCode);
+        Assert.True(resp.Headers.TryGetValues("Access-Control-Allow-Origin", out var corsValues));
+        Assert.Contains("http://localhost:3000", corsValues);
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+        Assert.Equal("database_not_configured", doc.RootElement.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task AnomalyScan_WhenInsightReturns401_Returns503WithApiKeyHint()
+    {
+        var repo = new FakeAdminRepository();
+        var handler = new FakeInsightHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized));
+
+        await using var factory = CreateInsightFactory(repo, handler);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAdminRepository.AdminId.ToString());
+
+        var resp = await client.PostAsync("/admin/anomalies/scan?days=7", null);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, resp.StatusCode);
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+        Assert.Equal("insight_unavailable", doc.RootElement.GetProperty("code").GetString());
+        Assert.Contains("INSIGHT_API_KEY", doc.RootElement.GetProperty("message").GetString());
     }
 }

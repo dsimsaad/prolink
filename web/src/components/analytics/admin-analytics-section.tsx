@@ -25,6 +25,7 @@ import {
 import type {
   AdminAnalyticsData,
   AdminAnalyticsRange,
+  OverviewPeriod,
 } from "@/lib/analytics/types";
 import { cn } from "@/components/ui/cn";
 import { ErrorState } from "@/components/ui/empty-state";
@@ -56,35 +57,47 @@ const RANGE_OPTIONS: readonly { key: AdminAnalyticsRange; label: string }[] = [
 
 export function AdminAnalyticsSection({
   variant = "overview",
+  period,
+  externalData,
+  externalLoading,
+  externalError,
+  onRetryExternal,
 }: {
   variant?: "overview" | "analytics";
+  period?: OverviewPeriod;
+  externalData?: AdminAnalyticsData | null;
+  externalLoading?: boolean;
+  externalError?: string | null;
+  onRetryExternal?: () => void;
 }) {
   const { pick } = useLanguage();
+  const isControlled = externalData !== undefined;
   const [range, setRange] = useState<AdminAnalyticsRange>(
     variant === "analytics" ? "all" : "30d"
   );
   const [reloadToken, setReloadToken] = useState(0);
-  const [data, setData] = useState<AdminAnalyticsData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [internalData, setInternalData] = useState<AdminAnalyticsData | null>(null);
+  const [internalLoading, setInternalLoading] = useState(!isControlled);
+  const [internalError, setInternalError] = useState<string | null>(null);
 
   const handleRangeChange = useCallback(
     (nextRange: AdminAnalyticsRange) => {
       if (nextRange === range) return;
-      setLoading(true);
-      setError(null);
+      setInternalLoading(true);
+      setInternalError(null);
       setRange(nextRange);
     },
     [range]
   );
 
-  const handleRetry = useCallback(() => {
-    setLoading(true);
-    setError(null);
+  const handleInternalRetry = useCallback(() => {
+    setInternalLoading(true);
+    setInternalError(null);
     setReloadToken((n) => n + 1);
   }, []);
 
   useEffect(() => {
+    if (isControlled) return;
     const controller = new AbortController();
 
     async function load() {
@@ -103,26 +116,48 @@ export function AdminAnalyticsSection({
         }
         const payload = (await response.json()) as AdminAnalyticsData;
         if (!controller.signal.aborted) {
-          setData(payload);
-          setError(null);
+          setInternalData(payload);
+          setInternalError(null);
         }
       } catch (err) {
         if (controller.signal.aborted) return;
-        setError(
+        setInternalError(
           err instanceof Error
             ? err.message
             : "Failed to load platform analytics."
         );
       } finally {
         if (!controller.signal.aborted) {
-          setLoading(false);
+          setInternalLoading(false);
         }
       }
     }
 
     void load();
     return () => controller.abort();
-  }, [range, reloadToken]);
+  }, [isControlled, range, reloadToken]);
+
+  const data = isControlled ? externalData : internalData;
+  const loading = isControlled ? Boolean(externalLoading) : internalLoading;
+  const error = isControlled ? (externalError ?? null) : internalError;
+  const handleRetry = isControlled ? (onRetryExternal ?? handleInternalRetry) : handleInternalRetry;
+
+  const periodEn =
+    period === "monthly"
+      ? "Monthly"
+      : period === "yearly"
+        ? "Yearly"
+        : period === "lifetime"
+          ? "Lifetime"
+          : null;
+  const periodUr =
+    period === "monthly"
+      ? "ماہانہ"
+      : period === "yearly"
+        ? "سالانہ"
+        : period === "lifetime"
+          ? "مجموعی"
+          : null;
 
   const hasGrowthData =
     data !== null &&
@@ -274,7 +309,11 @@ export function AdminAnalyticsSection({
               {/* Overview mode: Short-term Platform Growth Trend (12 cols) */}
               {variant === "overview" && (
                 <AnalyticsChartCard
-                  title="Platform growth trend"
+                  title={
+                    periodEn && periodUr
+                      ? pick(`${periodEn} platform growth`, `${periodUr} پلیٹ فارم ترقی`)
+                      : "Platform growth trend"
+                  }
                   className="lg:col-span-12"
                   headerRight={
                     <div className="flex flex-wrap items-center gap-3">
@@ -284,12 +323,14 @@ export function AdminAnalyticsSection({
                           { label: "New users", color: ANALYTICS_COLORS.teal },
                         ]}
                       />
-                      <AnalyticsSegmentedFilter
-                        ariaLabel={pick("Analytics date range", "دورانیہ منتخب کریں")}
-                        options={RANGE_OPTIONS}
-                        value={range}
-                        onChange={handleRangeChange}
-                      />
+                      {!period && (
+                        <AnalyticsSegmentedFilter
+                          ariaLabel={pick("Analytics date range", "دورانیہ منتخب کریں")}
+                          options={RANGE_OPTIONS}
+                          value={range}
+                          onChange={handleRangeChange}
+                        />
+                      )}
                     </div>
                   }
                 >
@@ -388,10 +429,17 @@ export function AdminAnalyticsSection({
 
               {/* NEW: Monthly ProLink Profit (10% Commission) Trend (7 cols) */}
               <AnalyticsChartCard
-                title={pick(
-                  `ProLink monthly profit (${data.commissionRatePct}% commission)`,
-                  `ProLink ماہانہ منافع (${data.commissionRatePct}% کمیشن)`
-                )}
+                title={
+                  periodEn && periodUr
+                    ? pick(
+                        `${periodEn} ProLink profit (${data.commissionRatePct}% commission)`,
+                        `${periodUr} ProLink منافع (${data.commissionRatePct}% کمیشن)`
+                      )
+                    : pick(
+                        `ProLink monthly profit (${data.commissionRatePct}% commission)`,
+                        `ProLink ماہانہ منافع (${data.commissionRatePct}% کمیشن)`
+                      )
+                }
                 className="lg:col-span-7"
                 headerRight={
                   <AnalyticsLegend
@@ -591,7 +639,11 @@ export function AdminAnalyticsSection({
 
               {/* Monthly GMV & Job Completion Trend (both views, expanded in analytics) */}
               <AnalyticsChartCard
-                title="Monthly GMV, pro payouts & job activity"
+                title={
+                  periodEn
+                    ? `${periodEn} GMV, pro payouts & job activity`
+                    : "Monthly GMV, pro payouts & job activity"
+                }
                 className={
                   variant === "analytics" ? "lg:col-span-7" : "lg:col-span-7"
                 }
@@ -787,7 +839,11 @@ export function AdminAnalyticsSection({
 
               {/* Monthly User Registrations: Customers vs. Professionals */}
               <AnalyticsChartCard
-                title="Monthly user growth: customers vs. pros"
+                title={
+                  periodEn
+                    ? `${periodEn} user growth: customers vs. pros`
+                    : "Monthly user growth: customers vs. pros"
+                }
                 className="lg:col-span-6"
                 headerRight={
                   <AnalyticsLegend

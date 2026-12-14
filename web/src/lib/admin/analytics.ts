@@ -5,6 +5,7 @@ import type {
   AdminMonthlyGrowthPoint,
   CategorySupplyDemandPoint,
   JobStatusSlice,
+  OverviewPeriod,
   PlatformGrowthPoint,
 } from "@/lib/analytics/types";
 import { ANALYTICS_COLORS } from "@/lib/analytics/format";
@@ -33,10 +34,168 @@ const SHORT_MONTHS = [
 export function parseAdminAnalyticsRange(
   raw: string | null | undefined
 ): AdminAnalyticsRange {
-  if (raw === "7d" || raw === "30d" || raw === "all") {
+  if (
+    raw === "7d" ||
+    raw === "30d" ||
+    raw === "all" ||
+    raw === "monthly" ||
+    raw === "yearly" ||
+    raw === "lifetime"
+  ) {
     return raw;
   }
   return "30d";
+}
+
+function isOverviewPeriod(
+  range: AdminAnalyticsRange
+): range is OverviewPeriod {
+  return range === "monthly" || range === "yearly" || range === "lifetime";
+}
+
+function getKarachiDateParts(date: Date): {
+  year: number;
+  month: number;
+  day: number;
+} {
+  const k = toKarachiDate(date);
+  return {
+    year: k.getUTCFullYear(),
+    month: k.getUTCMonth(),
+    day: k.getUTCDate(),
+  };
+}
+
+function buildCalendarPeriodBuckets(
+  period: OverviewPeriod,
+  now: Date,
+  earliestMs: number | null,
+  latestMs: number | null
+): {
+  growthTrend: PlatformGrowthPoint[];
+  growthByKey: Map<string, PlatformGrowthPoint>;
+  monthlyGrowth: AdminMonthlyGrowthPoint[];
+  monthlyByKey: Map<string, AdminMonthlyGrowthPoint>;
+  resolveBucketKey: (iso: string | null | undefined) => string | null;
+} {
+  const { year: curYear, month: curMonth } = getKarachiDateParts(now);
+  const growthTrend: PlatformGrowthPoint[] = [];
+  const growthByKey = new Map<string, PlatformGrowthPoint>();
+  const monthlyGrowth: AdminMonthlyGrowthPoint[] = [];
+  const monthlyByKey = new Map<string, AdminMonthlyGrowthPoint>();
+
+  const pushBucket = (
+    key: string,
+    label: string,
+    fullLabel: string
+  ) => {
+    const gPt: PlatformGrowthPoint = {
+      key,
+      label,
+      newJobs: 0,
+      newUsers: 0,
+      newCustomers: 0,
+      newPros: 0,
+    };
+    const mPt: AdminMonthlyGrowthPoint = {
+      monthKey: key,
+      monthLabel: label,
+      fullLabel,
+      newCustomers: 0,
+      newPros: 0,
+      newJobs: 0,
+      completedJobs: 0,
+      gmvPkr: 0,
+      platformProfitPkr: 0,
+      proPayoutPkr: 0,
+    };
+    growthTrend.push(gPt);
+    growthByKey.set(key, gPt);
+    monthlyGrowth.push(mPt);
+    monthlyByKey.set(key, mPt);
+  };
+
+  let resolveBucketKey: (iso: string | null | undefined) => string | null;
+
+  if (period === "monthly") {
+    const daysInMonth = new Date(
+      Date.UTC(curYear, curMonth + 1, 0)
+    ).getUTCDate();
+    const monthShort = SHORT_MONTHS[curMonth] ?? "";
+    const ranges: Array<[number, number]> = [
+      [1, 7],
+      [8, 14],
+      [15, 21],
+      [22, Math.min(28, daysInMonth)],
+    ];
+    if (daysInMonth > 28) {
+      ranges.push([29, daysInMonth]);
+    }
+
+    ranges.forEach(([startDay, endDay], idx) => {
+      const weekNum = idx + 1;
+      const key = `wk-${weekNum}`;
+      const dayLabel =
+        startDay === endDay ? `${startDay}` : `${startDay}–${endDay}`;
+      pushBucket(key, `Wk ${weekNum}`, `${monthShort} ${dayLabel}, ${curYear}`);
+    });
+
+    resolveBucketKey = (iso) => {
+      if (!iso) return null;
+      const parsed = new Date(iso);
+      if (Number.isNaN(parsed.getTime())) return null;
+      const { year, month, day } = getKarachiDateParts(parsed);
+      if (year !== curYear || month !== curMonth) return null;
+      return `wk-${Math.min(5, Math.floor((day - 1) / 7) + 1)}`;
+    };
+  } else if (period === "yearly") {
+    for (let m = 0; m < 12; m += 1) {
+      const short = SHORT_MONTHS[m] ?? "";
+      const key = `${curYear}-${String(m + 1).padStart(2, "0")}`;
+      pushBucket(key, short, `${short} ${curYear}`);
+    }
+
+    resolveBucketKey = (iso) => {
+      if (!iso) return null;
+      const parsed = new Date(iso);
+      if (Number.isNaN(parsed.getTime())) return null;
+      const { year, month } = getKarachiDateParts(parsed);
+      if (year !== curYear) return null;
+      return `${year}-${String(month + 1).padStart(2, "0")}`;
+    };
+  } else {
+    const minYear =
+      earliestMs !== null
+        ? getKarachiDateParts(new Date(earliestMs)).year
+        : curYear;
+    const maxYear =
+      latestMs !== null
+        ? getKarachiDateParts(new Date(latestMs)).year
+        : curYear;
+    const startYear = Math.min(minYear, curYear - 2);
+    const endYear = Math.max(maxYear, curYear);
+
+    for (let y = startYear; y <= endYear; y += 1) {
+      const key = String(y);
+      pushBucket(key, key, key);
+    }
+
+    resolveBucketKey = (iso) => {
+      if (!iso) return null;
+      const parsed = new Date(iso);
+      if (Number.isNaN(parsed.getTime())) return null;
+      const { year } = getKarachiDateParts(parsed);
+      return String(year);
+    };
+  }
+
+  return {
+    growthTrend,
+    growthByKey,
+    monthlyGrowth,
+    monthlyByKey,
+    resolveBucketKey,
+  };
 }
 
 function toKarachiDate(date: Date): Date {
@@ -182,19 +341,13 @@ export async function fetchAdminAnalyticsServer(
   range: AdminAnalyticsRange
 ): Promise<AdminAnalyticsData> {
   const now = new Date();
+  const overviewPeriodMode = isOverviewPeriod(range);
   const cutoffMs =
-    range === "7d"
+    !overviewPeriodMode && range === "7d"
       ? now.getTime() - 7 * DAY_MS
-      : range === "30d"
+      : !overviewPeriodMode && range === "30d"
         ? now.getTime() - 30 * DAY_MS
         : null;
-
-  const isInRange = (iso: string | null | undefined): boolean => {
-    if (cutoffMs === null) return true;
-    if (!iso) return false;
-    const ts = Date.parse(iso);
-    return !Number.isNaN(ts) && ts >= cutoffMs;
-  };
 
   const [
     jobsRes,
@@ -287,6 +440,44 @@ export async function fetchAdminAnalyticsServer(
 
   const openReportsCount = reportsRes.error ? 0 : (reportsRes.data ?? []).length;
 
+  const allPostedJobs = allJobs.filter((j) => j.status !== "Draft");
+
+  let earliestMs: number | null = null;
+  let latestMs: number | null = null;
+  if (range === "all" || range === "lifetime") {
+    const considerTs = (iso: string | null | undefined) => {
+      if (!iso) return;
+      const ts = Date.parse(iso);
+      if (Number.isNaN(ts)) return;
+      if (earliestMs === null || ts < earliestMs) earliestMs = ts;
+      if (latestMs === null || ts > latestMs) latestMs = ts;
+    };
+    for (const j of allPostedJobs) {
+      considerTs(j.created_at);
+      if (j.status === "Completed") {
+        considerTs(j.updated_at ?? j.created_at);
+      }
+    }
+    for (const p of profiles) {
+      if (p.role === "admin") continue;
+      considerTs(p.created_at);
+    }
+  }
+
+  const calendarBuckets = overviewPeriodMode
+    ? buildCalendarPeriodBuckets(range, now, earliestMs, latestMs)
+    : null;
+
+  const isInRange = (iso: string | null | undefined): boolean => {
+    if (calendarBuckets) {
+      return calendarBuckets.resolveBucketKey(iso) !== null;
+    }
+    if (cutoffMs === null) return true;
+    if (!iso) return false;
+    const ts = Date.parse(iso);
+    return !Number.isNaN(ts) && ts >= cutoffMs;
+  };
+
   // Map accepted offer price by job_id and compute offer activity in range
   const acceptedPriceByJobId = new Map<string, number>();
   const activeQuotingPros = new Set<string>();
@@ -312,7 +503,6 @@ export async function fetchAdminAnalyticsServer(
   }
 
   // Filter jobs by selected range
-  const allPostedJobs = allJobs.filter((j) => j.status !== "Draft");
   const jobsInRange = allJobs.filter((j) => isInRange(j.created_at));
   const postedJobsInRange = jobsInRange.filter((j) => j.status !== "Draft");
 
@@ -354,8 +544,40 @@ export async function fetchAdminAnalyticsServer(
       }
     } else if (status === "Completed") {
       completedStatusCount += 1;
-      completedJobsCount += 1;
       filledJobsCount += 1;
+      if (!overviewPeriodMode) {
+        completedJobsCount += 1;
+        const split = computeRevenueSplit(
+          acceptedPriceByJobId.get(String(job.id)) ?? 0
+        );
+        totalGmvPkr += split.grossPkr;
+        totalPlatformProfitPkr += split.platformFeePkr;
+        totalProPayoutPkr += split.netProfitPkr;
+        completedJobsByCategory.set(
+          catId,
+          (completedJobsByCategory.get(catId) ?? 0) + 1
+        );
+        gmvByCategory.set(catId, (gmvByCategory.get(catId) ?? 0) + split.grossPkr);
+        platformProfitByCategory.set(
+          catId,
+          (platformProfitByCategory.get(catId) ?? 0) + split.platformFeePkr
+        );
+        proPayoutByCategory.set(
+          catId,
+          (proPayoutByCategory.get(catId) ?? 0) + split.netProfitPkr
+        );
+      }
+    } else if (status === "Cancelled" || status === "Expired") {
+      cancelledStatusCount += 1;
+    }
+  }
+
+  if (overviewPeriodMode) {
+    for (const job of allPostedJobs) {
+      if (job.status !== "Completed") continue;
+      if (!isInRange(job.updated_at ?? job.created_at)) continue;
+      const catId = Number(job.category_id);
+      completedJobsCount += 1;
       const split = computeRevenueSplit(
         acceptedPriceByJobId.get(String(job.id)) ?? 0
       );
@@ -375,8 +597,6 @@ export async function fetchAdminAnalyticsServer(
         catId,
         (proPayoutByCategory.get(catId) ?? 0) + split.netProfitPkr
       );
-    } else if (status === "Cancelled" || status === "Expired") {
-      cancelledStatusCount += 1;
     }
   }
 
@@ -457,99 +677,142 @@ export async function fetchAdminAnalyticsServer(
   const pendingActionsCount =
     pendingVerificationsCount + disputedJobsCount + openReportsCount;
 
-  // 3. Platform Growth Trend (new jobs posted & new user signups split by customer/pro)
-  let earliestMs: number | null = null;
-  if (range === "all") {
-    for (const j of allPostedJobs) {
-      const ts = Date.parse(j.created_at);
-      if (!Number.isNaN(ts) && (earliestMs === null || ts < earliestMs)) {
-        earliestMs = ts;
-      }
+  // 3 & 4. Platform Growth Trend & Period/Monthly Revenue/User Trend
+  let growthTrendGranularity: "daily" | "weekly";
+  let growthTrend: PlatformGrowthPoint[];
+  let monthlyGrowth: AdminMonthlyGrowthPoint[];
+
+  if (calendarBuckets) {
+    growthTrendGranularity = "weekly";
+    growthTrend = calendarBuckets.growthTrend;
+    monthlyGrowth = calendarBuckets.monthlyGrowth;
+
+    for (const job of postedJobsInRange) {
+      const key = calendarBuckets.resolveBucketKey(job.created_at);
+      if (!key) continue;
+      const gPt = calendarBuckets.growthByKey.get(key);
+      if (gPt) gPt.newJobs += 1;
+      const mPt = calendarBuckets.monthlyByKey.get(key);
+      if (mPt) mPt.newJobs += 1;
     }
-    for (const p of profiles) {
-      if (p.role === "admin") continue;
-      const ts = Date.parse(p.created_at);
-      if (!Number.isNaN(ts) && (earliestMs === null || ts < earliestMs)) {
-        earliestMs = ts;
-      }
+
+    for (const job of allPostedJobs) {
+      if (job.status !== "Completed") continue;
+      const compKey = calendarBuckets.resolveBucketKey(
+        job.updated_at ?? job.created_at
+      );
+      if (!compKey) continue;
+      const mPt = calendarBuckets.monthlyByKey.get(compKey);
+      if (!mPt) continue;
+      const split = computeRevenueSplit(
+        acceptedPriceByJobId.get(String(job.id)) ?? 0
+      );
+      mPt.completedJobs += 1;
+      mPt.gmvPkr += split.grossPkr;
+      mPt.platformProfitPkr += split.platformFeePkr;
+      mPt.proPayoutPkr += split.netProfitPkr;
     }
-  }
 
-  const {
-    granularity: growthTrendGranularity,
-    buckets: growthTrend,
-    bucketByKey,
-  } = buildGrowthBuckets(range, now, earliestMs);
-
-  const getBucketKey = (iso: string): string | null => {
-    const parsed = new Date(iso);
-    if (Number.isNaN(parsed.getTime())) return null;
-    const ms =
-      growthTrendGranularity === "daily"
-        ? getKarachiDayStartMs(parsed)
-        : getKarachiWeekStartMs(parsed);
-    return formatDayKeyFromUtcMs(ms);
-  };
-
-  for (const job of postedJobsInRange) {
-    const key = getBucketKey(job.created_at);
-    if (key) {
-      const point = bucketByKey.get(key);
-      if (point) point.newJobs += 1;
-    }
-  }
-
-  for (const profile of profiles) {
-    if (profile.role === "admin" || !isInRange(profile.created_at)) continue;
-    const key = getBucketKey(profile.created_at);
-    if (key) {
-      const point = bucketByKey.get(key);
-      if (point) {
-        point.newUsers += 1;
-        if (verifiedProIds.has(String(profile.id))) {
-          point.newPros += 1;
+    for (const profile of profiles) {
+      if (profile.role === "admin") continue;
+      const key = calendarBuckets.resolveBucketKey(profile.created_at);
+      if (!key) continue;
+      const isPro = verifiedProIds.has(String(profile.id));
+      const gPt = calendarBuckets.growthByKey.get(key);
+      if (gPt) {
+        gPt.newUsers += 1;
+        if (isPro) {
+          gPt.newPros += 1;
         } else {
-          point.newCustomers += 1;
+          gPt.newCustomers += 1;
+        }
+      }
+      const mPt = calendarBuckets.monthlyByKey.get(key);
+      if (mPt) {
+        if (isPro) {
+          mPt.newPros += 1;
+        } else {
+          mPt.newCustomers += 1;
         }
       }
     }
-  }
+  } else {
+    const legacyBuckets = buildGrowthBuckets(range, now, earliestMs);
+    growthTrendGranularity = legacyBuckets.granularity;
+    growthTrend = legacyBuckets.buckets;
+    const bucketByKey = legacyBuckets.bucketByKey;
 
-  // 4. 12-Month Growth, Job Completion & Revenue (GMV) Trend
-  const { buckets: monthlyGrowth, byKey: monthlyByKey } =
-    buildLast12MonthBuckets(now);
+    const getBucketKey = (iso: string): string | null => {
+      const parsed = new Date(iso);
+      if (Number.isNaN(parsed.getTime())) return null;
+      const ms =
+        growthTrendGranularity === "daily"
+          ? getKarachiDayStartMs(parsed)
+          : getKarachiWeekStartMs(parsed);
+      return formatDayKeyFromUtcMs(ms);
+    };
 
-  for (const profile of profiles) {
-    if (profile.role === "admin") continue;
-    const mk = getKarachiMonthKey(profile.created_at);
-    if (!mk) continue;
-    const pt = monthlyByKey.get(mk);
-    if (!pt) continue;
-    if (verifiedProIds.has(String(profile.id))) {
-      pt.newPros += 1;
-    } else {
-      pt.newCustomers += 1;
+    for (const job of postedJobsInRange) {
+      const key = getBucketKey(job.created_at);
+      if (key) {
+        const point = bucketByKey.get(key);
+        if (point) point.newJobs += 1;
+      }
     }
-  }
 
-  for (const job of allPostedJobs) {
-    const createdMk = getKarachiMonthKey(job.created_at);
-    if (createdMk) {
-      const pt = monthlyByKey.get(createdMk);
-      if (pt) pt.newJobs += 1;
+    for (const profile of profiles) {
+      if (profile.role === "admin" || !isInRange(profile.created_at)) continue;
+      const key = getBucketKey(profile.created_at);
+      if (key) {
+        const point = bucketByKey.get(key);
+        if (point) {
+          point.newUsers += 1;
+          if (verifiedProIds.has(String(profile.id))) {
+            point.newPros += 1;
+          } else {
+            point.newCustomers += 1;
+          }
+        }
+      }
     }
-    if (job.status === "Completed") {
-      const compMk = getKarachiMonthKey(job.updated_at ?? job.created_at);
-      if (compMk) {
-        const pt = monthlyByKey.get(compMk);
-        if (pt) {
-          const split = computeRevenueSplit(
-            acceptedPriceByJobId.get(String(job.id)) ?? 0
-          );
-          pt.completedJobs += 1;
-          pt.gmvPkr += split.grossPkr;
-          pt.platformProfitPkr += split.platformFeePkr;
-          pt.proPayoutPkr += split.netProfitPkr;
+
+    // 4. 12-Month Growth, Job Completion & Revenue (GMV) Trend
+    const last12 = buildLast12MonthBuckets(now);
+    monthlyGrowth = last12.buckets;
+    const monthlyByKey = last12.byKey;
+
+    for (const profile of profiles) {
+      if (profile.role === "admin") continue;
+      const mk = getKarachiMonthKey(profile.created_at);
+      if (!mk) continue;
+      const pt = monthlyByKey.get(mk);
+      if (!pt) continue;
+      if (verifiedProIds.has(String(profile.id))) {
+        pt.newPros += 1;
+      } else {
+        pt.newCustomers += 1;
+      }
+    }
+
+    for (const job of allPostedJobs) {
+      const createdMk = getKarachiMonthKey(job.created_at);
+      if (createdMk) {
+        const pt = monthlyByKey.get(createdMk);
+        if (pt) pt.newJobs += 1;
+      }
+      if (job.status === "Completed") {
+        const compMk = getKarachiMonthKey(job.updated_at ?? job.created_at);
+        if (compMk) {
+          const pt = monthlyByKey.get(compMk);
+          if (pt) {
+            const split = computeRevenueSplit(
+              acceptedPriceByJobId.get(String(job.id)) ?? 0
+            );
+            pt.completedJobs += 1;
+            pt.gmvPkr += split.grossPkr;
+            pt.platformProfitPkr += split.platformFeePkr;
+            pt.proPayoutPkr += split.netProfitPkr;
+          }
         }
       }
     }

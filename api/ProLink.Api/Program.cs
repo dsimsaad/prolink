@@ -3,9 +3,11 @@ using System.IO.Pipelines;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.IdentityModel.Tokens;
+using Npgsql;
 using ProLink.Api.Auth;
 using ProLink.Api.Data;
 using ProLink.Api.Endpoints;
@@ -24,7 +26,11 @@ if (!string.IsNullOrWhiteSpace(port))
 }
 
 var origins = (builder.Configuration["ALLOWED_ORIGINS"] ?? "http://localhost:3000")
-    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    .Select(o => o.TrimEnd('/'))
+    .Where(o => !string.IsNullOrWhiteSpace(o))
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray();
 
 builder.Services.AddResponseCompression(options =>
 {
@@ -119,10 +125,46 @@ var sharedErrorJsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.We
 
 var app = builder.Build();
 
+app.UseCors("web");
+
 app.UseExceptionHandler(errApp =>
 {
     errApp.Run(async context =>
     {
+        var exceptionFeature = context.Features.Get<IExceptionHandlerFeature>();
+        Exception? ex = exceptionFeature?.Error;
+        if (ex is not null)
+        {
+            app.Logger.LogError(
+                ex,
+                "Unhandled exception on {Method} {Path}",
+                context.Request.Method,
+                context.Request.Path);
+        }
+
+        if (ex is InvalidOperationException &&
+            ex.Message.Contains("DATABASE_URL", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            context.Response.ContentType = "application/json";
+            var dbPayload = new ApiErrorResponse(
+                "database_not_configured",
+                "DATABASE_URL is not configured on the C# Core Engine API.");
+            await context.Response.WriteAsync(JsonSerializer.Serialize(dbPayload, sharedErrorJsonOptions));
+            return;
+        }
+
+        if (ex is PostgresException pgEx && pgEx.SqlState == "42P01")
+        {
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            context.Response.ContentType = "application/json";
+            var schemaPayload = new ApiErrorResponse(
+                "schema_not_migrated",
+                "Required database tables are missing. Apply migration 041_insights_anomalies_and_segments.sql in Supabase.");
+            await context.Response.WriteAsync(JsonSerializer.Serialize(schemaPayload, sharedErrorJsonOptions));
+            return;
+        }
+
         context.Response.StatusCode = StatusCodes.Status500InternalServerError;
         context.Response.ContentType = "application/json";
         var payload = new ApiErrorResponse("internal_error", "An unexpected server error occurred.");
@@ -165,7 +207,6 @@ app.Use(async (context, next) =>
     await next();
 });
 
-app.UseCors("web");
 app.UseAuthentication();
 app.UseMiddleware<AdminRateLimitMiddleware>();
 app.UseAuthorization();

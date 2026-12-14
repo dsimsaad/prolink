@@ -3085,7 +3085,7 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
                     j.category_id,
                     c.name AS category_name,
                     o.price,
-                    o.inspection_fee,
+                    COALESCE(o.inspection_fee, 0) AS inspection_fee,
                     o.eta_minutes,
                     o.status,
                     o.created_at
@@ -3173,13 +3173,14 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
             upserted += await cmd.ExecuteNonQueryAsync(ct);
         }
 
+        using var summaryDoc = JsonDocument.Parse(string.IsNullOrWhiteSpace(summaryJson) ? "{}" : summaryJson);
         string detailsJson = JsonSerializer.Serialize(new
         {
             days,
             provenance,
             flagsReturned = flags.Count,
             flagsUpserted = upserted,
-            summary = JsonDocument.Parse(string.IsNullOrWhiteSpace(summaryJson) ? "{}" : summaryJson).RootElement,
+            summary = summaryDoc.RootElement,
         }, WebJsonOptions);
 
         await using (var auditCmd = new NpgsqlCommand(auditSql, conn, tx))

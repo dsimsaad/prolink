@@ -1,6 +1,8 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
 using ProLink.Api.Models;
 
 namespace ProLink.Api.Services;
@@ -10,6 +12,17 @@ public sealed class InsightUnavailableException : Exception
     public InsightUnavailableException(string message, Exception? inner = null)
         : base(message, inner)
     {
+    }
+}
+
+public sealed class InsightValidationException : Exception
+{
+    public string Code { get; }
+
+    public InsightValidationException(string code, string message)
+        : base(message)
+    {
+        Code = code;
     }
 }
 
@@ -35,13 +48,18 @@ public sealed class InsightClient : IInsightClient
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(50);
+    private static readonly TimeSpan ColdStartRetryDelay = TimeSpan.FromMilliseconds(1500);
+
     private readonly HttpClient _http;
     private readonly IConfiguration _config;
+    private readonly ILogger<InsightClient>? _logger;
 
-    public InsightClient(HttpClient http, IConfiguration config)
+    public InsightClient(HttpClient http, IConfiguration config, ILogger<InsightClient>? logger = null)
     {
         _http = http;
         _config = config;
+        _logger = logger;
     }
 
     public async Task<InsightAnomalyScanResult> ScanAnomaliesAsync(
@@ -84,52 +102,25 @@ public sealed class InsightClient : IInsightClient
             }),
         };
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/anomaly/scan")
-        {
-            Content = JsonContent.Create(requestPayload, options: SnakeJsonOptions),
-        };
-        request.Headers.Add("X-Insight-Key", apiKey);
-
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeoutCts.CancelAfter(TimeSpan.FromSeconds(10));
+        timeoutCts.CancelAfter(RequestTimeout);
 
-        HttpResponseMessage response;
-        try
-        {
-            response = await _http.SendAsync(request, timeoutCts.Token);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
-        {
-            if (ct.IsCancellationRequested)
+        using var response = await SendWithColdStartRetryAsync(
+            () =>
             {
-                throw;
-            }
-            throw new InsightUnavailableException("The analysis service is not available right now.", ex);
-        }
-
-        using (response)
-        {
-            if (!response.IsSuccessStatusCode)
-            {
-                throw new InsightUnavailableException($"Insight service returned status {(int)response.StatusCode}.");
-            }
-
-            string rawJson;
-            try
-            {
-                rawJson = await response.Content.ReadAsStringAsync(timeoutCts.Token);
-            }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
-            {
-                if (ct.IsCancellationRequested)
+                var req = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/anomaly/scan")
                 {
-                    throw;
-                }
-                throw new InsightUnavailableException("Failed reading response from analysis service.", ex);
-            }
+                    Content = JsonContent.Create(requestPayload, options: SnakeJsonOptions),
+                };
+                req.Headers.Add("X-Insight-Key", apiKey);
+                return req;
+            },
+            "/anomaly/scan",
+            ct,
+            timeoutCts.Token);
 
-            return ParseAnomalyScanResponse(rawJson, source);
-        }
+        string rawJson = await ReadResponseBodyOrThrowAsync(response, "/anomaly/scan", ct, timeoutCts.Token);
+        return ParseAnomalyScanResponse(rawJson, source);
     }
 
     public async Task<InsightSegmentRecomputeResult> RecomputeSegmentsAsync(
@@ -159,52 +150,182 @@ public sealed class InsightClient : IInsightClient
             }),
         };
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/segments/recompute")
-        {
-            Content = JsonContent.Create(requestPayload, options: SnakeJsonOptions),
-        };
-        request.Headers.Add("X-Insight-Key", apiKey);
-
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeoutCts.CancelAfter(TimeSpan.FromSeconds(10));
+        timeoutCts.CancelAfter(RequestTimeout);
 
-        HttpResponseMessage response;
-        try
-        {
-            response = await _http.SendAsync(request, timeoutCts.Token);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
-        {
-            if (ct.IsCancellationRequested)
+        using var response = await SendWithColdStartRetryAsync(
+            () =>
             {
-                throw;
-            }
-            throw new InsightUnavailableException("The analysis service is not available right now.", ex);
-        }
+                var req = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/segments/recompute")
+                {
+                    Content = JsonContent.Create(requestPayload, options: SnakeJsonOptions),
+                };
+                req.Headers.Add("X-Insight-Key", apiKey);
+                return req;
+            },
+            "/segments/recompute",
+            ct,
+            timeoutCts.Token);
 
-        using (response)
+        string rawJson = await ReadResponseBodyOrThrowAsync(response, "/segments/recompute", ct, timeoutCts.Token);
+        return ParseSegmentRecomputeResponse(rawJson, source);
+    }
+
+    private async Task<HttpResponseMessage> SendWithColdStartRetryAsync(
+        Func<HttpRequestMessage> buildRequest,
+        string endpoint,
+        CancellationToken callerCt,
+        CancellationToken timeoutCt)
+    {
+        for (int attempt = 0; attempt < 2; attempt++)
         {
-            if (!response.IsSuccessStatusCode)
-            {
-                throw new InsightUnavailableException($"Insight service returned status {(int)response.StatusCode}.");
-            }
-
-            string rawJson;
+            using var request = buildRequest();
+            HttpResponseMessage? response = null;
             try
             {
-                rawJson = await response.Content.ReadAsStringAsync(timeoutCts.Token);
+                response = await _http.SendAsync(request, timeoutCt);
+                if (!IsTransientGatewayStatus(response.StatusCode) || attempt == 1)
+                {
+                    return response;
+                }
+
+                _logger?.LogWarning(
+                    "Insight service returned transient status {StatusCode} for {Endpoint}; retrying after cold-start delay.",
+                    (int)response.StatusCode,
+                    endpoint);
+                response.Dispose();
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
             {
-                if (ct.IsCancellationRequested)
+                response?.Dispose();
+                if (callerCt.IsCancellationRequested)
                 {
                     throw;
                 }
-                throw new InsightUnavailableException("Failed reading response from analysis service.", ex);
+
+                if (attempt == 1 || timeoutCt.IsCancellationRequested)
+                {
+                    _logger?.LogWarning(ex, "Insight service request failed for {Endpoint}.", endpoint);
+                    throw new InsightUnavailableException("The analysis service is not available right now.", ex);
+                }
+
+                _logger?.LogWarning(
+                    ex,
+                    "Insight service request failed transiently for {Endpoint}; retrying after cold-start delay.",
+                    endpoint);
             }
 
-            return ParseSegmentRecomputeResponse(rawJson, source);
+            try
+            {
+                await Task.Delay(ColdStartRetryDelay, timeoutCt);
+            }
+            catch (OperationCanceledException ex)
+            {
+                if (callerCt.IsCancellationRequested)
+                {
+                    throw;
+                }
+                throw new InsightUnavailableException("The analysis service is not available right now.", ex);
+            }
         }
+
+        throw new InsightUnavailableException("The analysis service is not available right now.");
+    }
+
+    private async Task<string> ReadResponseBodyOrThrowAsync(
+        HttpResponseMessage response,
+        string endpoint,
+        CancellationToken callerCt,
+        CancellationToken timeoutCt)
+    {
+        string rawJson;
+        try
+        {
+            rawJson = await response.Content.ReadAsStringAsync(timeoutCt);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
+        {
+            if (callerCt.IsCancellationRequested)
+            {
+                throw;
+            }
+            throw new InsightUnavailableException("Failed reading response from analysis service.", ex);
+        }
+
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            _logger?.LogWarning("Insight service rejected X-Insight-Key (401) for {Endpoint}.", endpoint);
+            throw new InsightUnavailableException(
+                "Insight service rejected X-Insight-Key (401). Ensure INSIGHT_API_KEY matches on both services.");
+        }
+
+        if (response.StatusCode == HttpStatusCode.UnprocessableEntity)
+        {
+            var (code, message) = ParseUpstreamError(rawJson, "validation_error", "The analysis service rejected the input payload.");
+            _logger?.LogWarning("Insight service returned 422 ({Code}) for {Endpoint}: {Message}", code, endpoint, message);
+            throw new InsightValidationException(code, message);
+        }
+
+        if (response.StatusCode == HttpStatusCode.ServiceUnavailable)
+        {
+            var (code, _) = ParseUpstreamError(rawJson, "unavailable", "The analysis service is not available right now.");
+            if (string.Equals(code, "not_configured", StringComparison.Ordinal))
+            {
+                _logger?.LogWarning("Insight service reported INSIGHT_API_KEY is not configured for {Endpoint}.", endpoint);
+                throw new InsightUnavailableException(
+                    "INSIGHT_API_KEY is not configured on the Python Insight service.");
+            }
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            _logger?.LogWarning("Insight service returned status {StatusCode} for {Endpoint}.", (int)response.StatusCode, endpoint);
+            throw new InsightUnavailableException($"Insight service returned status {(int)response.StatusCode}.");
+        }
+
+        return rawJson;
+    }
+
+    private static bool IsTransientGatewayStatus(HttpStatusCode statusCode) =>
+        statusCode is HttpStatusCode.BadGateway
+            or HttpStatusCode.ServiceUnavailable
+            or HttpStatusCode.GatewayTimeout;
+
+    private static (string Code, string Message) ParseUpstreamError(
+        string rawJson,
+        string fallbackCode,
+        string fallbackMessage)
+    {
+        if (string.IsNullOrWhiteSpace(rawJson))
+        {
+            return (fallbackCode, fallbackMessage);
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(rawJson);
+            var root = doc.RootElement;
+            if (root.ValueKind == JsonValueKind.Object)
+            {
+                if (root.TryGetProperty("detail", out var detailEl) && detailEl.ValueKind == JsonValueKind.Object)
+                {
+                    root = detailEl;
+                }
+                string code = root.TryGetProperty("code", out var cEl) && cEl.ValueKind == JsonValueKind.String
+                    ? (cEl.GetString() ?? fallbackCode)
+                    : fallbackCode;
+                string message = root.TryGetProperty("message", out var mEl) && mEl.ValueKind == JsonValueKind.String
+                    ? (mEl.GetString() ?? fallbackMessage)
+                    : fallbackMessage;
+                return (code, message);
+            }
+        }
+        catch (JsonException)
+        {
+            // Fall through to default message.
+        }
+
+        return (fallbackCode, fallbackMessage);
     }
 
     private (string BaseUrl, string ApiKey) ResolveSettings()
@@ -213,7 +334,7 @@ public sealed class InsightClient : IInsightClient
         string? key = (_config["INSIGHT_API_KEY"] ?? Environment.GetEnvironmentVariable("INSIGHT_API_KEY"))?.Trim();
         if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(key))
         {
-            throw new InsightUnavailableException("Insight service URL or API key is not configured.");
+            throw new InsightUnavailableException("INSIGHT_URL or INSIGHT_API_KEY is not configured on the C# Core Engine API.");
         }
         return (url, key);
     }

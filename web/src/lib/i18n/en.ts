@@ -563,7 +563,6 @@ export const en = {
   "admin.analytics.description": "Marketplace growth, completion funnels, and category performance.",
   "admin.insights.title": "Insights",
   "admin.marketInsights.title": "Market insights",
-  "admin.insights.description": "Classifier model card, unusual-activity signals for review, and area market segments.",
   "admin.audit.title": "Audit log",
   "admin.audit.description": "Chronological record of administrative moderation and system actions.",
   "admin.network.title": "Network health",

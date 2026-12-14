@@ -15,6 +15,19 @@ export interface ColdStartFetchOptions {
 
 const COLD_START_GATEWAY_STATUSES = new Set([502, 503, 504]);
 
+function isLocalhostTarget(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return (
+      parsed.hostname === "localhost" ||
+      parsed.hostname === "127.0.0.1" ||
+      parsed.hostname === "::1"
+    );
+  } catch {
+    return false;
+  }
+}
+
 function delayWithSignal(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
@@ -48,7 +61,8 @@ export async function fetchWithColdStartHandling(
 ): Promise<Response> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
   const wakingDelayMs = options.wakingDelayMs ?? WAKING_NOTICE_DELAY_MS;
-  const shouldRetry = options.retryOnColdStart ?? true;
+  const isLocalTarget = isLocalhostTarget(url);
+  const shouldRetry = options.retryOnColdStart ?? !isLocalTarget;
 
   const controller = new AbortController();
   const externalAbort = () => controller.abort();

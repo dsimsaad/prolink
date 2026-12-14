@@ -70,7 +70,9 @@ export interface ProAnalyticsData {
   } | null;
 }
 
-export type AdminAnalyticsRange = "7d" | "30d" | "all";
+export type OverviewPeriod = "monthly" | "yearly" | "lifetime";
+
+export type AdminAnalyticsRange = "7d" | "30d" | "all" | OverviewPeriod;
 
 export interface PlatformGrowthPoint {
   key: string;

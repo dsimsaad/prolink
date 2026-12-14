@@ -565,7 +565,6 @@ export const ur: Record<TranslationKey, string> = {
   "admin.analytics.description": "مارکیٹ پلیس کی ترقی، تکمیل کی شرح اور کیٹیگری کارکردگی۔",
   "admin.insights.title": "بصیرت اور تجزیات",
   "admin.marketInsights.title": "مارکیٹ بصیرت",
-  "admin.insights.description": "ماڈل کارڈ، جائزے کے لیے غیر معمولی سرگرمی کے اشارے، اور علاقائی مارکیٹ سیگمنٹس۔",
   "admin.audit.title": "آڈٹ لاگ",
   "admin.audit.description": "ایڈمن ماڈریشن اور سسٹم کارروائیوں کا مکمل ریکارڈ۔",
   "admin.network.title": "نیٹ ورک ہیلتھ",

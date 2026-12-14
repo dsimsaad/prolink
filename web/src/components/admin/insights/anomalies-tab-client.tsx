@@ -15,16 +15,17 @@ import type {
   AnomalyEntityType,
   AnomalyFlagRow,
   AnomalyFlagStatus,
+  AnomalyScanResponseDto,
 } from "@/lib/admin/types";
 import { AdminApiError, runAdminAnomalyScan } from "@/lib/api/admin";
-import { ProvenanceBanner } from "@/components/admin/insights/provenance-banner";
+import { AnalyticsKpiCard } from "@/components/analytics/analytics-primitives";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
+import { cn } from "@/components/ui/cn";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { Dialog } from "@/components/ui/dialog";
 import { FormField, Select, Textarea } from "@/components/ui/form-controls";
 import { InlineAlert, WakingServerAlert } from "@/components/ui/inline-alert";
-import { StatCard } from "@/components/ui/stat-card";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
 
@@ -36,6 +37,12 @@ const RULE_LABELS: Record<string, string> = {
   duplicate_jobs: "Repeated job postings",
   high_cancel_dispute_rate: "High cancellation or dispute rate",
   isolation_forest: "Statistical multivariate hint",
+};
+
+const ENTITY_BADGE_CLASSES: Record<AnomalyEntityType, string> = {
+  job: "bg-[var(--tile-cobalt-bg)] text-[var(--tile-cobalt-fg)]",
+  offer: "bg-[var(--tile-saffron-bg)] text-[var(--tile-saffron-fg)]",
+  user: "bg-[var(--tile-sky-bg)] text-[var(--tile-sky-fg)]",
 };
 
 function formatRuleLabel(rule: string): string {
@@ -52,13 +59,49 @@ function formatEvidenceValue(val: number): string {
   return val.toFixed(2);
 }
 
+function resolveEntityTarget(row: AnomalyFlagRow): {
+  href: string | null;
+  label: string;
+} {
+  if (row.entity_type === "job") {
+    return {
+      href: `/admin/jobs/${row.entity_id}`,
+      label: `Job ${row.entity_id.slice(0, 8)}`,
+    };
+  }
+  if (row.entity_type === "offer") {
+    return {
+      href: row.offer_job_id ? `/admin/jobs/${row.offer_job_id}` : null,
+      label: row.offer_job_id
+        ? `Offer (job ${row.offer_job_id.slice(0, 8)})`
+        : `Offer ${row.entity_id.slice(0, 8)}`,
+    };
+  }
+  if (row.entity_type === "user") {
+    return {
+      href: `/admin/users?q=${encodeURIComponent(row.entity_id)}`,
+      label: `User ${row.entity_id.slice(0, 8)}`,
+    };
+  }
+  return {
+    href: null,
+    label: `${row.entity_type} ${row.entity_id.slice(0, 8)}`,
+  };
+}
+
 function normalizeFlagRow(raw: Record<string, unknown>): AnomalyFlagRow {
   const rawReasons = Array.isArray(raw.reasons)
     ? raw.reasons.filter((item): item is string => typeof item === "string")
     : [];
   const rawEvidence: Record<string, number> = {};
-  if (raw.evidence && typeof raw.evidence === "object" && !Array.isArray(raw.evidence)) {
-    for (const [k, v] of Object.entries(raw.evidence as Record<string, unknown>)) {
+  if (
+    raw.evidence &&
+    typeof raw.evidence === "object" &&
+    !Array.isArray(raw.evidence)
+  ) {
+    for (const [k, v] of Object.entries(
+      raw.evidence as Record<string, unknown>
+    )) {
       if (typeof v === "number" && Number.isFinite(v)) {
         rawEvidence[k] = v;
       }
@@ -89,6 +132,41 @@ function normalizeFlagRow(raw: Record<string, unknown>): AnomalyFlagRow {
   };
 }
 
+function ScoreBadge({ score }: { score: number }) {
+  const pct = Math.max(4, Math.min(100, Math.round(score * 100)));
+  const pillClass =
+    score >= 0.85
+      ? "bg-[var(--danger-soft)] text-[var(--danger)]"
+      : score >= 0.7
+        ? "bg-[var(--warning-soft)] text-[var(--warning)]"
+        : "bg-[var(--brand-soft)] text-[var(--brand)]";
+  const barClass =
+    score >= 0.85
+      ? "bg-[var(--danger)]"
+      : score >= 0.7
+        ? "bg-[var(--warning)]"
+        : "bg-[var(--primary)]";
+
+  return (
+    <div className="w-24 space-y-1.5">
+      <span
+        className={cn(
+          "inline-flex rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
+          pillClass
+        )}
+      >
+        {score.toFixed(3)}
+      </span>
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]">
+        <div
+          className={cn("h-full rounded-full", barClass)}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function AnomaliesTabClient() {
   const { toast } = useToast();
   const [flags, setFlags] = useState<AnomalyFlagRow[]>([]);
@@ -98,10 +176,17 @@ export function AnomaliesTabClient() {
 
   const [scanDays, setScanDays] = useState("7");
   const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [lastScanResult, setLastScanResult] =
+    useState<AnomalyScanResponseDto | null>(null);
 
-  const [statusFilter, setStatusFilter] = useState<"all" | AnomalyFlagStatus>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | AnomalyFlagStatus>(
+    "all"
+  );
   const [ruleFilter, setRuleFilter] = useState<string>("all");
-  const [entityFilter, setEntityFilter] = useState<"all" | AnomalyEntityType>("all");
+  const [entityFilter, setEntityFilter] = useState<"all" | AnomalyEntityType>(
+    "all"
+  );
 
   const [reviewTarget, setReviewTarget] = useState<{
     flag: AnomalyFlagRow;
@@ -130,7 +215,9 @@ export function AnomaliesTabClient() {
         return;
       }
 
-      const mapped = ((data ?? []) as Record<string, unknown>[]).map(normalizeFlagRow);
+      const mapped = ((data ?? []) as Record<string, unknown>[]).map(
+        normalizeFlagRow
+      );
 
       // Resolve job_id for offer flags so admins can jump straight to the parent job.
       const offerIds = mapped
@@ -142,7 +229,10 @@ export function AnomaliesTabClient() {
           .select("id, job_id")
           .in("id", offerIds);
         const offerJobMap = new Map<string, string>();
-        for (const row of (offersData ?? []) as Array<{ id: string; job_id: string }>) {
+        for (const row of (offersData ?? []) as Array<{
+          id: string;
+          job_id: string;
+        }>) {
           offerJobMap.set(row.id, row.job_id);
         }
         for (const flag of mapped) {
@@ -154,7 +244,9 @@ export function AnomaliesTabClient() {
 
       setFlags(mapped);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load anomaly signals.");
+      setError(
+        err instanceof Error ? err.message : "Could not load anomaly signals."
+      );
     } finally {
       setLoading(false);
     }
@@ -169,10 +261,12 @@ export function AnomaliesTabClient() {
 
   async function handleRunScan() {
     setScanning(true);
+    setScanError(null);
     try {
       const result = await runAdminAnomalyScan(Number(scanDays) || 7, {
         onWakingUp: setWakingUp,
       });
+      setLastScanResult(result);
       toast({
         title: "Unusual-activity scan finished",
         description: `Scanned ${result.jobsScanned} jobs and ${result.offersScanned} offers. Returned ${result.flagsReturned} signals (${result.flagsUpserted} updated).`,
@@ -186,6 +280,7 @@ export function AnomaliesTabClient() {
           : err instanceof Error
             ? err.message
             : "The analysis service is not available right now.";
+      setScanError(msg);
       toast({
         title: "Scan did not complete",
         description: msg,
@@ -196,7 +291,10 @@ export function AnomaliesTabClient() {
     }
   }
 
-  function openReviewDialog(flag: AnomalyFlagRow, decision: "dismissed" | "confirmed") {
+  function openReviewDialog(
+    flag: AnomalyFlagRow,
+    decision: "dismissed" | "confirmed"
+  ) {
     setReviewTarget({ flag, decision });
     setReviewNote("");
     setReviewError(null);
@@ -215,11 +313,14 @@ export function AnomaliesTabClient() {
     setReviewError(null);
     try {
       const supabase = createClient();
-      const { error: rpcErr } = await supabase.rpc("admin_review_anomaly_flag", {
-        p_id: reviewTarget.flag.id,
-        p_status: reviewTarget.decision,
-        p_note: cleanNote,
-      });
+      const { error: rpcErr } = await supabase.rpc(
+        "admin_review_anomaly_flag",
+        {
+          p_id: reviewTarget.flag.id,
+          p_status: reviewTarget.decision,
+          p_note: cleanNote,
+        }
+      );
       if (rpcErr) {
         setReviewError(rpcErr.message);
         return;
@@ -251,7 +352,10 @@ export function AnomaliesTabClient() {
       if (f.status === "open") open += 1;
       else if (f.status === "dismissed") dismissed += 1;
       else if (f.status === "confirmed") confirmed += 1;
-      if (!latestCreated || Date.parse(f.created_at) > Date.parse(latestCreated)) {
+      if (
+        !latestCreated ||
+        Date.parse(f.created_at) > Date.parse(latestCreated)
+      ) {
         latestCreated = f.created_at;
       }
     }
@@ -273,50 +377,38 @@ export function AnomaliesTabClient() {
     });
   }, [flags, statusFilter, ruleFilter, entityFilter]);
 
-  const hasSynthetic = useMemo(
-    () => flags.some((f) => f.provenance === "synthetic" || f.provenance === "demo"),
-    [flags]
-  );
-
   const columns: DataTableColumn<AnomalyFlagRow>[] = useMemo(
     () => [
       {
         key: "entity",
         header: "Target",
         render: (row) => {
-          let href: string | null = null;
-          let linkLabel = `${row.entity_type} ${row.entity_id.slice(0, 8)}`;
-          if (row.entity_type === "job") {
-            href = `/admin/jobs/${row.entity_id}`;
-            linkLabel = `Job ${row.entity_id.slice(0, 8)}`;
-          } else if (row.entity_type === "offer") {
-            href = row.offer_job_id ? `/admin/jobs/${row.offer_job_id}` : null;
-            linkLabel = row.offer_job_id
-              ? `Offer (job ${row.offer_job_id.slice(0, 8)})`
-              : `Offer ${row.entity_id.slice(0, 8)}`;
-          } else if (row.entity_type === "user") {
-            href = `/admin/users?q=${encodeURIComponent(row.entity_id)}`;
-            linkLabel = `User ${row.entity_id.slice(0, 8)}`;
-          }
-
+          const target = resolveEntityTarget(row);
           return (
-            <div className="space-y-1">
-              {href ? (
-                <Link
-                  href={href}
-                  className="font-medium text-[var(--primary)] hover:underline"
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  className={cn(
+                    "inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+                    ENTITY_BADGE_CLASSES[row.entity_type]
+                  )}
                 >
-                  {linkLabel}
-                </Link>
-              ) : (
-                <span className="font-medium text-[var(--text)]">{linkLabel}</span>
-              )}
-              <div className="flex items-center gap-1.5">
-                <StatusChip status={row.status} />
-                <span className="text-[11px] uppercase text-[var(--text-muted)]">
-                  {row.provenance}
+                  {row.entity_type}
                 </span>
+                {target.href ? (
+                  <Link
+                    href={target.href}
+                    className="text-sm font-medium text-[var(--primary)] hover:underline"
+                  >
+                    {target.label}
+                  </Link>
+                ) : (
+                  <span className="text-sm font-medium text-[var(--text)]">
+                    {target.label}
+                  </span>
+                )}
               </div>
+              <StatusChip status={row.status} />
             </div>
           );
         },
@@ -326,17 +418,20 @@ export function AnomaliesTabClient() {
         header: "Signal",
         render: (row) => (
           <div className="max-w-md space-y-1.5">
-            <p className="font-semibold text-[var(--text)]">
+            <p className="text-sm font-semibold text-[var(--text)]">
               {formatRuleLabel(row.rule)}
             </p>
-            <ul className="list-disc space-y-0.5 ps-4 text-xs text-[var(--text-muted)]">
-              {row.reasons.map((r, idx) => (
-                <li key={idx}>{r}</li>
-              ))}
-            </ul>
+            {row.reasons.length > 0 && (
+              <ul className="list-disc space-y-0.5 ps-4 text-xs text-[var(--text-muted)]">
+                {row.reasons.map((r, idx) => (
+                  <li key={idx}>{r}</li>
+                ))}
+              </ul>
+            )}
             {row.review_note && (
-              <p className="text-xs text-[var(--text-muted)]">
-                <strong className="text-[var(--text)]">Review note:</strong> {row.review_note}
+              <p className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-muted)]/50 px-2.5 py-1.5 text-xs text-[var(--text-muted)]">
+                <strong className="text-[var(--text)]">Review note:</strong>{" "}
+                {row.review_note}
               </p>
             )}
           </div>
@@ -345,28 +440,7 @@ export function AnomaliesTabClient() {
       {
         key: "score",
         header: "Score",
-        render: (row) => {
-          const pct = Math.max(4, Math.min(100, Math.round(row.score * 100)));
-          return (
-            <div className="w-24 space-y-1">
-              <span className="text-xs font-semibold tabular-nums text-[var(--text)]">
-                {row.score.toFixed(3)}
-              </span>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]">
-                <div
-                  className={
-                    row.score >= 0.85
-                      ? "h-full rounded-full bg-[var(--danger)]"
-                      : row.score >= 0.7
-                        ? "h-full rounded-full bg-[var(--warning)]"
-                        : "h-full rounded-full bg-[var(--primary)]"
-                  }
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-            </div>
-          );
-        },
+        render: (row) => <ScoreBadge score={row.score} />,
       },
       {
         key: "evidence",
@@ -377,13 +451,13 @@ export function AnomaliesTabClient() {
             return <span className="text-xs text-[var(--text-muted)]">—</span>;
           }
           return (
-            <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs">
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-[var(--radius-control)] bg-[var(--surface-muted)]/45 px-2.5 py-2 text-xs">
               {entries.map(([k, v]) => (
                 <div key={k} className="contents">
                   <dt className="truncate text-[var(--text-muted)]">
                     {formatEvidenceKey(k)}
                   </dt>
-                  <dd className="text-right font-medium tabular-nums text-[var(--text)]">
+                  <dd className="text-right font-semibold tabular-nums text-[var(--text)]">
                     {formatEvidenceValue(v)}
                   </dd>
                 </div>
@@ -409,90 +483,113 @@ export function AnomaliesTabClient() {
     <div className="space-y-6">
       <WakingServerAlert visible={wakingUp} />
 
-      <InlineAlert tone="info" role="status" title="Signals for review">
-        Signals are hints for review, not accusations. Nothing happens automatically.
-      </InlineAlert>
-
-      {hasSynthetic && (
-        <ProvenanceBanner
-          source="synthetic"
-          synthetic
-          detail="Some flagged records in this queue came from synthetic or demo data."
-        />
-      )}
-
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
+      {/* Summary KPI Cards */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <AnalyticsKpiCard
           label="Open signals"
           value={counts.open}
-          caption="Waiting for admin review"
+          subtitle="Waiting for admin review"
           icon={<AlertTriangle className="h-5 w-5" />}
+          accent="amber"
         />
-        <StatCard
+        <AnalyticsKpiCard
           label="Confirmed"
           value={counts.confirmed}
-          caption="Verified unusual activity"
+          subtitle="Verified unusual activity"
           icon={<CheckCircle2 className="h-5 w-5" />}
+          accent="rose"
         />
-        <StatCard
+        <AnalyticsKpiCard
           label="Dismissed"
           value={counts.dismissed}
-          caption="Reviewed and cleared"
+          subtitle="Reviewed and cleared"
           icon={<XCircle className="h-5 w-5" />}
+          accent="teal"
         />
-        <StatCard
+        <AnalyticsKpiCard
           label="Latest signal"
           value={
             counts.latestCreated
               ? new Date(counts.latestCreated).toLocaleDateString()
               : "None"
           }
-          caption={
+          subtitle={
             counts.latestCreated
               ? new Date(counts.latestCreated).toLocaleTimeString()
               : "Run a scan to inspect recent activity"
           }
           icon={<Clock className="h-5 w-5" />}
+          accent="sky"
         />
       </div>
 
       {/* Scan Controls */}
-      <Card className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <CardHeader
-            title="Run unusual-activity scan"
-            description="Computes non-personal numeric and duplicate-hash features in SQL and scores them via the Insight service."
-          />
-        </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="w-36">
-            <FormField label="Lookback window">
-              {({ id }) => (
-                <Select
-                  id={id}
-                  value={scanDays}
-                  onChange={(e) => setScanDays(e.target.value)}
-                >
-                  <option value="1">Last 1 day</option>
-                  <option value="3">Last 3 days</option>
-                  <option value="7">Last 7 days</option>
-                  <option value="14">Last 14 days</option>
-                  <option value="30">Last 30 days</option>
-                </Select>
-              )}
-            </FormField>
+      <Card className="space-y-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0 space-y-2">
+            <CardHeader
+              title="Run unusual-activity scan"
+              className="border-b-0 pb-0"
+            />
+            {lastScanResult && (
+              <p className="inline-flex items-center gap-2 rounded-full border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] px-3 py-1 text-xs font-medium tabular-nums text-[var(--brand)]">
+                Scanned {lastScanResult.jobsScanned} jobs ·{" "}
+                {lastScanResult.offersScanned} offers ·{" "}
+                {lastScanResult.flagsReturned} signals
+              </p>
+            )}
           </div>
-          <Button
-            type="button"
-            loading={scanning}
-            disabled={scanning}
-            onClick={() => void handleRunScan()}
-            icon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
-          >
-            {scanning ? "Scanning..." : "Run scan"}
-          </Button>
+
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="w-40">
+              <FormField label="Lookback window">
+                {({ id }) => (
+                  <Select
+                    id={id}
+                    value={scanDays}
+                    onChange={(e) => setScanDays(e.target.value)}
+                  >
+                    <option value="1">Last 1 day</option>
+                    <option value="3">Last 3 days</option>
+                    <option value="7">Last 7 days</option>
+                    <option value="14">Last 14 days</option>
+                    <option value="30">Last 30 days</option>
+                  </Select>
+                )}
+              </FormField>
+            </div>
+            <Button
+              type="button"
+              loading={scanning}
+              disabled={scanning}
+              onClick={() => void handleRunScan()}
+              icon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
+            >
+              {scanning ? "Scanning..." : "Run scan"}
+            </Button>
+          </div>
         </div>
+
+        {scanError && (
+          <InlineAlert
+            tone="danger"
+            title="Scan did not complete"
+            action={
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                loading={scanning}
+                disabled={scanning}
+                onClick={() => void handleRunScan()}
+              >
+                Retry scan
+              </Button>
+            }
+          >
+            {scanError}
+          </InlineAlert>
+        )}
       </Card>
 
       {/* Signals Table */}
@@ -504,7 +601,9 @@ export function AnomaliesTabClient() {
         error={error}
         onRetry={() => void loadFlags()}
         hasActiveFilters={
-          statusFilter !== "all" || ruleFilter !== "all" || entityFilter !== "all"
+          statusFilter !== "all" ||
+          ruleFilter !== "all" ||
+          entityFilter !== "all"
         }
         onClearFilters={() => {
           setStatusFilter("all");
@@ -579,6 +678,97 @@ export function AnomaliesTabClient() {
             onClick: () => openReviewDialog(row, "dismissed"),
           },
         ]}
+        renderMobileCard={(row) => {
+          const target = resolveEntityTarget(row);
+          const entries = Object.entries(row.evidence).slice(0, 4);
+          return (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={cn(
+                      "inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+                      ENTITY_BADGE_CLASSES[row.entity_type]
+                    )}
+                  >
+                    {row.entity_type}
+                  </span>
+                  {target.href ? (
+                    <Link
+                      href={target.href}
+                      className="text-sm font-semibold text-[var(--primary)] hover:underline"
+                    >
+                      {target.label}
+                    </Link>
+                  ) : (
+                    <span className="text-sm font-semibold text-[var(--text)]">
+                      {target.label}
+                    </span>
+                  )}
+                </div>
+                <StatusChip status={row.status} />
+              </div>
+
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-[var(--text)]">
+                  {formatRuleLabel(row.rule)}
+                </p>
+                {row.reasons.length > 0 && (
+                  <ul className="list-disc space-y-0.5 ps-4 text-xs text-[var(--text-muted)]">
+                    {row.reasons.map((r, idx) => (
+                      <li key={idx}>{r}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <ScoreBadge score={row.score} />
+                <span className="text-xs tabular-nums text-[var(--text-muted)]">
+                  {new Date(row.created_at).toLocaleDateString()}
+                </span>
+              </div>
+
+              {entries.length > 0 && (
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-[var(--radius-control)] bg-[var(--surface-muted)]/45 px-2.5 py-2 text-xs">
+                  {entries.map(([k, v]) => (
+                    <div key={k} className="contents">
+                      <dt className="truncate text-[var(--text-muted)]">
+                        {formatEvidenceKey(k)}
+                      </dt>
+                      <dd className="text-right font-semibold tabular-nums text-[var(--text)]">
+                        {formatEvidenceValue(v)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={row.status === "confirmed"}
+                  onClick={() => openReviewDialog(row, "confirmed")}
+                  icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                >
+                  Confirm
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={row.status === "dismissed"}
+                  onClick={() => openReviewDialog(row, "dismissed")}
+                  icon={<XCircle className="h-3.5 w-3.5" />}
+                >
+                  Dismiss
+                </Button>
+              </div>
+            </div>
+          );
+        }}
         emptyState={{
           icon: <ShieldCheck className="h-6 w-6" />,
           title: "No unusual-activity signals",

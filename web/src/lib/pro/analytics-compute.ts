@@ -1,6 +1,7 @@
 import type {
   MonthlyEarningsPoint,
   OfferFunnelStage,
+  OverviewPeriod,
   ProAnalyticsData,
   ProCategoryBreakdownItem,
   ProJobOutcomeSlice,
@@ -15,7 +16,7 @@ import type {
   ProfessionalOfferRow,
 } from "@/lib/pro/types";
 
-export type ProOverviewPeriod = "monthly" | "yearly" | "lifetime";
+export type ProOverviewPeriod = OverviewPeriod;
 
 const KARACHI_OFFSET_MS = 5 * 60 * 60 * 1000;
 const SHORT_MONTHS = [

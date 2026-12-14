@@ -12,8 +12,6 @@ export default function AdminInsightsLayout({
       <PageHeader
         title="Insights"
         titleKey="admin.insights.title"
-        description="Classifier model card, unusual-activity signals for review, and area market segments."
-        descriptionKey="admin.insights.description"
       />
       <InsightsTabs />
       {children}

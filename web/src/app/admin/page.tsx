@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
   Megaphone,
@@ -19,7 +19,10 @@ import type {
   EngineReloadResponse,
   ReviewQueueItemDto,
 } from "@/lib/admin/types";
-import { SendAnnouncementDialog } from "@/components/admin/announcement-dialog";
+import type {
+  AdminAnalyticsData,
+  OverviewPeriod,
+} from "@/lib/analytics/types";
 
 const AdminAnalyticsSection = dynamic(
   () =>
@@ -36,6 +39,7 @@ const AdminAnalyticsSection = dynamic(
     ),
   }
 );
+import { SendAnnouncementDialog } from "@/components/admin/announcement-dialog";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -45,6 +49,7 @@ import { WakingServerAlert } from "@/components/ui/inline-alert";
 import { SkeletonCard } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
 import { StatusChip } from "@/components/ui/status-chip";
+import { SegmentedControl } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { formatNumberPk, formatPkrCompact } from "@/lib/analytics/format";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
@@ -52,11 +57,18 @@ import { useLanguage } from "@/lib/i18n/LanguageContext";
 export default function AdminOverviewPage() {
   const { toast } = useToast();
   const { t, pick } = useLanguage();
+  const [period, setPeriod] = useState<OverviewPeriod>("monthly");
   const [stats, setStats] = useState<AdminOverviewStats | null>(null);
-  const [revenueSummary, setRevenueSummary] = useState<{
-    totalGmvPkr: number;
-    platformProfitPkr: number;
-  }>({ totalGmvPkr: 0, platformProfitPkr: 0 });
+  const [analyticsData, setAnalyticsData] = useState<AdminAnalyticsData | null>(
+    null
+  );
+  const [analyticsLoading, setAnalyticsLoading] = useState(true);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
+  const [analyticsReloadToken, setAnalyticsReloadToken] = useState(0);
+  const analyticsCacheRef = useRef<
+    Partial<Record<OverviewPeriod, AdminAnalyticsData>>
+  >({});
+
   const [queueItems, setQueueItems] = useState<ReviewQueueItemDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [wakingUp, setWakingUp] = useState(false);
@@ -76,12 +88,9 @@ export default function AdminOverviewPage() {
 
     const supabase = createClient();
 
-    const [overviewRes, queueRes, analyticsRes] = await Promise.allSettled([
+    const [overviewRes, queueRes] = await Promise.allSettled([
       fetchAdminOverview(supabase),
       getAdminReviewQueue(20, { onWakingUp: setWakingUp }),
-      fetch("/api/admin/analytics?range=all", { cache: "no-store" }).then((r) =>
-        r.ok ? r.json() : null
-      ),
     ]);
 
     if (overviewRes.status === "fulfilled") {
@@ -93,21 +102,6 @@ export default function AdminOverviewPage() {
           ? err.message
           : "Failed to load Supabase admin overview."
       );
-    }
-
-    if (
-      analyticsRes.status === "fulfilled" &&
-      analyticsRes.value &&
-      typeof analyticsRes.value === "object"
-    ) {
-      const a = analyticsRes.value as {
-        totalGmvPkr?: number;
-        platformProfitPkr?: number;
-      };
-      setRevenueSummary({
-        totalGmvPkr: Number(a.totalGmvPkr ?? 0),
-        platformProfitPkr: Number(a.platformProfitPkr ?? 0),
-      });
     }
 
     if (queueRes.status === "fulfilled") {
@@ -130,6 +124,57 @@ export default function AdminOverviewPage() {
     }, 0);
     return () => clearTimeout(timer);
   }, [loadData]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const cached = analyticsCacheRef.current[period];
+    if (cached) {
+      setAnalyticsData(cached);
+    }
+    setAnalyticsLoading(true);
+    setAnalyticsError(null);
+
+    async function loadPeriodAnalytics() {
+      try {
+        const response = await fetch(
+          `/api/admin/analytics?range=${encodeURIComponent(period)}`,
+          { cache: "no-store", signal: controller.signal }
+        );
+        if (!response.ok) {
+          const body = (await response.json().catch(() => null)) as
+            | { error?: string }
+            | null;
+          throw new Error(
+            body?.error ?? `Failed to load analytics (${response.status}).`
+          );
+        }
+        const payload = (await response.json()) as AdminAnalyticsData;
+        if (!controller.signal.aborted) {
+          analyticsCacheRef.current[period] = payload;
+          setAnalyticsData(payload);
+          setAnalyticsError(null);
+        }
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setAnalyticsError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load platform analytics."
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setAnalyticsLoading(false);
+        }
+      }
+    }
+
+    void loadPeriodAnalytics();
+    return () => controller.abort();
+  }, [period, analyticsReloadToken]);
+
+  const handleRetryAnalytics = useCallback(() => {
+    setAnalyticsReloadToken((n) => n + 1);
+  }, []);
 
   async function handleReloadEngine() {
     setReloadingEngine(true);
@@ -207,10 +252,31 @@ export default function AdminOverviewPage() {
   [t]
 );
 
+  const totalAllJobs = useMemo(
+    () =>
+      Object.values(stats?.jobs_by_status ?? {}).reduce(
+        (sum, count) => sum + Number(count ?? 0),
+        0
+      ),
+    [stats]
+  );
+
   return (
     <div className="space-y-6">
       <PageHeader
         title={t("admin.overview.title")}
+        actions={
+          <SegmentedControl
+            ariaLabel={pick("Overview time period", "جائزے کی مدت")}
+            value={period}
+            onChange={setPeriod}
+            options={[
+              { key: "monthly", label: pick("Monthly", "ماہانہ") },
+              { key: "yearly", label: pick("Yearly", "سالانہ") },
+              { key: "lifetime", label: pick("Lifetime", "مجموعی") },
+            ]}
+          />
+        }
         primaryAction={{
           label: t("admin.overview.sendAnnouncement"),
           icon: <Megaphone className="h-4 w-4" aria-hidden="true" />,
@@ -223,12 +289,15 @@ export default function AdminOverviewPage() {
       {error && (
         <ErrorState
           message={error}
-          onRetry={() => void loadData()}
+          onRetry={() => {
+            void loadData();
+            handleRetryAnalytics();
+          }}
           showWakingHint
         />
       )}
 
-      {loading && !stats ? (
+      {(loading && !stats) || (analyticsLoading && !analyticsData) ? (
         <div className="grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <SkeletonCard />
           <SkeletonCard />
@@ -236,39 +305,54 @@ export default function AdminOverviewPage() {
           <SkeletonCard />
         </div>
       ) : (
-        stats && (
+        (stats || analyticsData) && (
           <section
             aria-label={t("admin.overview.statsLabel")}
             className="grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
           >
             <StatCard
               label={pick("Revenue", "آمدنی")}
-              value={formatPkrCompact(revenueSummary.totalGmvPkr)}
+              value={formatPkrCompact(analyticsData?.totalGmvPkr ?? 0)}
               href="/admin/analytics"
               accent="emerald"
               mascotPose="confident"
             />
             <StatCard
               label={pick("ProLink profit", "ProLink منافع")}
-              value={formatPkrCompact(revenueSummary.platformProfitPkr)}
+              value={formatPkrCompact(analyticsData?.platformProfitPkr ?? 0)}
               href="/admin/analytics"
               accent="amber"
               mascotPose="checklist"
             />
             <StatCard
-              label={t("admin.stat.totalUsers")}
-              value={formatNumberPk(stats.total_users)}
+              label={
+                period === "lifetime"
+                  ? t("admin.stat.totalUsers")
+                  : pick("New users", "نئے صارفین")
+              }
+              value={formatNumberPk(
+                period === "lifetime"
+                  ? (stats?.total_users ??
+                      (analyticsData
+                        ? analyticsData.verifiedProsCount +
+                          analyticsData.activeCustomersCount
+                        : 0))
+                  : (analyticsData?.newUsersInRange ?? 0)
+              )}
               href="/admin/users"
               accent="sky"
               mascotSprite="wave"
             />
             <StatCard
-              label={pick("Total jobs", "کل کام")}
+              label={
+                period === "lifetime"
+                  ? pick("Total jobs", "کل کام")
+                  : pick("Jobs posted", "پوسٹ کردہ کام")
+              }
               value={formatNumberPk(
-                Object.values(stats.jobs_by_status ?? {}).reduce(
-                  (sum, count) => sum + Number(count ?? 0),
-                  0
-                )
+                period === "lifetime"
+                  ? (stats ? totalAllJobs : (analyticsData?.postedJobsCount ?? 0))
+                  : (analyticsData?.postedJobsCount ?? 0)
               )}
               href="/admin/jobs"
               accent="teal"
@@ -312,7 +396,14 @@ export default function AdminOverviewPage() {
         )}
       />
 
-      <AdminAnalyticsSection />
+      <AdminAnalyticsSection
+        variant="overview"
+        period={period}
+        externalData={analyticsData}
+        externalLoading={analyticsLoading}
+        externalError={analyticsError}
+        onRetryExternal={handleRetryAnalytics}
+      />
 
       {/* Compact Engine Statistics & Reload Card at bottom */}
       <Card className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">

@@ -79,10 +79,16 @@ public static class AdminInsightsEndpoints
             {
                 insightResult = await insightClient.ScanAnomaliesAsync("live", scanInput, ct);
             }
-            catch (InsightUnavailableException)
+            catch (InsightValidationException ex)
             {
                 return Results.Json(
-                    new ApiErrorResponse("insight_unavailable", "The analysis service is not available right now."),
+                    new ApiErrorResponse(ex.Code, ex.Message),
+                    statusCode: StatusCodes.Status422UnprocessableEntity);
+            }
+            catch (InsightUnavailableException ex)
+            {
+                return Results.Json(
+                    new ApiErrorResponse("insight_unavailable", ex.Message),
                     statusCode: StatusCodes.Status503ServiceUnavailable);
             }
 
@@ -148,10 +154,16 @@ public static class AdminInsightsEndpoints
             {
                 insightResult = await insightClient.RecomputeSegmentsAsync("live", windowDays, areaFeatures, ct);
             }
-            catch (InsightUnavailableException)
+            catch (InsightValidationException ex)
             {
                 return Results.Json(
-                    new ApiErrorResponse("insight_unavailable", "The analysis service is not available right now."),
+                    new ApiErrorResponse(ex.Code, ex.Message),
+                    statusCode: StatusCodes.Status422UnprocessableEntity);
+            }
+            catch (InsightUnavailableException ex)
+            {
+                return Results.Json(
+                    new ApiErrorResponse("insight_unavailable", ex.Message),
                     statusCode: StatusCodes.Status503ServiceUnavailable);
             }
 

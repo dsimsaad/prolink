@@ -56,7 +56,9 @@ export interface AdminRequestOptions {
 }
 
 function getApiBaseUrl(): string {
-  const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
+  const configured =
+    process.env.NEXT_PUBLIC_API_URL?.trim() ||
+    process.env.NEXT_PUBLIC_CORE_ENGINE_URL?.trim();
   return (configured && configured.length > 0 ? configured : "http://localhost:5080").replace(/\/+$/, "");
 }
 
@@ -84,10 +86,8 @@ async function resolveAccessToken(explicitToken?: string): Promise<string> {
   return session.access_token;
 }
 
-// Attaches the caller's Supabase access token as a Bearer header with a 60s timeout.
-// Never logs tokens or sensitive request bodies, triggers onWakingUp after 3s, and retries once on cold start.
-async function requestAdminApi<T>(
-  path: string,
+async function sendEngineRequest<T>(
+  url: string,
   init: RequestInit = {},
   options: AdminRequestOptions = {}
 ): Promise<T> {
@@ -101,7 +101,7 @@ async function requestAdminApi<T>(
     }
 
     const response = await fetchWithColdStartHandling(
-      `${getApiBaseUrl()}${path}`,
+      url,
       { ...init, headers },
       {
         onWakingUp: options.onWakingUp,
@@ -160,6 +160,16 @@ async function requestAdminApi<T>(
       "network_error"
     );
   }
+}
+
+// Attaches the caller's Supabase access token as a Bearer header with a 60s timeout.
+// Never logs tokens or sensitive request bodies, triggers onWakingUp after 3s, and retries once on cold start.
+async function requestAdminApi<T>(
+  path: string,
+  init: RequestInit = {},
+  options: AdminRequestOptions = {}
+): Promise<T> {
+  return sendEngineRequest<T>(`${getApiBaseUrl()}${path}`, init, options);
 }
 
 export async function getAdminReviewQueue(
@@ -475,8 +485,8 @@ export async function runAdminAnomalyScan(
   options?: AdminRequestOptions
 ): Promise<AnomalyScanResponseDto> {
   const safeDays = Math.max(1, Math.min(30, Math.round(days)));
-  return requestAdminApi<AnomalyScanResponseDto>(
-    `/admin/anomalies/scan?days=${safeDays}`,
+  return sendEngineRequest<AnomalyScanResponseDto>(
+    `/api/admin/insights/anomalies/scan?days=${safeDays}`,
     { method: "POST" },
     options
   );
@@ -485,8 +495,8 @@ export async function runAdminAnomalyScan(
 export async function recomputeAdminAreaSegments(
   options?: AdminRequestOptions
 ): Promise<SegmentRecomputeResponseDto> {
-  return requestAdminApi<SegmentRecomputeResponseDto>(
-    "/admin/segments/recompute",
+  return sendEngineRequest<SegmentRecomputeResponseDto>(
+    "/api/admin/insights/segments/recompute",
     { method: "POST" },
     options
   );
