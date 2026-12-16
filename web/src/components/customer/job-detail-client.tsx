@@ -43,7 +43,9 @@ import type {
   OfferSortBy,
   OfferWithProfessional,
 } from "@/lib/customer/types";
+import { resolveDestinationPoint } from "@/lib/geo/routing";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
+import { JobRouteTracker } from "@/components/map/JobRouteTracker";
 import { useCustomerProfileGate } from "@/components/customer/use-customer-profile-gate";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
@@ -508,6 +510,17 @@ export function JobDetailClient({
         primaryAction={primaryAction}
         secondaryAction={secondaryAction}
         inlineActions={inlineActions}
+        actions={
+          canChatOnJob(job.status, Boolean(assignedProfessional)) ? (
+            <JobChatButton
+              jobId={job.id}
+              conversationId={conversationId}
+              portal="customer"
+              variant={primaryAction ? "soft" : "primary"}
+              label={pick("Chat with professional", "پروفیشنل سے چیٹ کریں")}
+            />
+          ) : undefined
+        }
       />
 
       <WakingServerAlert visible={wakingUp} />
@@ -535,6 +548,36 @@ export function JobDetailClient({
           Confirm completion if you are satisfied with the work.
         </InlineAlert>
       )}
+
+      {(() => {
+        if (
+          !assignedProfessional ||
+          (job.status !== "Assigned" && job.status !== "In progress")
+        ) {
+          return null;
+        }
+        const destinationInfo = resolveDestinationPoint(
+          jobLocation,
+          job.approx_lat,
+          job.approx_lng,
+          job.area_id,
+          areas
+        );
+        if (!destinationInfo) return null;
+        return (
+          <JobRouteTracker
+            role="customer"
+            jobId={job.id}
+            jobStatus={job.status}
+            destination={destinationInfo.point}
+            destinationIsExact={destinationInfo.isExact}
+            destinationAreaName={job.area_name}
+            addressNote={jobLocation?.address_note ?? null}
+            professionalName={assignedProfessional.full_name}
+            areas={areas}
+          />
+        );
+      })()}
 
       {/* Two-column layout: sticky side column on desktop, side column first on phones */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
@@ -649,16 +692,6 @@ export function JobDetailClient({
                   <p className="text-[13px] text-[var(--text-muted)]">
                     Phone number not listed.
                   </p>
-                )}
-                {canChatOnJob(job.status, true) && (
-                  <JobChatButton
-                    jobId={job.id}
-                    conversationId={conversationId}
-                    portal="customer"
-                    variant="primary"
-                    className="w-full"
-                    label={pick("Chat with professional", "پروفیشنل سے چیٹ کریں")}
-                  />
                 )}
               </div>
             </Card>

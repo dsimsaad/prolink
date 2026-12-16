@@ -41,10 +41,40 @@ export const refreshSession = async (request: NextRequest) => {
     },
   });
 
-  // Refresh the session JWT and extend the 30-day sliding inactivity window
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Fast path: verify JWT locally via JWKS when access token is still fresh (> 5m left).
+  // Falls back to network getUser() only when missing, invalid, or expiring soon.
+  let user: { id: string; email?: string } | null = null;
+  if (typeof supabase.auth.getClaims === "function") {
+    try {
+      const { data, error } = await supabase.auth.getClaims();
+      const claims = data?.claims;
+      const exp = typeof claims?.exp === "number" ? claims.exp : 0;
+      if (
+        !error &&
+        claims &&
+        typeof claims.sub === "string" &&
+        claims.sub &&
+        exp - Date.now() / 1000 > 300
+      ) {
+        user = {
+          id: claims.sub,
+          email: typeof claims.email === "string" ? claims.email : undefined,
+        };
+      }
+    } catch {
+      // Fall through to network getUser()
+    }
+  }
+
+  if (!user) {
+    // Refresh the session JWT when missing/expiring and extend the 30-day window
+    const {
+      data: { user: networkUser },
+    } = await supabase.auth.getUser();
+    if (networkUser) {
+      user = { id: networkUser.id, email: networkUser.email };
+    }
+  }
 
   if (user) {
     supabaseResponse.cookies.set(LAST_ACTIVE_COOKIE_NAME, String(Date.now()), {

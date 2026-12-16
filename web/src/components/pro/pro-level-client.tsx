@@ -134,9 +134,7 @@ export function ProLevelClient({
       const nextXp = syncRes.persistedInDb
         ? syncRes.xp
         : Math.max(initialXp, initialXp + extraLocalXp);
-      const nextLevel = syncRes.persistedInDb
-        ? Math.max(1, Number(syncRes.level ?? calculateLevelFromXp(nextXp)))
-        : calculateLevelFromXp(nextXp);
+      const nextLevel = calculateLevelFromXp(nextXp);
 
       syncedInitialXpRef.current = nextXp;
       syncXpLevel(nextXp, nextLevel);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Edit3, ExternalLink, FileText, Trash2, XCircle } from "lucide-react";
@@ -62,6 +62,21 @@ export function OffersClient({
 
   const [withdrawingOffer, setWithdrawingOffer] =
     useState<ProfessionalOfferRow | null>(null);
+  const prefetchedRef = useRef<Set<string>>(new Set());
+
+  const handlePrefetch = useCallback(
+    (href: string) => {
+      if (prefetchedRef.current.has(href)) return;
+      const saveData = Boolean(
+        (navigator as Navigator & { connection?: { saveData?: boolean } })
+          .connection?.saveData
+      );
+      if (saveData) return;
+      prefetchedRef.current.add(href);
+      router.prefetch(href);
+    },
+    [router]
+  );
 
   const tabLabelMap: Record<OfferStatus, string> = useMemo(
     () => ({
@@ -204,6 +219,8 @@ export function OffersClient({
             <Link
               href={href}
               prefetch={false}
+              onMouseEnter={() => handlePrefetch(href)}
+              onFocus={() => handlePrefetch(href)}
               className="font-medium text-[var(--text)] no-underline hover:text-[var(--primary)] hover:no-underline"
             >
               {offer.job_title}
@@ -459,6 +476,8 @@ export function OffersClient({
                 <Link
                   href={targetHref}
                   prefetch={false}
+                  onMouseEnter={() => handlePrefetch(targetHref)}
+                  onFocus={() => handlePrefetch(targetHref)}
                   className="text-sm font-semibold text-[var(--text)] hover:text-[var(--primary)]"
                 >
                   {offer.job_title}

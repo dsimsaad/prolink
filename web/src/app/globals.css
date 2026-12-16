@@ -3146,12 +3146,75 @@ a[class*="bg-[var(--primary)]"]:not([class*="/"]) svg {
 
 .prolink-map-pin::after,
 .prolink-map-pin-urgent::after,
-.prolink-map-pin-base::after {
+.prolink-map-pin-base::after,
+.prolink-map-pin-dest::after {
   content: "";
   width: 8px;
   height: 8px;
   border-radius: 9999px;
   background-color: var(--surface);
+}
+
+.prolink-map-pin-start {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background-color: var(--surface);
+  border: 3px solid var(--success);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--ink) 28%, transparent);
+}
+
+.prolink-map-pin-dest {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background-color: var(--brand);
+  border: 3px solid var(--surface);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--ink) 35%, transparent);
+}
+
+.prolink-map-pin-live-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+}
+
+.prolink-map-pin-live-pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--secondary) 32%, transparent);
+  animation: prolink-live-pulse 1.8s ease-out infinite;
+  pointer-events: none;
+}
+
+.prolink-map-pin-live {
+  position: relative;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background-color: var(--secondary);
+  border: 3px solid var(--surface);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--ink) 35%, transparent);
+}
+
+@keyframes prolink-live-pulse {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
 }
 
 .leaflet-bar {
@@ -3504,10 +3567,20 @@ input[type="range"]::-moz-range-thumb {
   .gecko-dust-3,
   .gecko-zzz-1,
   .gecko-zzz-2,
-  .gecko-track-sprint {
+  .gecko-track-sprint,
+  .prolink-map-pin-live-pulse {
     animation: none !important;
     transition: none !important;
   }
+
+  .prolink-map-pin-live-pulse {
+    opacity: 0.25;
+  }
+}
+
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 520px;
 }
 
 /* True 4-Frame Sprite-Sheet Character Animations (GPU-only) */

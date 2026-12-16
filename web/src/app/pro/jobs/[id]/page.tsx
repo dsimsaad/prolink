@@ -23,6 +23,7 @@ export default async function ProfessionalJobDetailPage({
     events,
     review,
     jobLocation,
+    professionalLocation,
     areas,
     conversationId,
   } = await fetchProfessionalJobDetail(id, user.id);
@@ -50,6 +51,7 @@ export default async function ProfessionalJobDetailPage({
       events={events}
       review={review}
       jobLocation={jobLocation}
+      professionalLocation={professionalLocation}
       areas={areas}
       conversationId={conversationId}
     />

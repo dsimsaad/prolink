@@ -26,7 +26,8 @@ import {
 import { usePortalViewer } from "@/components/shell/shell-context";
 import { NavIcon, Sidebar, SidebarNavList } from "@/components/shell/sidebar";
 import { TopBar } from "@/components/shell/top-bar";
-import { SupportChatWidget } from "@/components/support/support-chat-widget";
+import { PortalRouteWarmer } from "@/components/shell/portal-route-warmer";
+import { SupportChatLauncher } from "@/components/support/support-chat-launcher";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { writeModeCookie } from "@/lib/preferences/cookies";
 import {
@@ -554,8 +555,10 @@ export function AppShellFrame({
       </nav>
       )}
 
+      {!isProApplicationRestricted && <PortalRouteWarmer portal={portal} />}
+
       {(portal === "customer" || portal === "professional") && userId && (
-        <SupportChatWidget
+        <SupportChatLauncher
           portal={portal}
           userId={userId}
           hidden={isMessagesWorkspace}

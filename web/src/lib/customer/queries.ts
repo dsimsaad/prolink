@@ -205,7 +205,7 @@ export async function fetchCustomerJobDetail(
   let rawJobRes = await supabase
     .from("jobs")
     .select(
-      "id, customer_id, title, description, category_id, area_id, budget_min, budget_max, urgency, status, assigned_professional_id, target_professional_id, preferred_date, images, expires_at, work_started_at, professional_marked_done_at, created_at, updated_at"
+      "id, customer_id, title, description, category_id, area_id, approx_lat, approx_lng, budget_min, budget_max, urgency, status, assigned_professional_id, target_professional_id, preferred_date, images, expires_at, work_started_at, professional_marked_done_at, created_at, updated_at"
     )
     .eq("id", jobId)
     .eq("customer_id", customerId)
@@ -457,6 +457,14 @@ export async function fetchCustomerJobDetail(
     description: String(rawJob.description),
     category_id: Number(rawJob.category_id),
     area_id: Number(rawJob.area_id),
+    approx_lat:
+      rawJob.approx_lat !== null && rawJob.approx_lat !== undefined
+        ? Number(rawJob.approx_lat)
+        : null,
+    approx_lng:
+      rawJob.approx_lng !== null && rawJob.approx_lng !== undefined
+        ? Number(rawJob.approx_lng)
+        : null,
     budget_min:
       rawJob.budget_min !== null && rawJob.budget_min !== undefined
         ? Number(rawJob.budget_min)

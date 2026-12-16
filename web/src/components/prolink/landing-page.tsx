@@ -8,6 +8,7 @@ import {
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -23,10 +24,13 @@ import {
 } from "lucide-react";
 import { BecomeProfessionalCta } from "./become-professional-cta";
 import { CategoryIcon } from "./category-icon";
-import {
-  LandingSignInModal,
-  type LandingSignInTarget,
-} from "./landing-sign-in-modal";
+import { type LandingSignInTarget } from "./landing-sign-in-modal";
+
+const LandingSignInModal = dynamic(
+  () =>
+    import("./landing-sign-in-modal").then((m) => m.LandingSignInModal),
+  { ssr: false }
+);
 import { RevealBlock, RevealGroup, RevealText } from "@/components/motion";
 import {
   clearClientAuthStorage,
@@ -882,7 +886,7 @@ export function LandingPage() {
         </section>
 
         {/* POPULAR SERVICES IN LAHORE */}
-        <section id="services" className="section section-white">
+        <section id="services" className="section section-white cv-auto">
           <div className="container">
             <div className="section-heading">
               <div>
@@ -962,7 +966,7 @@ export function LandingPage() {
         </section>
 
         {/* TRUST SECTION (Open Typographic 3-Column Rhythm) */}
-        <section id="trust" className="section section-white tr-trust-section">
+        <section id="trust" className="section section-white tr-trust-section cv-auto">
           <div className="container">
             <RevealText
               as="span"
@@ -1003,7 +1007,7 @@ export function LandingPage() {
         {/* HOW PROLINK WORKS (Cream Showcase with Overlapping Card & All 4 Steps) */}
         <section
           id="how-it-works"
-          className="section section-cream tr-how-section"
+          className="section section-cream tr-how-section cv-auto"
         >
           <svg
             className="tr-how-decor-right"
@@ -1082,7 +1086,7 @@ export function LandingPage() {
         </section>
 
         {/* CLOSING EDITORIAL DUAL-TRACK BAND */}
-        <section className="closing-band">
+        <section className="closing-band cv-auto">
           <div className="container">
             <div
               className={`closing-split${

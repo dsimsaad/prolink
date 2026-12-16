@@ -41,6 +41,7 @@ import { Progress } from "@/components/ui/progress";
 import { StatCard } from "@/components/ui/stat-card";
 import { StatusChip } from "@/components/ui/status-chip";
 import { SegmentedControl } from "@/components/ui/tabs";
+import { DeferUntilVisible } from "@/components/ui/defer-until-visible";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export function ProOverviewClient({
@@ -339,7 +340,19 @@ export function ProOverviewClient({
         </Card>
       )}
 
-      <ProAnalyticsSection data={periodAnalytics} period={period} />
+      <DeferUntilVisible
+        minHeight={320}
+        rootMargin="220px 0px"
+        idleFallbackMs={3000}
+        fallback={
+          <div
+            aria-hidden="true"
+            className="h-[320px] rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)]"
+          />
+        }
+      >
+        <ProAnalyticsSection data={periodAnalytics} period={period} />
+      </DeferUntilVisible>
     </div>
   );
 }

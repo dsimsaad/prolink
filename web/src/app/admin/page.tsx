@@ -50,6 +50,7 @@ import { SkeletonCard } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
 import { StatusChip } from "@/components/ui/status-chip";
 import { SegmentedControl } from "@/components/ui/tabs";
+import { DeferUntilVisible } from "@/components/ui/defer-until-visible";
 import { useToast } from "@/components/ui/toast";
 import { formatNumberPk, formatPkrCompact } from "@/lib/analytics/format";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
@@ -396,14 +397,26 @@ export default function AdminOverviewPage() {
         )}
       />
 
-      <AdminAnalyticsSection
-        variant="overview"
-        period={period}
-        externalData={analyticsData}
-        externalLoading={analyticsLoading}
-        externalError={analyticsError}
-        onRetryExternal={handleRetryAnalytics}
-      />
+      <DeferUntilVisible
+        minHeight={340}
+        rootMargin="220px 0px"
+        idleFallbackMs={3000}
+        fallback={
+          <div
+            aria-hidden="true"
+            className="h-[340px] rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)]"
+          />
+        }
+      >
+        <AdminAnalyticsSection
+          variant="overview"
+          period={period}
+          externalData={analyticsData}
+          externalLoading={analyticsLoading}
+          externalError={analyticsError}
+          onRetryExternal={handleRetryAnalytics}
+        />
+      </DeferUntilVisible>
 
       {/* Compact Engine Statistics & Reload Card at bottom */}
       <Card className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">

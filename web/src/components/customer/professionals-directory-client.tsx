@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
   Briefcase,
@@ -46,6 +47,7 @@ import { Checkbox, Select } from "@/components/ui/form-controls";
 import { LevelBadge } from "@/components/ui/level-badge";
 import { RatingDisplay } from "@/components/ui/rating-display";
 import { useToast } from "@/components/ui/toast";
+import { useProgressiveList } from "@/components/ui/use-progressive-list";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 const PAGE_SIZE = 12;
@@ -154,11 +156,13 @@ function ProfessionalShowcaseCard({
   isFavorite,
   busyFavorite,
   onToggleFavorite,
+  onPrefetch,
 }: {
   pro: MarketplaceProfessional;
   isFavorite: boolean;
   busyFavorite: boolean;
   onToggleFavorite: (pro: MarketplaceProfessional) => void;
+  onPrefetch?: (href: string) => void;
 }) {
   const { t, pick, translateStatus, translateCategory } = useLanguage();
   const primaryCategory = pro.category_names[0] ?? "Home Service";
@@ -167,11 +171,14 @@ function ProfessionalShowcaseCard({
   const coverSrc =
     pro.avatar_url ||
     getDefaultProfessionalImage(pro.category_names, pro.profile_id);
+  const detailHref = `/dashboard/professionals/${pro.profile_id}`;
 
   return (
     <Link
-      href={`/dashboard/professionals/${pro.profile_id}`}
+      href={detailHref}
       prefetch={false}
+      onMouseEnter={() => onPrefetch?.(detailHref)}
+      onFocus={() => onPrefetch?.(detailHref)}
       className="group flex h-full flex-col overflow-hidden rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)]/50 hover:shadow-[var(--shadow-popover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
     >
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--surface-muted)]">
@@ -767,10 +774,40 @@ export function ProfessionalsDirectoryClient({
     Math.ceil(filteredProfessionals.length / PAGE_SIZE)
   );
   const safePage = Math.min(page, totalPages);
-  const pagedProfessionals = filteredProfessionals.slice(
-    (safePage - 1) * PAGE_SIZE,
-    safePage * PAGE_SIZE
+  const pagedProfessionals = useMemo(
+    () =>
+      filteredProfessionals.slice(
+        (safePage - 1) * PAGE_SIZE,
+        safePage * PAGE_SIZE
+      ),
+    [filteredProfessionals, safePage]
   );
+
+  const router = useRouter();
+  const prefetchedRef = useRef<Set<string>>(new Set());
+  const handlePrefetch = useCallback(
+    (href: string) => {
+      if (prefetchedRef.current.has(href)) return;
+      const saveData = Boolean(
+        (navigator as Navigator & { connection?: { saveData?: boolean } })
+          .connection?.saveData
+      );
+      if (saveData) return;
+      prefetchedRef.current.add(href);
+      router.prefetch(href);
+    },
+    [router]
+  );
+
+  const {
+    visibleItems: visibleProfessionals,
+    hasMore: hasMoreProfessionals,
+    sentinelRef: proSentinelRef,
+  } = useProgressiveList(pagedProfessionals, {
+    initialCount: 8,
+    batchSize: 8,
+    resetKey: `${safePage}:${filteredProfessionals.length}`,
+  });
 
   function handleSelectJobBox(box: PopularJobBoxItem) {
     if (selectedJobCategoryId === box.categoryId) {
@@ -1149,16 +1186,20 @@ export function ProfessionalsDirectoryClient({
         ) : (
           <div className="space-y-5">
             <div className="grid gap-5 sm:auto-rows-fr sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {pagedProfessionals.map((pro) => (
+              {visibleProfessionals.map((pro) => (
                 <ProfessionalShowcaseCard
                   key={pro.profile_id}
                   pro={pro}
                   isFavorite={Boolean(savedAtMap[pro.profile_id])}
                   busyFavorite={busyFavoriteId === pro.profile_id}
                   onToggleFavorite={(target) => void handleToggleFavorite(target)}
+                  onPrefetch={handlePrefetch}
                 />
               ))}
             </div>
+            {hasMoreProfessionals && (
+              <div ref={proSentinelRef} aria-hidden="true" className="h-1 w-full" />
+            )}
 
             {totalPages > 1 && (
               <Card padding="none">

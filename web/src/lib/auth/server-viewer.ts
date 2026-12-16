@@ -51,6 +51,7 @@ export interface CachedProProfileRow {
   avatar_url: string | null;
   xp: number;
   level: number;
+  hasDbXp: boolean;
 }
 
 export const getServerSupabase = cache(async () => {
@@ -241,6 +242,7 @@ function mapProProfileRow(row: Record<string, unknown>): CachedProProfileRow {
     avatar_url: typeof row.avatar_url === "string" ? row.avatar_url : null,
     xp: Math.max(0, Number(row.xp ?? 0)),
     level: Math.max(1, Number(row.level ?? 1)),
+    hasDbXp: row.xp !== undefined && row.xp !== null,
   };
 }
 
@@ -258,6 +260,20 @@ export const getCachedProProfileRow = cache(
     if (!res.error) {
       return res.data
         ? mapProProfileRow(res.data as Record<string, unknown>)
+        : null;
+    }
+
+    const fallbackWithXp = await supabase
+      .from("professional_profiles")
+      .select(
+        "profile_id, bio, years_experience, availability, status, verified, applied_at, reviewed_at, review_note, rating_count, rating_sum, avg_rating_bayes, xp, level"
+      )
+      .eq("profile_id", userId)
+      .maybeSingle();
+
+    if (!fallbackWithXp.error) {
+      return fallbackWithXp.data
+        ? mapProProfileRow(fallbackWithXp.data as Record<string, unknown>)
         : null;
     }
 

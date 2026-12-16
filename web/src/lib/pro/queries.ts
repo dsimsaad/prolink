@@ -8,6 +8,7 @@ import {
 import { getCachedReferenceMaps } from "@/lib/reference/reference-data";
 import { normalizeGender } from "@/utils/gender";
 import { formatAreaDisplayName } from "@/lib/geo/lahore-places";
+import type { LatLngPoint } from "@/lib/geo/helpers";
 import {
   parseJobImagesColumn,
   signJobImages,
@@ -830,6 +831,7 @@ export async function fetchProfessionalJobDetail(
   events: JobEventItem[];
   review: JobReviewItem | null;
   jobLocation: JobLocationInfo | null;
+  professionalLocation: LatLngPoint | null;
   areas: AreaOption[];
   conversationId: string | null;
 }> {
@@ -841,7 +843,7 @@ export async function fetchProfessionalJobDetail(
   let rawJobRes = await supabase
     .from("jobs")
     .select(
-      "id, customer_id, title, description, category_id, area_id, budget_min, budget_max, urgency, status, assigned_professional_id, images, expires_at, work_started_at, professional_marked_done_at, created_at, updated_at"
+      "id, customer_id, title, description, category_id, area_id, approx_lat, approx_lng, budget_min, budget_max, urgency, status, assigned_professional_id, images, expires_at, work_started_at, professional_marked_done_at, created_at, updated_at"
     )
     .eq("id", jobId)
     .eq("assigned_professional_id", professionalId)
@@ -866,6 +868,7 @@ export async function fetchProfessionalJobDetail(
       events: [],
       review: null,
       jobLocation: null,
+      professionalLocation: null,
       areas: [],
       conversationId: null,
     };
@@ -881,6 +884,7 @@ export async function fetchProfessionalJobDetail(
     eventsRes,
     reviewRes,
     jobLocRes,
+    proLocRes,
     convRes,
     signedJobImages,
   ] = await Promise.all([
@@ -918,6 +922,11 @@ export async function fetchProfessionalJobDetail(
       .from("job_locations")
       .select("lat, lng, address_note")
       .eq("job_id", jobId)
+      .maybeSingle(),
+    supabase
+      .from("professional_locations")
+      .select("lat, lng")
+      .eq("profile_id", professionalId)
       .maybeSingle(),
     supabase
       .from("conversations")
@@ -971,6 +980,14 @@ export async function fetchProfessionalJobDetail(
     description: String(rawJob.description),
     category_id: Number(rawJob.category_id),
     area_id: Number(rawJob.area_id),
+    approx_lat:
+      rawJob.approx_lat !== null && rawJob.approx_lat !== undefined
+        ? Number(rawJob.approx_lat)
+        : null,
+    approx_lng:
+      rawJob.approx_lng !== null && rawJob.approx_lng !== undefined
+        ? Number(rawJob.approx_lng)
+        : null,
     budget_min:
       rawJob.budget_min !== null && rawJob.budget_min !== undefined
         ? Number(rawJob.budget_min)
@@ -1023,6 +1040,17 @@ export async function fetchProfessionalJobDetail(
         }
       : null;
 
+  const professionalLocation: LatLngPoint | null =
+    !proLocRes.error &&
+    proLocRes.data &&
+    Number.isFinite(Number(proLocRes.data.lat)) &&
+    Number.isFinite(Number(proLocRes.data.lng))
+      ? {
+          lat: Number(proLocRes.data.lat),
+          lng: Number(proLocRes.data.lng),
+        }
+      : null;
+
   return {
     job,
     customerPhone: contactRes.data?.phone
@@ -1031,6 +1059,7 @@ export async function fetchProfessionalJobDetail(
     events,
     review,
     jobLocation,
+    professionalLocation,
     areas,
     conversationId: convRes.data?.id ? String(convRes.data.id) : null,
   };

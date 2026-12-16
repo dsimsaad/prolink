@@ -80,7 +80,7 @@ export const fetchProfessionalLevelOverview = cache(
       new Set([...dbClaimedChallengeIds, ...completedChallengeIds])
     );
 
-    const xpFromDb = Boolean(proProfileRow);
+    const xpFromDb = Boolean(proProfileRow?.hasDbXp);
     const xp = xpFromDb
       ? Math.max(0, Number(proProfileRow?.xp ?? 0)) +
         computeUncreditedChallengeXp(metrics, dbClaimedChallengeIds)

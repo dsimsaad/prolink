@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -43,6 +43,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Checkbox, Select } from "@/components/ui/form-controls";
 import { SegmentedControl } from "@/components/ui/tabs";
+import { useProgressiveList } from "@/components/ui/use-progressive-list";
 
 const PAGE_SIZE = 12;
 
@@ -64,9 +65,11 @@ export type JobSortBy =
 function OpportunityJobCard({
   job,
   travelMinutes,
+  onPrefetch,
 }: {
   job: OpportunityJobRow;
   travelMinutes?: number;
+  onPrefetch?: (href: string) => void;
 }) {
   const theme = getTradeTheme(job.category_name);
   const coverSrc = getJobCardImage(job.category_name);
@@ -76,11 +79,14 @@ function OpportunityJobCard({
       ? attachedPhotos[0].url
       : null;
   const budgetText = formatBudgetRange(job.budget_min, job.budget_max);
+  const detailHref = `/pro/opportunities/${job.id}`;
 
   return (
     <Link
-      href={`/pro/opportunities/${job.id}`}
+      href={detailHref}
       prefetch={false}
+      onMouseEnter={() => onPrefetch?.(detailHref)}
+      onFocus={() => onPrefetch?.(detailHref)}
       className="group flex h-full flex-col overflow-hidden rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)]/50 hover:shadow-[var(--shadow-popover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
     >
       {/* Top image matching Find Professionals showcase cards */}
@@ -516,9 +522,34 @@ export function OpportunitiesClient({
 
   const totalPages = Math.max(1, Math.ceil(filteredJobs.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const pageItems = filteredJobs.slice(
-    (safePage - 1) * PAGE_SIZE,
-    safePage * PAGE_SIZE
+  const pageItems = useMemo(
+    () =>
+      filteredJobs.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredJobs, safePage]
+  );
+  const {
+    visibleItems: visibleOpportunities,
+    hasMore: hasMoreOpportunities,
+    sentinelRef: oppSentinelRef,
+  } = useProgressiveList(pageItems, {
+    initialCount: 12,
+    batchSize: 12,
+    resetKey: `${safePage}:${filteredJobs.length}`,
+  });
+
+  const prefetchedRef = useRef<Set<string>>(new Set());
+  const handlePrefetch = useCallback(
+    (href: string) => {
+      if (prefetchedRef.current.has(href)) return;
+      const saveData = Boolean(
+        (navigator as Navigator & { connection?: { saveData?: boolean } })
+          .connection?.saveData
+      );
+      if (saveData) return;
+      prefetchedRef.current.add(href);
+      router.prefetch(href);
+    },
+    [router]
   );
   const allJobIdsKey = useMemo(
     () =>
@@ -1132,14 +1163,18 @@ export function OpportunitiesClient({
         ) : (
           <div className="space-y-5">
             <div className="grid gap-5 sm:auto-rows-fr sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {pageItems.map((job) => (
+              {visibleOpportunities.map((job) => (
                 <OpportunityJobCard
                   key={job.id}
                   job={job}
                   travelMinutes={travelHints[job.id]}
+                  onPrefetch={handlePrefetch}
                 />
               ))}
             </div>
+            {hasMoreOpportunities && (
+              <div ref={oppSentinelRef} aria-hidden="true" className="h-1 w-full" />
+            )}
 
             {totalPages > 1 && (
               <Card padding="none">

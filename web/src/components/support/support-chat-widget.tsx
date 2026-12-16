@@ -57,13 +57,15 @@ export function SupportChatWidget({
   portal,
   userId,
   hidden = false,
+  initialOpen = false,
 }: {
   portal: SupportPortal;
   userId: string;
   hidden?: boolean;
+  initialOpen?: boolean;
 }) {
   const { toast } = useToast();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const [thread, setThread] = useState<SupportThread | null>(null);
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);

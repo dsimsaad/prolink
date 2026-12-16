@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
+import { DeferUntilVisible } from "@/components/ui/defer-until-visible";
 import {
   Cell,
   Pie,
@@ -444,6 +445,7 @@ export function AnalyticsChartCard({
   subtitle,
   headerRight,
   footer,
+  eager = false,
   className,
   children,
 }: {
@@ -451,6 +453,7 @@ export function AnalyticsChartCard({
   subtitle?: string;
   headerRight?: ReactNode;
   footer?: ReactNode;
+  eager?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -480,7 +483,25 @@ export function AnalyticsChartCard({
         </div>
         {headerRight && <div className="shrink-0">{headerRight}</div>}
       </div>
-      <div className="min-w-0 w-full flex-1">{children}</div>
+      <div className="min-w-0 w-full flex-1">
+        {eager ? (
+          children
+        ) : (
+          <DeferUntilVisible
+            rootMargin="240px 0px"
+            idleFallbackMs={2600}
+            minHeight={220}
+            fallback={
+              <div
+                aria-hidden="true"
+                className="h-[220px] animate-pulse rounded-[var(--radius-control)] bg-[var(--surface-muted)] motion-reduce:animate-none"
+              />
+            }
+          >
+            {children}
+          </DeferUntilVisible>
+        )}
+      </div>
       {footer && (
         <div className="mt-4 border-t border-[var(--border)] pt-3">
           {footer}

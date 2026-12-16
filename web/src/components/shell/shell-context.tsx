@@ -242,14 +242,17 @@ export function PortalViewerProvider({
       0,
       Math.floor(Number.isFinite(initialXp) ? initialXp : 0)
     );
-    const safeLevel = Math.max(
-      1,
-      Math.floor(
-        Number.isFinite(initialLevel) && initialLevel > 0
-          ? initialLevel
-          : calculateLevelFromXp(safeXp)
-      )
-    );
+    const safeLevel =
+      safeXp > 0
+        ? calculateLevelFromXp(safeXp)
+        : Math.max(
+            1,
+            Math.floor(
+              Number.isFinite(initialLevel) && initialLevel > 0
+                ? initialLevel
+                : 1
+            )
+          );
     return { xp: safeXp, level: safeLevel };
   });
   const xp = xpState.xp;
@@ -271,27 +274,35 @@ export function PortalViewerProvider({
       0,
       Math.floor(Number.isFinite(initialXp) ? initialXp : 0)
     );
-    const safeLevel = Math.max(
-      1,
-      Math.floor(
-        Number.isFinite(initialLevel) && initialLevel > 0
-          ? initialLevel
-          : calculateLevelFromXp(safeXp)
-      )
-    );
+    const safeLevel =
+      safeXp > 0
+        ? calculateLevelFromXp(safeXp)
+        : Math.max(
+            1,
+            Math.floor(
+              Number.isFinite(initialLevel) && initialLevel > 0
+                ? initialLevel
+                : 1
+            )
+          );
     setXpState({ xp: safeXp, level: safeLevel });
   }
 
   const syncXpLevel = useCallback((nextXp: number, nextLevel?: number) => {
     const safeXp = Math.max(0, Math.floor(Number.isFinite(nextXp) ? nextXp : 0));
-    const safeLevel = Math.max(
-      1,
-      Math.floor(
-        typeof nextLevel === "number" && Number.isFinite(nextLevel)
-          ? nextLevel
-          : calculateLevelFromXp(safeXp)
-      )
-    );
+    const safeLevel =
+      safeXp > 0
+        ? calculateLevelFromXp(safeXp)
+        : Math.max(
+            1,
+            Math.floor(
+              typeof nextLevel === "number" &&
+                Number.isFinite(nextLevel) &&
+                nextLevel > 0
+                ? nextLevel
+                : 1
+            )
+          );
     setXpState((prev) =>
       prev.xp === safeXp && prev.level === safeLevel
         ? prev
@@ -911,7 +922,10 @@ export function PortalViewerProvider({
         .eq("professional_id", userId);
     };
 
-    const dispatchXpEventRow = (row: Record<string, unknown>) => {
+    const dispatchXpEventRow = (
+      row: Record<string, unknown>,
+      updateLiveXp: boolean
+    ) => {
       const eventId = typeof row.id === "string" ? row.id : "";
       const rawType = String(row.event_type ?? "");
       if (
@@ -933,16 +947,15 @@ export function PortalViewerProvider({
       const jobId = typeof row.job_id === "string" ? row.job_id : null;
       const reviewId = typeof row.review_id === "string" ? row.review_id : null;
 
-      if (Number.isFinite(xpAfter)) {
+      if (updateLiveXp && Number.isFinite(xpAfter)) {
         const safeXp = Math.max(0, xpAfter);
-        const safeLevel = Math.max(
-          1,
-          Number.isFinite(levelAfter) ? levelAfter : calculateLevelFromXp(safeXp)
-        );
-        setXpState({ xp: safeXp, level: safeLevel });
+        setXpState({ xp: safeXp, level: calculateLevelFromXp(safeXp) });
       }
 
-      if (xpDelta === 0) return;
+      if (xpDelta === 0) {
+        if (eventId) markEventSeen(eventId);
+        return;
+      }
 
       const eventKey =
         eventType === "job_completed" && jobId
@@ -977,12 +990,17 @@ export function PortalViewerProvider({
 
       if (syncRes.persistedInDb) {
         const safeXp = Math.max(0, syncRes.xp);
-        const safeLevel = Math.max(
-          1,
-          Number.isFinite(syncRes.level)
-            ? syncRes.level
-            : calculateLevelFromXp(safeXp)
-        );
+        const safeLevel =
+          safeXp > 0
+            ? calculateLevelFromXp(safeXp)
+            : Math.max(
+                1,
+                Math.floor(
+                  Number.isFinite(syncRes.level) && syncRes.level > 0
+                    ? syncRes.level
+                    : 1
+                )
+              );
         setXpState({ xp: safeXp, level: safeLevel });
         for (const item of syncRes.awarded) {
           triggerXpAnimation({
@@ -1029,7 +1047,7 @@ export function PortalViewerProvider({
 
       if (!unseenRes.error && Array.isArray(unseenRes.data)) {
         for (const ev of unseenRes.data) {
-          dispatchXpEventRow(ev as Record<string, unknown>);
+          dispatchXpEventRow(ev as Record<string, unknown>, false);
         }
       }
     };
@@ -1050,7 +1068,7 @@ export function PortalViewerProvider({
         },
         (change) => {
           if (!active || !change.new) return;
-          dispatchXpEventRow(change.new as Record<string, unknown>);
+          dispatchXpEventRow(change.new as Record<string, unknown>, true);
           router.refresh();
         }
       )

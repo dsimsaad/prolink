@@ -52,13 +52,20 @@ export function XpStarProvider({ children }: { children: ReactNode }) {
   const seenKeysRef = useRef<Set<string>>(new Set());
 
   const triggerXpAnimation = useCallback((payload: XpStarAnimationPayload) => {
-    if (!payload.eventKey || payload.xpDelta === 0) return;
+    if (!payload.eventKey || payload.xpDelta === 0) {
+      payload.onShown?.();
+      return;
+    }
 
     const storageKey = `prolink:xp_star:${payload.eventKey}`;
-    if (seenKeysRef.current.has(storageKey)) return;
+    if (seenKeysRef.current.has(storageKey)) {
+      payload.onShown?.();
+      return;
+    }
     try {
       if (window.localStorage.getItem(storageKey) === "1") {
         seenKeysRef.current.add(storageKey);
+        payload.onShown?.();
         return;
       }
       window.localStorage.setItem(storageKey, "1");

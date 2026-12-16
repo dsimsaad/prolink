@@ -31,7 +31,10 @@ import type {
   JobReviewItem,
   ProfessionalAssignedJobRow,
 } from "@/lib/pro/types";
+import type { LatLngPoint } from "@/lib/geo/helpers";
+import { resolveDestinationPoint } from "@/lib/geo/routing";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
+import { JobRouteTracker } from "@/components/map/JobRouteTracker";
 import { PageHeader, type HeaderAction } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardDivider, CardHeader } from "@/components/ui/card";
@@ -56,6 +59,7 @@ interface ProJobDetailClientProps {
   events: JobEventItem[];
   review: JobReviewItem | null;
   jobLocation?: JobLocationInfo | null;
+  professionalLocation?: LatLngPoint | null;
   areas?: AreaOption[];
   conversationId?: string | null;
 }
@@ -66,6 +70,7 @@ export function ProJobDetailClient({
   events,
   review,
   jobLocation = null,
+  professionalLocation = null,
   areas = [],
   conversationId = null,
 }: ProJobDetailClientProps) {
@@ -96,6 +101,16 @@ export function ProJobDetailClient({
     job.status === "Assigned" || job.status === "In progress";
   const canCancelJob =
     job.status === "Assigned" || job.status === "In progress";
+  const destinationInfo = resolveDestinationPoint(
+    jobLocation,
+    job.approx_lat,
+    job.approx_lng,
+    job.area_id,
+    areas
+  );
+  const showRouteTracker =
+    (job.status === "Assigned" || job.status === "In progress") &&
+    destinationInfo !== null;
 
   async function handleConfirmCancelJob() {
     const cleanReason = cancelReason.trim();
@@ -263,6 +278,17 @@ export function ProJobDetailClient({
         }
         primaryAction={primaryAction}
         inlineActions={inlineActions}
+        actions={
+          canChatOnJob(job.status, true) ? (
+            <JobChatButton
+              jobId={job.id}
+              conversationId={conversationId}
+              portal="professional"
+              variant={primaryAction ? "soft" : "primary"}
+              label={pick("Chat with customer", "صارف سے چیٹ کریں")}
+            />
+          ) : undefined
+        }
       />
 
       <WakingServerAlert visible={wakingUp} />
@@ -289,6 +315,20 @@ export function ProJobDetailClient({
           {formatKarachiDateTime(job.professional_marked_done_at)}. The customer
           has been notified to confirm completion.
         </InlineAlert>
+      )}
+
+      {showRouteTracker && destinationInfo && (
+        <JobRouteTracker
+          role="professional"
+          jobId={job.id}
+          jobStatus={job.status}
+          destination={destinationInfo.point}
+          destinationIsExact={destinationInfo.isExact}
+          destinationAreaName={job.area_name}
+          addressNote={jobLocation?.address_note ?? null}
+          initialProLocation={professionalLocation}
+          areas={areas}
+        />
       )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
@@ -386,16 +426,6 @@ export function ProJobDetailClient({
                 <p className="text-[13px] text-[var(--text-muted)]">
                   Phone number not listed.
                 </p>
-              )}
-              {canChatOnJob(job.status, true) && (
-                <JobChatButton
-                  jobId={job.id}
-                  conversationId={conversationId}
-                  portal="professional"
-                  variant="primary"
-                  className="w-full"
-                  label={pick("Chat with customer", "صارف سے چیٹ کریں")}
-                />
               )}
             </div>
           </Card>

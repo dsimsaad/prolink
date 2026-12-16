@@ -5,7 +5,6 @@ import {
   AUTH_COOKIE_OPTIONS,
   LAST_ACTIVE_COOKIE_NAME,
   SESSION_IDLE_MAX_AGE_MS,
-  SESSION_IDLE_MAX_AGE_SECONDS,
 } from "@/utils/supabase/session-config";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -89,55 +88,9 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // Refresh session once for protected/session-aware routes
-  const { response, supabase, user } = await refreshSession(request);
-
-  const isCustomerOrProPath =
-    pathname === "/dashboard" ||
-    pathname.startsWith("/dashboard/") ||
-    pathname === "/pro" ||
-    pathname.startsWith("/pro/") ||
-    pathname === "/user" ||
-    pathname.startsWith("/user/") ||
-    pathname === "/become-professional" ||
-    pathname.startsWith("/become-professional/");
-
-  if (isCustomerOrProPath && user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (profile?.role === "admin") {
-      const url = request.nextUrl.clone();
-      url.pathname = "/admin";
-      const res = NextResponse.redirect(url);
-      res.cookies.set(LAST_ACTIVE_COOKIE_NAME, String(Date.now()), {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-        path: "/",
-        maxAge: SESSION_IDLE_MAX_AGE_SECONDS,
-      });
-      return res;
-    }
-
-    if (pathname.startsWith("/pro/")) {
-      const { data: proProfile } = await supabase
-        .from("professional_profiles")
-        .select("status")
-        .eq("profile_id", user.id)
-        .maybeSingle();
-
-      if (proProfile?.status === "pending" || proProfile?.status === "rejected") {
-        const url = request.nextUrl.clone();
-        url.pathname = "/pro";
-        url.search = "";
-        return NextResponse.redirect(url);
-      }
-    }
-  }
+  // Refresh session once (local JWKS fast path when token is fresh) for protected routes.
+  // Role, suspension, and professional application guards are enforced by server layouts.
+  const { response } = await refreshSession(request);
 
   return response;
 }
