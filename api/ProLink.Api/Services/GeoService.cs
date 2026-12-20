@@ -239,8 +239,11 @@ public sealed class GeoService
             return cached;
         }
 
-        var areas = await GetAreasAsync(ct);
-        var edges = await _repository.GetAllAreaEdgesAsync(ct);
+        var areasTask = GetAreasAsync(ct);
+        var edgesTask = _repository.GetAllAreaEdgesAsync(ct);
+        await Task.WhenAll(areasTask, edgesTask);
+        var areas = await areasTask;
+        var edges = await edgesTask;
 
         var graph = new AreaGraph();
         for (int i = 0; i < areas.Count; i++)

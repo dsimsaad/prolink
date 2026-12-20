@@ -199,6 +199,7 @@ app.Use(async (context, next) =>
         }
         finally
         {
+            await wrapped.DisposeWriterAsync();
             context.Features.Set<IHttpResponseBodyFeature>(bodyFeature);
         }
         return;
@@ -271,9 +272,18 @@ public partial class Program
             }
         }
 
+        public async Task DisposeWriterAsync()
+        {
+            if (_writer is not null)
+            {
+                await _writer.CompleteAsync();
+                _writer = null;
+            }
+        }
+
         public async Task CompleteAsync()
         {
-            await FlushAsync();
+            await DisposeWriterAsync();
             await _inner.CompleteAsync();
         }
     }

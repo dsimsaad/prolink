@@ -37,7 +37,7 @@ async def verify_insight_key(
 
 
 async def enforce_body_limit(request: Request, max_bytes: int = MAX_BULK_BODY_BYTES) -> None:
-    """Reject requests whose Content-Length or actual body exceeds max_bytes with 413."""
+    """Reject requests whose Content-Length or actual streamed body exceeds max_bytes with 413."""
     raw_len = request.headers.get("content-length")
     if raw_len is not None:
         try:
@@ -45,6 +45,10 @@ async def enforce_body_limit(request: Request, max_bytes: int = MAX_BULK_BODY_BY
                 _fail(413, "payload_too_large", "Request body exceeds 2 MB limit.")
         except ValueError:
             pass
-    body = await request.body()
-    if len(body) > max_bytes:
-        _fail(413, "payload_too_large", "Request body exceeds 2 MB limit.")
+
+    buf = bytearray()
+    async for chunk in request.stream():
+        buf.extend(chunk)
+        if len(buf) > max_bytes:
+            _fail(413, "payload_too_large", "Request body exceeds 2 MB limit.")
+    request._body = bytes(buf)

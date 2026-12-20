@@ -27,52 +27,25 @@ public sealed class FallbackMatcher : IJobMatcher
 
     public async Task<int> NotifyMatchingProfessionalsAsync(CustomerJobRecord job, CancellationToken ct = default)
     {
-        var jobsToNotify = OrderByUrgencyFirst(new[] { job });
-        int totalNotified = 0;
+        var matchedIds = await _repository.FindMatchingProfessionalsAsync(
+            job.CategoryId,
+            job.AreaId,
+            job.CustomerId,
+            MaxMatchedProfessionals,
+            ct);
 
-        for (int i = 0; i < jobsToNotify.Count; i++)
+        if (matchedIds.Count == 0)
         {
-            var current = jobsToNotify[i];
-            var matchedIds = await _repository.FindMatchingProfessionalsAsync(
-                current.CategoryId,
-                current.AreaId,
-                current.CustomerId,
-                MaxMatchedProfessionals,
-                ct);
-
-            if (matchedIds.Count > 0)
-            {
-                await _repository.InsertJobMatchNotificationsAsync(
-                    current.Id,
-                    current.Title,
-                    current.Urgency,
-                    matchedIds,
-                    ct);
-                totalNotified += matchedIds.Count;
-            }
+            return 0;
         }
 
-        return totalNotified;
-    }
+        await _repository.InsertJobMatchNotificationsAsync(
+            job.Id,
+            job.Title,
+            job.Urgency,
+            matchedIds,
+            ct);
 
-    public static IReadOnlyList<CustomerJobRecord> OrderByUrgencyFirst(IEnumerable<CustomerJobRecord> jobs)
-    {
-        var urgent = new List<CustomerJobRecord>();
-        var normal = new List<CustomerJobRecord>();
-
-        foreach (var job in jobs)
-        {
-            if (string.Equals(job.Urgency, "urgent", StringComparison.OrdinalIgnoreCase))
-            {
-                urgent.Add(job);
-            }
-            else
-            {
-                normal.Add(job);
-            }
-        }
-
-        urgent.AddRange(normal);
-        return urgent;
+        return matchedIds.Count;
     }
 }

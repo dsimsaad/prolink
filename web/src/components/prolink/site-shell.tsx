@@ -24,8 +24,6 @@ function DashboardBackTrap({ pathname }: { pathname: string | null }) {
     const isInsideDashboard =
       pathname === "/dashboard" ||
       pathname.startsWith("/dashboard/") ||
-      pathname === "/user" ||
-      pathname.startsWith("/user/") ||
       pathname === "/admin" ||
       pathname.startsWith("/admin/");
 
@@ -40,8 +38,6 @@ function DashboardBackTrap({ pathname }: { pathname: string | null }) {
       const stillInDashboard =
         currentPath === "/dashboard" ||
         currentPath.startsWith("/dashboard/") ||
-        currentPath === "/user" ||
-        currentPath.startsWith("/user/") ||
         currentPath === "/admin" ||
         currentPath.startsWith("/admin/");
 
@@ -156,11 +152,8 @@ export function SiteShell({
     pathname === "/about" ||
     pathname?.startsWith("/about/") ||
     pathname === "/faqs" ||
-    pathname === "/faq" ||
     pathname === "/contact" ||
-    pathname === "/contact-us" ||
-    pathname === "/privacy-policy" ||
-    pathname === "/privacy";
+    pathname === "/privacy-policy";
 
   const needsNavigationAccount =
     isPublicPage ||

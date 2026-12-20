@@ -74,8 +74,17 @@ export async function fetchCustomerJobs(
   }
 
   const jobIds = rawJobs.map((j) => String(j.id));
+  const targetIds = Array.from(
+    new Set(
+      rawJobs
+        .map((j) =>
+          j.target_professional_id ? String(j.target_professional_id) : null
+        )
+        .filter((v): v is string => Boolean(v))
+    )
+  );
 
-  const [offersRes, reviewsRes, convsRes] = await Promise.all([
+  const [offersRes, reviewsRes, convsRes, targetProfilesRes] = await Promise.all([
     supabase
       .from("offers")
       .select("job_id, status")
@@ -88,6 +97,12 @@ export async function fetchCustomerJobs(
       .from("conversations")
       .select("id, job_id")
       .in("job_id", jobIds),
+    targetIds.length > 0
+      ? supabase
+          .from("profiles")
+          .select("id, full_name")
+          .in("id", targetIds)
+      : Promise.resolve({ data: [] }),
   ]);
 
   const conversationMap = new Map<string, string>();
@@ -99,24 +114,9 @@ export async function fetchCustomerJobs(
     }
   }
 
-  const targetIds = Array.from(
-    new Set(
-      rawJobs
-        .map((j) =>
-          j.target_professional_id ? String(j.target_professional_id) : null
-        )
-        .filter((v): v is string => Boolean(v))
-    )
-  );
   const targetNameMap = new Map<string, string>();
-  if (targetIds.length > 0) {
-    const { data: targetProfiles } = await supabase
-      .from("profiles")
-      .select("id, full_name")
-      .in("id", targetIds);
-    for (const p of targetProfiles ?? []) {
-      targetNameMap.set(String(p.id), String(p.full_name || "Professional"));
-    }
+  for (const p of targetProfilesRes.data ?? []) {
+    targetNameMap.set(String(p.id), String(p.full_name || "Professional"));
   }
 
   const offerCounts = new Map<string, { total: number; pending: number }>();
@@ -236,6 +236,11 @@ export async function fetchCustomerJobDetail(
     };
   }
 
+  const assignedId = rawJob.assigned_professional_id
+    ? String(rawJob.assigned_professional_id)
+    : null;
+  const parsedImages = parseJobImagesColumn(rawJob.images);
+
   const rawOffersPromise = supabase
     .from("offers")
     .select(
@@ -244,31 +249,48 @@ export async function fetchCustomerJobDetail(
     .eq("job_id", jobId)
     .order("created_at", { ascending: true });
 
-  const [rawOffersResInitial, rawEventsRes, reviewRes, jobLocRes, convRes] =
-    await Promise.all([
-      rawOffersPromise,
-      supabase
-        .from("job_events")
-        .select("id, job_id, from_status, to_status, actor_id, note, at")
-        .eq("job_id", jobId)
-        .order("at", { ascending: true })
-        .limit(100),
-      supabase
-        .from("reviews")
-        .select("id, job_id, reviewer_id, professional_id, rating, comment, created_at")
-        .eq("job_id", jobId)
-        .maybeSingle(),
-      supabase
-        .from("job_locations")
-        .select("lat, lng, address_note")
-        .eq("job_id", jobId)
-        .maybeSingle(),
-      supabase
-        .from("conversations")
-        .select("id")
-        .eq("job_id", jobId)
-        .maybeSingle(),
-    ]);
+  const [
+    rawOffersResInitial,
+    rawEventsRes,
+    reviewRes,
+    jobLocRes,
+    convRes,
+    contactRowRes,
+    signedImages,
+  ] = await Promise.all([
+    rawOffersPromise,
+    supabase
+      .from("job_events")
+      .select("id, job_id, from_status, to_status, actor_id, note, at")
+      .eq("job_id", jobId)
+      .order("at", { ascending: true })
+      .limit(100),
+    supabase
+      .from("reviews")
+      .select("id, job_id, reviewer_id, professional_id, rating, comment, created_at")
+      .eq("job_id", jobId)
+      .maybeSingle(),
+    supabase
+      .from("job_locations")
+      .select("lat, lng, address_note")
+      .eq("job_id", jobId)
+      .maybeSingle(),
+    supabase
+      .from("conversations")
+      .select("id")
+      .eq("job_id", jobId)
+      .maybeSingle(),
+    assignedId
+      ? supabase
+          .from("contact_details")
+          .select("phone")
+          .eq("profile_id", assignedId)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+    parsedImages.length > 0
+      ? signJobImages(supabase, parsedImages)
+      : Promise.resolve([]),
+  ]);
 
   let rawOffersData = (rawOffersResInitial.data ?? []) as Array<Record<string, unknown>>;
   if (isMissingColumnError(rawOffersResInitial.error)) {
@@ -298,9 +320,6 @@ export async function fetchCustomerJobDetail(
       profileIds.add(String(ev.actor_id));
     }
   }
-  const assignedId = rawJob.assigned_professional_id
-    ? String(rawJob.assigned_professional_id)
-    : null;
   if (assignedId) {
     profileIds.add(assignedId);
   }
@@ -309,9 +328,8 @@ export async function fetchCustomerJobDetail(
   }
 
   const profileIdsList = Array.from(profileIds);
-  const parsedImages = parseJobImagesColumn(rawJob.images);
 
-  const [profilesRes, proProfilesRes, contactRowRes, signedImages] = await Promise.all([
+  const [profilesRes, proProfilesRes] = await Promise.all([
     profileIdsList.length > 0
       ? supabase.from("profiles").select("id, full_name").in("id", profileIdsList)
       : Promise.resolve({ data: [] }),
@@ -321,16 +339,6 @@ export async function fetchCustomerJobDetail(
           .select("profile_id, bio, years_experience, rating_count, rating_sum, avg_rating_bayes, verified")
           .in("profile_id", profileIdsList)
       : Promise.resolve({ data: [] }),
-    assignedId
-      ? supabase
-          .from("contact_details")
-          .select("phone")
-          .eq("profile_id", assignedId)
-          .maybeSingle()
-      : Promise.resolve({ data: null }),
-    parsedImages.length > 0
-      ? signJobImages(supabase, parsedImages)
-      : Promise.resolve([]),
   ]);
 
   const nameMap = new Map<string, string>();
@@ -526,6 +534,127 @@ export async function fetchCustomerJobDetail(
     areas,
     conversationId: convRes.data?.id ? String(convRes.data.id) : null,
   };
+}
+
+export async function fetchCustomerJobForEdit(
+  jobId: string,
+  customerId: string
+): Promise<{
+  job: CustomerJobRow | null;
+  jobLocation: JobLocationInfo | null;
+}> {
+  const [supabase, { categoryMap, areaMap }] = await Promise.all([
+    getServerSupabase(),
+    getCachedReferenceMaps(),
+  ]);
+
+  const [initialJobRes, jobLocRes] = await Promise.all([
+    supabase
+      .from("jobs")
+      .select(
+        "id, customer_id, title, description, category_id, area_id, approx_lat, approx_lng, budget_min, budget_max, urgency, status, assigned_professional_id, target_professional_id, preferred_date, images, expires_at, work_started_at, professional_marked_done_at, created_at, updated_at"
+      )
+      .eq("id", jobId)
+      .eq("customer_id", customerId)
+      .maybeSingle(),
+    supabase
+      .from("job_locations")
+      .select("lat, lng, address_note")
+      .eq("job_id", jobId)
+      .maybeSingle(),
+  ]);
+
+  let rawJobRes = initialJobRes;
+  if (isMissingColumnError(rawJobRes.error)) {
+    rawJobRes = (await supabase
+      .from("jobs")
+      .select(
+        "id, customer_id, title, description, category_id, area_id, budget_min, budget_max, urgency, status, assigned_professional_id, expires_at, work_started_at, professional_marked_done_at, created_at, updated_at"
+      )
+      .eq("id", jobId)
+      .eq("customer_id", customerId)
+      .maybeSingle()) as unknown as typeof rawJobRes;
+  }
+
+  const rawJob = rawJobRes.data as Record<string, unknown> | null;
+  if (!rawJob) {
+    return { job: null, jobLocation: null };
+  }
+
+  const parsedImages = parseJobImagesColumn(rawJob.images);
+  const signedImages =
+    parsedImages.length > 0 ? await signJobImages(supabase, parsedImages) : [];
+
+  const baseAreaName = areaMap.get(Number(rawJob.area_id)) ?? "Lahore";
+  const job: CustomerJobRow = {
+    id: String(rawJob.id),
+    customer_id: String(rawJob.customer_id),
+    title: String(rawJob.title),
+    description: String(rawJob.description),
+    category_id: Number(rawJob.category_id),
+    area_id: Number(rawJob.area_id),
+    approx_lat:
+      rawJob.approx_lat !== null && rawJob.approx_lat !== undefined
+        ? Number(rawJob.approx_lat)
+        : null,
+    approx_lng:
+      rawJob.approx_lng !== null && rawJob.approx_lng !== undefined
+        ? Number(rawJob.approx_lng)
+        : null,
+    budget_min:
+      rawJob.budget_min !== null && rawJob.budget_min !== undefined
+        ? Number(rawJob.budget_min)
+        : null,
+    budget_max:
+      rawJob.budget_max !== null && rawJob.budget_max !== undefined
+        ? Number(rawJob.budget_max)
+        : null,
+    urgency: (rawJob.urgency === "urgent" ? "urgent" : "normal") as JobUrgency,
+    status: String(rawJob.status) as JobStatus,
+    assigned_professional_id: rawJob.assigned_professional_id
+      ? String(rawJob.assigned_professional_id)
+      : null,
+    target_professional_id: rawJob.target_professional_id
+      ? String(rawJob.target_professional_id)
+      : null,
+    target_professional_name: null,
+    preferred_date: rawJob.preferred_date ? String(rawJob.preferred_date) : null,
+    expires_at: rawJob.expires_at ? String(rawJob.expires_at) : null,
+    work_started_at: rawJob.work_started_at
+      ? String(rawJob.work_started_at)
+      : null,
+    professional_marked_done_at: rawJob.professional_marked_done_at
+      ? String(rawJob.professional_marked_done_at)
+      : null,
+    created_at: String(rawJob.created_at),
+    updated_at: String(rawJob.updated_at),
+    category_name: categoryMap.get(Number(rawJob.category_id)) ?? "General",
+    area_name: jobLocRes.data
+      ? formatAreaDisplayName(
+          baseAreaName,
+          jobLocRes.data.lat !== undefined ? Number(jobLocRes.data.lat) : null,
+          jobLocRes.data.lng !== undefined ? Number(jobLocRes.data.lng) : null
+        )
+      : baseAreaName,
+    offer_count: 0,
+    pending_offer_count: 0,
+    has_review: false,
+    conversation_id: null,
+    images: signedImages,
+  };
+
+  const jobLocation: JobLocationInfo | null =
+    !jobLocRes.error && jobLocRes.data
+      ? {
+          lat: Number(jobLocRes.data.lat),
+          lng: Number(jobLocRes.data.lng),
+          address_note: jobLocRes.data.address_note
+            ? String(jobLocRes.data.address_note)
+            : null,
+        }
+      : null;
+
+  return { job, jobLocation };
 }
 
 export async function fetchCustomerRecentEvents(

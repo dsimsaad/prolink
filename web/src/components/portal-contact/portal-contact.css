@@ -28,7 +28,6 @@
 }
 
 .portal-contact-shell .contact-text-input,
-.portal-contact-shell .contact-select-input,
 .portal-contact-shell .contact-textarea-input {
   min-width: 0;
   max-width: 100%;
@@ -128,13 +127,6 @@
   letter-spacing: -0.02em;
   line-height: 1.25;
   margin: 0 0 6px;
-}
-
-.portal-contact-faqs-intro {
-  font-size: 14px;
-  color: var(--muted);
-  line-height: 1.55;
-  margin: 0;
 }
 
 .portal-faqs-accordion-group {

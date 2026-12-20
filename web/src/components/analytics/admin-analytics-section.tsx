@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Banknote,
   CheckCircle2,
@@ -177,34 +177,40 @@ export function AdminAnalyticsSection({
   const hasStatusData =
     data !== null && data.totalJobsInBreakdown > 0;
 
-  const platformRevenueSplit =
-    data !== null
-      ? [
-          {
-            name: pick(
-              `ProLink Profit (${data.commissionRatePct}%)`,
-              `پلیٹ فارم منافع (${data.commissionRatePct}%)`
-            ),
-            value: data.platformProfitPkr,
-            pct: data.commissionRatePct,
-            color: ANALYTICS_COLORS.primary,
-          },
-          {
-            name: pick("Professional Profits (90%)", "پروفیشنلز کا حصہ (90%)"),
-            value: data.proPayoutPkr,
-            pct: 100 - data.commissionRatePct,
-            color: ANALYTICS_COLORS.positive,
-          },
-        ]
-      : [];
+  const platformRevenueSplit = useMemo(
+    () =>
+      data !== null
+        ? [
+            {
+              name: pick(
+                `ProLink Profit (${data.commissionRatePct}%)`,
+                `پلیٹ فارم منافع (${data.commissionRatePct}%)`
+              ),
+              value: data.platformProfitPkr,
+              pct: data.commissionRatePct,
+              color: ANALYTICS_COLORS.primary,
+            },
+            {
+              name: pick("Professional Profits (90%)", "پروفیشنلز کا حصہ (90%)"),
+              value: data.proPayoutPkr,
+              pct: 100 - data.commissionRatePct,
+              color: ANALYTICS_COLORS.positive,
+            },
+          ]
+        : [],
+    [data, pick]
+  );
 
-  const topProfitCategories =
-    data !== null
-      ? [...data.supplyVsDemand]
-          .filter((c) => c.platformProfitPkr > 0)
-          .sort((a, b) => b.platformProfitPkr - a.platformProfitPkr)
-          .slice(0, 5)
-      : [];
+  const topProfitCategories = useMemo(
+    () =>
+      data !== null
+        ? [...data.supplyVsDemand]
+            .filter((c) => c.platformProfitPkr > 0)
+            .sort((a, b) => b.platformProfitPkr - a.platformProfitPkr)
+            .slice(0, 5)
+        : [],
+    [data]
+  );
 
   return (
     <section aria-label="Platform analytics" className="space-y-6">

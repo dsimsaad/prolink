@@ -174,7 +174,7 @@ export const siteConfig = {
         "Move-in / move-out & post-paint cleanup",
         "Window glass, grille & balcony washing",
       ],
-      image: "/images/services/home-cleaning.jpg?v=3",
+      image: "/images/services/home-cleaning.webp?v=3",
       imageAlt:
         "Person wearing protective household gloves spraying surface cleaner onto a microfiber cloth beside a kitchen stove",
       tileHue: "saffron",

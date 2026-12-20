@@ -3,7 +3,6 @@ import type {
   ActivityDateGroup,
   ActivityDateRange,
   ActivityHistoryItem,
-  ActivityHistorySummary,
   ActivityPortal,
 } from "@/lib/activity/types";
 
@@ -54,54 +53,6 @@ export function matchesDateRange(
   if (range === "7d") return diffDays <= 7;
   if (range === "30d") return diffDays <= 30;
   return true;
-}
-
-export function computeActivitySummary(
-  items: ActivityHistoryItem[],
-  portal: ActivityPortal
-): ActivityHistorySummary {
-  let jobsPosted = 0;
-  let completed = 0;
-  let cancelled = 0;
-  let offersCount = 0;
-  let offersAccepted = 0;
-  let disputesCount = 0;
-  let reviewsCount = 0;
-
-  for (const item of items) {
-    if (item.kind === "job_created") {
-      jobsPosted += 1;
-    }
-    if (item.toStatus === "Completed") {
-      completed += 1;
-    }
-    if (item.toStatus === "Cancelled") {
-      cancelled += 1;
-    }
-    if (portal === "professional" && item.kind === "offer_submitted") {
-      offersCount += 1;
-    }
-    if (portal === "professional" && item.kind === "offer_accepted") {
-      offersAccepted += 1;
-    }
-    if (item.category === "disputes") {
-      disputesCount += 1;
-    }
-    if (item.category === "reviews") {
-      reviewsCount += 1;
-    }
-  }
-
-  return {
-    total: items.length,
-    jobsPosted,
-    completed,
-    cancelled,
-    offersCount,
-    offersAccepted,
-    disputesCount,
-    reviewsCount,
-  };
 }
 
 function escapeCsvCell(value: string | number | null | undefined): string {

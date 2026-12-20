@@ -17,15 +17,10 @@ async function assertCustomerProfileCompleteInFallback(
   supabase: ReturnType<typeof createClient>,
   user: { id: string; user_metadata?: Record<string, unknown> }
 ): Promise<void> {
-  const [genderRes, addressRes, contactRes, proAddrRes] = await Promise.all([
+  const [profileRes, contactRes, proAddrRes] = await Promise.all([
     supabase
       .from("profiles")
-      .select("gender")
-      .eq("id", user.id)
-      .maybeSingle(),
-    supabase
-      .from("profiles")
-      .select("address")
+      .select("gender, address")
       .eq("id", user.id)
       .maybeSingle(),
     supabase
@@ -40,16 +35,22 @@ async function assertCustomerProfileCompleteInFallback(
       .maybeSingle(),
   ]);
 
+  let rawGender: unknown = profileRes.data?.gender;
+  let rawAddress: unknown = profileRes.data?.address;
+  if (profileRes.error) {
+    const [genderFallback, addressFallback] = await Promise.all([
+      supabase.from("profiles").select("gender").eq("id", user.id).maybeSingle(),
+      supabase.from("profiles").select("address").eq("id", user.id).maybeSingle(),
+    ]);
+    rawGender = !genderFallback.error ? genderFallback.data?.gender : null;
+    rawAddress = !addressFallback.error ? addressFallback.data?.address : null;
+  }
+
   const meta = user.user_metadata ?? {};
-  const gender =
-    (!genderRes.error ? normalizeGender(genderRes.data?.gender) : null) ??
-    normalizeGender(meta.gender);
+  const gender = normalizeGender(rawGender) ?? normalizeGender(meta.gender);
   const phoneNumber =
     typeof contactRes.data?.phone === "string" ? contactRes.data.phone : null;
-  const profileAddress =
-    !addressRes.error && typeof addressRes.data?.address === "string"
-      ? addressRes.data.address
-      : null;
+  const profileAddress = typeof rawAddress === "string" ? rawAddress : null;
   const proAddress =
     !proAddrRes.error &&
     typeof proAddrRes.data?.residential_address === "string"

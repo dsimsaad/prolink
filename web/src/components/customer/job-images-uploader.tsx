@@ -147,6 +147,8 @@ export function JobImagesUploader({
               <img
                 src={img.url}
                 alt={img.name}
+                loading="lazy"
+                decoding="async"
                 className="aspect-[4/3] w-full object-cover"
               />
               <span className="absolute bottom-2 left-2 rounded-full bg-[var(--ink)]/75 px-2 py-0.5 text-[11px] font-medium tabular-nums text-[var(--surface-white)]">
@@ -173,6 +175,7 @@ export function JobImagesUploader({
               <img
                 src={img.previewUrl}
                 alt={img.name}
+                decoding="async"
                 className="aspect-[4/3] w-full object-cover"
               />
               <span className="absolute bottom-2 left-2 rounded-full bg-[var(--ink)]/75 px-2 py-0.5 text-[11px] font-medium tabular-nums text-[var(--surface-white)]">

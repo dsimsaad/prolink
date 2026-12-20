@@ -28,6 +28,8 @@ import { DeleteMessageDialog } from "@/components/chat/delete-message-dialog";
 import { isChatAudioMime } from "@/lib/chat/attachments";
 import { CHAT_GROUPING_WINDOW_MS } from "@/lib/chat/config";
 import { REACTION_EMOJIS } from "@/lib/chat/emoji";
+
+const EMPTY_SIGNED_URLS: Record<string, string> = {};
 import {
   formatChatDateSeparator,
   formatChatTime,
@@ -368,9 +370,16 @@ const MessageRow = memo(function MessageRow({
     return { audioEntries: audios, imageEntries: images, galleryItems: gallery };
   }, [msg.attachments, msg.local_pending_attachments, signedUrls]);
 
+  const setArticleRef = useCallback(
+    (el: HTMLElement | null) => {
+      registerMessageRef(msg.id, el);
+    },
+    [msg.id, registerMessageRef]
+  );
+
   return (
     <article
-      ref={(el) => registerMessageRef(msg.id, el)}
+      ref={setArticleRef}
       tabIndex={0}
       onTouchStart={handleRowTouchStart}
       onTouchMove={handleRowTouchMove}
@@ -563,6 +572,8 @@ const MessageRow = memo(function MessageRow({
                           <img
                             src={url}
                             alt={att.name}
+                            loading="lazy"
+                            decoding="async"
                             className="h-full w-full object-cover"
                           />
                         </button>
@@ -1172,7 +1183,7 @@ export function MessageList({
                   message={msg}
                   showHeader={entry.showHeader}
                   replyOrigin={replyOrigin}
-                  signedUrls={signedUrls}
+                  signedUrls={msg.attachments.length > 0 ? signedUrls : EMPTY_SIGNED_URLS}
                   userId={userId}
                   userName={userName}
                   otherUserName={otherUserName}

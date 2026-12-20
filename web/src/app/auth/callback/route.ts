@@ -10,8 +10,7 @@ import {
   MODE_COOKIE_NAME,
   PREFERENCE_COOKIE_MAX_AGE,
 } from "@/lib/preferences/cookies";
-import { resolveDefaultPortalDestination } from "@/lib/preferences/server-mode";
-import { fetchUserAccountPreferences } from "@/lib/preferences/server-preferences";
+import { extractUserAccountPreferences } from "@/lib/preferences/server-preferences";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -60,21 +59,48 @@ export async function GET(request: Request) {
 
   if (code) {
     const supabase = createClient(cookieStore);
-    const { error: exchangeError } =
+    const { data: exchangeData, error: exchangeError } =
       await supabase.auth.exchangeCodeForSession(code);
 
     if (!exchangeError) {
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser();
+      const user =
+        exchangeData?.user ?? (await supabase.auth.getUser()).data.user;
 
-      if (!userError && user) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("role, is_suspended, suspended_reason")
-          .eq("id", user.id)
-          .maybeSingle();
+      if (user) {
+        const needsDefaultDest = !(hasExplicit && rawNext !== "/dashboard");
+        const [initialProfileRes, proProfileRes] = await Promise.all([
+          supabase
+            .from("profiles")
+            .select(
+              "role, is_suspended, suspended_reason, preferred_language, preferred_mode"
+            )
+            .eq("id", user.id)
+            .maybeSingle(),
+          needsDefaultDest
+            ? supabase
+                .from("professional_profiles")
+                .select("status")
+                .eq("profile_id", user.id)
+                .maybeSingle()
+            : Promise.resolve({ data: null }),
+        ]);
+
+        let profile: {
+          role?: string | null;
+          is_suspended?: boolean | null;
+          suspended_reason?: string | null;
+          preferred_language?: unknown;
+          preferred_mode?: unknown;
+        } | null = initialProfileRes.data;
+
+        if (initialProfileRes.error?.code === "42703") {
+          const fallbackProfileRes = await supabase
+            .from("profiles")
+            .select("role, is_suspended, suspended_reason")
+            .eq("id", user.id)
+            .maybeSingle();
+          profile = fallbackProfileRes.data;
+        }
 
         if (profile?.is_suspended) {
           await supabase.auth.signOut();
@@ -89,21 +115,22 @@ export async function GET(request: Request) {
         }
 
         const { preferredLanguage, preferredMode } =
-          await fetchUserAccountPreferences(supabase, user);
+          extractUserAccountPreferences(profile, user);
 
-        const effectiveMode =
-          preferredMode ?? cookieStore.get(MODE_COOKIE_NAME)?.value;
+        const proStatus = proProfileRes.data?.status;
+        const defaultDestination =
+          proStatus === "approved" ||
+          proStatus === "pending" ||
+          proStatus === "rejected"
+            ? "/pro"
+            : "/dashboard";
 
         const destination =
           profile?.role === "admin"
             ? "/admin"
-            : hasExplicit && rawNext !== "/dashboard"
+            : !needsDefaultDest
               ? explicitDestination
-              : await resolveDefaultPortalDestination(
-                  supabase,
-                  user.id,
-                  effectiveMode
-                );
+              : defaultDestination;
 
         const res = NextResponse.redirect(buildTarget(destination));
         res.cookies.delete("prolink_oauth_next");

@@ -299,7 +299,6 @@ export function SupportInboxClient() {
           () => {
             if (!active) return;
             scheduleReloadThreads();
-            refreshUnreadSupport();
           }
         )
         .on(
@@ -331,8 +330,6 @@ export function SupportInboxClient() {
                     }
                   );
                 }
-              } else {
-                refreshUnreadSupport();
               }
             } else if (payload.eventType === "UPDATE" && payload.new) {
               const updated = mapSupportMessage(
@@ -343,7 +340,6 @@ export function SupportInboxClient() {
                   prev.map((m) => (m.id === updated.id ? updated : m))
                 );
               }
-              refreshUnreadSupport();
             } else if (payload.eventType === "DELETE" && payload.old) {
               const oldRow = payload.old as Record<string, unknown>;
               const deletedId = String(oldRow.id ?? "");
@@ -354,7 +350,6 @@ export function SupportInboxClient() {
               ) {
                 setMessages((prev) => prev.filter((m) => m.id !== deletedId));
               }
-              refreshUnreadSupport();
             }
           }
         )

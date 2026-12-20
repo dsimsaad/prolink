@@ -17,10 +17,13 @@ export default async function FavoriteProfessionalsPage() {
     redirect("/sign-in?next=/dashboard/favorites");
   }
 
-  const [discovery, favoritesState] = await Promise.all([
-    fetchMarketplaceDiscovery(user.id, { includePopularJobs: false }),
-    fetchCustomerFavoritesState(user.id),
-  ]);
+  const favoritesState = await fetchCustomerFavoritesState(user.id);
+  const discovery = await fetchMarketplaceDiscovery(user.id, {
+    includePopularJobs: false,
+    onlyProfileIds: favoritesState.dbReady
+      ? Object.keys(favoritesState.savedAtMap)
+      : undefined,
+  });
 
   return (
     <FavoritesClient

@@ -160,7 +160,8 @@ export async function fetchSupportMessages(
       "id, thread_id, sender_id, sender_role, kind, reply_to_message_id, body, edited_at, deleted_at, created_at"
     )
     .eq("thread_id", threadId)
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: false })
+    .limit(200);
 
   if (error) {
     if (isMissingSupportSchemaError(error)) return [];
@@ -168,7 +169,9 @@ export async function fetchSupportMessages(
   }
 
   return Array.isArray(data)
-    ? data.map((row) => mapSupportMessage(row as Record<string, unknown>))
+    ? data
+        .map((row) => mapSupportMessage(row as Record<string, unknown>))
+        .reverse()
     : [];
 }
 

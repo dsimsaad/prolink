@@ -88,8 +88,3 @@ export const refreshSession = async (request: NextRequest) => {
 
   return { response: supabaseResponse, supabase, user };
 };
-
-export const createClient = async (request: NextRequest) => {
-  const { response } = await refreshSession(request);
-  return response;
-};

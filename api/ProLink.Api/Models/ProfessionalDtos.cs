@@ -51,13 +51,6 @@ public static class GenderRules
     public const string Female = "female";
     public const string PreferNotToSay = "prefer_not_to_say";
 
-    public static readonly IReadOnlyList<string> AllowedValues = new[]
-    {
-        Male,
-        Female,
-        PreferNotToSay,
-    };
-
     public static bool TryNormalize(string? raw, out string normalized)
     {
         if (string.IsNullOrWhiteSpace(raw))

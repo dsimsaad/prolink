@@ -608,6 +608,7 @@ export function MessageComposer({
                 <img
                   src={att.previewUrl}
                   alt={att.name}
+                  decoding="async"
                   className="h-12 w-12 rounded-[8px] object-cover"
                 />
                 <div className="min-w-0 text-xs">

@@ -7,7 +7,6 @@
 
 export const PLATFORM_COMMISSION_RATE = 0.1;
 export const PLATFORM_COMMISSION_PCT = 10;
-export const PRO_NET_SHARE_PCT = 90;
 
 export interface RevenueSplit {
   grossPkr: number;

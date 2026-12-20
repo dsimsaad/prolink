@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -226,7 +227,7 @@ export function SidebarNavList({
   );
 }
 
-export function Sidebar({ config }: { config: PortalConfig }) {
+export const Sidebar = memo(function Sidebar({ config }: { config: PortalConfig }) {
   const { t } = useLanguage();
   return (
     <aside
@@ -276,4 +277,4 @@ export function Sidebar({ config }: { config: PortalConfig }) {
       </div>
     </aside>
   );
-}
+});

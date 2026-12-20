@@ -8,12 +8,6 @@ export function normalizePakistaniMobilePhone(value: string): string | null {
   return digits;
 }
 
-/** Check if value is a valid 11-digit Pakistani mobile number starting with an active prefix (030-035, 037). */
-export function isValidPakistaniMobilePhone(value: string): boolean {
-  const digits = value.replace(/\D/g, "");
-  return /^03[0-57]\d{8}$/.test(digits);
-}
-
 /** Sanitize phone input on the fly: non-digits stripped and max 11 chars. */
 export function sanitizePakistaniPhoneInput(value: string): string {
   return value.replace(/\D/g, "").slice(0, 11);

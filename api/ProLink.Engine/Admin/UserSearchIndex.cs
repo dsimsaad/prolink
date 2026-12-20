@@ -19,9 +19,9 @@ public sealed record UserSearchHit(
 // Complexity: Load is O(n * L), Suggest is O(L + limit), Search is O(P + m log m) where m is matching users.
 public sealed class UserSearchIndex
 {
-    private readonly Trie _trie = new();
-    private readonly InvertedIndex _invertedIndex = new();
-    private readonly Dictionary<string, UserSearchEntry> _usersById = new();
+    private Trie _trie = new();
+    private InvertedIndex _invertedIndex = new();
+    private Dictionary<string, UserSearchEntry> _usersById = new();
     private readonly object _sync = new();
 
     public int Count
@@ -42,24 +42,28 @@ public sealed class UserSearchIndex
             throw new ArgumentNullException(nameof(users));
         }
 
+        var nextTrie = new Trie();
+        var nextIndex = new InvertedIndex();
+        var nextUsersById = new Dictionary<string, UserSearchEntry>(users.Count);
+
+        for (int i = 0; i < users.Count; i++)
+        {
+            var user = users[i];
+            if (string.IsNullOrWhiteSpace(user.Id) || string.IsNullOrWhiteSpace(user.DisplayName))
+            {
+                continue;
+            }
+
+            nextUsersById[user.Id] = user;
+            nextTrie.Insert(user.DisplayName, user.Id);
+            nextIndex.Add(user.Id, user.DisplayName);
+        }
+
         lock (_sync)
         {
-            _trie.Clear();
-            _invertedIndex.Clear();
-            _usersById.Clear();
-
-            for (int i = 0; i < users.Count; i++)
-            {
-                var user = users[i];
-                if (string.IsNullOrWhiteSpace(user.Id) || string.IsNullOrWhiteSpace(user.DisplayName))
-                {
-                    continue;
-                }
-
-                _usersById[user.Id] = user;
-                _trie.Insert(user.DisplayName, user.Id);
-                _invertedIndex.Add(user.Id, user.DisplayName);
-            }
+            _trie = nextTrie;
+            _invertedIndex = nextIndex;
+            _usersById = nextUsersById;
         }
     }
 

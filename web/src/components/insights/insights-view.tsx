@@ -233,6 +233,18 @@ export function InsightsView({
     payload.distinctActiveMonths,
   ]);
 
+  const forecastXAxisHeight = useMemo(
+    () =>
+      computeWrappedXAxisHeight(
+        forecastChartData.map((d) => d.categoryName),
+        10,
+        3,
+        14,
+        24
+      ),
+    [forecastChartData]
+  );
+
   // Supply vs demand chart data (top 8 categories with activity)
   const supplyDemandChartData = useMemo(
     () =>
@@ -251,6 +263,18 @@ export function InsightsView({
         )
         .slice(0, 8),
     [vm.categorySummaries, isAdmin]
+  );
+
+  const supplyDemandXAxisHeight = useMemo(
+    () =>
+      computeWrappedXAxisHeight(
+        supplyDemandChartData.map((d) => d.categoryName),
+        10,
+        3,
+        14,
+        24
+      ),
+    [supplyDemandChartData]
   );
 
   // Geographic area demand (top 8 areas)
@@ -1064,18 +1088,7 @@ export function InsightsView({
                 }).`}
               />
             ) : (
-              <AnalyticsChartFrame
-                height={
-                  235 +
-                  computeWrappedXAxisHeight(
-                    forecastChartData.map((d) => d.categoryName),
-                    10,
-                    3,
-                    14,
-                    24
-                  )
-                }
-              >
+              <AnalyticsChartFrame height={235 + forecastXAxisHeight}>
                 <BarChart
                   data={forecastChartData}
                   margin={{ top: 10, right: 12, left: -12, bottom: 12 }}
@@ -1090,13 +1103,7 @@ export function InsightsView({
                     dataKey="categoryName"
                     tick={<WrappedXAxisTick maxCharsPerLine={10} maxLines={3} fontSize={11} lineHeight={14} />}
                     tickMargin={8}
-                    height={computeWrappedXAxisHeight(
-                      forecastChartData.map((d) => d.categoryName),
-                      10,
-                      3,
-                      14,
-                      24
-                    )}
+                    height={forecastXAxisHeight}
                     axisLine={false}
                     tickLine={false}
                     interval={0}
@@ -1281,18 +1288,7 @@ export function InsightsView({
               />
             ) : (
               <div className="space-y-5">
-                <AnalyticsChartFrame
-                  height={
-                    235 +
-                    computeWrappedXAxisHeight(
-                      supplyDemandChartData.map((d) => d.categoryName),
-                      10,
-                      3,
-                      14,
-                      24
-                    )
-                  }
-                >
+                <AnalyticsChartFrame height={235 + supplyDemandXAxisHeight}>
                   <BarChart
                     data={supplyDemandChartData}
                     margin={{ top: 10, right: 12, left: -12, bottom: 12 }}
@@ -1307,13 +1303,7 @@ export function InsightsView({
                       dataKey="categoryName"
                       tick={<WrappedXAxisTick maxCharsPerLine={10} maxLines={3} fontSize={11} lineHeight={14} />}
                       tickMargin={8}
-                      height={computeWrappedXAxisHeight(
-                        supplyDemandChartData.map((d) => d.categoryName),
-                        10,
-                        3,
-                        14,
-                        24
-                      )}
+                      height={supplyDemandXAxisHeight}
                       axisLine={false}
                       tickLine={false}
                       interval={0}

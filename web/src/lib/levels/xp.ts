@@ -70,13 +70,6 @@ export function getXpDeltaForReview(rating: number): number {
   return 0;
 }
 
-export function getReviewXpEventType(rating: number): XpEventType | null {
-  const delta = getXpDeltaForReview(rating);
-  if (delta > 0) return "review_good";
-  if (delta < 0) return "review_bad";
-  return null;
-}
-
 /**
  * Minimum cumulative XP required to reach level L (L >= 1).
  * Level 1: 0, Level 2: 100, Level 3: 250, Level 4: 450, Level 5: 700...

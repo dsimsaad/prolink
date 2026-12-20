@@ -8,7 +8,6 @@ import { siteConfig } from "@/config/site";
 
 const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
   variable: "--font-inter",
   display: "swap",
   fallback: [
@@ -91,10 +90,6 @@ export default function RootLayout({
         <noscript>
           <style>{".intro-overlay{display:none!important}"}</style>
         </noscript>
-        <link rel="icon" href="/icon.png?v=6" type="image/png" sizes="any" />
-        <link rel="icon" href="/favicon.ico?v=6" sizes="any" />
-        <link rel="shortcut icon" href="/icon.png?v=6" type="image/png" />
-        <link rel="apple-touch-icon" href="/apple-icon.png?v=6" />
       </head>
       <body>
         <IntroController />

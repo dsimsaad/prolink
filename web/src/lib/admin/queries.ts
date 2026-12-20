@@ -33,13 +33,13 @@ export async function fetchAdminOverview(supabase: SupabaseClient): Promise<Admi
     supabase.from("profiles").select("id, created_at"),
     supabase.from("professional_profiles").select("status"),
     supabase.from("jobs").select("status, created_at"),
-    supabase.from("reports").select("status").eq("status", "open"),
+    supabase.from("reports").select("id", { count: "exact", head: true }).eq("status", "open"),
   ]);
 
   const profiles = (profilesRes.data ?? []) as { id: string; created_at: string }[];
   const pros = (prosRes.data ?? []) as { status: ApplicationStatus }[];
   const jobs = (jobsRes.data ?? []) as { status: JobStatus; created_at: string }[];
-  const openReports = reportsRes.error ? 0 : (reportsRes.data ?? []).length;
+  const openReports = reportsRes.error ? 0 : (reportsRes.count ?? 0);
 
   const prosByStatus: Record<ApplicationStatus, number> = {
     pending: 0,

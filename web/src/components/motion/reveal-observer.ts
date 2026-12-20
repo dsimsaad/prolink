@@ -9,7 +9,16 @@
  */
 
 let sharedObserver: IntersectionObserver | null = null;
-let safetyTimerScheduled = false;
+let safetyTimerId: number | null = null;
+let reducedMotionMql: MediaQueryList | null = null;
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || !window.matchMedia) return false;
+  if (!reducedMotionMql) {
+    reducedMotionMql = window.matchMedia("(prefers-reduced-motion: reduce)");
+  }
+  return reducedMotionMql.matches;
+}
 
 function shouldSkipReveal(): boolean {
   if (typeof window === "undefined") return true;
@@ -17,10 +26,7 @@ function shouldSkipReveal(): boolean {
   if (root.dataset.reveal === "skip" || root.dataset.saveData === "1") {
     return true;
   }
-  if (
-    window.matchMedia &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  ) {
+  if (prefersReducedMotion()) {
     return true;
   }
   const conn = (navigator as Navigator & { connection?: { saveData?: boolean } })
@@ -34,11 +40,14 @@ function revealElement(el: Element) {
 }
 
 function scheduleSafetyReveal() {
-  if (safetyTimerScheduled || typeof window === "undefined") return;
-  safetyTimerScheduled = true;
+  if (typeof window === "undefined") return;
+  if (safetyTimerId !== null) {
+    window.clearTimeout(safetyTimerId);
+  }
 
   const arm = () => {
-    window.setTimeout(() => {
+    safetyTimerId = window.setTimeout(() => {
+      safetyTimerId = null;
       const hidden = document.querySelectorAll<HTMLElement>(
         '[data-reveal-trigger="view"]:not([data-reveal-state="visible"])'
       );
@@ -83,12 +92,6 @@ export function observeRevealElement(el: HTMLElement): () => void {
   }
 
   scheduleSafetyReveal();
-
-  const rect = el.getBoundingClientRect();
-  if (rect.top < window.innerHeight && rect.bottom > 0) {
-    revealElement(el);
-    return () => {};
-  }
 
   const obs = getObserver();
   if (!obs) {

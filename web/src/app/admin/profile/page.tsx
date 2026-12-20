@@ -54,7 +54,7 @@ export default function AdminProfilePage() {
     setError(null);
     try {
       const supabase = createClient();
-      const [profRes, contactRes, authRes] = await Promise.all([
+      const [profRes, contactRes] = await Promise.all([
         supabase
           .from("profiles")
           .select("full_name, created_at")
@@ -65,17 +65,17 @@ export default function AdminProfilePage() {
           .select("phone")
           .eq("profile_id", adminId)
           .maybeSingle(),
-        supabase.auth.getUser(),
       ]);
 
       const loadedName = profRes.data?.full_name || adminName;
       const loadedPhone = contactRes.data?.phone || "";
+      const fallbackCreatedAt = profRes.data?.created_at
+        ? profRes.data.created_at
+        : ((await supabase.auth.getUser()).data.user?.created_at ?? null);
 
       setFullName(loadedName);
       setPhone(loadedPhone);
-      setJoinedAt(
-        profRes.data?.created_at ?? authRes.data.user?.created_at ?? null
-      );
+      setJoinedAt(fallbackCreatedAt);
       setFormPhone(loadedPhone.replace(/\D/g, "").slice(0, 11));
     } catch (err) {
       setError(

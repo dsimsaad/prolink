@@ -29,7 +29,6 @@ from sklearn.metrics import (
     precision_recall_fscore_support,
 )
 from sklearn.model_selection import (
-    GroupKFold,
     GroupShuffleSplit,
     StratifiedGroupKFold,
     StratifiedKFold,
@@ -268,25 +267,6 @@ def _split_grouped_by_template(
     return train_set, test_set
 
 
-def _compute_grouped_split_macro_f1(
-    records: Sequence[LabeledTextRecord],
-    model_key: str,
-    seed: int,
-) -> float | None:
-    """Measure template generalization using a template-grouped 80/20 split on template_id."""
-    if not _has_usable_template_groups(records):
-        return None
-    train_set, test_set = _split_grouped_by_template(records, seed=seed)
-    y_train = [r.category for r in train_set]
-    y_test = [r.category for r in test_set]
-    if len(set(y_train)) < 2 or not y_test:
-        return None
-    pipeline = build_candidate_pipelines(seed)[model_key]
-    pipeline.fit([r.text for r in train_set], y_train)
-    preds = pipeline.predict([r.text for r in test_set])
-    return round(float(f1_score(y_test, preds, average="macro", zero_division=0)), 4)
-
-
 def train_and_evaluate(
     records: Sequence[LabeledTextRecord],
     *,
@@ -340,11 +320,7 @@ def train_and_evaluate(
             groups_by_class.setdefault(rec.category, set()).add(rec.template_id or "")
         min_groups_per_class = min(len(g) for g in groups_by_class.values())
         n_folds = min(5, min_groups_per_class)
-        if n_folds >= 2:
-            cv: Any = StratifiedGroupKFold(n_splits=n_folds, shuffle=True, random_state=seed)
-        else:
-            n_folds = min(5, len(set(cv_groups)))
-            cv = GroupKFold(n_splits=n_folds)
+        cv: Any = StratifiedGroupKFold(n_splits=n_folds, shuffle=True, random_state=seed)
     else:
         min_class_train = min(Counter(y_train).values())
         n_folds = min(5, min_class_train)
@@ -437,12 +413,9 @@ def train_and_evaluate(
         np.where(row_sums == 0, 1.0, row_sums),
     )
 
-    if split_label == "grouped_template_80_20":
-        grouped_f1: float | None = round(macro_f1, 4)
-    elif test_records is None:
-        grouped_f1 = _compute_grouped_split_macro_f1(deduped, best_key, seed)
-    else:
-        grouped_f1 = None
+    grouped_f1: float | None = (
+        round(macro_f1, 4) if split_label == "grouped_template_80_20" else None
+    )
     is_synthetic = source == "synthetic"
 
     misclassified: list[MisclassifiedExample] = []
@@ -471,11 +444,6 @@ def train_and_evaluate(
     if split_label == "grouped_template_80_20" and grouped_f1 is not None:
         limitations.append(
             f"Primary evaluation and {n_folds}-fold CV are grouped by template_id (macro-F1 {grouped_f1:.3f}) so phrasing templates never leak between train and test splits."
-        )
-    elif grouped_f1 is not None:
-        drop = round(macro_f1 - grouped_f1, 4)
-        limitations.append(
-            f"Grouped split by template_id achieved macro-F1 {grouped_f1:.3f} (drop of {drop:.3f} vs stratified split), showing sensitivity to unseen phrasings."
         )
     else:
         limitations.append(

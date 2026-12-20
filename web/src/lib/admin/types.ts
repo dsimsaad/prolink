@@ -1,15 +1,7 @@
 import type { JobImageWithUrl } from "@/lib/jobs/images";
+import type { JobStatus } from "@/lib/customer/types";
 
-export type JobStatus =
-  | "Draft"
-  | "Open"
-  | "Offers received"
-  | "Assigned"
-  | "In progress"
-  | "Completed"
-  | "Cancelled"
-  | "Expired"
-  | "Disputed";
+export type { JobStatus };
 
 export type ApplicationStatus = "pending" | "approved" | "rejected" | "suspended";
 

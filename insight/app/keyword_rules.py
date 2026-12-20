@@ -148,9 +148,12 @@ CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
 }
 
 
+_NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
+
+
 def classify_with_keywords(title: str, description: str) -> ClassifyResponse:
     """Classify job text using weighted keyword matches across the 8 service trades."""
-    combined = f" {re.sub(r'[^a-z0-9]+', ' ', f'{title} {description}'.lower()).strip()} "
+    combined = f" {_NON_ALNUM_RE.sub(' ', f'{title} {description}'.lower()).strip()} "
     if not combined.strip():
         return ClassifyResponse(
             suggested_category=FALLBACK_CATEGORY,

@@ -2,7 +2,6 @@
 
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/client";
-import { ensureRealtimeAuth } from "@/lib/chat/realtime";
 import {
   downsampleRouteCoordinates,
   estimateEtaMinutesFromMeters,
@@ -12,23 +11,6 @@ import {
 export const TRACKING_EVENT_UPDATE = "location_update";
 export const TRACKING_EVENT_STOP = "tracking_stopped";
 export const TRACKING_EVENT_REQUEST_STATE = "request_state";
-
-function isMissingTrackingSchemaError(err: {
-  code?: string;
-  message?: string;
-} | null): boolean {
-  if (!err) return false;
-  const code = err.code ?? "";
-  const msg = (err.message ?? "").toLowerCase();
-  return (
-    code === "42P01" ||
-    code === "42883" ||
-    code === "PGRST202" ||
-    code === "PGRST205" ||
-    msg.includes("does not exist") ||
-    msg.includes("schema cache")
-  );
-}
 
 function parseCoordArray(raw: unknown): [number, number][] {
   if (!Array.isArray(raw)) return [];
@@ -113,14 +95,6 @@ export function createJobTrackingChannel(
   });
 }
 
-export async function subscribeTrackingChannel(
-  supabase: SupabaseClient,
-  channel: RealtimeChannel
-): Promise<void> {
-  await ensureRealtimeAuth(supabase).catch(() => null);
-  channel.subscribe();
-}
-
 export async function fetchPersistedJobTracking(
   jobId: string
 ): Promise<LiveTrackingState | null> {
@@ -134,11 +108,7 @@ export async function fetchPersistedJobTracking(
       .eq("job_id", jobId)
       .maybeSingle();
 
-    if (error) {
-      if (isMissingTrackingSchemaError(error)) return null;
-      return null;
-    }
-    if (!data) return null;
+    if (error || !data) return null;
     return mapTrackingRowToState(data as Record<string, unknown>);
   } catch {
     return null;
@@ -151,7 +121,7 @@ export async function persistJobLiveLocation(
   try {
     const supabase = createClient();
     const compactRoute = downsampleRouteCoordinates(state.routeCoordinates, 160);
-    const { error } = await supabase.rpc("upsert_job_live_location", {
+    await supabase.rpc("upsert_job_live_location", {
       p_job_id: state.jobId,
       p_lat: state.current.lat,
       p_lng: state.current.lng,
@@ -164,9 +134,6 @@ export async function persistJobLiveLocation(
       p_trail: state.trail,
       p_route_geometry: compactRoute.length >= 2 ? compactRoute : null,
     });
-    if (error && !isMissingTrackingSchemaError(error)) {
-      // Non-blocking: realtime broadcast continues even if DB write fails
-    }
   } catch {
     // Ignore transient persistence errors
   }
@@ -175,12 +142,9 @@ export async function persistJobLiveLocation(
 export async function stopPersistedJobTracking(jobId: string): Promise<void> {
   try {
     const supabase = createClient();
-    const { error } = await supabase.rpc("stop_job_live_tracking", {
+    await supabase.rpc("stop_job_live_tracking", {
       p_job_id: jobId,
     });
-    if (error && !isMissingTrackingSchemaError(error)) {
-      // Ignore non-fatal errors on stop
-    }
   } catch {
     // Ignore
   }

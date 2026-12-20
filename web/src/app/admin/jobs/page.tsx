@@ -4,17 +4,13 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Briefcase, Search, X } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
+import { fetchAdminJobs } from "@/lib/admin/queries";
 import {
-  fetchAdminAreas,
-  fetchAdminCategories,
-  fetchAdminJobs,
-} from "@/lib/admin/queries";
+  fetchClientAreas,
+  fetchClientCategories,
+} from "@/lib/reference/reference-client";
 import { searchAdminJobs } from "@/lib/api/admin";
-import type {
-  AdminCategoryRow,
-  AdminJobRow,
-  JobStatus,
-} from "@/lib/admin/types";
+import type { AdminJobRow, JobStatus } from "@/lib/admin/types";
 import { PageHeader } from "@/components/shell/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import {
@@ -51,10 +47,10 @@ export default function AdminJobsPage() {
   const [toDate, setToDate] = useState("");
 
   const [filterJobIds, setFilterJobIds] = useState<string[] | null>(null);
-  const [categories, setCategories] = useState<AdminCategoryRow[]>([]);
-  const [areas, setAreas] = useState<
-    { id: number; name: string; lat: number | null; lng: number | null }[]
-  >([]);
+  const [categories, setCategories] = useState<{ id: number; name: string }[]>(
+    []
+  );
+  const [areas, setAreas] = useState<{ id: number; name: string }[]>([]);
 
   const [rows, setRows] = useState<AdminJobRow[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -66,8 +62,8 @@ export default function AdminJobsPage() {
     let active = true;
     const supabase = createClient();
     void Promise.allSettled([
-      fetchAdminCategories(supabase),
-      fetchAdminAreas(supabase),
+      fetchClientCategories(supabase),
+      fetchClientAreas(supabase),
     ]).then(([catsResult, areasResult]) => {
       if (!active) return;
       if (catsResult.status === "fulfilled") {

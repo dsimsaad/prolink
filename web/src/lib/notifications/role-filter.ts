@@ -1,4 +1,36 @@
+import type { CustomerNotificationItem } from "@/lib/customer/types";
+
 export type NotificationTargetRole = "customer" | "professional";
+
+export function mapNotificationRow(
+  row: {
+    id: unknown;
+    user_id: unknown;
+    type: unknown;
+    target_role?: unknown;
+    payload: unknown;
+    read_at: unknown;
+    created_at: unknown;
+  },
+  includeTargetRole: boolean
+): CustomerNotificationItem {
+  return {
+    id: String(row.id),
+    user_id: String(row.user_id),
+    type: String(row.type),
+    target_role:
+      includeTargetRole &&
+      (row.target_role === "customer" || row.target_role === "professional")
+        ? row.target_role
+        : null,
+    payload:
+      row.payload && typeof row.payload === "object"
+        ? (row.payload as Record<string, unknown>)
+        : {},
+    read_at: row.read_at ? String(row.read_at) : null,
+    created_at: String(row.created_at),
+  };
+}
 
 const PROFESSIONAL_ONLY_TYPES = new Set([
   "new_job_match",
@@ -8,7 +40,6 @@ const PROFESSIONAL_ONLY_TYPES = new Set([
   "counter_offer",
   "professional_application_reviewed",
   "application_reviewed",
-  "review_received",
 ]);
 
 const CUSTOMER_ONLY_TYPES = new Set([

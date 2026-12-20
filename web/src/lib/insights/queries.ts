@@ -542,15 +542,19 @@ async function buildInsightsFromTables(
   let totalFilledJobs = 0;
   let totalRevenuePkr = 0;
   let earliestJobAt: string | null = null;
+  let earliestJobMs = Number.POSITIVE_INFINITY;
   let latestJobAt: string | null = null;
+  let latestJobMs = Number.NEGATIVE_INFINITY;
 
   for (const job of rawJobs) {
     const createdMs = Date.parse(job.created_at);
     if (!Number.isNaN(createdMs)) {
-      if (!earliestJobAt || createdMs < Date.parse(earliestJobAt)) {
+      if (createdMs < earliestJobMs) {
+        earliestJobMs = createdMs;
         earliestJobAt = job.created_at;
       }
-      if (!latestJobAt || createdMs > Date.parse(latestJobAt)) {
+      if (createdMs > latestJobMs) {
+        latestJobMs = createdMs;
         latestJobAt = job.created_at;
       }
     }

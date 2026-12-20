@@ -54,12 +54,19 @@ export async function submitProfessionalApplicationAction(
     };
   }
 
-  // 2. Check base profile & account suspension
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id, role, is_suspended")
-    .eq("id", user.id)
-    .maybeSingle();
+  // 2 & 3. Check base profile & existing application in parallel
+  const [{ data: profile }, { data: existingPro }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, role, is_suspended")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("professional_profiles")
+      .select("status")
+      .eq("profile_id", user.id)
+      .maybeSingle(),
+  ]);
 
   if (!profile) {
     return {
@@ -74,13 +81,6 @@ export async function submitProfessionalApplicationAction(
       error: "Your account is currently suspended and cannot submit a professional application.",
     };
   }
-
-  // 3. Check for existing non-rejected application to prevent duplicates
-  const { data: existingPro } = await supabase
-    .from("professional_profiles")
-    .select("status")
-    .eq("profile_id", user.id)
-    .maybeSingle();
 
   if (existingPro && existingPro.status !== "rejected") {
     const status = existingPro.status as "pending" | "approved" | "suspended";
@@ -298,33 +298,30 @@ export async function submitProfessionalApplicationAction(
       };
     }
 
-    // Update full_name and primary area on public.profiles
-    await supabase
-      .from("profiles")
-      .update({
-        full_name: cleanFullName,
-        area_id: uniqueAreaIds[0],
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", user.id);
-
-    // Save skill_tags on professional_skills
-    await supabase
-      .from("professional_skills")
-      .update({ skill_tags: cleanSkillTags })
-      .eq("professional_id", user.id);
-
-    // Update availability (and extended columns if present) on professional_profiles
-    const { error: extColErr } = await supabase
-      .from("professional_profiles")
-      .update({
-        father_name: cleanFatherName,
-        cnic: cleanCnic,
-        residential_address: cleanAddress,
-        notification_preference: input.notificationPreference,
-        availability: cleanAvailability,
-      })
-      .eq("profile_id", user.id);
+    const [, , { error: extColErr }] = await Promise.all([
+      supabase
+        .from("profiles")
+        .update({
+          full_name: cleanFullName,
+          area_id: uniqueAreaIds[0],
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", user.id),
+      supabase
+        .from("professional_skills")
+        .update({ skill_tags: cleanSkillTags })
+        .eq("professional_id", user.id),
+      supabase
+        .from("professional_profiles")
+        .update({
+          father_name: cleanFatherName,
+          cnic: cleanCnic,
+          residential_address: cleanAddress,
+          notification_preference: input.notificationPreference,
+          availability: cleanAvailability,
+        })
+        .eq("profile_id", user.id),
+    ]);
 
     if (extColErr) {
       await supabase
@@ -334,32 +331,32 @@ export async function submitProfessionalApplicationAction(
     }
   }
 
-  // Ensure shared profiles.gender and default mode are updated even if an older RPC signature ran
-  await supabase
-    .from("profiles")
-    .update({
-      gender: cleanGender,
-      preferred_mode: "work",
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", user.id);
-
-  // Persist structured metadata on the authenticated user record as well
-  await supabase.auth.updateUser({
-    data: {
-      full_name: cleanFullName,
-      gender: cleanGender,
-      preferred_mode: "work",
-      professional_application: {
-        father_name: cleanFatherName,
-        cnic: cleanCnic,
-        phone_formatted: cleanPhone,
-        residential_address: cleanAddress,
-        skill_tags: cleanSkillTags,
-        notification_preference: input.notificationPreference,
+  // Ensure shared profiles.gender/mode and auth metadata are updated in parallel
+  await Promise.all([
+    supabase
+      .from("profiles")
+      .update({
+        gender: cleanGender,
+        preferred_mode: "work",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", user.id),
+    supabase.auth.updateUser({
+      data: {
+        full_name: cleanFullName,
+        gender: cleanGender,
+        preferred_mode: "work",
+        professional_application: {
+          father_name: cleanFatherName,
+          cnic: cleanCnic,
+          phone_formatted: cleanPhone,
+          residential_address: cleanAddress,
+          skill_tags: cleanSkillTags,
+          notification_preference: input.notificationPreference,
+        },
       },
-    },
-  });
+    }),
+  ]);
 
   cookieStore.set(MODE_COOKIE_NAME, "work", {
     path: "/",

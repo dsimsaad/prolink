@@ -34,28 +34,32 @@ function computePriorityScore(severity: number, createdAtIso: string): number {
 export async function fallbackGetReviewQueue(limit = 20): Promise<ReviewQueueResponse> {
   const supabase = createClient();
 
+  const perKindLimit = Math.max(50, limit * 2);
   const [disputesRes, reportsRes, anomaliesRes, appsRes] = await Promise.all([
     supabase
       .from("jobs")
       .select("id, title, created_at")
       .eq("status", "Disputed")
-      .order("created_at", { ascending: true }),
+      .order("created_at", { ascending: true })
+      .limit(perKindLimit),
     supabase
       .from("reports")
       .select("id, reason, status, created_at")
       .in("status", ["open", "reviewing"])
-      .order("created_at", { ascending: true }),
+      .order("created_at", { ascending: true })
+      .limit(perKindLimit),
     supabase
       .from("anomaly_flags")
       .select("id, rule, score, reasons, created_at")
       .eq("status", "open")
       .order("score", { ascending: false })
-      .limit(50),
+      .limit(perKindLimit),
     supabase
       .from("professional_profiles")
       .select("profile_id, bio, applied_at")
       .eq("status", "pending")
-      .order("applied_at", { ascending: true }),
+      .order("applied_at", { ascending: true })
+      .limit(perKindLimit),
   ]);
 
   const items: ReviewQueueItemDto[] = [];
@@ -310,7 +314,15 @@ export async function fallbackSearchUsers(query: string): Promise<UserSearchHitD
   if (tokens.length === 0) return [];
 
   const supabase = createClient();
-  const { data } = await supabase.from("profiles").select("id, full_name, role");
+  const orFilter = tokens
+    .slice(0, 5)
+    .flatMap((t) => [`full_name.ilike.%${t}%`, `role.ilike.%${t}%`])
+    .join(",");
+  const { data } = await supabase
+    .from("profiles")
+    .select("id, full_name, role")
+    .or(orFilter)
+    .limit(100);
 
   const hits: UserSearchHitDto[] = [];
   for (const u of (data ?? []) as { id: string; full_name: string; role: string }[]) {
@@ -346,10 +358,18 @@ export async function fallbackSearchJobs(query: string): Promise<string[]> {
   if (tokens.length === 0) return [];
 
   const supabase = createClient();
+  const primaryToken = tokens.reduce(
+    (best, cur) => (cur.length > best.length ? cur : best),
+    tokens[0]
+  );
   const { data } = await supabase
     .from("jobs")
     .select("id, title, description, status")
-    .order("created_at", { ascending: false });
+    .or(
+      `title.ilike.%${primaryToken}%,description.ilike.%${primaryToken}%,status.ilike.%${primaryToken}%`
+    )
+    .order("created_at", { ascending: false })
+    .limit(200);
 
   const matchedIds: string[] = [];
   for (const j of (data ?? []) as {

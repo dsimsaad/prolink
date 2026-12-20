@@ -1,6 +1,7 @@
 "use client";
 
 import "leaflet/dist/leaflet.css";
+import "@/styles/map-overrides.css";
 import L from "leaflet";
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle } from "lucide-react";

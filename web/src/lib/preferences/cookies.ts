@@ -5,12 +5,6 @@ export const LANG_COOKIE_NAME = "prolink_lang";
 export const MODE_COOKIE_NAME = "prolink_mode";
 export const PREFERENCE_COOKIE_MAX_AGE = 31536000; // 1 year
 
-export function parseLanguageCookie(
-  value: string | null | undefined
-): LanguagePreference {
-  return value === "ur" ? "ur" : "en";
-}
-
 export function parseModeCookie(
   value: string | null | undefined
 ): PortalModePreference | null {
@@ -39,10 +33,6 @@ export function readLanguageCookieClient(): LanguagePreference | null {
     return raw;
   }
   return null;
-}
-
-export function readModeCookieClient(): PortalModePreference | null {
-  return parseModeCookie(readClientCookie(MODE_COOKIE_NAME));
 }
 
 export function writeLanguageCookie(lang: LanguagePreference): void {

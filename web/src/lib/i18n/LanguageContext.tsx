@@ -6,11 +6,11 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { en, type TranslationKey } from "./en";
-import { ur } from "./ur";
 import {
   LANG_COOKIE_NAME,
   readLanguageCookieClient,
@@ -19,13 +19,23 @@ import {
 import { persistAccountLanguage } from "@/lib/preferences/account-preferences";
 
 export type Language = "en" | "ur";
+type Dictionary = Record<TranslationKey, string>;
 
 const STORAGE_KEY = LANG_COOKIE_NAME;
 
-const DICTIONARIES: Record<Language, Record<TranslationKey, string>> = {
-  en,
-  ur,
-};
+let loadedUrduDict: Dictionary | null = null;
+let urduDictPromise: Promise<Dictionary> | null = null;
+
+export function preloadUrduDictionary(): Promise<Dictionary> {
+  if (loadedUrduDict) return Promise.resolve(loadedUrduDict);
+  if (!urduDictPromise) {
+    urduDictPromise = import("./ur").then((mod) => {
+      loadedUrduDict = mod.ur;
+      return mod.ur;
+    });
+  }
+  return urduDictPromise;
+}
 
 const listeners = new Set<() => void>();
 
@@ -58,6 +68,9 @@ function suppressRevealsForLanguageSwitch() {
 }
 
 export function syncStoredLanguageClient(next: Language) {
+  if (next === "ur") {
+    void preloadUrduDictionary();
+  }
   suppressRevealsForLanguageSwitch();
   writeLanguageCookie(next);
   try {
@@ -90,15 +103,10 @@ function subscribeLanguage(listener: () => void) {
   };
 }
 
-function subscribeMounted() {
-  return () => {};
-}
-
 export interface LanguageContextValue {
   lang: Language;
   dir: "ltr" | "rtl";
   isRtl: boolean;
-  mounted: boolean;
   setLang: (next: Language) => void;
   toggleLang: () => void;
   t: (key: TranslationKey, params?: Record<string, string | number>) => string;
@@ -140,11 +148,18 @@ export function LanguageProvider({
     readStoredLanguage,
     getServerSnapshot
   );
-  const mounted = useSyncExternalStore(
-    subscribeMounted,
-    () => true,
-    () => false
-  );
+  const [urDict, setUrDict] = useState<Dictionary | null>(() => loadedUrduDict);
+
+  useEffect(() => {
+    if (lang !== "ur" || urDict) return;
+    let active = true;
+    void preloadUrduDictionary().then((dict) => {
+      if (active) setUrDict(dict);
+    });
+    return () => {
+      active = false;
+    };
+  }, [lang, urDict]);
 
   useEffect(() => {
     const dir = lang === "ur" ? "rtl" : "ltr";
@@ -184,13 +199,14 @@ export function LanguageProvider({
     void persistAccountLanguage(next);
   }, []);
 
+  const activeDict = lang === "ur" && urDict ? urDict : en;
+
   const t = useCallback(
     (key: TranslationKey, params?: Record<string, string | number>) => {
-      const dict = DICTIONARIES[lang];
-      const raw = dict[key] ?? en[key] ?? key;
+      const raw = activeDict[key] ?? en[key] ?? key;
       return interpolate(raw, params);
     },
-    [lang]
+    [activeDict]
   );
 
   const pick = useCallback(
@@ -201,29 +217,27 @@ export function LanguageProvider({
   const translateStatus = useCallback(
     (status: string): string => {
       const key = `status.${status}` as TranslationKey;
-      const dict = DICTIONARIES[lang];
-      if (key in dict) {
-        return dict[key];
+      if (key in activeDict) {
+        return activeDict[key];
       }
       const lowerKey = `status.${status.toLowerCase()}` as TranslationKey;
-      if (lowerKey in dict) {
-        return dict[lowerKey];
+      if (lowerKey in activeDict) {
+        return activeDict[lowerKey];
       }
       return status;
     },
-    [lang]
+    [activeDict]
   );
 
   const translateCategory = useCallback(
     (categoryName: string): string => {
       const key = `category.${categoryName}` as TranslationKey;
-      const dict = DICTIONARIES[lang];
-      if (key in dict) {
-        return dict[key];
+      if (key in activeDict) {
+        return activeDict[key];
       }
       return categoryName;
     },
-    [lang]
+    [activeDict]
   );
 
   const value = useMemo<LanguageContextValue>(
@@ -231,7 +245,6 @@ export function LanguageProvider({
       lang,
       dir: lang === "ur" ? "rtl" : "ltr",
       isRtl: lang === "ur",
-      mounted,
       setLang,
       toggleLang,
       t,
@@ -239,7 +252,7 @@ export function LanguageProvider({
       translateStatus,
       translateCategory,
     }),
-    [lang, mounted, setLang, toggleLang, t, pick, translateStatus, translateCategory]
+    [lang, setLang, toggleLang, t, pick, translateStatus, translateCategory]
   );
 
   return (
@@ -256,7 +269,6 @@ export function useLanguage(): LanguageContextValue {
       lang: "en",
       dir: "ltr",
       isRtl: false,
-      mounted: false,
       setLang: () => {},
       toggleLang: () => {},
       t: (key, params) => interpolate(en[key] ?? key, params),

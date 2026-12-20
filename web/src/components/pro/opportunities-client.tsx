@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -62,7 +62,7 @@ export type JobSortBy =
   | "price_low"
   | "urgent";
 
-function OpportunityJobCard({
+const OpportunityJobCard = memo(function OpportunityJobCard({
   job,
   travelMinutes,
   onPrefetch,
@@ -96,6 +96,8 @@ function OpportunityJobCard({
           <img
             src={customPhotoUrl}
             alt={job.title}
+            loading="lazy"
+            decoding="async"
             className="h-full w-full object-cover"
           />
         ) : (
@@ -103,7 +105,7 @@ function OpportunityJobCard({
             src={coverSrc}
             alt={job.title}
             fill
-            unoptimized
+            quality={72}
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
             className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
           />
@@ -208,7 +210,7 @@ function OpportunityJobCard({
       </div>
     </Link>
   );
-}
+});
 
 export function OpportunitiesClient({
   initialJobs,
@@ -322,10 +324,18 @@ export function OpportunitiesClient({
   }, [initialJobs, orderedCategories]);
 
   // Continuous smooth GPU-accelerated right-to-left sliding carousel
+  // Caches halfWidth via ResizeObserver and pauses rAF when offscreen or tab-hidden.
   useEffect(() => {
     if (marqueeBoxes.length === 0) return;
 
+    const track = marqueeTrackRef.current;
+    const viewport = marqueeViewportRef.current;
+    if (!track) return;
+
     let frameId = 0;
+    let running = false;
+    let inView = true;
+    let halfWidth = track.scrollWidth / 2;
     let lastTime = performance.now();
     const SPEED_PX_PER_SEC = 38;
 
@@ -333,37 +343,76 @@ export function OpportunitiesClient({
       const deltaSec = Math.min(Math.max(0, now - lastTime), 100) / 1000;
       lastTime = now;
 
-      const track = marqueeTrackRef.current;
-      const isVisible =
-        typeof document === "undefined" ||
-        document.visibilityState === "visible";
-
-      if (track && isVisible) {
-        const halfWidth = track.scrollWidth / 2;
-        if (halfWidth > 0) {
-          if (Math.abs(marqueeManualDeltaRef.current) > 0.5) {
-            const step =
-              marqueeManualDeltaRef.current * Math.min(1, deltaSec * 12);
-            marqueeOffsetRef.current += step;
-            marqueeManualDeltaRef.current -= step;
-          } else {
-            marqueeManualDeltaRef.current = 0;
-            if (!isMarqueePausedRef.current) {
-              marqueeOffsetRef.current += SPEED_PX_PER_SEC * deltaSec;
-            }
+      if (halfWidth > 0) {
+        if (Math.abs(marqueeManualDeltaRef.current) > 0.5) {
+          const step =
+            marqueeManualDeltaRef.current * Math.min(1, deltaSec * 12);
+          marqueeOffsetRef.current += step;
+          marqueeManualDeltaRef.current -= step;
+        } else {
+          marqueeManualDeltaRef.current = 0;
+          if (!isMarqueePausedRef.current) {
+            marqueeOffsetRef.current += SPEED_PX_PER_SEC * deltaSec;
           }
-
-          marqueeOffsetRef.current =
-            ((marqueeOffsetRef.current % halfWidth) + halfWidth) % halfWidth;
-          track.style.transform = `translate3d(${-marqueeOffsetRef.current.toFixed(2)}px, 0, 0)`;
         }
+
+        marqueeOffsetRef.current =
+          ((marqueeOffsetRef.current % halfWidth) + halfWidth) % halfWidth;
+        track.style.transform = `translate3d(${-marqueeOffsetRef.current.toFixed(2)}px, 0, 0)`;
       }
 
+      if (running) {
+        frameId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const startLoop = () => {
+      if (running || !inView || document.visibilityState !== "visible") return;
+      running = true;
+      lastTime = performance.now();
       frameId = window.requestAnimationFrame(tick);
     };
 
-    frameId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(frameId);
+    const stopLoop = () => {
+      if (!running) return;
+      running = false;
+      window.cancelAnimationFrame(frameId);
+    };
+
+    const resizeObs =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            halfWidth = track.scrollWidth / 2;
+          })
+        : null;
+    resizeObs?.observe(track);
+
+    const io =
+      viewport && typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(
+            (entries) => {
+              inView = entries[0]?.isIntersecting ?? true;
+              if (inView) startLoop();
+              else stopLoop();
+            },
+            { threshold: 0.01 }
+          )
+        : null;
+    if (io && viewport) io.observe(viewport);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") startLoop();
+      else stopLoop();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    startLoop();
+    return () => {
+      stopLoop();
+      resizeObs?.disconnect();
+      io?.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, [marqueeBoxes.length]);
 
   function handleManualSlide(direction: "left" | "right") {
@@ -389,6 +438,8 @@ export function OpportunitiesClient({
       categories.find((c) => String(c.id) === selectedCategoryId)?.name ?? null
     );
   }, [categories, selectedCategoryId]);
+
+  const activeTravelHints = sortBy === "nearest" ? travelHints : null;
 
   const filteredJobs = useMemo(() => {
     const cleanQuery = keyword.trim().toLowerCase();
@@ -465,19 +516,19 @@ export function OpportunitiesClient({
     if (sortBy === "nearest") {
       return list.sort((a, b) => {
         const ta =
-          typeof travelHints[a.id] === "number"
-            ? travelHints[a.id]
+          activeTravelHints && typeof activeTravelHints[a.id] === "number"
+            ? activeTravelHints[a.id]
             : myAreaSet.has(a.area_id)
               ? 15
               : 9999;
         const tb =
-          typeof travelHints[b.id] === "number"
-            ? travelHints[b.id]
+          activeTravelHints && typeof activeTravelHints[b.id] === "number"
+            ? activeTravelHints[b.id]
             : myAreaSet.has(b.area_id)
               ? 15
               : 9999;
         if (ta !== tb) return ta - tb;
-        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        return b.created_at.localeCompare(a.created_at);
       });
     }
 
@@ -486,7 +537,7 @@ export function OpportunitiesClient({
         const pa = a.budget_max ?? a.budget_min ?? -1;
         const pb = b.budget_max ?? b.budget_min ?? -1;
         if (pb !== pa) return pb - pa;
-        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        return b.created_at.localeCompare(a.created_at);
       });
     }
 
@@ -495,15 +546,12 @@ export function OpportunitiesClient({
         const pa = a.budget_min ?? a.budget_max ?? Number.MAX_SAFE_INTEGER;
         const pb = b.budget_min ?? b.budget_max ?? Number.MAX_SAFE_INTEGER;
         if (pa !== pb) return pa - pb;
-        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        return b.created_at.localeCompare(a.created_at);
       });
     }
 
     // Default: newest recent jobs first
-    return list.sort(
-      (a, b) =>
-        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    );
+    return list.sort((a, b) => b.created_at.localeCompare(a.created_at));
   }, [
     initialJobs,
     showAllMatches,
@@ -517,7 +565,7 @@ export function OpportunitiesClient({
     budgetFilter,
     keyword,
     sortBy,
-    travelHints,
+    activeTravelHints,
   ]);
 
   const totalPages = Math.max(1, Math.ceil(filteredJobs.length / PAGE_SIZE));
@@ -1037,7 +1085,7 @@ export function OpportunitiesClient({
                           src={box.imageSrc}
                           alt={box.title}
                           fill
-                          unoptimized
+                          quality={72}
                           sizes="236px"
                           className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
                         />

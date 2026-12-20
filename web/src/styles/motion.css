@@ -181,30 +181,6 @@ html[dir="rtl"] .intro-progress-fill {
   display: inline-block;
 }
 
-/* Single highlighter underline under the hero key word */
-.hero-highlight-underline {
-  position: relative;
-  display: inline-block;
-}
-
-.hero-highlight-underline::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: 0.04em;
-  height: 0.14em;
-  border-radius: 9999px;
-  background: var(--accent);
-  opacity: 0.72;
-  transform-origin: 0% 50%;
-  transform: scaleX(1);
-  pointer-events: none;
-}
-
-html[dir="rtl"] .hero-highlight-underline::after {
-  transform-origin: 100% 50%;
-}
-
 /* --- Intro Mode (above-the-fold, CSS-only, zero hydration delay) --- */
 
 html.js:not([data-reveal="skip"]):not([data-save-data="1"])[data-intro="on"]
@@ -223,12 +199,6 @@ html.js:not([data-reveal="skip"]):not([data-save-data="1"])[data-intro="on"]
 html.js:not([data-reveal="skip"]):not([data-save-data="1"])[data-intro="on"]
   .reveal-fade.reveal-intro {
   opacity: 0;
-}
-
-html.js:not([data-reveal="skip"]):not([data-save-data="1"])[data-intro="on"]
-  .reveal-intro
-  .hero-highlight-underline::after {
-  transform: scaleX(0);
 }
 
 html.js:not([data-reveal="skip"]):not([data-save-data="1"])[data-intro="done"]
@@ -255,16 +225,6 @@ html.js:not([data-reveal="skip"]):not([data-save-data="1"])[data-intro="off"]
   .reveal-fade.reveal-intro {
   animation: reveal-fade-in var(--motion-duration-400)
     var(--motion-ease-emphasized-decelerate) var(--reveal-delay, 0ms) both;
-}
-
-html.js:not([data-reveal="skip"]):not([data-save-data="1"])[data-intro="done"]
-  .reveal-intro
-  .hero-highlight-underline::after,
-html.js:not([data-reveal="skip"]):not([data-save-data="1"])[data-intro="off"]
-  .reveal-intro
-  .hero-highlight-underline::after {
-  animation: reveal-underline-in var(--motion-duration-500)
-    var(--motion-ease-emphasized-decelerate) var(--underline-delay, 520ms) both;
 }
 
 /* --- View Mode (below-the-fold, single shared IntersectionObserver) --- */
@@ -348,21 +308,11 @@ html.js:not([data-reveal="skip"]):not([data-save-data="1"])
   }
 }
 
-@keyframes reveal-underline-in {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-
 /* Reduced motion, Save-Data, Language-switch skip, JS-off, and Print */
 @media (prefers-reduced-motion: reduce) {
   html:not([data-intro-force="1"]) .reveal-word-inner,
   html:not([data-intro-force="1"]) .reveal-block,
-  html:not([data-intro-force="1"]) .reveal-fade,
-  html:not([data-intro-force="1"]) .hero-highlight-underline::after {
+  html:not([data-intro-force="1"]) .reveal-fade {
     animation: none !important;
     transition: none !important;
     opacity: 1 !important;
@@ -373,11 +323,9 @@ html.js:not([data-reveal="skip"]):not([data-save-data="1"])
 html[data-save-data="1"] .reveal-word-inner,
 html[data-save-data="1"] .reveal-block,
 html[data-save-data="1"] .reveal-fade,
-html[data-save-data="1"] .hero-highlight-underline::after,
 html[data-reveal="skip"] .reveal-word-inner,
 html[data-reveal="skip"] .reveal-block,
-html[data-reveal="skip"] .reveal-fade,
-html[data-reveal="skip"] .hero-highlight-underline::after {
+html[data-reveal="skip"] .reveal-fade {
   animation: none !important;
   transition: none !important;
   opacity: 1 !important;
@@ -387,8 +335,7 @@ html[data-reveal="skip"] .hero-highlight-underline::after {
 @media (scripting: none) {
   .reveal-word-inner,
   .reveal-block,
-  .reveal-fade,
-  .hero-highlight-underline::after {
+  .reveal-fade {
     animation: none !important;
     transition: none !important;
     opacity: 1 !important;
@@ -399,8 +346,7 @@ html[data-reveal="skip"] .hero-highlight-underline::after {
 @media print {
   .reveal-word-inner,
   .reveal-block,
-  .reveal-fade,
-  .hero-highlight-underline::after {
+  .reveal-fade {
     animation: none !important;
     transition: none !important;
     opacity: 1 !important;

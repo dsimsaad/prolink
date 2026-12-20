@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
 using Npgsql;
@@ -64,17 +63,30 @@ public static class CustomerJobsEndpoints
             return Results.Unauthorized();
         }
 
-        var profileGateError = await ValidateCustomerProfileCompletenessAsync(customerId, repo, ct);
+        Guid? targetProfessionalId = request?.TargetProfessionalId;
+        bool shouldCheckTargetPro = targetProfessionalId.HasValue && targetProfessionalId.Value != customerId;
+
+        var profileGateTask = ValidateCustomerProfileCompletenessAsync(customerId, repo, ct);
+        var locTask = ResolveInputLocationAsync(
+            request?.Location,
+            request?.AreaId ?? 0,
+            geo,
+            ct);
+        Task<bool>? targetProTask = shouldCheckTargetPro
+            ? repo.IsApprovedProfessionalAsync(targetProfessionalId!.Value, ct)
+            : null;
+
+        await Task.WhenAll(targetProTask is not null
+            ? new Task[] { profileGateTask, locTask, targetProTask }
+            : new Task[] { profileGateTask, locTask });
+
+        var profileGateError = await profileGateTask;
         if (profileGateError is not null)
         {
             return profileGateError;
         }
 
-        var (okLoc, locationWrite, resolvedAreaId, areaName, locErr) = await ResolveInputLocationAsync(
-            request?.Location,
-            request?.AreaId ?? 0,
-            geo,
-            ct);
+        var (okLoc, locationWrite, resolvedAreaId, areaName, locErr) = await locTask;
         if (!okLoc)
         {
             return locErr!;
@@ -97,7 +109,6 @@ public static class CustomerJobsEndpoints
             return validationError;
         }
 
-        Guid? targetProfessionalId = request?.TargetProfessionalId;
         if (targetProfessionalId.HasValue)
         {
             if (targetProfessionalId.Value == customerId)
@@ -107,7 +118,7 @@ public static class CustomerJobsEndpoints
                     "You cannot send a direct job request to yourself."));
             }
 
-            if (!await repo.IsApprovedProfessionalAsync(targetProfessionalId.Value, ct))
+            if (!await targetProTask!)
             {
                 return Results.NotFound(new ApiErrorResponse(
                     "professional_not_found",
@@ -151,26 +162,34 @@ public static class CustomerJobsEndpoints
             request.Images,
             ct);
 
+        Task<string?> areaNameTask = areaName is not null
+            ? Task.FromResult<string?>(areaName)
+            : geo.GetAreaNameAsync(created.AreaId, ct);
+
         int matchedProfessionals = 0;
         if (request.Publish)
         {
             if (created.TargetProfessionalId.HasValue)
             {
-                await repo.InsertDirectJobRequestNotificationAsync(
-                    created.Id,
-                    created.Title,
-                    created.Urgency,
-                    created.TargetProfessionalId.Value,
-                    ct);
+                await Task.WhenAll(
+                    repo.InsertDirectJobRequestNotificationAsync(
+                        created.Id,
+                        created.Title,
+                        created.Urgency,
+                        created.TargetProfessionalId.Value,
+                        ct),
+                    areaNameTask);
                 matchedProfessionals = 1;
             }
             else
             {
-                matchedProfessionals = await SafeMatchAsync(matcher, created, ct);
+                var matchTask = SafeMatchAsync(matcher, created, ct);
+                await Task.WhenAll(matchTask, areaNameTask);
+                matchedProfessionals = await matchTask;
             }
         }
 
-        areaName ??= await geo.GetAreaNameAsync(created.AreaId, ct);
+        areaName = await areaNameTask;
         engine.InvalidateAfterJobMutation(created.Id);
         return Results.Created($"/jobs/{created.Id}", FormatJobResponse(created, matchedProfessionals, areaName));
     }
@@ -328,13 +347,17 @@ public static class CustomerJobsEndpoints
             return idError!;
         }
 
-        var profileGateError = await ValidateCustomerProfileCompletenessAsync(customerId, repo, ct);
+        var profileGateTask = ValidateCustomerProfileCompletenessAsync(customerId, repo, ct);
+        var jobTask = repo.GetCustomerJobAsync(jobId, customerId, ct);
+        await Task.WhenAll(profileGateTask, jobTask);
+
+        var profileGateError = await profileGateTask;
         if (profileGateError is not null)
         {
             return profileGateError;
         }
 
-        var job = await repo.GetCustomerJobAsync(jobId, customerId, ct);
+        var job = await jobTask;
         if (job is null)
         {
             return NotFoundJob();
@@ -444,13 +467,18 @@ public static class CustomerJobsEndpoints
             return Results.BadRequest(new ApiErrorResponse("invalid_id", "Offer ID must be a valid UUID."));
         }
 
-        var profileGateError = await ValidateCustomerProfileCompletenessAsync(customerId, repo, ct);
+        var profileGateTask = ValidateCustomerProfileCompletenessAsync(customerId, repo, ct);
+        var jobTask = repo.GetCustomerJobAsync(jobId, customerId, ct);
+        var offerTask = repo.GetJobOfferAsync(jobId, parsedOfferId, ct);
+        await Task.WhenAll(profileGateTask, jobTask, offerTask);
+
+        var profileGateError = await profileGateTask;
         if (profileGateError is not null)
         {
             return profileGateError;
         }
 
-        var job = await repo.GetCustomerJobAsync(jobId, customerId, ct);
+        var job = await jobTask;
         if (job is null)
         {
             return NotFoundJob();
@@ -465,7 +493,7 @@ public static class CustomerJobsEndpoints
             return ConflictTransition($"Cannot accept an offer when job is in status '{job.Status}'.");
         }
 
-        var offer = await repo.GetJobOfferAsync(jobId, parsedOfferId, ct);
+        var offer = await offerTask;
         if (offer is null)
         {
             return Results.NotFound(new ApiErrorResponse("offer_not_found", "Offer not found for this job."));
@@ -623,7 +651,11 @@ public static class CustomerJobsEndpoints
             return ValidationError("Review comment cannot exceed 1000 characters.");
         }
 
-        var job = await repo.GetCustomerJobAsync(jobId, customerId, ct);
+        var jobTask = repo.GetCustomerJobAsync(jobId, customerId, ct);
+        var hasReviewTask = repo.HasReviewForJobAsync(jobId, ct);
+        await Task.WhenAll(jobTask, hasReviewTask);
+
+        var job = await jobTask;
         if (job is null)
         {
             return NotFoundJob();
@@ -634,7 +666,7 @@ public static class CustomerJobsEndpoints
             return ConflictTransition("Reviews can only be submitted for completed jobs.");
         }
 
-        if (await repo.HasReviewForJobAsync(jobId, ct))
+        if (await hasReviewTask)
         {
             return Results.Conflict(new ApiErrorResponse("duplicate_review", "A review has already been submitted for this job."));
         }
@@ -688,11 +720,13 @@ public static class CustomerJobsEndpoints
 
             var client = httpClientFactory.CreateClient("Insight");
             string titleSnippet = cleanText.Length > 120 ? cleanText[..120] : cleanText;
-            var response = await client.PostAsJsonAsync(
+            var classifyTask = client.PostAsJsonAsync(
                 $"{insightUrl}/classify",
                 new { title = titleSnippet, description = cleanText },
                 timeoutCts.Token);
+            var categoriesTask = repo.GetActiveCategoriesAsync(timeoutCts.Token);
 
+            using var response = await classifyTask;
             if (!response.IsSuccessStatusCode)
             {
                 return EmptyCategorySuggestion();
@@ -704,7 +738,7 @@ public static class CustomerJobsEndpoints
                 return EmptyCategorySuggestion();
             }
 
-            var categories = await repo.GetActiveCategoriesAsync(timeoutCts.Token);
+            var categories = await categoriesTask;
             var matched = categories.FirstOrDefault(c =>
                 string.Equals(c.Name, payload.SuggestedCategory.Trim(), StringComparison.OrdinalIgnoreCase));
 
@@ -738,13 +772,17 @@ public static class CustomerJobsEndpoints
             return idError!;
         }
 
-        var job = await repo.GetCustomerJobAsync(jobId, customerId, ct);
+        var jobTask = repo.GetCustomerJobAsync(jobId, customerId, ct);
+        var offerBaseAreasTask = repo.GetJobOfferBaseAreasAsync(jobId, ct);
+        await Task.WhenAll(jobTask, offerBaseAreasTask);
+
+        var job = await jobTask;
         if (job is null)
         {
             return NotFoundJob();
         }
 
-        var offerBaseAreas = await repo.GetJobOfferBaseAreasAsync(jobId, ct);
+        var offerBaseAreas = await offerBaseAreasTask;
         var hints = new Dictionary<string, int>(offerBaseAreas.Count);
         var distancesByBaseArea = new Dictionary<long, Dictionary<long, int>>();
 
@@ -890,14 +928,33 @@ public static class CustomerJobsEndpoints
             return ValidationError("Urgency must be 'normal' or 'urgent'.");
         }
 
-        if (categoryId <= 0 || !await repo.IsActiveCategoryAsync(categoryId, ct))
+        if (categoryId <= 0)
         {
             return ValidationError("Selected category does not exist or is inactive.");
         }
 
-        if (checkAreaExists && (areaId <= 0 || !await repo.AreaExistsAsync(areaId, ct)))
+        if (checkAreaExists && areaId <= 0)
         {
             return ValidationError("Selected service area does not exist.");
+        }
+
+        if (checkAreaExists)
+        {
+            var categoryTask = repo.IsActiveCategoryAsync(categoryId, ct);
+            var areaTask = repo.AreaExistsAsync(areaId, ct);
+            await Task.WhenAll(categoryTask, areaTask);
+            if (!await categoryTask)
+            {
+                return ValidationError("Selected category does not exist or is inactive.");
+            }
+            if (!await areaTask)
+            {
+                return ValidationError("Selected service area does not exist.");
+            }
+        }
+        else if (!await repo.IsActiveCategoryAsync(categoryId, ct))
+        {
+            return ValidationError("Selected category does not exist or is inactive.");
         }
 
         return null;
@@ -1017,6 +1074,5 @@ public static class CustomerJobsEndpoints
 
     private sealed record InsightClassifyResponse(
         [property: System.Text.Json.Serialization.JsonPropertyName("suggested_category")] string? SuggestedCategory,
-        [property: System.Text.Json.Serialization.JsonPropertyName("confidence")] double Confidence,
-        [property: System.Text.Json.Serialization.JsonPropertyName("is_fallback")] bool IsFallback);
+        [property: System.Text.Json.Serialization.JsonPropertyName("confidence")] double Confidence);
 }

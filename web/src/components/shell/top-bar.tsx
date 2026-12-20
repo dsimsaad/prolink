@@ -28,7 +28,7 @@ import { LanguageToggle } from "@/components/ui/language-toggle";
 import { ActionMenu, Popover, type MenuItem } from "@/components/ui/popover";
 import { SegmentedControl } from "@/components/ui/tabs";
 import { NotificationRow } from "@/components/ui/notification-row";
-import { useState, useSyncExternalStore } from "react";
+import { memo, useMemo, useState, useSyncExternalStore } from "react";
 import { isNavItemActive, type PortalConfig } from "@/components/shell/portal-config";
 import { usePortalViewer } from "@/components/shell/shell-context";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
@@ -42,6 +42,10 @@ function subscribeToMinute(onStoreChange: () => void) {
   return () => window.clearInterval(id);
 }
 
+function noopSubscribe() {
+  return () => {};
+}
+
 function getMinuteSnapshot(): number {
   return Math.floor(Date.now() / 60_000);
 }
@@ -49,6 +53,24 @@ function getMinuteSnapshot(): number {
 function getServerMinuteSnapshot(): number | null {
   return null;
 }
+
+const WEEKDAY_FORMATTERS: Record<"en" | "ur", Intl.DateTimeFormat> = {
+  en: new Intl.DateTimeFormat("en-US", { weekday: "long" }),
+  ur: new Intl.DateTimeFormat("ur-PK", { weekday: "long" }),
+};
+
+const DATE_FORMATTERS: Record<"en" | "ur", Intl.DateTimeFormat> = {
+  en: new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }),
+  ur: new Intl.DateTimeFormat("ur-PK", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }),
+};
 
 const AVAILABILITY_META: Record<
   ProfessionalAvailability,
@@ -73,7 +95,7 @@ function getSectionLabelKey(
   return null;
 }
 
-export function TopBar({ config }: { config: PortalConfig }) {
+export const TopBar = memo(function TopBar({ config }: { config: PortalConfig }) {
   const pathname = usePathname();
   const [bellOpen, setBellOpen] = useState(false);
   const { t, lang } = useLanguage();
@@ -114,113 +136,113 @@ export function TopBar({ config }: { config: PortalConfig }) {
     portal === "professional" || (portal === "customer" && hasProPortal);
 
   const minuteTick = useSyncExternalStore(
-    subscribeToMinute,
+    showHireWorkSwitch ? noopSubscribe : subscribeToMinute,
     getMinuteSnapshot,
     getServerMinuteSnapshot
   );
 
-  let dayDatePill: {
-    isoDate: string;
-    weekdayLabel: string;
-    dateLabel: string;
-  } | null = null;
-
-  if (!showHireWorkSwitch && minuteTick !== null) {
+  const dayDatePill = useMemo(() => {
+    if (showHireWorkSwitch || minuteTick === null) return null;
     const now = new Date(minuteTick * 60_000);
-    const locale = lang === "ur" ? "ur-PK" : "en-US";
-    dayDatePill = {
+    return {
       isoDate: now.toISOString().slice(0, 10),
-      weekdayLabel: new Intl.DateTimeFormat(locale, { weekday: "long" }).format(
-        now
-      ),
-      dateLabel: new Intl.DateTimeFormat(locale, {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      }).format(now),
+      weekdayLabel: WEEKDAY_FORMATTERS[lang].format(now),
+      dateLabel: DATE_FORMATTERS[lang].format(now),
     };
-  }
+  }, [showHireWorkSwitch, minuteTick, lang]);
 
   const sectionLabelKey = getSectionLabelKey(config, pathname);
   const sectionLabel = sectionLabelKey ? t(sectionLabelKey) : "";
   const isHome = pathname === config.homeHref;
 
-  function handleSignOut() {
-    void performClientSignOut();
-  }
+  const userMenuItems = useMemo<MenuItem[]>(() => {
+    const items: MenuItem[] = [
+      {
+        key: "profile",
+        label: t("nav.profile"),
+        href: isProApplicationRestricted ? "/dashboard/profile" : config.profileHref,
+        icon: <User className="h-4 w-4" />,
+      },
+    ];
 
-  const userMenuItems: MenuItem[] = [
-    {
-      key: "profile",
-      label: t("nav.profile"),
-      href: isProApplicationRestricted ? "/dashboard/profile" : config.profileHref,
-      icon: <User className="h-4 w-4" />,
-    },
-  ];
-
-  if (portal === "professional" && professionalState === "approved") {
-    userMenuItems.push({
-      key: "level",
-      label: t("levels.seeLevel"),
-      href: "/pro/level",
-      icon: <Award className="h-4 w-4" />,
-    });
-  }
-
-  if (portal !== "admin" && !hasProPortal) {
-    const cta = getCtaConfig(professionalState, "menu-item", lang);
-    userMenuItems.push({
-      key: "become-pro",
-      label: cta.label,
-      href: cta.href,
-      icon: <Briefcase className="h-4 w-4" />,
-    });
-  }
-
-  if (role === "admin" && portal !== "admin") {
-    userMenuItems.push({
-      key: "admin",
-      label: t("nav.admin"),
-      href: "/admin",
-      icon: <Shield className="h-4 w-4" />,
-    });
-  }
-
-  userMenuItems.push(
-    {
-      key: "support",
-      label: t("nav.support"),
-      href: `mailto:${siteConfig.supportEmail}`,
-      icon: <Headphones className="h-4 w-4" />,
-    },
-    {
-      key: "sign-out",
-      label: t("nav.signOut"),
-      onClick: () => void handleSignOut(),
-      icon: <LogOut className="h-4 w-4" />,
-      tone: "destructive",
-      dividerBefore: true,
+    if (portal === "professional" && professionalState === "approved") {
+      items.push({
+        key: "level",
+        label: t("levels.seeLevel"),
+        href: "/pro/level",
+        icon: <Award className="h-4 w-4" />,
+      });
     }
-  );
+
+    if (portal !== "admin" && !hasProPortal) {
+      const cta = getCtaConfig(professionalState, "menu-item", t);
+      items.push({
+        key: "become-pro",
+        label: cta.label,
+        href: cta.href,
+        icon: <Briefcase className="h-4 w-4" />,
+      });
+    }
+
+    if (role === "admin" && portal !== "admin") {
+      items.push({
+        key: "admin",
+        label: t("nav.admin"),
+        href: "/admin",
+        icon: <Shield className="h-4 w-4" />,
+      });
+    }
+
+    items.push(
+      {
+        key: "support",
+        label: t("nav.support"),
+        href: `mailto:${siteConfig.supportEmail}`,
+        icon: <Headphones className="h-4 w-4" />,
+      },
+      {
+        key: "sign-out",
+        label: t("nav.signOut"),
+        onClick: () => void performClientSignOut(),
+        icon: <LogOut className="h-4 w-4" />,
+        tone: "destructive",
+        dividerBefore: true,
+      }
+    );
+
+    return items;
+  }, [
+    t,
+    isProApplicationRestricted,
+    config.profileHref,
+    portal,
+    professionalState,
+    hasProPortal,
+    role,
+  ]);
 
   const availInfo = AVAILABILITY_META[availability];
   const availLabel = t(availInfo.labelKey);
-  const availabilityMenuItems: MenuItem[] = (
-    ["available", "busy", "offline"] as ProfessionalAvailability[]
-  ).map((opt) => ({
-    key: opt,
-    label: t(AVAILABILITY_META[opt].labelKey),
-    disabled: savingAvailability,
-    icon: (
-      <span
-        className={cn(
-          "inline-block h-2 w-2 rounded-full",
-          AVAILABILITY_META[opt].dotClass
-        )}
-      />
-    ),
-    onClick: () => void updateAvailability(opt),
-  }));
+  const availabilityMenuItems = useMemo<MenuItem[]>(
+    () =>
+      (["available", "busy", "offline"] as ProfessionalAvailability[]).map(
+        (opt) => ({
+          key: opt,
+          label: t(AVAILABILITY_META[opt].labelKey),
+          disabled: savingAvailability,
+          icon: (
+            <span
+              className={cn(
+                "inline-block h-2 w-2 rounded-full",
+                AVAILABILITY_META[opt].dotClass
+              )}
+            />
+          ),
+          onClick: () => void updateAvailability(opt),
+        })
+      ),
+    [t, savingAvailability, updateAvailability]
+  );
 
   return (
     <div className="sticky top-0 z-30 shrink-0 px-2.5 pt-2.5 sm:px-6 sm:pt-3 lg:px-8">
@@ -544,4 +566,4 @@ export function TopBar({ config }: { config: PortalConfig }) {
       </header>
     </div>
   );
-}
+});

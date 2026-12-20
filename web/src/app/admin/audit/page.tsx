@@ -27,23 +27,34 @@ export default function AdminAuditPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    let active = true;
+    void getAdminAuditSummary(14)
+      .then((summaryRes) => {
+        if (!active) return;
+        setDailySummary(summaryRes.dailyCounts);
+        setTotalInPeriod(summaryRes.totalInPeriod);
+      })
+      .catch(() => {
+        // Summary chart falls back gracefully if Engine summary fails
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const loadAuditData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [pageRes, summaryRes] = await Promise.all([
-        getAdminAuditLog({
-          from: fromDate ? `${fromDate}T00:00:00Z` : undefined,
-          to: toDate ? `${toDate}T23:59:59Z` : undefined,
-          page,
-          pageSize: 20,
-        }),
-        getAdminAuditSummary(14),
-      ]);
+      const pageRes = await getAdminAuditLog({
+        from: fromDate ? `${fromDate}T00:00:00Z` : undefined,
+        to: toDate ? `${toDate}T23:59:59Z` : undefined,
+        page,
+        pageSize: 20,
+      });
       setItems(pageRes.items);
       setTotalCount(pageRes.totalCount);
-      setDailySummary(summaryRes.dailyCounts);
-      setTotalInPeriod(summaryRes.totalInPeriod);
     } catch (err) {
       setError(
         err instanceof Error

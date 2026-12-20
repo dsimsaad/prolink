@@ -205,12 +205,13 @@ async def get_segments(request: Request) -> AreaSegmentsResponse | JSONResponse:
 
 
 @app.post("/match")
-async def match_professionals(job: Job) -> dict[str, Any]:
+def match_professionals(job: Job) -> dict[str, Any]:
     """Preserve the existing category, rating, and distance matching behavior."""
+    target_category = job.category.lower()
     results = []
 
     for professional in job.professionals:
-        if professional.category.lower() != job.category.lower():
+        if professional.category.lower() != target_category:
             continue
 
         rating_score = (professional.rating / 5) * 70

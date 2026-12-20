@@ -1,5 +1,6 @@
 "use client";
 
+import "@/styles/overlays.css";
 import { useEffect, useRef } from "react";
 import { Award, TrendingDown, X } from "lucide-react";
 import { getProfessionalLevelInfo } from "@/lib/levels/xp";

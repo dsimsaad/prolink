@@ -56,14 +56,3 @@ export interface ActivityHistoryItem {
   inspectionFeePkr: number | null;
   rating: number | null;
 }
-
-export interface ActivityHistorySummary {
-  total: number;
-  jobsPosted: number;
-  completed: number;
-  cancelled: number;
-  offersCount: number;
-  offersAccepted: number;
-  disputesCount: number;
-  reviewsCount: number;
-}

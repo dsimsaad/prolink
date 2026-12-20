@@ -2,7 +2,6 @@ import type {
   AreaMarketRecord,
   CompetitionLevel,
   DemandTier,
-  InsightCategoryOption,
   MarketplaceInsightsPayload,
   MonthlyCategoryRecord,
 } from "@/lib/insights/types";
@@ -21,15 +20,6 @@ const SHORT_MONTHS = [
   "Nov",
   "Dec",
 ] as const;
-
-export interface HistoricalResearchMetadata {
-  included: boolean;
-  startYear: number;
-  endYear: number;
-  yearsSpan: number;
-  liveJobCount: number;
-  sources: string[];
-}
 
 interface AnnualMacroPoint {
   year: number;
@@ -607,10 +597,4 @@ function mergeAreaDemandWithResearch(
         b.totalJobs - a.totalJobs ||
         a.areaName.localeCompare(b.areaName)
     );
-}
-
-export function getResearchSummaryLabel(
-  categories: InsightCategoryOption[]
-): string {
-  return `10-year Lahore market research (2017–2026) across ${categories.length} trades`;
 }

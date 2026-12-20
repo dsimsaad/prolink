@@ -1,6 +1,10 @@
 "use client";
 
-import { useLanguage, type Language } from "@/lib/i18n/LanguageContext";
+import {
+  preloadUrduDictionary,
+  useLanguage,
+  type Language,
+} from "@/lib/i18n/LanguageContext";
 import { cn } from "@/components/ui/cn";
 
 export function LanguageToggle({
@@ -56,6 +60,8 @@ export function LanguageToggle({
         type="button"
         aria-pressed={lang === "ur"}
         lang="ur"
+        onMouseEnter={() => void preloadUrduDictionary()}
+        onFocus={() => void preloadUrduDictionary()}
         onClick={() => handleSelect("ur")}
         className={cn(
           "relative z-10 inline-flex h-full items-center justify-center rounded-full px-2 sm:px-2.5 text-[12px] leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",

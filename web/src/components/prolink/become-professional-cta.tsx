@@ -4,13 +4,12 @@ import Link from "next/link";
 import { ArrowRight, Briefcase } from "lucide-react";
 import { RevealText } from "@/components/motion";
 import type { ProfessionalState } from "@/utils/professional";
-import { useLanguage, type Language } from "@/lib/i18n/LanguageContext";
-import { en } from "@/lib/i18n/en";
-import { ur } from "@/lib/i18n/ur";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
+import type { TranslationKey } from "@/lib/i18n/en";
 
 interface BecomeProfessionalCtaProps {
   state: ProfessionalState;
-  variant: "navbar" | "landing-section" | "menu-item" | "mobile";
+  variant: "landing-section" | "menu-item";
   reviewNote?: string | null;
   className?: string;
   onClick?: () => void;
@@ -18,51 +17,48 @@ interface BecomeProfessionalCtaProps {
 
 export function getCtaConfig(
   state: ProfessionalState,
-  variant?: "navbar" | "landing-section" | "menu-item" | "mobile",
-  lang: Language = "en"
+  variant: "landing-section" | "menu-item" | undefined,
+  t: (key: TranslationKey) => string
 ): {
   href: string;
   label: string;
 } {
-  const dict = lang === "ur" ? ur : en;
   switch (state) {
     case "logged_out":
       return {
         href: "/become-professional/sign-in",
-        label: dict["nav.becomeProfessionalLower"],
+        label: t("nav.becomeProfessionalLower"),
       };
     case "none":
       return {
         href: "/become-professional",
-        label: dict["nav.becomeProfessionalLower"],
+        label: t("nav.becomeProfessionalLower"),
       };
     case "pending":
       return {
         href: "/pro",
         label:
-          variant === "menu-item" || variant === "mobile"
-            ? dict["nav.cta.applicationPending"]
-            : dict["nav.cta.applicationUnderReview"],
+          variant === "menu-item"
+            ? t("nav.cta.applicationPending")
+            : t("nav.cta.applicationUnderReview"),
       };
     case "approved":
       return {
         href: "/pro",
-        label: dict["nav.cta.switchToPro"],
+        label: t("nav.cta.switchToPro"),
       };
     case "rejected":
       return {
         href: "/pro",
         label:
-          variant === "navbar"
-            ? dict["nav.cta.reapplyPro"]
-            : variant === "menu-item"
-              ? dict["nav.cta.viewApplication"]
-              : dict["nav.cta.updateReapply"],
+          variant === "menu-item"
+            ? t("nav.cta.viewApplication")
+            : t("nav.cta.updateReapply"),
       };
     case "suspended":
       return {
         href: "/become-professional",
-        label: dict["nav.cta.accountOnHold"],
+        label: t("nav.cta.accountOnHold"),
       };
   }
 }
@@ -74,41 +70,8 @@ export function BecomeProfessionalCta({
   className = "",
   onClick,
 }: BecomeProfessionalCtaProps) {
-  const { lang, t } = useLanguage();
-  const { href, label } = getCtaConfig(state, variant, lang);
-
-  if (variant === "navbar") {
-    if (state === "pending" || state === "approved" || state === "suspended") {
-      return null;
-    }
-
-    const isRejected = state === "rejected";
-
-    return (
-      <Link
-        href={href}
-        className={`button outline small ${
-          isRejected ? "border-[var(--accent-border)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]" : ""
-        } ${className}`.trim()}
-        onClick={onClick}
-      >
-        {label}
-      </Link>
-    );
-  }
-
-  if (variant === "mobile") {
-    return (
-      <Link
-        href={href}
-        className={`button outline small ${className}`.trim()}
-        style={{ alignSelf: "flex-start", marginTop: "4px" }}
-        onClick={onClick}
-      >
-        {label}
-      </Link>
-    );
-  }
+  const { t } = useLanguage();
+  const { href, label } = getCtaConfig(state, variant, t);
 
   if (variant === "menu-item") {
     return (

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+import unicodedata
 
 from app.schemas import (
     ProfessionalSearchHit,
@@ -36,6 +37,16 @@ QUERY_SYNONYMS: dict[str, list[str]] = {
 }
 
 
+def _fast_preprocess(text: str) -> str:
+    """Fast-path equivalent of TfidfVectorizer(lowercase=True, strip_accents='unicode')."""
+    if text.isascii():
+        return text
+    normalized = unicodedata.normalize("NFKD", text)
+    if normalized == text:
+        return text
+    return "".join(ch for ch in normalized if not unicodedata.combining(ch))
+
+
 def expand_query_with_synonyms(query: str, detected_intent: str | None) -> str:
     """Expand customer search phrases with domain terms and detected ML trade intent."""
     tokens = [tok.strip().lower() for tok in query.split() if tok.strip()]
@@ -43,10 +54,11 @@ def expand_query_with_synonyms(query: str, detected_intent: str | None) -> str:
     for tok in tokens:
         if tok in QUERY_SYNONYMS:
             expansions.extend(QUERY_SYNONYMS[tok])
-        for key, syns in QUERY_SYNONYMS.items():
-            if len(tok) >= 4 and (key.startswith(tok) or tok.startswith(key)):
-                expansions.append(key)
-                expansions.extend(syns[:4])
+        if len(tok) >= 4:
+            for key, syns in QUERY_SYNONYMS.items():
+                if key.startswith(tok) or tok.startswith(key):
+                    expansions.append(key)
+                    expansions.extend(syns[:4])
     if detected_intent:
         expansions.append(detected_intent)
     return " ".join(expansions)
@@ -66,9 +78,7 @@ def rank_professionals(
             hits=[],
         )
 
-    import numpy as np
     from sklearn.feature_extraction.text import TfidfVectorizer
-    from sklearn.metrics.pairwise import cosine_similarity
 
     detected_intent: str | None = None
     intent_confidence = 0.0
@@ -78,9 +88,9 @@ def rank_professionals(
         if not classification.is_fallback:
             detected_intent = classification.suggested_category
 
-    expanded_query = expand_query_with_synonyms(clean_query, detected_intent)
+    expanded_query = expand_query_with_synonyms(clean_query, detected_intent).lower()
 
-    documents: list[str] = []
+    documents_lower: list[str] = []
     for c in candidates:
         cats_weighted = " ".join(c.category_names * 3)
         tags_weighted = " ".join(c.skill_tags * 2)
@@ -91,35 +101,32 @@ def rank_professionals(
             c.bio,
             " ".join(c.area_names),
         ]).strip()
-        documents.append(doc if doc else c.full_name)
+        documents_lower.append((doc if doc else c.full_name).lower())
 
     vectorizer = TfidfVectorizer(
-        lowercase=True,
-        strip_accents="unicode",
+        lowercase=False,
+        preprocessor=_fast_preprocess,
         ngram_range=(1, 2),
         sublinear_tf=True,
     )
-    matrix = vectorizer.fit_transform([expanded_query, *documents])
-    similarities = cosine_similarity(matrix[0:1], matrix[1:]).flatten()
+    matrix = vectorizer.fit_transform([expanded_query, *documents_lower])
+    # Rows are already L2-normalized by TfidfVectorizer (norm="l2"), so dot product == cosine similarity.
+    similarities = (matrix[1:] @ matrix[0].T).toarray().ravel()
 
     query_tokens = [t.lower() for t in clean_query.split() if len(t) >= 2]
+    query_token_denom = max(1, len(query_tokens))
     intent_lower = (detected_intent or "").lower()
 
     hits: list[ProfessionalSearchHit] = []
     for idx, c in enumerate(candidates):
         sim = float(similarities[idx]) if idx < len(similarities) else 0.0
-        haystack = " ".join([
-            c.full_name,
-            *c.category_names,
-            *c.skill_tags,
-            c.bio,
-            *c.area_names,
-        ]).lower()
+        haystack = documents_lower[idx]
 
         token_hits = sum(1 for tok in query_tokens if tok in haystack)
-        category_match = next(
-            (cat for cat in c.category_names if intent_lower and intent_lower in cat.lower()),
-            None,
+        category_match = (
+            next((cat for cat in c.category_names if intent_lower in cat.lower()), None)
+            if intent_lower
+            else None
         )
         intent_bonus = 0.35 if category_match is not None else 0.0
 
@@ -127,13 +134,13 @@ def rank_professionals(
         if sim < 0.04 and token_hits == 0 and category_match is None:
             continue
 
-        rating_norm = float(np.clip((c.avg_rating or 3.5) / 5.0, 0.0, 1.0))
-        exp_norm = float(np.clip(c.years_experience / 15.0, 0.0, 1.0))
+        rating_norm = min(1.0, max(0.0, (c.avg_rating or 3.5) / 5.0))
+        exp_norm = min(1.0, max(0.0, c.years_experience / 15.0))
         avail_bonus = 0.08 if c.availability == "available" else 0.0
 
         composite = (
             sim * 2.2
-            + (token_hits / max(1, len(query_tokens))) * 0.45
+            + (token_hits / query_token_denom) * 0.45
             + intent_bonus
             + rating_norm * 0.25
             + exp_norm * 0.1

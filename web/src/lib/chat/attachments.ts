@@ -22,11 +22,6 @@ export function isChatAudioMime(mime: string): mime is ChatAudioMime {
   return (CHAT_ALLOWED_AUDIO_TYPES as readonly string[]).includes(base);
 }
 
-export function isChatImageMime(mime: string): mime is ChatImageMime {
-  const base = mime.split(";")[0]?.trim().toLowerCase() ?? "";
-  return (CHAT_ALLOWED_IMAGE_TYPES as readonly string[]).includes(base);
-}
-
 export function formatVoiceDuration(seconds: number | undefined): string {
   if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds < 0) {
     return "0:00";
@@ -244,47 +239,62 @@ export async function uploadChatAttachments(
 ): Promise<ChatAttachment[]> {
   if (pending.length === 0) return [];
 
-  const uploaded: ChatAttachment[] = [];
+  const results = await Promise.allSettled(
+    pending.map(async (item, i): Promise<ChatAttachment> => {
+      const path = `${conversationId}/${clientId}/${i + 1}-${item.name}`;
 
-  for (let i = 0; i < pending.length; i += 1) {
-    const item = pending[i];
-    const path = `${conversationId}/${clientId}/${i + 1}-${item.name}`;
+      const { error } = await supabase.storage
+        .from(CHAT_BUCKET_ID)
+        .upload(path, item.file, {
+          contentType: item.mime,
+          upsert: true,
+        });
 
-    const { error } = await supabase.storage
-      .from(CHAT_BUCKET_ID)
-      .upload(path, item.file, {
-        contentType: item.mime,
-        upsert: true,
-      });
+      if (error) {
+        throw new Error(error.message || "Could not upload attachment.");
+      }
 
-    if (error) {
-      await removeChatAttachmentsBestEffort(
-        supabase,
-        uploaded.map((u) => u.path)
-      );
-      throw new Error(error.message || "Could not upload attachment.");
-    }
+      if (item.kind === "audio") {
+        return {
+          path,
+          name: item.name,
+          mime: item.mime,
+          size: item.compressedSize,
+          ...(typeof item.durationSeconds === "number"
+            ? { duration_seconds: item.durationSeconds }
+            : {}),
+        };
+      }
 
-    if (item.kind === "audio") {
-      uploaded.push({
-        path,
-        name: item.name,
-        mime: item.mime,
-        size: item.compressedSize,
-        ...(typeof item.durationSeconds === "number"
-          ? { duration_seconds: item.durationSeconds }
-          : {}),
-      });
-    } else {
-      uploaded.push({
+      return {
         path,
         name: item.name,
         mime: item.mime,
         size: item.compressedSize,
         width: item.width ?? 800,
         height: item.height ?? 600,
-      });
+      };
+    })
+  );
+
+  const uploaded: ChatAttachment[] = [];
+  let firstError: unknown = null;
+  for (const res of results) {
+    if (res.status === "fulfilled") {
+      uploaded.push(res.value);
+    } else if (firstError === null) {
+      firstError = res.reason;
     }
+  }
+
+  if (firstError !== null) {
+    await removeChatAttachmentsBestEffort(
+      supabase,
+      uploaded.map((u) => u.path)
+    );
+    throw firstError instanceof Error
+      ? firstError
+      : new Error("Could not upload attachment.");
   }
 
   return uploaded;

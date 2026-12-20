@@ -40,9 +40,15 @@ export function IntroController() {
     let loadDone = document.readyState === "complete";
     let minDone = performance.now() - start >= 600;
 
+    let exitFallbackTimer: number | null = null;
+
     const complete = () => {
       if (finished) return;
       finished = true;
+      if (exitFallbackTimer !== null) {
+        window.clearTimeout(exitFallbackTimer);
+        exitFallbackTimer = null;
+      }
       finish();
     };
 
@@ -58,7 +64,7 @@ export function IntroController() {
         }
       };
       panel?.addEventListener("transitionend", onEnd);
-      window.setTimeout(complete, 700);
+      exitFallbackTimer = window.setTimeout(complete, 700);
     };
 
     const maybeExit = () => {
@@ -90,6 +96,9 @@ export function IntroController() {
     return () => {
       window.clearTimeout(minTimer);
       window.clearTimeout(maxTimer);
+      if (exitFallbackTimer !== null) {
+        window.clearTimeout(exitFallbackTimer);
+      }
       window.removeEventListener("load", onLoad);
     };
   }, []);
@@ -113,7 +122,6 @@ export function IntroController() {
             height={78}
             className="intro-logo"
             decoding="async"
-            fetchPriority="high"
           />
           <div className="intro-progress-track">
             <div className="intro-progress-fill" />

@@ -283,12 +283,17 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
     public async Task<FunnelCountsRecord> GetFunnelCountsAsync(CancellationToken ct = default)
     {
         const string sql = @"
+            WITH offered_jobs AS (
+                SELECT DISTINCT job_id
+                FROM public.offers
+            )
             SELECT
-                COUNT(*) FILTER (WHERE status <> 'Draft')::int AS posted,
-                COUNT(*) FILTER (WHERE status IN ('Offers received', 'Assigned', 'In progress', 'Completed', 'Disputed') OR EXISTS (SELECT 1 FROM public.offers o WHERE o.job_id = jobs.id))::int AS received_offers,
-                COUNT(*) FILTER (WHERE status IN ('Assigned', 'In progress', 'Completed', 'Disputed') OR assigned_professional_id IS NOT NULL)::int AS assigned,
-                COUNT(*) FILTER (WHERE status = 'Completed')::int AS completed
-            FROM public.jobs;";
+                COUNT(*) FILTER (WHERE j.status <> 'Draft')::int AS posted,
+                COUNT(*) FILTER (WHERE j.status IN ('Offers received', 'Assigned', 'In progress', 'Completed', 'Disputed') OR o.job_id IS NOT NULL)::int AS received_offers,
+                COUNT(*) FILTER (WHERE j.status IN ('Assigned', 'In progress', 'Completed', 'Disputed') OR j.assigned_professional_id IS NOT NULL)::int AS assigned,
+                COUNT(*) FILTER (WHERE j.status = 'Completed')::int AS completed
+            FROM public.jobs j
+            LEFT JOIN offered_jobs o ON o.job_id = j.id;";
 
         await using var conn = CreateConnection();
         await conn.OpenAsync(ct);
@@ -339,17 +344,12 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
         string auditDetailsJson,
         CancellationToken ct = default)
     {
-        const string selectJobParticipantsSql = @"
-            SELECT title, customer_id, assigned_professional_id
-            FROM public.jobs
-            WHERE id = @jobId
-            LIMIT 1;";
-
         const string updateJobSql = @"
             UPDATE public.jobs
             SET status = @toStatus,
                 updated_at = now()
-            WHERE id = @jobId;";
+            WHERE id = @jobId
+            RETURNING title, customer_id, assigned_professional_id;";
 
         const string insertEventSql = @"
             INSERT INTO public.job_events (job_id, from_status, to_status, actor_id, note, at)
@@ -371,23 +371,17 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
         Guid? customerId = null;
         Guid? assignedProfessionalId = null;
 
-        await using (var selectCmd = new NpgsqlCommand(selectJobParticipantsSql, conn, tx))
+        await using (var updateCmd = new NpgsqlCommand(updateJobSql, conn, tx))
         {
-            selectCmd.Parameters.AddWithValue("jobId", jobId);
-            await using var reader = await selectCmd.ExecuteReaderAsync(ct);
+            updateCmd.Parameters.AddWithValue("toStatus", toStatus);
+            updateCmd.Parameters.AddWithValue("jobId", jobId);
+            await using var reader = await updateCmd.ExecuteReaderAsync(ct);
             if (await reader.ReadAsync(ct))
             {
                 jobTitle = reader.IsDBNull(0) ? "Job" : reader.GetString(0);
                 customerId = reader.IsDBNull(1) ? null : reader.GetGuid(1);
                 assignedProfessionalId = reader.IsDBNull(2) ? null : reader.GetGuid(2);
             }
-        }
-
-        await using (var updateCmd = new NpgsqlCommand(updateJobSql, conn, tx))
-        {
-            updateCmd.Parameters.AddWithValue("toStatus", toStatus);
-            updateCmd.Parameters.AddWithValue("jobId", jobId);
-            await updateCmd.ExecuteNonQueryAsync(ct);
         }
 
         await using (var eventCmd = new NpgsqlCommand(insertEventSql, conn, tx))
@@ -691,38 +685,41 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
             created = ReadCustomerJobRecord(reader);
         }
 
-        if (location is not null)
+        await using (var batch = new NpgsqlBatch(conn, tx))
         {
-            await using var locCmd = new NpgsqlCommand(insertLocationSql, conn, tx);
-            locCmd.Parameters.AddWithValue("jobId", created.Id);
-            locCmd.Parameters.AddWithValue("lat", location.Lat);
-            locCmd.Parameters.AddWithValue("lng", location.Lng);
-            locCmd.Parameters.AddWithValue("addressNote", (object?)location.AddressNote ?? DBNull.Value);
-            await locCmd.ExecuteNonQueryAsync(ct);
-        }
+            if (location is not null)
+            {
+                var locCmd = new NpgsqlBatchCommand(insertLocationSql);
+                locCmd.Parameters.AddWithValue("jobId", created.Id);
+                locCmd.Parameters.AddWithValue("lat", location.Lat);
+                locCmd.Parameters.AddWithValue("lng", location.Lng);
+                locCmd.Parameters.AddWithValue("addressNote", (object?)location.AddressNote ?? DBNull.Value);
+                batch.BatchCommands.Add(locCmd);
+            }
 
-        await using (var eventCmd = new NpgsqlCommand(insertEventSql, conn, tx))
-        {
+            var eventCmd = new NpgsqlBatchCommand(insertEventSql);
             eventCmd.Parameters.AddWithValue("jobId", created.Id);
             eventCmd.Parameters.AddWithValue("toStatus", targetStatus);
             eventCmd.Parameters.AddWithValue("actorId", customerId);
             eventCmd.Parameters.AddWithValue("note", eventNote);
-            await eventCmd.ExecuteNonQueryAsync(ct);
-        }
+            batch.BatchCommands.Add(eventCmd);
 
-        if (images is not null && images.Count > 0)
-        {
-            const string updateImagesSql = @"
-                UPDATE public.jobs
-                SET images = @images::jsonb
-                WHERE id = @jobId
-                  AND customer_id = @customerId;";
-            await using var imgCmd = new NpgsqlCommand(updateImagesSql, conn, tx);
-            imgCmd.Parameters.AddWithValue("jobId", created.Id);
-            imgCmd.Parameters.AddWithValue("customerId", customerId);
-            imgCmd.Parameters.AddWithValue("images", JsonSerializer.Serialize(images, WebJsonOptions));
-            await imgCmd.ExecuteNonQueryAsync(ct);
-            created = created with { Images = images };
+            if (images is not null && images.Count > 0)
+            {
+                const string updateImagesSql = @"
+                    UPDATE public.jobs
+                    SET images = @images::jsonb
+                    WHERE id = @jobId
+                      AND customer_id = @customerId;";
+                var imgCmd = new NpgsqlBatchCommand(updateImagesSql);
+                imgCmd.Parameters.AddWithValue("jobId", created.Id);
+                imgCmd.Parameters.AddWithValue("customerId", customerId);
+                imgCmd.Parameters.AddWithValue("images", JsonSerializer.Serialize(images, WebJsonOptions));
+                batch.BatchCommands.Add(imgCmd);
+                created = created with { Images = images };
+            }
+
+            await batch.ExecuteNonQueryAsync(ct);
         }
 
         await tx.CommitAsync(ct);
@@ -831,35 +828,41 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
             updated = ReadCustomerJobRecord(reader);
         }
 
-        if (location is not null)
+        if (location is not null || clearLocation || images is not null)
         {
-            await using var locCmd = new NpgsqlCommand(upsertLocationSql, conn, tx);
-            locCmd.Parameters.AddWithValue("jobId", jobId);
-            locCmd.Parameters.AddWithValue("lat", location.Lat);
-            locCmd.Parameters.AddWithValue("lng", location.Lng);
-            locCmd.Parameters.AddWithValue("addressNote", (object?)location.AddressNote ?? DBNull.Value);
-            await locCmd.ExecuteNonQueryAsync(ct);
-        }
-        else if (clearLocation)
-        {
-            await using var delCmd = new NpgsqlCommand(deleteLocationSql, conn, tx);
-            delCmd.Parameters.AddWithValue("jobId", jobId);
-            await delCmd.ExecuteNonQueryAsync(ct);
-        }
+            await using var batch = new NpgsqlBatch(conn, tx);
+            if (location is not null)
+            {
+                var locCmd = new NpgsqlBatchCommand(upsertLocationSql);
+                locCmd.Parameters.AddWithValue("jobId", jobId);
+                locCmd.Parameters.AddWithValue("lat", location.Lat);
+                locCmd.Parameters.AddWithValue("lng", location.Lng);
+                locCmd.Parameters.AddWithValue("addressNote", (object?)location.AddressNote ?? DBNull.Value);
+                batch.BatchCommands.Add(locCmd);
+            }
+            else if (clearLocation)
+            {
+                var delCmd = new NpgsqlBatchCommand(deleteLocationSql);
+                delCmd.Parameters.AddWithValue("jobId", jobId);
+                batch.BatchCommands.Add(delCmd);
+            }
 
-        if (images is not null)
-        {
-            const string updateImagesSql = @"
-                UPDATE public.jobs
-                SET images = @images::jsonb
-                WHERE id = @jobId
-                  AND customer_id = @customerId;";
-            await using var imgCmd = new NpgsqlCommand(updateImagesSql, conn, tx);
-            imgCmd.Parameters.AddWithValue("jobId", jobId);
-            imgCmd.Parameters.AddWithValue("customerId", customerId);
-            imgCmd.Parameters.AddWithValue("images", JsonSerializer.Serialize(images, WebJsonOptions));
-            await imgCmd.ExecuteNonQueryAsync(ct);
-            updated = updated with { Images = images };
+            if (images is not null)
+            {
+                const string updateImagesSql = @"
+                    UPDATE public.jobs
+                    SET images = @images::jsonb
+                    WHERE id = @jobId
+                      AND customer_id = @customerId;";
+                var imgCmd = new NpgsqlBatchCommand(updateImagesSql);
+                imgCmd.Parameters.AddWithValue("jobId", jobId);
+                imgCmd.Parameters.AddWithValue("customerId", customerId);
+                imgCmd.Parameters.AddWithValue("images", JsonSerializer.Serialize(images, WebJsonOptions));
+                batch.BatchCommands.Add(imgCmd);
+                updated = updated with { Images = images };
+            }
+
+            await batch.ExecuteNonQueryAsync(ct);
         }
 
         await tx.CommitAsync(ct);
@@ -1081,53 +1084,6 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
         await conn.OpenAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
 
-        await using (var acceptCmd = new NpgsqlCommand(acceptOfferSql, conn, tx))
-        {
-            acceptCmd.Parameters.AddWithValue("offerId", offerId);
-            acceptCmd.Parameters.AddWithValue("jobId", jobId);
-            await acceptCmd.ExecuteNonQueryAsync(ct);
-        }
-
-        var rejectedPros = new List<Guid>();
-        await using (var rejectCmd = new NpgsqlCommand(rejectOthersSql, conn, tx))
-        {
-            rejectCmd.Parameters.AddWithValue("jobId", jobId);
-            rejectCmd.Parameters.AddWithValue("offerId", offerId);
-            await using var reader = await rejectCmd.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct))
-            {
-                rejectedPros.Add(reader.GetGuid(0));
-            }
-        }
-
-        DateTimeOffset updatedAt;
-        await using (var jobCmd = new NpgsqlCommand(updateJobSql, conn, tx))
-        {
-            jobCmd.Parameters.AddWithValue("jobId", jobId);
-            jobCmd.Parameters.AddWithValue("customerId", customerId);
-            jobCmd.Parameters.AddWithValue("professionalId", professionalId);
-            object? scalar = await jobCmd.ExecuteScalarAsync(ct);
-            updatedAt = scalar is DateTimeOffset dto ? dto : DateTimeOffset.UtcNow;
-        }
-
-        Guid conversationId;
-        await using (var convCmd = new NpgsqlCommand(upsertConversationSql, conn, tx))
-        {
-            convCmd.Parameters.AddWithValue("jobId", jobId);
-            convCmd.Parameters.AddWithValue("customerId", customerId);
-            convCmd.Parameters.AddWithValue("professionalId", professionalId);
-            object? scalar = await convCmd.ExecuteScalarAsync(ct);
-            conversationId = scalar is Guid g ? g : Guid.Empty;
-        }
-
-        await using (var eventCmd = new NpgsqlCommand(insertEventSql, conn, tx))
-        {
-            eventCmd.Parameters.AddWithValue("jobId", jobId);
-            eventCmd.Parameters.AddWithValue("fromStatus", fromStatus);
-            eventCmd.Parameters.AddWithValue("actorId", customerId);
-            await eventCmd.ExecuteNonQueryAsync(ct);
-        }
-
         string acceptedPayload = JsonSerializer.Serialize(new
         {
             job_id = jobId,
@@ -1136,12 +1092,62 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
             status = JobStateMachine.Assigned,
         });
 
-        await using (var notifCmd = new NpgsqlCommand(insertNotificationSql, conn, tx))
+        var rejectedPros = new List<Guid>();
+        DateTimeOffset updatedAt = DateTimeOffset.UtcNow;
+        Guid conversationId = Guid.Empty;
+
+        await using (var batch = new NpgsqlBatch(conn, tx))
         {
+            var acceptCmd = new NpgsqlBatchCommand(acceptOfferSql);
+            acceptCmd.Parameters.AddWithValue("offerId", offerId);
+            acceptCmd.Parameters.AddWithValue("jobId", jobId);
+            batch.BatchCommands.Add(acceptCmd);
+
+            var rejectCmd = new NpgsqlBatchCommand(rejectOthersSql);
+            rejectCmd.Parameters.AddWithValue("jobId", jobId);
+            rejectCmd.Parameters.AddWithValue("offerId", offerId);
+            batch.BatchCommands.Add(rejectCmd);
+
+            var jobCmd = new NpgsqlBatchCommand(updateJobSql);
+            jobCmd.Parameters.AddWithValue("jobId", jobId);
+            jobCmd.Parameters.AddWithValue("customerId", customerId);
+            jobCmd.Parameters.AddWithValue("professionalId", professionalId);
+            batch.BatchCommands.Add(jobCmd);
+
+            var convCmd = new NpgsqlBatchCommand(upsertConversationSql);
+            convCmd.Parameters.AddWithValue("jobId", jobId);
+            convCmd.Parameters.AddWithValue("customerId", customerId);
+            convCmd.Parameters.AddWithValue("professionalId", professionalId);
+            batch.BatchCommands.Add(convCmd);
+
+            var eventCmd = new NpgsqlBatchCommand(insertEventSql);
+            eventCmd.Parameters.AddWithValue("jobId", jobId);
+            eventCmd.Parameters.AddWithValue("fromStatus", fromStatus);
+            eventCmd.Parameters.AddWithValue("actorId", customerId);
+            batch.BatchCommands.Add(eventCmd);
+
+            var notifCmd = new NpgsqlBatchCommand(insertNotificationSql);
             notifCmd.Parameters.AddWithValue("userId", professionalId);
             notifCmd.Parameters.AddWithValue("type", "offer_accepted");
             notifCmd.Parameters.Add(new NpgsqlParameter("payload", NpgsqlDbType.Jsonb) { Value = acceptedPayload });
-            await notifCmd.ExecuteNonQueryAsync(ct);
+            batch.BatchCommands.Add(notifCmd);
+
+            await using var reader = await batch.ExecuteReaderAsync(ct);
+            // Result set 1: rejectOthersSql (acceptOfferSql has no result set)
+            while (await reader.ReadAsync(ct))
+            {
+                rejectedPros.Add(reader.GetGuid(0));
+            }
+            // Result set 2: updateJobSql RETURNING updated_at
+            if (await reader.NextResultAsync(ct) && await reader.ReadAsync(ct) && !reader.IsDBNull(0))
+            {
+                updatedAt = reader.GetFieldValue<DateTimeOffset>(0);
+            }
+            // Result set 3: upsertConversationSql RETURNING id
+            if (await reader.NextResultAsync(ct) && await reader.ReadAsync(ct) && !reader.IsDBNull(0))
+            {
+                conversationId = reader.GetGuid(0);
+            }
         }
 
         if (rejectedPros.Count > 0)
@@ -1348,31 +1354,24 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
 
         await using var conn = CreateConnection();
         await conn.OpenAsync(ct);
-        await using var tx = await conn.BeginTransactionAsync(ct);
 
-        ReviewRecord review;
-        await using (var cmd = new NpgsqlCommand(insertSql, conn, tx))
-        {
-            cmd.Parameters.AddWithValue("jobId", jobId);
-            cmd.Parameters.AddWithValue("reviewerId", reviewerId);
-            cmd.Parameters.AddWithValue("professionalId", professionalId);
-            cmd.Parameters.AddWithValue("rating", rating);
-            cmd.Parameters.AddWithValue("comment", (object?)comment ?? DBNull.Value);
+        await using var cmd = new NpgsqlCommand(insertSql, conn);
+        cmd.Parameters.AddWithValue("jobId", jobId);
+        cmd.Parameters.AddWithValue("reviewerId", reviewerId);
+        cmd.Parameters.AddWithValue("professionalId", professionalId);
+        cmd.Parameters.AddWithValue("rating", rating);
+        cmd.Parameters.AddWithValue("comment", (object?)comment ?? DBNull.Value);
 
-            await using var reader = await cmd.ExecuteReaderAsync(ct);
-            await reader.ReadAsync(ct);
-            review = new ReviewRecord(
-                reader.GetGuid(0),
-                reader.GetGuid(1),
-                reader.GetGuid(2),
-                reader.GetGuid(3),
-                reader.GetInt32(4),
-                reader.IsDBNull(5) ? null : reader.GetString(5),
-                reader.GetFieldValue<DateTimeOffset>(6));
-        }
-
-        await tx.CommitAsync(ct);
-        return review;
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        await reader.ReadAsync(ct);
+        return new ReviewRecord(
+            reader.GetGuid(0),
+            reader.GetGuid(1),
+            reader.GetGuid(2),
+            reader.GetGuid(3),
+            reader.GetInt32(4),
+            reader.IsDBNull(5) ? null : reader.GetString(5),
+            reader.GetFieldValue<DateTimeOffset>(6));
     }
 
     public async Task<IReadOnlyList<Guid>> FindMatchingProfessionalsAsync(
@@ -1445,18 +1444,28 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
             return;
         }
 
-        const string jobMetaSql = @"
-            SELECT c.name, a.name
-            FROM public.jobs j
-            LEFT JOIN public.categories c ON c.id = j.category_id
-            LEFT JOIN public.areas a ON a.id = j.area_id
-            WHERE j.id = @jobId
-            LIMIT 1;";
-
         const string insertBatchSql = @"
+            WITH meta AS (
+                SELECT c.name AS category_name, a.name AS area_name
+                FROM public.jobs j
+                LEFT JOIN public.categories c ON c.id = j.category_id
+                LEFT JOIN public.areas a ON a.id = j.area_id
+                WHERE j.id = @jobId
+                LIMIT 1
+            ),
+            payload_doc AS (
+                SELECT jsonb_build_object(
+                    'job_id', @jobIdText,
+                    'title', @jobTitle,
+                    'urgency', @urgency,
+                    'category_name', (SELECT category_name FROM meta),
+                    'area_name', (SELECT area_name FROM meta)
+                ) AS payload
+            )
             INSERT INTO public.notifications (user_id, type, payload, created_at)
-            SELECT u, 'new_job_match', @payload::jsonb, now()
+            SELECT u, 'new_job_match', p.payload, now()
             FROM unnest(@userIds::uuid[]) AS u
+            CROSS JOIN payload_doc p
             WHERE NOT EXISTS (
                 SELECT 1
                 FROM public.notifications n
@@ -1468,36 +1477,16 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
         await using var conn = CreateConnection();
         await conn.OpenAsync(ct);
 
-        string? categoryName = null;
-        string? areaName = null;
-        await using (var metaCmd = new NpgsqlCommand(jobMetaSql, conn))
-        {
-            metaCmd.Parameters.AddWithValue("jobId", jobId);
-            await using var reader = await metaCmd.ExecuteReaderAsync(ct);
-            if (await reader.ReadAsync(ct))
-            {
-                categoryName = reader.IsDBNull(0) ? null : reader.GetString(0);
-                areaName = reader.IsDBNull(1) ? null : reader.GetString(1);
-            }
-        }
-
         string jobIdText = jobId.ToString();
-        string payloadJson = JsonSerializer.Serialize(new
-        {
-            job_id = jobId,
-            title = jobTitle,
-            urgency,
-            category_name = categoryName,
-            area_name = areaName,
-        });
-
         await using var cmd = new NpgsqlCommand(insertBatchSql, conn);
+        cmd.Parameters.AddWithValue("jobId", jobId);
+        cmd.Parameters.AddWithValue("jobIdText", jobIdText);
+        cmd.Parameters.AddWithValue("jobTitle", jobTitle);
+        cmd.Parameters.AddWithValue("urgency", urgency);
         cmd.Parameters.Add(new NpgsqlParameter("userIds", NpgsqlDbType.Array | NpgsqlDbType.Uuid)
         {
             Value = professionalIds as Guid[] ?? professionalIds.ToArray(),
         });
-        cmd.Parameters.Add(new NpgsqlParameter("payload", NpgsqlDbType.Jsonb) { Value = payloadJson });
-        cmd.Parameters.AddWithValue("jobIdText", jobIdText);
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
@@ -2824,55 +2813,48 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
             }
         }
 
-        await using (var genderCmd = new NpgsqlCommand(updateProfileGenderSql, conn, tx))
+        await using (var batch = new NpgsqlBatch(conn, tx))
         {
+            var genderCmd = new NpgsqlBatchCommand(updateProfileGenderSql);
             genderCmd.Parameters.AddWithValue("professionalId", professionalId);
             genderCmd.Parameters.AddWithValue("gender", gender);
-            await genderCmd.ExecuteNonQueryAsync(ct);
-        }
+            batch.BatchCommands.Add(genderCmd);
 
-        await using (var proCmd = new NpgsqlCommand(updateProSql, conn, tx))
-        {
+            var proCmd = new NpgsqlBatchCommand(updateProSql);
             proCmd.Parameters.AddWithValue("professionalId", professionalId);
             proCmd.Parameters.AddWithValue("bio", bio);
             proCmd.Parameters.AddWithValue("yearsExperience", yearsExperience);
             proCmd.Parameters.AddWithValue("availability", availability);
-            await proCmd.ExecuteNonQueryAsync(ct);
-        }
+            batch.BatchCommands.Add(proCmd);
 
-        await using (var delSkillsCmd = new NpgsqlCommand(deleteSkillsSql, conn, tx))
-        {
+            var delSkillsCmd = new NpgsqlBatchCommand(deleteSkillsSql);
             delSkillsCmd.Parameters.AddWithValue("professionalId", professionalId);
-            await delSkillsCmd.ExecuteNonQueryAsync(ct);
-        }
+            batch.BatchCommands.Add(delSkillsCmd);
 
-        await using (var insSkillsCmd = new NpgsqlCommand(insertSkillsSql, conn, tx))
-        {
+            var insSkillsCmd = new NpgsqlBatchCommand(insertSkillsSql);
             insSkillsCmd.Parameters.AddWithValue("professionalId", professionalId);
             insSkillsCmd.Parameters.AddWithValue("categoryIds", categoryIds.ToArray());
             insSkillsCmd.Parameters.AddWithValue("skillTags", existingTags);
-            await insSkillsCmd.ExecuteNonQueryAsync(ct);
-        }
+            batch.BatchCommands.Add(insSkillsCmd);
 
-        await using (var delAreasCmd = new NpgsqlCommand(deleteAreasSql, conn, tx))
-        {
+            var delAreasCmd = new NpgsqlBatchCommand(deleteAreasSql);
             delAreasCmd.Parameters.AddWithValue("professionalId", professionalId);
-            await delAreasCmd.ExecuteNonQueryAsync(ct);
-        }
+            batch.BatchCommands.Add(delAreasCmd);
 
-        await using (var insAreasCmd = new NpgsqlCommand(insertAreasSql, conn, tx))
-        {
+            var insAreasCmd = new NpgsqlBatchCommand(insertAreasSql);
             insAreasCmd.Parameters.AddWithValue("professionalId", professionalId);
             insAreasCmd.Parameters.AddWithValue("areaIds", areaIds.ToArray());
-            await insAreasCmd.ExecuteNonQueryAsync(ct);
-        }
+            batch.BatchCommands.Add(insAreasCmd);
 
-        if (!string.IsNullOrWhiteSpace(phone))
-        {
-            await using var phoneCmd = new NpgsqlCommand(upsertPhoneSql, conn, tx);
-            phoneCmd.Parameters.AddWithValue("professionalId", professionalId);
-            phoneCmd.Parameters.AddWithValue("phone", phone);
-            await phoneCmd.ExecuteNonQueryAsync(ct);
+            if (!string.IsNullOrWhiteSpace(phone))
+            {
+                var phoneCmd = new NpgsqlBatchCommand(upsertPhoneSql);
+                phoneCmd.Parameters.AddWithValue("professionalId", professionalId);
+                phoneCmd.Parameters.AddWithValue("phone", phone);
+                batch.BatchCommands.Add(phoneCmd);
+            }
+
+            await batch.ExecuteNonQueryAsync(ct);
         }
 
         await tx.CommitAsync(ct);
@@ -3003,13 +2985,12 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
         // Compute normalized text duplicate counts inside PostgreSQL so job titles and descriptions
         // never leave the database when assembling the Python scan payload.
         const string jobsSql = @"
-            WITH recent_jobs AS (
+            WITH hashed_window AS (
                 SELECT
                     j.id,
                     j.customer_id,
                     j.assigned_professional_id,
                     j.category_id,
-                    c.name AS category_name,
                     j.area_id,
                     j.budget_min,
                     j.budget_max,
@@ -3018,9 +2999,26 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
                     j.created_at,
                     md5(lower(regexp_replace(trim(coalesce(j.title, '') || ' ' || coalesce(j.description, '')), '\s+', ' ', 'g'))) AS text_hash
                 FROM public.jobs j
-                LEFT JOIN public.categories c ON c.id = j.category_id
-                WHERE j.created_at >= now() - make_interval(days => @days)
-                ORDER BY j.created_at DESC
+                WHERE j.created_at >= now() - make_interval(days => @days) - interval '24 hours'
+            ),
+            recent_jobs AS (
+                SELECT
+                    h.id,
+                    h.customer_id,
+                    h.assigned_professional_id,
+                    h.category_id,
+                    c.name AS category_name,
+                    h.area_id,
+                    h.budget_min,
+                    h.budget_max,
+                    h.urgency,
+                    h.status,
+                    h.created_at,
+                    h.text_hash
+                FROM hashed_window h
+                LEFT JOIN public.categories c ON c.id = h.category_id
+                WHERE h.created_at >= now() - make_interval(days => @days)
+                ORDER BY h.created_at DESC
                 LIMIT @maxJobs
             )
             SELECT
@@ -3035,15 +3033,25 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
                 r.urgency,
                 r.status,
                 r.created_at,
-                (
-                    SELECT COUNT(*)::int
-                    FROM public.jobs j2
-                    WHERE j2.customer_id = r.customer_id
-                      AND j2.created_at >= r.created_at - interval '24 hours'
-                      AND j2.created_at <= r.created_at + interval '24 hours'
-                      AND md5(lower(regexp_replace(trim(coalesce(j2.title, '') || ' ' || coalesce(j2.description, '')), '\s+', ' ', 'g'))) = r.text_hash
-                ) AS dup_count_24h
+                COUNT(j2.id)::int AS dup_count_24h
             FROM recent_jobs r
+            LEFT JOIN hashed_window j2
+              ON j2.customer_id = r.customer_id
+             AND j2.text_hash = r.text_hash
+             AND j2.created_at >= r.created_at - interval '24 hours'
+             AND j2.created_at <= r.created_at + interval '24 hours'
+            GROUP BY
+                r.id,
+                r.customer_id,
+                r.assigned_professional_id,
+                r.category_id,
+                r.category_name,
+                r.area_id,
+                r.budget_min,
+                r.budget_max,
+                r.urgency,
+                r.status,
+                r.created_at
             ORDER BY r.created_at DESC;";
 
         var jobs = new List<AnomalyJobScanRow>();
@@ -3158,19 +3166,24 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
         await using var tx = await conn.BeginTransactionAsync(ct);
 
         int upserted = 0;
-        for (int i = 0; i < flags.Count; i++)
+        if (flags.Count > 0)
         {
-            var flag = flags[i];
-            await using var cmd = new NpgsqlCommand(upsertSql, conn, tx);
-            cmd.Parameters.AddWithValue("scanId", scanId);
-            cmd.Parameters.AddWithValue("entityType", flag.EntityType);
-            cmd.Parameters.AddWithValue("entityId", flag.EntityId);
-            cmd.Parameters.AddWithValue("rule", flag.Rule);
-            cmd.Parameters.AddWithValue("score", flag.Score);
-            cmd.Parameters.Add(new NpgsqlParameter("reasons", NpgsqlDbType.Jsonb) { Value = flag.ReasonsJson });
-            cmd.Parameters.Add(new NpgsqlParameter("evidence", NpgsqlDbType.Jsonb) { Value = flag.EvidenceJson });
-            cmd.Parameters.AddWithValue("provenance", flag.Provenance);
-            upserted += await cmd.ExecuteNonQueryAsync(ct);
+            await using var batch = new NpgsqlBatch(conn, tx);
+            for (int i = 0; i < flags.Count; i++)
+            {
+                var flag = flags[i];
+                var cmd = new NpgsqlBatchCommand(upsertSql);
+                cmd.Parameters.AddWithValue("scanId", scanId);
+                cmd.Parameters.AddWithValue("entityType", flag.EntityType);
+                cmd.Parameters.AddWithValue("entityId", flag.EntityId);
+                cmd.Parameters.AddWithValue("rule", flag.Rule);
+                cmd.Parameters.AddWithValue("score", flag.Score);
+                cmd.Parameters.Add(new NpgsqlParameter("reasons", NpgsqlDbType.Jsonb) { Value = flag.ReasonsJson });
+                cmd.Parameters.Add(new NpgsqlParameter("evidence", NpgsqlDbType.Jsonb) { Value = flag.EvidenceJson });
+                cmd.Parameters.AddWithValue("provenance", flag.Provenance);
+                batch.BatchCommands.Add(cmd);
+            }
+            upserted = await batch.ExecuteNonQueryAsync(ct);
         }
 
         using var summaryDoc = JsonDocument.Parse(string.IsNullOrWhiteSpace(summaryJson) ? "{}" : summaryJson);
@@ -3203,17 +3216,36 @@ public sealed class AdminRepository : IAdminRepository, IDisposable, IAsyncDispo
         decimal weeks = safeDays / 7.0m;
 
         const string sql = @"
-            WITH area_jobs AS (
+            WITH recent_jobs AS (
                 SELECT
                     j.id,
                     j.area_id,
                     j.status,
                     j.created_at,
-                    COALESCE((j.budget_min + j.budget_max) / 2.0, j.budget_max, j.budget_min) AS budget_mid,
-                    (SELECT MIN(o.created_at) FROM public.offers o WHERE o.job_id = j.id) AS first_offer_at,
-                    (SELECT COUNT(*) FROM public.offers o WHERE o.job_id = j.id) AS offer_count
+                    COALESCE((j.budget_min + j.budget_max) / 2.0, j.budget_max, j.budget_min) AS budget_mid
                 FROM public.jobs j
                 WHERE j.created_at >= now() - make_interval(days => @windowDays)
+            ),
+            job_offer_stats AS (
+                SELECT
+                    o.job_id,
+                    MIN(o.created_at) AS first_offer_at,
+                    COUNT(*)::bigint AS offer_count
+                FROM public.offers o
+                JOIN recent_jobs rj ON rj.id = o.job_id
+                GROUP BY o.job_id
+            ),
+            area_jobs AS (
+                SELECT
+                    rj.id,
+                    rj.area_id,
+                    rj.status,
+                    rj.created_at,
+                    rj.budget_mid,
+                    jos.first_offer_at,
+                    COALESCE(jos.offer_count, 0) AS offer_count
+                FROM recent_jobs rj
+                LEFT JOIN job_offer_stats jos ON jos.job_id = rj.id
             ),
             area_supply AS (
                 SELECT

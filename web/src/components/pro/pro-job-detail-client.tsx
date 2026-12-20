@@ -34,7 +34,7 @@ import type {
 import type { LatLngPoint } from "@/lib/geo/helpers";
 import { resolveDestinationPoint } from "@/lib/geo/routing";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
-import { JobRouteTracker } from "@/components/map/JobRouteTracker";
+import { DynamicJobRouteTracker } from "@/components/map/DynamicJobRouteTracker";
 import { PageHeader, type HeaderAction } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardDivider, CardHeader } from "@/components/ui/card";
@@ -318,7 +318,7 @@ export function ProJobDetailClient({
       )}
 
       {showRouteTracker && destinationInfo && (
-        <JobRouteTracker
+        <DynamicJobRouteTracker
           role="professional"
           jobId={job.id}
           jobStatus={job.status}

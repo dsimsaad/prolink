@@ -1,8 +1,6 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Microsoft.Extensions.Logging;
 using ProLink.Api.Models;
 
 namespace ProLink.Api.Services;
@@ -74,9 +72,9 @@ public sealed class InsightClient : IInsightClient
             source,
             jobs = input.Jobs.Select(j => new
             {
-                id = j.Id.ToString(),
-                customer_id = j.CustomerId.ToString(),
-                assigned_professional_id = j.AssignedProfessionalId?.ToString(),
+                id = j.Id,
+                customer_id = j.CustomerId,
+                assigned_professional_id = j.AssignedProfessionalId,
                 category_id = j.CategoryId,
                 category_name = j.CategoryName,
                 area_id = j.AreaId,
@@ -89,9 +87,9 @@ public sealed class InsightClient : IInsightClient
             }),
             offers = input.Offers.Select(o => new
             {
-                id = o.Id.ToString(),
-                job_id = o.JobId.ToString(),
-                professional_id = o.ProfessionalId.ToString(),
+                id = o.Id,
+                job_id = o.JobId,
+                professional_id = o.ProfessionalId,
                 category_id = o.CategoryId,
                 category_name = o.CategoryName,
                 price = o.Price,
@@ -102,15 +100,19 @@ public sealed class InsightClient : IInsightClient
             }),
         };
 
+        byte[] payloadBytes = JsonSerializer.SerializeToUtf8Bytes(requestPayload, SnakeJsonOptions);
+
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutCts.CancelAfter(RequestTimeout);
 
         using var response = await SendWithColdStartRetryAsync(
             () =>
             {
+                var content = new ByteArrayContent(payloadBytes);
+                content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
                 var req = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/anomaly/scan")
                 {
-                    Content = JsonContent.Create(requestPayload, options: SnakeJsonOptions),
+                    Content = content,
                 };
                 req.Headers.Add("X-Insight-Key", apiKey);
                 return req;
@@ -150,15 +152,19 @@ public sealed class InsightClient : IInsightClient
             }),
         };
 
+        byte[] payloadBytes = JsonSerializer.SerializeToUtf8Bytes(requestPayload, SnakeJsonOptions);
+
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutCts.CancelAfter(RequestTimeout);
 
         using var response = await SendWithColdStartRetryAsync(
             () =>
             {
+                var content = new ByteArrayContent(payloadBytes);
+                content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
                 var req = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/segments/recompute")
                 {
-                    Content = JsonContent.Create(requestPayload, options: SnakeJsonOptions),
+                    Content = content,
                 };
                 req.Headers.Add("X-Insight-Key", apiKey);
                 return req;

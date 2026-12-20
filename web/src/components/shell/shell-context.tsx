@@ -30,6 +30,7 @@ import {
 import {
   isHiddenNotificationType,
   isMissingTargetRoleColumnError,
+  mapNotificationRow,
   resolveNotificationTargetRole,
 } from "@/lib/notifications/role-filter";
 import {
@@ -545,22 +546,7 @@ export function PortalViewerProvider({
           recentLoadedRef.current = true;
           setRecentNotifications(
             data
-              .map((n) => ({
-                id: String(n.id),
-                user_id: String(n.user_id),
-                type: String(n.type),
-                target_role:
-                  n.target_role === "customer" ||
-                  n.target_role === "professional"
-                    ? n.target_role
-                    : null,
-                payload:
-                  n.payload && typeof n.payload === "object"
-                    ? (n.payload as Record<string, unknown>)
-                    : {},
-                read_at: n.read_at ? String(n.read_at) : null,
-                created_at: String(n.created_at),
-              }))
+              .map((n) => mapNotificationRow(n, true))
               .filter((n) => !isHiddenNotificationType(n.type))
           );
         } else if (isMissingTargetRoleColumnError(error)) {
@@ -576,18 +562,7 @@ export function PortalViewerProvider({
             recentLoadedRef.current = true;
             setRecentNotifications(
               fallback.data
-                .map((n) => ({
-                  id: String(n.id),
-                  user_id: String(n.user_id),
-                  type: String(n.type),
-                  target_role: null,
-                  payload:
-                    n.payload && typeof n.payload === "object"
-                      ? (n.payload as Record<string, unknown>)
-                      : {},
-                  read_at: n.read_at ? String(n.read_at) : null,
-                  created_at: String(n.created_at),
-                }))
+                .map((n) => mapNotificationRow(n, false))
                 .filter((n) => !isHiddenNotificationType(n.type))
             );
           }
@@ -697,21 +672,7 @@ export function PortalViewerProvider({
       if (Array.isArray(recentRes.data)) {
         setRecentNotifications(
           recentRes.data
-            .map((n) => ({
-              id: String(n.id),
-              user_id: String(n.user_id),
-              type: String(n.type),
-              target_role:
-                n.target_role === "customer" || n.target_role === "professional"
-                  ? n.target_role
-                  : null,
-              payload:
-                n.payload && typeof n.payload === "object"
-                  ? (n.payload as Record<string, unknown>)
-                  : {},
-              read_at: n.read_at ? String(n.read_at) : null,
-              created_at: String(n.created_at),
-            }))
+            .map((n) => mapNotificationRow(n, true))
             .filter((n) => !isHiddenNotificationType(n.type))
         );
       } else if (
@@ -730,18 +691,7 @@ export function PortalViewerProvider({
         if (active && !fallbackRecent.error && Array.isArray(fallbackRecent.data)) {
           setRecentNotifications(
             fallbackRecent.data
-              .map((n) => ({
-                id: String(n.id),
-                user_id: String(n.user_id),
-                type: String(n.type),
-                target_role: null,
-                payload:
-                  n.payload && typeof n.payload === "object"
-                    ? (n.payload as Record<string, unknown>)
-                    : {},
-                read_at: n.read_at ? String(n.read_at) : null,
-                created_at: String(n.created_at),
-              }))
+              .map((n) => mapNotificationRow(n, false))
               .filter((n) => !isHiddenNotificationType(n.type))
           );
         }
@@ -1019,11 +969,13 @@ export function PortalViewerProvider({
       }
 
       const [proXpRes, unseenRes] = await Promise.all([
-        supabase
-          .from("professional_profiles")
-          .select("xp, level")
-          .eq("profile_id", userId)
-          .maybeSingle(),
+        syncRes.persistedInDb
+          ? Promise.resolve({ data: null, error: null })
+          : supabase
+              .from("professional_profiles")
+              .select("xp, level")
+              .eq("profile_id", userId)
+              .maybeSingle(),
         supabase
           .from("professional_xp_events")
           .select(

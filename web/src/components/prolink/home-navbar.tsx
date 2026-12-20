@@ -7,12 +7,9 @@ import { ArrowUpRight, Menu, X } from "lucide-react";
 import { Brand } from "./brand";
 import { BecomeProfessionalCta } from "./become-professional-cta";
 import { useNavigationAccount } from "./use-navigation-account";
-import { siteConfig } from "@/config/site";
 import { LanguageToggle } from "@/components/ui/language-toggle";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import type { TranslationKey } from "@/lib/i18n/en";
-
-export const services = siteConfig.categories.map((category) => category.name);
 
 const navigation: { href: string; labelKey: TranslationKey }[] = [
   { href: "/dashboard/professionals", labelKey: "nav.findProfessionals" },

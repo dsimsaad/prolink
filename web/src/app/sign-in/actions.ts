@@ -13,8 +13,7 @@ import {
   type LanguagePreference,
   type PortalModePreference,
 } from "@/lib/preferences/cookies";
-import { resolveDefaultPortalDestination } from "@/lib/preferences/server-mode";
-import { fetchUserAccountPreferences } from "@/lib/preferences/server-preferences";
+import { extractUserAccountPreferences } from "@/lib/preferences/server-preferences";
 
 export type PostLoginCheckResult =
   | { status: "suspended"; message: string }
@@ -49,11 +48,44 @@ export async function resolvePostLoginAction(
     };
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, is_suspended, suspended_reason")
-    .eq("id", user.id)
-    .maybeSingle();
+  const needsDefaultDest = !(
+    hasExplicitSignInDestination(requestedNext, requestedRole) &&
+    requestedNext !== "/dashboard"
+  );
+
+  const [initialProfileRes, proProfileRes] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select(
+        "role, is_suspended, suspended_reason, preferred_language, preferred_mode"
+      )
+      .eq("id", user.id)
+      .maybeSingle(),
+    needsDefaultDest
+      ? supabase
+          .from("professional_profiles")
+          .select("status")
+          .eq("profile_id", user.id)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+
+  let profile: {
+    role?: string | null;
+    is_suspended?: boolean | null;
+    suspended_reason?: string | null;
+    preferred_language?: unknown;
+    preferred_mode?: unknown;
+  } | null = initialProfileRes.data;
+
+  if (initialProfileRes.error?.code === "42703") {
+    const fallbackProfileRes = await supabase
+      .from("profiles")
+      .select("role, is_suspended, suspended_reason")
+      .eq("id", user.id)
+      .maybeSingle();
+    profile = fallbackProfileRes.data;
+  }
 
   if (profile?.is_suspended) {
     await supabase.auth.signOut();
@@ -66,8 +98,10 @@ export async function resolvePostLoginAction(
     };
   }
 
-  const { preferredLanguage, preferredMode } =
-    await fetchUserAccountPreferences(supabase, user);
+  const { preferredLanguage, preferredMode } = extractUserAccountPreferences(
+    profile,
+    user
+  );
 
   if (preferredLanguage) {
     cookieStore.set(LANG_COOKIE_NAME, preferredLanguage, {
@@ -97,10 +131,7 @@ export async function resolvePostLoginAction(
 
   // Respect explicit deep links (e.g. /dashboard/jobs/new or /pro/offers),
   // but treat a generic /dashboard destination as default so professionals still land on /pro.
-  if (
-    hasExplicitSignInDestination(requestedNext, requestedRole) &&
-    requestedNext !== "/dashboard"
-  ) {
+  if (!needsDefaultDest) {
     return {
       status: "ok",
       destination: getSignInDestination(requestedNext, requestedRole),
@@ -110,13 +141,13 @@ export async function resolvePostLoginAction(
   }
 
   // Default sign-in: professionals default to /pro (Work), customers default to /dashboard (Hire)
-  const effectiveMode =
-    preferredMode ?? cookieStore.get(MODE_COOKIE_NAME)?.value;
-  const defaultDest = await resolveDefaultPortalDestination(
-    supabase,
-    user.id,
-    effectiveMode
-  );
+  const proStatus = proProfileRes.data?.status;
+  const defaultDest =
+    proStatus === "approved" ||
+    proStatus === "pending" ||
+    proStatus === "rejected"
+      ? "/pro"
+      : "/dashboard";
   const resolvedMode: PortalModePreference | null =
     defaultDest === "/pro" ? "work" : preferredMode;
 

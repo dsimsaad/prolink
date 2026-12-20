@@ -186,6 +186,39 @@ export function ModelTabClient({
     return featureEntries.filter(([cat]) => cat === selectedFeatureCategory);
   }, [featureEntries, selectedFeatureCategory]);
 
+  const maxTermWeight = useMemo(() => {
+    if (!card) return 0.0001;
+    return Math.max(
+      0.0001,
+      ...Object.values(card.top_features).flatMap((terms) =>
+        terms.map((t) => Math.abs(t.weight))
+      )
+    );
+  }, [card]);
+
+  const baselineChartData = useMemo(() => {
+    if (!card) return [];
+    return card.baselines.map((row) => {
+      const isSelected =
+        Math.abs(card.metrics.macro_f1 - row.macro_f1) < 0.0005;
+      return {
+        name: formatBaselineName(row.name),
+        macroF1Pct: Number((row.macro_f1 * 100).toFixed(1)),
+        accuracyPct: Number((row.accuracy * 100).toFixed(1)),
+        isSelected,
+      };
+    });
+  }, [card]);
+
+  const perClassChartData = useMemo(() => {
+    if (!card) return [];
+    return card.metrics.per_class.map((cls) => ({
+      label: cls.label,
+      scorePct: Number((cls[perClassMetric] * 100).toFixed(1)),
+      support: cls.support,
+    }));
+  }, [card, perClassMetric]);
+
   if (!card) {
     return (
       <div className="space-y-4">
@@ -209,29 +242,6 @@ export function ModelTabClient({
       </div>
     );
   }
-
-  const maxTermWeight = Math.max(
-    0.0001,
-    ...Object.values(card.top_features).flatMap((terms) =>
-      terms.map((t) => Math.abs(t.weight))
-    )
-  );
-
-  const baselineChartData = card.baselines.map((row) => {
-    const isSelected = Math.abs(card.metrics.macro_f1 - row.macro_f1) < 0.0005;
-    return {
-      name: formatBaselineName(row.name),
-      macroF1Pct: Number((row.macro_f1 * 100).toFixed(1)),
-      accuracyPct: Number((row.accuracy * 100).toFixed(1)),
-      isSelected,
-    };
-  });
-
-  const perClassChartData = card.metrics.per_class.map((cls) => ({
-    label: cls.label,
-    scorePct: Number((cls[perClassMetric] * 100).toFixed(1)),
-    support: cls.support,
-  }));
 
   const perClassMetricLabel =
     perClassMetric === "f1"

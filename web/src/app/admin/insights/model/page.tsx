@@ -1,6 +1,6 @@
 import type { ModelCardDto } from "@/lib/admin/types";
 import { resolveInsightServiceBaseUrl } from "@/lib/admin/insights-proxy";
-import { ModelTabClient } from "@/components/admin/insights/model-tab-client";
+import { DynamicModelTabClient } from "@/components/admin/insights/dynamic-model-tab-client";
 
 export default async function AdminInsightsModelPage() {
   const serverUrl = resolveInsightServiceBaseUrl();
@@ -30,7 +30,7 @@ export default async function AdminInsightsModelPage() {
   }
 
   return (
-    <ModelTabClient
+    <DynamicModelTabClient
       initialCard={initialCard}
       initialError={initialError}
     />

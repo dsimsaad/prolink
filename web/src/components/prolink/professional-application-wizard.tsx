@@ -347,37 +347,46 @@ export function ProfessionalApplicationWizard({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Persist draft on state change
+  // Persist draft on state change (debounced to avoid synchronous JSON.stringify on every keystroke)
   useEffect(() => {
     if (initialData.state !== "none" && initialData.state !== "rejected") {
       return;
     }
-    try {
-      sessionStorage.setItem(
-        storageKey,
-        JSON.stringify({
-          step,
-          fullName,
-          fatherName,
-          gender,
-          cnic,
-          phone,
-          residentialAddress,
-          selectedCategories,
-          skillTags,
-          customProfession,
-          yearsExperience,
-          bio,
-          selectedAreas,
-          basePin,
-          travelMinutes,
-          availability,
-          notificationPreference,
-        })
-      );
-    } catch {
-      // Ignore storage quota errors
-    }
+    const writeDraft = () => {
+      try {
+        sessionStorage.setItem(
+          storageKey,
+          JSON.stringify({
+            step,
+            fullName,
+            fatherName,
+            gender,
+            cnic,
+            phone,
+            residentialAddress,
+            selectedCategories,
+            skillTags,
+            customProfession,
+            yearsExperience,
+            bio,
+            selectedAreas,
+            basePin,
+            travelMinutes,
+            availability,
+            notificationPreference,
+          })
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+    };
+
+    const timer = window.setTimeout(writeDraft, 300);
+    window.addEventListener("pagehide", writeDraft);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pagehide", writeDraft);
+    };
   }, [
     step,
     fullName,
@@ -518,6 +527,11 @@ export function ProfessionalApplicationWizard({
         selectedAreaNames: selectedAreaList,
       };
     }, [categories, areas, selectedCategories, selectedAreas]);
+
+  const suggestedSkills = useMemo(
+    () => getSuggestedSkillsForCategories(selectedCategories, categories),
+    [selectedCategories, categories]
+  );
 
   // ---------------------------------------------------------------------------
   // Status Views for Pending & Suspended Applications
@@ -1098,10 +1112,6 @@ export function ProfessionalApplicationWizard({
   }
 
   const isRejected = initialData.state === "rejected";
-  const suggestedSkills = getSuggestedSkillsForCategories(
-    selectedCategories,
-    categories
-  );
 
   const stepsMeta: { num: WizardStep; title: string }[] = [
     {

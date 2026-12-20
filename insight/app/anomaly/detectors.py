@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import datetime, timedelta
-from typing import Iterable
+import math
+import statistics
+from typing import Iterable, NamedTuple
 
 import numpy as np
 
@@ -12,63 +14,97 @@ from app.anomaly.config import AnomalyThresholds
 from app.schemas import AnomalyFlagItem, AnomalyJobInput, AnomalyOfferInput
 
 
+class _GroupBounds(NamedTuple):
+    median_log: float
+    mad_log: float
+    iqr_log: float
+    low_fence_log: float
+    high_fence_log: float
+    low_raw: float
+    high_raw: float
+    median_raw: float
+    median_raw_floor1: float
+
+
 def _clamp_score(value: float) -> float:
     return round(float(min(1.0, max(0.0, value))), 3)
 
 
-def _robust_bounds(log_values: np.ndarray, k: float) -> tuple[float, float, float, float, float]:
-    """Return (median, mad, q25, q75, iqr) on log-transformed positive numbers."""
-    median = float(np.median(log_values))
-    abs_dev = np.abs(log_values - median)
-    mad = float(np.median(abs_dev))
-    q25 = float(np.percentile(log_values, 25))
-    q75 = float(np.percentile(log_values, 75))
-    iqr = float(q75 - q25)
-    return median, mad, q25, q75, iqr
+def _sorted_linear_quantile(sorted_vals: list[float], q: float) -> float:
+    """Exact equivalent of np.percentile(vals, q * 100, method='linear') on a sorted list."""
+    n = len(sorted_vals)
+    pos = (n - 1) * q
+    lo = int(pos)
+    hi = lo + 1
+    if hi >= n:
+        return sorted_vals[lo]
+    frac = pos - lo
+    return sorted_vals[lo] + (sorted_vals[hi] - sorted_vals[lo]) * frac
+
+
+def _compute_group_bounds(log_values: list[float], thresholds: AnomalyThresholds) -> _GroupBounds:
+    """Compute median, MAD, IQR, and raw fences once per group."""
+    sorted_vals = sorted(log_values)
+    median_log = _sorted_linear_quantile(sorted_vals, 0.5)
+    q25_log = _sorted_linear_quantile(sorted_vals, 0.25)
+    q75_log = _sorted_linear_quantile(sorted_vals, 0.75)
+    iqr_log = q75_log - q25_log
+
+    abs_devs = sorted(abs(v - median_log) for v in sorted_vals)
+    mad_log = _sorted_linear_quantile(abs_devs, 0.5)
+
+    low_fence_log = q25_log - thresholds.iqr_multiplier * iqr_log
+    high_fence_log = q75_log + thresholds.iqr_multiplier * iqr_log
+    low_raw = max(0.0, math.expm1(low_fence_log))
+    high_raw = max(0.0, math.expm1(high_fence_log))
+    median_raw = max(0.0, math.expm1(median_log))
+    return _GroupBounds(
+        median_log=median_log,
+        mad_log=mad_log,
+        iqr_log=iqr_log,
+        low_fence_log=low_fence_log,
+        high_fence_log=high_fence_log,
+        low_raw=low_raw,
+        high_raw=high_raw,
+        median_raw=median_raw,
+        median_raw_floor1=max(1.0, median_raw),
+    )
 
 
 def _evaluate_log_outlier(
     raw_val: float,
     log_val: float,
-    median_log: float,
-    mad_log: float,
-    q25_log: float,
-    q75_log: float,
-    iqr_log: float,
+    bounds: _GroupBounds,
     thresholds: AnomalyThresholds,
 ) -> tuple[bool, float, float, float, float]:
     """Check modified z-score and IQR fences; return (is_outlier, mod_z, low_raw, high_raw, score)."""
-    low_fence_log = q25_log - thresholds.iqr_multiplier * iqr_log
-    high_fence_log = q75_log + thresholds.iqr_multiplier * iqr_log
-    low_raw = max(0.0, float(np.expm1(low_fence_log)))
-    high_raw = max(0.0, float(np.expm1(high_fence_log)))
-    median_raw = max(0.0, float(np.expm1(median_log)))
-
     mod_z = 0.0
     z_hit = False
-    if mad_log > 1e-9:
-        mod_z = float(0.6745 * (log_val - median_log) / mad_log)
+    if bounds.mad_log > 1e-9:
+        mod_z = 0.6745 * (log_val - bounds.median_log) / bounds.mad_log
         z_hit = abs(mod_z) > thresholds.modified_z_threshold
 
-    iqr_hit = iqr_log > 1e-9 and (log_val > high_fence_log or log_val < low_fence_log)
+    iqr_hit = bounds.iqr_log > 1e-9 and (
+        log_val > bounds.high_fence_log or log_val < bounds.low_fence_log
+    )
 
     ratio_hit = False
-    if mad_log <= 1e-9 and iqr_log <= 1e-9 and median_raw > 0:
-        ratio = raw_val / median_raw
+    if bounds.mad_log <= 1e-9 and bounds.iqr_log <= 1e-9 and bounds.median_raw > 0:
+        ratio = raw_val / bounds.median_raw
         ratio_hit = ratio >= thresholds.zero_mad_ratio_threshold or (
             raw_val > 0 and ratio <= 1.0 / thresholds.zero_mad_ratio_threshold
         )
 
     is_outlier = z_hit or iqr_hit or ratio_hit
     if not is_outlier:
-        return False, mod_z, low_raw, high_raw, 0.0
+        return False, mod_z, bounds.low_raw, bounds.high_raw, 0.0
 
     # Combine robust z excess and ratio magnitude into a bounded [0.55, 0.99] review priority score.
     z_excess = max(0.0, abs(mod_z) - thresholds.modified_z_threshold)
-    ratio_val = (raw_val / median_raw) if median_raw > 0 else 1.0
-    ratio_strength = abs(float(np.log1p(max(ratio_val, 1.0 / max(ratio_val, 1e-6))))) / 4.0
+    ratio_val = (raw_val / bounds.median_raw) if bounds.median_raw > 0 else 1.0
+    ratio_strength = abs(math.log1p(max(ratio_val, 1.0 / max(ratio_val, 1e-6)))) / 4.0
     score = _clamp_score(max(0.55, min(0.99, 0.55 + 0.08 * z_excess + 0.15 * ratio_strength)))
-    return True, round(mod_z, 3), round(low_raw, 2), round(high_raw, 2), score
+    return True, round(mod_z, 3), round(bounds.low_raw, 2), round(bounds.high_raw, 2), score
 
 
 def _job_budget_midpoint(job: AnomalyJobInput) -> float | None:
@@ -87,43 +123,47 @@ def detect_job_budget_outliers(
     thresholds: AnomalyThresholds,
 ) -> list[AnomalyFlagItem]:
     """Detect job budget outliers per category (falling back to all jobs when < min_category_jobs)."""
-    valid_jobs: list[tuple[AnomalyJobInput, float]] = []
-    by_category: dict[int, list[tuple[AnomalyJobInput, float]]] = defaultdict(list)
+    valid_jobs: list[tuple[AnomalyJobInput, float, float]] = []
+    by_category_logs: dict[int, list[float]] = defaultdict(list)
 
     for job in jobs:
         mid = _job_budget_midpoint(job)
         if mid is not None:
-            valid_jobs.append((job, mid))
-            by_category[job.category_id].append((job, mid))
+            log_val = math.log1p(mid)
+            valid_jobs.append((job, mid, log_val))
+            by_category_logs[job.category_id].append(log_val)
 
     if len(valid_jobs) < 4:
         return []
 
-    all_logs = np.log1p(np.array([mid for _, mid in valid_jobs], dtype=float))
-    global_stats = _robust_bounds(all_logs, thresholds.iqr_multiplier)
+    global_bounds = _compute_group_bounds([lv for _, _, lv in valid_jobs], thresholds)
+    category_bounds: dict[int, tuple[_GroupBounds, int]] = {
+        cat_id: (_compute_group_bounds(logs, thresholds), len(logs))
+        for cat_id, logs in by_category_logs.items()
+        if len(logs) >= thresholds.min_category_jobs
+    }
 
     flags: list[AnomalyFlagItem] = []
-    for job, mid in valid_jobs:
-        cat_items = by_category[job.category_id]
-        use_category = len(cat_items) >= thresholds.min_category_jobs
-        if use_category:
-            logs = np.log1p(np.array([m for _, m in cat_items], dtype=float))
-            median_l, mad_l, q25_l, q75_l, iqr_l = _robust_bounds(logs, thresholds.iqr_multiplier)
-            sample_size = len(cat_items)
+    total_valid = len(valid_jobs)
+    for job, mid, log_val in valid_jobs:
+        cat_entry = category_bounds.get(job.category_id)
+        if cat_entry is not None:
+            bounds, sample_size = cat_entry
+            use_category = True
             scope_label = job.category_name or f"category #{job.category_id}"
         else:
-            median_l, mad_l, q25_l, q75_l, iqr_l = global_stats
-            sample_size = len(valid_jobs)
+            bounds = global_bounds
+            sample_size = total_valid
+            use_category = False
             scope_label = "all recent jobs"
 
-        log_val = float(np.log1p(mid))
         hit, mod_z, low_raw, high_raw, score = _evaluate_log_outlier(
-            mid, log_val, median_l, mad_l, q25_l, q75_l, iqr_l, thresholds
+            mid, log_val, bounds, thresholds
         )
         if not hit:
             continue
 
-        median_raw = max(1.0, float(np.expm1(median_l)))
+        median_raw = bounds.median_raw_floor1
         ratio = round(mid / median_raw, 2)
         if mid >= median_raw:
             reason = (
@@ -164,36 +204,52 @@ def detect_offer_price_outliers(
     thresholds: AnomalyThresholds,
 ) -> list[AnomalyFlagItem]:
     """Detect offer price outliers against sibling job offers (>=3) and category offers (>=8)."""
-    valid_offers = [o for o in offers if o.price > 0]
+    valid_offers: list[tuple[AnomalyOfferInput, float]] = []
+    by_job_logs: dict[str, list[float]] = defaultdict(list)
+    by_category_logs: dict[int, list[float]] = defaultdict(list)
+    for offer in offers:
+        if offer.price > 0:
+            log_val = math.log1p(offer.price)
+            valid_offers.append((offer, log_val))
+            by_job_logs[offer.job_id].append(log_val)
+            if offer.category_id is not None:
+                by_category_logs[offer.category_id].append(log_val)
+
     if not valid_offers:
         return []
 
-    by_job: dict[str, list[AnomalyOfferInput]] = defaultdict(list)
-    by_category: dict[int, list[AnomalyOfferInput]] = defaultdict(list)
-    for offer in valid_offers:
-        by_job[offer.job_id].append(offer)
-        if offer.category_id is not None:
-            by_category[offer.category_id].append(offer)
-
-    all_logs = np.log1p(np.array([o.price for o in valid_offers], dtype=float))
-    global_stats = _robust_bounds(all_logs, thresholds.iqr_multiplier)
+    total_valid = len(valid_offers)
+    has_global_scope = total_valid >= thresholds.min_category_offers
+    global_bounds = (
+        _compute_group_bounds([lv for _, lv in valid_offers], thresholds)
+        if has_global_scope
+        else None
+    )
+    job_bounds: dict[str, tuple[_GroupBounds, int]] = {
+        job_id: (_compute_group_bounds(logs, thresholds), len(logs))
+        for job_id, logs in by_job_logs.items()
+        if len(logs) >= thresholds.min_job_offers
+    }
+    category_bounds: dict[int, tuple[_GroupBounds, int]] = {
+        cat_id: (_compute_group_bounds(logs, thresholds), len(logs))
+        for cat_id, logs in by_category_logs.items()
+        if len(logs) >= thresholds.min_category_offers
+    }
 
     flags: list[AnomalyFlagItem] = []
-    for offer in valid_offers:
+    for offer, log_val in valid_offers:
         reasons: list[str] = []
         best_score = 0.0
         evidence: dict[str, float | int] = {"price": round(offer.price, 2)}
-        log_val = float(np.log1p(offer.price))
 
-        siblings = by_job[offer.job_id]
-        if len(siblings) >= thresholds.min_job_offers:
-            sib_logs = np.log1p(np.array([s.price for s in siblings], dtype=float))
-            med_l, mad_l, q25_l, q75_l, iqr_l = _robust_bounds(sib_logs, thresholds.iqr_multiplier)
+        sib_entry = job_bounds.get(offer.job_id)
+        if sib_entry is not None:
+            sib_bounds, sib_count = sib_entry
             hit, mod_z, low_raw, high_raw, score = _evaluate_log_outlier(
-                offer.price, log_val, med_l, mad_l, q25_l, q75_l, iqr_l, thresholds
+                offer.price, log_val, sib_bounds, thresholds
             )
             if hit:
-                med_raw = max(1.0, float(np.expm1(med_l)))
+                med_raw = sib_bounds.median_raw_floor1
                 ratio = round(offer.price / med_raw, 2)
                 reasons.append(
                     f"Offer price ({offer.price:,.0f}) differs sharply from competing offers on the same job "
@@ -204,29 +260,31 @@ def detect_offer_price_outliers(
                     "job_median_price": round(med_raw, 2),
                     "job_ratio_to_median": ratio,
                     "job_modified_z": mod_z,
-                    "job_offer_count": len(siblings),
+                    "job_offer_count": sib_count,
                     "job_iqr_upper": high_raw,
                     "job_iqr_lower": low_raw,
                 })
 
-        cat_items = by_category.get(offer.category_id, []) if offer.category_id is not None else []
-        use_cat = len(cat_items) >= thresholds.min_category_offers
-        if use_cat or len(valid_offers) >= thresholds.min_category_offers:
-            if use_cat:
-                cat_logs = np.log1p(np.array([c.price for c in cat_items], dtype=float))
-                med_l, mad_l, q25_l, q75_l, iqr_l = _robust_bounds(cat_logs, thresholds.iqr_multiplier)
+        cat_entry = (
+            category_bounds.get(offer.category_id)
+            if offer.category_id is not None
+            else None
+        )
+        if cat_entry is not None or global_bounds is not None:
+            if cat_entry is not None:
+                ref_bounds, sample_n = cat_entry
                 scope_label = offer.category_name or f"category #{offer.category_id}"
-                sample_n = len(cat_items)
             else:
-                med_l, mad_l, q25_l, q75_l, iqr_l = global_stats
+                assert global_bounds is not None
+                ref_bounds = global_bounds
                 scope_label = "all recent offers"
-                sample_n = len(valid_offers)
+                sample_n = total_valid
 
             hit, mod_z, low_raw, high_raw, score = _evaluate_log_outlier(
-                offer.price, log_val, med_l, mad_l, q25_l, q75_l, iqr_l, thresholds
+                offer.price, log_val, ref_bounds, thresholds
             )
             if hit:
-                med_raw = max(1.0, float(np.expm1(med_l)))
+                med_raw = ref_bounds.median_raw_floor1
                 ratio = round(offer.price / med_raw, 2)
                 reasons.append(
                     f"Offer price ({offer.price:,.0f}) is {ratio:.1f}x the median for {scope_label} "
@@ -444,15 +502,17 @@ def detect_isolation_forest(
             range_ratio = (bmax - bmin) / max(mid, 1.0)
             urg = 1.0 if job.urgency == "urgent" else 0.0
             hour = float(job.created_at.hour)
-            job_rows.append([float(np.log1p(mid)), float(range_ratio), urg, hour])
+            job_rows.append([math.log1p(mid), float(range_ratio), urg, hour])
 
         X_jobs = np.asarray(job_rows, dtype=float)
         model = IsolationForest(
             contamination=thresholds.iforest_contamination,
             random_state=thresholds.iforest_random_state,
         )
-        preds = model.fit_predict(X_jobs)
-        raw_scores = -model.score_samples(X_jobs)
+        model.fit(X_jobs)
+        samples = model.score_samples(X_jobs)
+        preds = np.where(samples - model.offset_ < 0, -1, 1)
+        raw_scores = -samples
         min_s, max_s = float(np.min(raw_scores)), float(np.max(raw_scores))
         span = max(max_s - min_s, 1e-9)
 
@@ -482,26 +542,34 @@ def detect_isolation_forest(
     if len(offers) >= thresholds.iforest_min_rows:
         ran = True
         by_job: dict[str, list[float]] = defaultdict(list)
+        positive_prices: list[float] = []
         for offer in offers:
             if offer.price > 0:
                 by_job[offer.job_id].append(offer.price)
-        job_medians = {jid: float(np.median(prices)) for jid, prices in by_job.items() if prices}
-        global_med = float(np.median([o.price for o in offers if o.price > 0] or [1.0]))
+                positive_prices.append(offer.price)
+        job_medians = {
+            jid: float(statistics.median(prices))
+            for jid, prices in by_job.items()
+            if prices
+        }
+        global_med = float(statistics.median(positive_prices)) if positive_prices else 1.0
 
         offer_rows: list[list[float]] = []
         for offer in offers:
             med = job_medians.get(offer.job_id, global_med)
             ratio = offer.price / max(med, 1.0)
             eta = float(offer.eta_minutes if offer.eta_minutes is not None else 60)
-            offer_rows.append([float(np.log1p(max(offer.price, 0.0))), float(ratio), eta])
+            offer_rows.append([math.log1p(max(offer.price, 0.0)), float(ratio), eta])
 
         X_offers = np.asarray(offer_rows, dtype=float)
         model = IsolationForest(
             contamination=thresholds.iforest_contamination,
             random_state=thresholds.iforest_random_state,
         )
-        preds = model.fit_predict(X_offers)
-        raw_scores = -model.score_samples(X_offers)
+        model.fit(X_offers)
+        samples = model.score_samples(X_offers)
+        preds = np.where(samples - model.offset_ < 0, -1, 1)
+        raw_scores = -samples
         min_s, max_s = float(np.min(raw_scores)), float(np.max(raw_scores))
         span = max(max_s - min_s, 1e-9)
 

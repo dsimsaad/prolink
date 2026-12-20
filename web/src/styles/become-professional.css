@@ -1,0 +1,213 @@
+/* Route-scoped Become a Professional styles (extracted from globals.css) */
+
+/* Professional application controls */
+.pro-custom-profession-field input {
+  width: 100%; min-height: 46px; padding: 11px 42px 11px 16px;
+  border: 1.5px solid var(--border); border-radius: 14px; background-color: var(--surface-tint);
+  color: var(--ink); font-size: 14px; box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent);
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+.pro-custom-profession-field input:hover { border-color: var(--brand-soft-border); background-color: var(--surface-white); }
+.pro-custom-profession-field input:focus { outline: none; border-color: var(--brand); background-color: var(--surface-white); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 14%, transparent); }
+.pro-custom-profession-field input.has-error { border-color: var(--danger); background-color: var(--danger-soft); }
+.pro-custom-profession-field { margin: -2px 0 16px; padding: 16px; border: 1.5px solid var(--border); border-radius: 16px; background: var(--surface-tint); }
+.pro-custom-profession-field label { display: block; margin-bottom: 6px; color: var(--ink); font-size: 13px; font-weight: 700; }
+.pro-custom-profession-field label span, .pro-field-error { color: var(--danger); }
+.pro-custom-profession-field p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+
+/* Become Professional Page Styles */
+.pro-page-wrapper {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-tint);
+}
+
+.pro-page-header {
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-white);
+  padding-block: 16px;
+}
+
+.pro-page-container {
+  max-width: 720px;
+  width: 100%;
+  margin: 40px auto;
+  padding-inline: 20px;
+  flex: 1;
+}
+
+.pro-form-card {
+  background: var(--surface-white);
+  border-radius: var(--radius-card);
+  padding: 36px;
+  box-shadow: var(--shadow-card);
+}
+
+.pro-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+
+.pro-back-link:hover {
+  color: var(--brand);
+}
+
+.pro-header-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.pro-header-badge.info {
+  background: var(--info-bg);
+  color: var(--info-fg);
+}
+
+.pro-header-badge.success {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.pro-header-badge.warning {
+  background: var(--warning-bg);
+  color: var(--warning-fg);
+}
+
+.pro-header-badge.danger {
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+}
+
+.pill-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pill-button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-white);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--body);
+  cursor: pointer;
+  user-select: none;
+}
+
+.pill-button:hover {
+  border-color: var(--brand-highlight);
+  background: var(--surface-tint);
+}
+
+.pill-button.active {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.char-counter {
+  text-align: right;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.char-counter.error {
+  color: var(--danger-fg);
+  font-weight: 700;
+}
+
+.status-card-box {
+  background: var(--surface-white);
+  border-radius: var(--radius-card);
+  padding: 40px 32px;
+  box-shadow: var(--shadow-card);
+}
+
+.review-note-callout {
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  border-left: 4px solid var(--accent);
+  border-radius: 12px;
+  padding: 16px;
+  margin-block: 20px;
+  font-size: 14px;
+  color: var(--warning-fg);
+}
+
+/* Become a Professional Wizard: unified modern inputs, textareas, and selects */
+.prolink-wizard-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+.prolink-wizard-form textarea,
+.prolink-wizard-form select {
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 16px !important;
+  border-radius: 14px !important;
+  border: 1.5px solid var(--border) !important;
+  background-color: var(--surface-tint) !important;
+  color: var(--ink) !important;
+  font-size: 14px !important;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent) !important;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease !important;
+}
+
+.prolink-wizard-form select {
+  appearance: none;
+  cursor: pointer;
+  padding-right: 46px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232043C4' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 20px 20px;
+}
+
+.prolink-wizard-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):hover,
+.prolink-wizard-form textarea:hover,
+.prolink-wizard-form select:hover {
+  border-color: var(--brand-soft-border) !important;
+  background-color: var(--surface-white) !important;
+}
+
+.prolink-wizard-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):focus,
+.prolink-wizard-form textarea:focus,
+.prolink-wizard-form select:focus {
+  outline: none !important;
+  border-color: var(--brand) !important;
+  background-color: var(--surface-white) !important;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 14%, transparent) !important;
+}
+
+.prolink-wizard-form input[aria-invalid="true"],
+.prolink-wizard-form textarea[aria-invalid="true"],
+.prolink-wizard-form select[aria-invalid="true"] {
+  border-color: var(--danger) !important;
+  background-color: var(--danger-soft) !important;
+}
+
+
+@media (max-width: 640px) {
+  .pro-page-container {
+    margin: 20px auto;
+    padding-inline: 16px;
+  }
+  .pro-form-card,
+  .status-card-box {
+    padding: 24px 20px;
+  }
+}

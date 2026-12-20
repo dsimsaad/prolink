@@ -140,7 +140,7 @@ export function ServicesClient() {
           </div>
         ) : (
           <RevealGroup trigger="view" stagger={80} className="services-grid-layout">
-            {filteredServices.map((service) => {
+            {filteredServices.map((service, idx) => {
               const urDetail = UR_CATEGORY_DETAILS[service.slug];
               const localizedName = translateCategory(service.name);
               const overview =
@@ -159,7 +159,9 @@ export function ServicesClient() {
                       src={service.image}
                       alt={localizedName}
                       fill
-                      sizes="(max-width: 720px) 100vw, (max-width: 1080px) 50vw, 33vw"
+                      priority={idx < 3}
+                      quality={72}
+                      sizes="(max-width: 720px) 100vw, (max-width: 1080px) 50vw, 390px"
                       className="service-card-image"
                     />
                   </div>

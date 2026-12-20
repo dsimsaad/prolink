@@ -98,10 +98,18 @@ export function SupportChatWidget({
   }, []);
 
   const loadState = useCallback(
-    async (options?: { markReadIfOpen?: boolean }) => {
+    async (options?: { markReadIfOpen?: boolean; forceFull?: boolean }) => {
       if (!userId) return;
       const supabase = createClient();
+      const shouldLoadThread = Boolean(options?.forceFull || openRef.current);
       try {
+        if (!shouldLoadThread) {
+          const unread = await fetchUserUnreadSupportCount(supabase);
+          setUnreadCount(unread);
+          setError(null);
+          return;
+        }
+
         const [activeThread, unread] = await Promise.all([
           fetchActiveUserSupportThread(supabase, userId),
           fetchUserUnreadSupportCount(supabase),
@@ -165,6 +173,7 @@ export function SupportChatWidget({
     let active = true;
     const supabase = createClient();
     let threadChannel: ReturnType<typeof supabase.channel> | null = null;
+    let reloadTimer: ReturnType<typeof setTimeout> | null = null;
 
     const connect = async () => {
       await ensureRealtimeAuth(supabase);
@@ -182,7 +191,12 @@ export function SupportChatWidget({
           },
           () => {
             if (!active) return;
-            void loadState({ markReadIfOpen: openRef.current });
+            if (reloadTimer) clearTimeout(reloadTimer);
+            reloadTimer = setTimeout(() => {
+              if (active) {
+                void loadState({ markReadIfOpen: openRef.current });
+              }
+            }, 250);
           }
         )
         .subscribe();
@@ -198,6 +212,7 @@ export function SupportChatWidget({
 
     return () => {
       active = false;
+      if (reloadTimer) clearTimeout(reloadTimer);
       stopAuth();
       if (threadChannel) {
         void supabase.removeChannel(threadChannel);
@@ -205,9 +220,9 @@ export function SupportChatWidget({
     };
   }, [userId, loadState]);
 
-  // Realtime subscription to messages for the active thread
+  // Realtime subscription to messages for the active thread (only while drawer is open)
   useEffect(() => {
-    if (!userId || !threadId) return;
+    if (!userId || !threadId || !open) return;
     let active = true;
     const supabase = createClient();
     let msgChannel: ReturnType<typeof supabase.channel> | null = null;
@@ -286,7 +301,22 @@ export function SupportChatWidget({
         void supabase.removeChannel(msgChannel);
       }
     };
-  }, [userId, threadId]);
+  }, [userId, threadId, open]);
+
+  // Load thread & messages immediately when drawer opens
+  useEffect(() => {
+    if (!open || !userId) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      if (active) {
+        void loadState({ markReadIfOpen: true, forceFull: true });
+      }
+    }, 0);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [open, userId, loadState]);
 
   // Mark read when opening modal, scroll to bottom on new messages, and handle Escape key
   useEffect(() => {
@@ -431,7 +461,9 @@ export function SupportChatWidget({
         setMessages((prev) =>
           prev.some((m) => m.id === optimistic.id) ? prev : [...prev, optimistic]
         );
-        await loadState({ markReadIfOpen: true });
+        if (!thread || thread.id !== result.thread_id) {
+          await loadState({ markReadIfOpen: true, forceFull: true });
+        }
         scrollToBottom("smooth");
       }
     } catch (err) {

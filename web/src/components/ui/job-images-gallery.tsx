@@ -98,6 +98,8 @@ export function JobImagesGallery({
           <img
             src={img.url}
             alt={img.name}
+            loading="lazy"
+            decoding="async"
             className="aspect-[4/3] w-full object-cover"
           />
           <span className="absolute right-2.5 top-2.5 inline-flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)]/95 text-[var(--text)] shadow-sm transition-colors group-hover:border-[var(--primary)] group-hover:text-[var(--primary)]">
@@ -184,6 +186,7 @@ export function JobImagesGallery({
               <img
                 src={current.url}
                 alt={current.name}
+                decoding="async"
                 className="max-h-[68vh] max-w-full rounded-[12px] object-contain"
               />
 

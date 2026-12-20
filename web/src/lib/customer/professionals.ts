@@ -15,12 +15,6 @@ import type {
   PopularPublicJob,
 } from "@/lib/customer/types";
 
-function getFirstName(fullName: string | null | undefined): string {
-  const clean = (fullName ?? "").trim();
-  if (!clean) return "Customer";
-  return clean.split(/\s+/)[0] || "Customer";
-}
-
 function normalizeAvailability(
   raw: unknown
 ): MarketplaceProfessional["availability"] {
@@ -50,7 +44,7 @@ function computePopularityScore(args: {
 
 export async function fetchMarketplaceDiscovery(
   viewerId: string,
-  options?: { includePopularJobs?: boolean }
+  options?: { includePopularJobs?: boolean; onlyProfileIds?: string[] }
 ): Promise<{
   professionals: MarketplaceProfessional[];
   categories: CategoryOption[];
@@ -58,38 +52,63 @@ export async function fetchMarketplaceDiscovery(
   popularJobs: PopularPublicJob[];
 }> {
   const includePopularJobs = options?.includePopularJobs ?? true;
+  const onlyProfileIds = options?.onlyProfileIds;
   const [supabase, { categories, areas, categoryMap, areaMap }] = await Promise.all([
     getServerSupabase(),
     getCachedReferenceMaps(),
   ]);
 
-  let proProfilesRes = await supabase
+  if (onlyProfileIds && onlyProfileIds.length === 0) {
+    return {
+      professionals: [],
+      categories,
+      areas,
+      popularJobs: [],
+    };
+  }
+
+  let proProfilesQuery = supabase
     .from("professional_profiles")
     .select(
       "profile_id, bio, years_experience, availability, verified, status, rating_count, rating_sum, avg_rating_bayes, updated_at, avatar_url, xp, level"
     )
     .eq("status", "approved");
+  let skillsQuery = supabase
+    .from("professional_skills")
+    .select("professional_id, category_id, skill_tags");
+  let proAreasQuery = supabase
+    .from("professional_areas")
+    .select("professional_id, area_id");
 
-  const [skillsRes, proAreasRes, statsRes, popularJobsRes] = await Promise.all([
-    supabase
-      .from("professional_skills")
-      .select("professional_id, category_id, skill_tags"),
-    supabase
-      .from("professional_areas")
-      .select("professional_id, area_id"),
-    supabase.rpc("get_marketplace_directory_stats"),
-    includePopularJobs
-      ? supabase.rpc("get_popular_public_jobs", { p_limit: 6 })
-      : Promise.resolve({ error: null, data: null }),
-  ]);
+  if (onlyProfileIds) {
+    proProfilesQuery = proProfilesQuery.in("profile_id", onlyProfileIds);
+    skillsQuery = skillsQuery.in("professional_id", onlyProfileIds);
+    proAreasQuery = proAreasQuery.in("professional_id", onlyProfileIds);
+  }
 
+  const [initialProProfilesRes, skillsRes, proAreasRes, statsRes, popularJobsRes] =
+    await Promise.all([
+      proProfilesQuery,
+      skillsQuery,
+      proAreasQuery,
+      supabase.rpc("get_marketplace_directory_stats"),
+      includePopularJobs
+        ? supabase.rpc("get_popular_public_jobs", { p_limit: 6 })
+        : Promise.resolve({ error: null, data: null }),
+    ]);
+
+  let proProfilesRes = initialProProfilesRes;
   if (proProfilesRes.error && proProfilesRes.error.code === "42703") {
-    proProfilesRes = await supabase
+    let fallbackQuery = supabase
       .from("professional_profiles")
       .select(
         "profile_id, bio, years_experience, availability, verified, status, rating_count, rating_sum, avg_rating_bayes, updated_at"
       )
-      .eq("status", "approved") as unknown as typeof proProfilesRes;
+      .eq("status", "approved");
+    if (onlyProfileIds) {
+      fallbackQuery = fallbackQuery.in("profile_id", onlyProfileIds);
+    }
+    proProfilesRes = (await fallbackQuery) as unknown as typeof proProfilesRes;
   }
 
   const rawPros = (proProfilesRes.data ?? []) as Array<Record<string, unknown>>;
@@ -303,38 +322,39 @@ export async function fetchMarketplaceProfessionalDetail(
     getCachedReferenceMaps(),
   ]);
 
-  let proRes = await supabase
-    .from("professional_profiles")
-    .select(
-      "profile_id, bio, years_experience, availability, verified, status, rating_count, rating_sum, avg_rating_bayes, updated_at, avatar_url, xp, level"
-    )
-    .eq("profile_id", professionalId)
-    .eq("status", "approved")
-    .maybeSingle();
+  const [initialProRes, profileRes, skillsRes, proAreasRes, reviewsRes, statsRes] =
+    await Promise.all([
+      supabase
+        .from("professional_profiles")
+        .select(
+          "profile_id, bio, years_experience, availability, verified, status, rating_count, rating_sum, avg_rating_bayes, updated_at, avatar_url, xp, level"
+        )
+        .eq("profile_id", professionalId)
+        .eq("status", "approved")
+        .maybeSingle(),
+      supabase
+        .from("profiles")
+        .select("id, full_name, is_suspended")
+        .eq("id", professionalId)
+        .maybeSingle(),
+      supabase
+        .from("professional_skills")
+        .select("category_id, skill_tags")
+        .eq("professional_id", professionalId),
+      supabase
+        .from("professional_areas")
+        .select("area_id")
+        .eq("professional_id", professionalId),
+      supabase
+        .from("reviews")
+        .select("id, job_id, rating, comment, created_at")
+        .eq("professional_id", professionalId)
+        .order("created_at", { ascending: false })
+        .limit(30),
+      supabase.rpc("get_marketplace_directory_stats"),
+    ]);
 
-  const [profileRes, skillsRes, proAreasRes, reviewsRes, statsRes] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("id, full_name, is_suspended")
-      .eq("id", professionalId)
-      .maybeSingle(),
-    supabase
-      .from("professional_skills")
-      .select("category_id, skill_tags")
-      .eq("professional_id", professionalId),
-    supabase
-      .from("professional_areas")
-      .select("area_id")
-      .eq("professional_id", professionalId),
-    supabase
-      .from("reviews")
-      .select("id, job_id, reviewer_id, rating, comment, created_at")
-      .eq("professional_id", professionalId)
-      .order("created_at", { ascending: false })
-      .limit(30),
-    supabase.rpc("get_marketplace_directory_stats"),
-  ]);
-
+  let proRes = initialProRes;
   if (proRes.error && proRes.error.code === "42703") {
     proRes = await supabase
       .from("professional_profiles")
@@ -352,23 +372,6 @@ export async function fetchMarketplaceProfessionalDetail(
   }
 
   const rawReviews = reviewsRes.data ?? [];
-  const reviewerIds = Array.from(
-    new Set(rawReviews.map((r) => String(r.reviewer_id)))
-  );
-
-  const reviewerNameMap = new Map<string, string>();
-  if (reviewerIds.length > 0) {
-    const { data: reviewerRows } = await supabase
-      .from("profiles")
-      .select("id, full_name")
-      .in("id", reviewerIds);
-    for (const p of reviewerRows ?? []) {
-      reviewerNameMap.set(
-        String(p.id),
-        getFirstName(p.full_name ? String(p.full_name) : null)
-      );
-    }
-  }
 
   const reviews: MarketplaceProfessionalReview[] = rawReviews.map((r) => ({
     id: String(r.id),

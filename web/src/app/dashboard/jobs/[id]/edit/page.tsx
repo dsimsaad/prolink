@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { getCachedUser } from "@/lib/auth/server-viewer";
 import {
   fetchActiveCategoriesAndAreas,
-  fetchCustomerJobDetail,
+  fetchCustomerJobForEdit,
 } from "@/lib/customer/queries";
 import { JobForm } from "@/components/customer/job-form";
 import { PageHeader } from "@/components/shell/page-header";
@@ -19,7 +19,7 @@ export default async function EditDraftJobPage({
   }
 
   const [{ job, jobLocation }, { categories, areas }] = await Promise.all([
-    fetchCustomerJobDetail(id, user.id),
+    fetchCustomerJobForEdit(id, user.id),
     fetchActiveCategoriesAndAreas(),
   ]);
 

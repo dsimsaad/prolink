@@ -1,5 +1,5 @@
-import { SegmentsTabClient } from "@/components/admin/insights/segments-tab-client";
+import { DynamicSegmentsTabClient } from "@/components/admin/insights/dynamic-segments-tab-client";
 
 export default function AdminInsightsSegmentsPage() {
-  return <SegmentsTabClient />;
+  return <DynamicSegmentsTabClient />;
 }

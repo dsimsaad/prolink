@@ -102,7 +102,7 @@ export function formatEtaMinutes(etaMinutes: number): string {
   return `${hours}h ${mins}m`;
 }
 
-export function normalizePakistaniPhone(raw: string): string {
+function normalizePakistaniPhone(raw: string): string {
   const digits = raw.replace(/\D/g, "");
   if (digits.startsWith("923") && digits.length === 12) {
     return "0" + digits.slice(2);
@@ -111,10 +111,6 @@ export function normalizePakistaniPhone(raw: string): string {
     return "0" + digits;
   }
   return digits;
-}
-
-export function isValidPakistaniPhone(phone: string): boolean {
-  return /^03[0-57][0-9]{8}$/.test(phone);
 }
 
 export function formatPakistaniPhoneDisplay(phone: string | null | undefined): string {

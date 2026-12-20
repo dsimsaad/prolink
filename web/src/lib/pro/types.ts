@@ -4,6 +4,7 @@ import type { JobImageWithUrl } from "@/lib/jobs/images";
 import type {
   AreaOption,
   CategoryOption,
+  CounterOfferStatus,
   CustomerNotificationItem,
   JobEventItem,
   JobLocationInfo,
@@ -16,6 +17,7 @@ import type {
 export type {
   AreaOption,
   CategoryOption,
+  CounterOfferStatus,
   CustomerNotificationItem,
   JobEventItem,
   JobImageWithUrl,
@@ -61,8 +63,6 @@ export interface OpportunityJobRow {
   my_offer: ProfessionalOfferRow | null;
   images?: JobImageWithUrl[];
 }
-
-export type CounterOfferStatus = "pending" | "accepted" | "declined";
 
 export interface ProfessionalOfferRow {
   id: string;
@@ -127,25 +127,6 @@ export interface ProfessionalReviewRow {
   rating: number;
   comment: string | null;
   created_at: string;
-}
-
-export interface WeeklyOfferBucket {
-  week_start: string;
-  count: number;
-}
-
-export interface ProfessionalStatsData {
-  offers_sent: number;
-  offers_accepted: number;
-  offers_pending: number;
-  offers_rejected: number;
-  offers_withdrawn: number;
-  jobs_active: number;
-  jobs_completed: number;
-  reviews_count: number;
-  avg_rating: number | null;
-  completed_agreed_value: number;
-  weekly_offers: WeeklyOfferBucket[];
 }
 
 export interface ProfessionalProfileFullData {

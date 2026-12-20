@@ -191,34 +191,50 @@ export async function uploadJobImages(
 ): Promise<JobImageMetadata[]> {
   if (pending.length === 0) return [];
 
+  const results = await Promise.allSettled(
+    pending.map(async (item): Promise<JobImageMetadata> => {
+      const path = `${userId}/${crypto.randomUUID()}-${item.name}`;
+
+      const { error } = await supabase.storage
+        .from(JOB_IMAGES_BUCKET_ID)
+        .upload(path, item.file, {
+          contentType: item.mime,
+          upsert: false,
+        });
+
+      if (error) {
+        throw new Error(error.message || "Could not upload job image.");
+      }
+
+      return {
+        path,
+        name: item.name,
+        mime: item.mime,
+        size: item.compressedSize,
+        width: item.width,
+        height: item.height,
+      };
+    })
+  );
+
   const uploaded: JobImageMetadata[] = [];
-
-  for (const item of pending) {
-    const path = `${userId}/${crypto.randomUUID()}-${item.name}`;
-
-    const { error } = await supabase.storage
-      .from(JOB_IMAGES_BUCKET_ID)
-      .upload(path, item.file, {
-        contentType: item.mime,
-        upsert: false,
-      });
-
-    if (error) {
-      await removeJobImagesBestEffort(
-        supabase,
-        uploaded.map((u) => u.path)
-      );
-      throw new Error(error.message || "Could not upload job image.");
+  let firstError: unknown = null;
+  for (const res of results) {
+    if (res.status === "fulfilled") {
+      uploaded.push(res.value);
+    } else if (firstError === null) {
+      firstError = res.reason;
     }
+  }
 
-    uploaded.push({
-      path,
-      name: item.name,
-      mime: item.mime,
-      size: item.compressedSize,
-      width: item.width,
-      height: item.height,
-    });
+  if (firstError !== null) {
+    await removeJobImagesBestEffort(
+      supabase,
+      uploaded.map((u) => u.path)
+    );
+    throw firstError instanceof Error
+      ? firstError
+      : new Error("Could not upload job image.");
   }
 
   return uploaded;

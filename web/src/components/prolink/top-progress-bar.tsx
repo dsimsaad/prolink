@@ -9,6 +9,7 @@ export function TopProgressBar() {
   const [progress, setProgress] = useState(0);
 
   const prevPathnameRef = useRef<string | null>(pathname);
+  const isActiveRef = useRef(false);
   const trickleTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -26,6 +27,7 @@ export function TopProgressBar() {
 
     function startProgress() {
       clearTimers();
+      isActiveRef.current = true;
       setVisible(true);
       setProgress(20);
 
@@ -50,6 +52,7 @@ export function TopProgressBar() {
       }
       setProgress(100);
       hideTimerRef.current = setTimeout(() => {
+        isActiveRef.current = false;
         setVisible(false);
         setProgress(0);
       }, 240);
@@ -127,6 +130,12 @@ export function TopProgressBar() {
       clearInterval(trickleTimerRef.current);
       trickleTimerRef.current = null;
     }
+    if (hideTimerRef.current) {
+      clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+
+    if (!isActiveRef.current) return;
 
     const startId = setTimeout(() => {
       setVisible(true);
@@ -134,6 +143,7 @@ export function TopProgressBar() {
     }, 0);
 
     const finishId = setTimeout(() => {
+      isActiveRef.current = false;
       setVisible(false);
       setProgress(0);
     }, 260);

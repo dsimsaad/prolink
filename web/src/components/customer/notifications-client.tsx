@@ -11,6 +11,7 @@ import {
 import {
   isHiddenNotificationType,
   isMissingTargetRoleColumnError,
+  mapNotificationRow,
 } from "@/lib/notifications/role-filter";
 import { usePortalViewer } from "@/components/shell/shell-context";
 import { Button } from "@/components/ui/button";
@@ -64,21 +65,7 @@ export function NotificationsClient({
       if (!error && Array.isArray(data)) {
         setRawItems(
           data
-            .map((n) => ({
-              id: String(n.id),
-              user_id: String(n.user_id),
-              type: String(n.type),
-              target_role:
-                n.target_role === "customer" || n.target_role === "professional"
-                  ? n.target_role
-                  : null,
-              payload:
-                n.payload && typeof n.payload === "object"
-                  ? (n.payload as Record<string, unknown>)
-                  : {},
-              read_at: n.read_at ? String(n.read_at) : null,
-              created_at: String(n.created_at),
-            }))
+            .map((n) => mapNotificationRow(n, true))
             .filter((n) => !isHiddenNotificationType(n.type))
         );
         return;
@@ -97,18 +84,7 @@ export function NotificationsClient({
         if (!active || fallback.error || !Array.isArray(fallback.data)) return;
         setRawItems(
           fallback.data
-            .map((n) => ({
-              id: String(n.id),
-              user_id: String(n.user_id),
-              type: String(n.type),
-              target_role: null,
-              payload:
-                n.payload && typeof n.payload === "object"
-                  ? (n.payload as Record<string, unknown>)
-                  : {},
-              read_at: n.read_at ? String(n.read_at) : null,
-              created_at: String(n.created_at),
-            }))
+            .map((n) => mapNotificationRow(n, false))
             .filter((n) => !isHiddenNotificationType(n.type))
         );
       }

@@ -382,7 +382,7 @@ export async function fetchAdminAnalyticsServer(
       .order("name", { ascending: true }),
     supabase
       .from("reports")
-      .select("id, status")
+      .select("id", { count: "exact", head: true })
       .eq("status", "open"),
   ]);
 
@@ -438,7 +438,7 @@ export async function fetchAdminAnalyticsServer(
     is_active: boolean;
   }[];
 
-  const openReportsCount = reportsRes.error ? 0 : (reportsRes.data ?? []).length;
+  const openReportsCount = reportsRes.error ? 0 : (reportsRes.count ?? 0);
 
   const allPostedJobs = allJobs.filter((j) => j.status !== "Draft");
 

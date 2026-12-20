@@ -20,21 +20,6 @@ export interface LatLngPoint {
   lng: number;
 }
 
-export interface JobLocationRecord {
-  job_id: string;
-  lat: number;
-  lng: number;
-  address_note: string | null;
-}
-
-export interface ProfessionalLocationRecord {
-  profile_id: string;
-  lat: number;
-  lng: number;
-  base_area_id: number;
-  travel_minutes: number;
-}
-
 export interface MapOpportunityMarker {
   id: string;
   title: string;

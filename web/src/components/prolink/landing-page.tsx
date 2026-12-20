@@ -1,5 +1,6 @@
 "use client";
 
+import "@/styles/landing.css";
 import {
   useEffect,
   useMemo,
@@ -99,77 +100,83 @@ export function LandingPage() {
     [activeCategory, lang]
   );
 
-  const steps = [
-    {
-      number: "01",
-      hueClass: "tile-hue-cobalt",
-      title: pick("Post your job request", "اپنے کام کی درخواست پوسٹ کریں"),
-      description: pick(
-        `Choose a trade category, describe what needs attention, and share your area in ${siteConfig.city}.`,
-        `سروس کیٹیگری منتخب کریں، کام کی تفصیل لکھیں اور ${city} میں اپنا علاقہ بتائیں۔`
-      ),
-    },
-    {
-      number: "02",
-      hueClass: "tile-hue-coral",
-      title: pick("Receive custom offers", "تفصیلی پیشکشیں حاصل کریں"),
-      description: pick(
-        "Professionals send transparent pricing, arrival times, and inspection fees.",
-        "ماہرین واضح ریٹس، آمد کا وقت اور معائنے کی فیس کے ساتھ پیشکشیں بھیجتے ہیں۔"
-      ),
-    },
-    {
-      number: "03",
-      hueClass: "tile-hue-saffron",
-      title: pick("Compare & hire", "موازنہ کریں اور منتخب کریں"),
-      description: pick(
-        "Compare itemised quotes and accept the best match.",
-        "تفصیلی کوٹیشنز کا موازنہ کریں اور بہترین ماہر کی پیشکش منظور کریں۔"
-      ),
-    },
-    {
-      number: "04",
-      hueClass: "tile-hue-sage",
-      title: pick("Track & complete job", "کام ٹریک اور مکمل کریں"),
-      description: pick(
-        "Coordinate directly with your hired professional until the job is done.",
-        "کام مکمل ہونے تک اپنے منتخب کردہ ماہر کے ساتھ براہِ راست رابطے میں رہیں۔"
-      ),
-    },
-  ];
+  const steps = useMemo(
+    () => [
+      {
+        number: "01",
+        hueClass: "tile-hue-cobalt",
+        title: pick("Post your job request", "اپنے کام کی درخواست پوسٹ کریں"),
+        description: pick(
+          `Choose a trade category, describe what needs attention, and share your area in ${siteConfig.city}.`,
+          `سروس کیٹیگری منتخب کریں، کام کی تفصیل لکھیں اور ${city} میں اپنا علاقہ بتائیں۔`
+        ),
+      },
+      {
+        number: "02",
+        hueClass: "tile-hue-coral",
+        title: pick("Receive custom offers", "تفصیلی پیشکشیں حاصل کریں"),
+        description: pick(
+          "Professionals send transparent pricing, arrival times, and inspection fees.",
+          "ماہرین واضح ریٹس، آمد کا وقت اور معائنے کی فیس کے ساتھ پیشکشیں بھیجتے ہیں۔"
+        ),
+      },
+      {
+        number: "03",
+        hueClass: "tile-hue-saffron",
+        title: pick("Compare & hire", "موازنہ کریں اور منتخب کریں"),
+        description: pick(
+          "Compare itemised quotes and accept the best match.",
+          "تفصیلی کوٹیشنز کا موازنہ کریں اور بہترین ماہر کی پیشکش منظور کریں۔"
+        ),
+      },
+      {
+        number: "04",
+        hueClass: "tile-hue-sage",
+        title: pick("Track & complete job", "کام ٹریک اور مکمل کریں"),
+        description: pick(
+          "Coordinate directly with your hired professional until the job is done.",
+          "کام مکمل ہونے تک اپنے منتخب کردہ ماہر کے ساتھ براہِ راست رابطے میں رہیں۔"
+        ),
+      },
+    ],
+    [pick, city]
+  );
 
-  const trustItems = [
-    {
-      title: pick(
-        "Reviewed before they offer services",
-        "سروس دینے سے پہلے ٹیم کا جائزہ"
-      ),
-      description: pick(
-        "Professionals are reviewed by our team before they can offer services on ProLink.",
-        "ProLink پر خدمات پیش کرنے سے پہلے ہماری ٹیم ہر پروفیشنل کی درخواست کا جائزہ لیتی ہے۔"
-      ),
-      tileHue: "tile-hue-cobalt",
-      IconComponent: UserCheck,
-    },
-    {
-      title: pick("Transparent Pricing", "شفاف اور واضح قیمتیں"),
-      description: pick(
-        "Compare clear, upfront itemised quotes and inspection fees before work begins.",
-        "کام شروع ہونے سے پہلے تفصیلی کوٹیشن اور معائنے کی فیس کا واضح موازنہ کریں۔"
-      ),
-      tileHue: "tile-hue-coral",
-      IconComponent: ReceiptText,
-    },
-    {
-      title: pick("Private by default", "آپ کا نمبر مکمل طور پر محفوظ"),
-      description: pick(
-        "Your phone number is shared only after you accept an offer from the professional you choose.",
-        "آپ کا فون نمبر صرف اس وقت شیئر ہوتا ہے جب آپ اپنی مرضی سے کسی پروفیشنل کی پیشکش منظور کرتے ہیں۔"
-      ),
-      tileHue: "tile-hue-saffron",
-      IconComponent: Lock,
-    },
-  ];
+  const trustItems = useMemo(
+    () => [
+      {
+        title: pick(
+          "Reviewed before they offer services",
+          "سروس دینے سے پہلے ٹیم کا جائزہ"
+        ),
+        description: pick(
+          "Professionals are reviewed by our team before they can offer services on ProLink.",
+          "ProLink پر خدمات پیش کرنے سے پہلے ہماری ٹیم ہر پروفیشنل کی درخواست کا جائزہ لیتی ہے۔"
+        ),
+        tileHue: "tile-hue-cobalt",
+        IconComponent: UserCheck,
+      },
+      {
+        title: pick("Transparent Pricing", "شفاف اور واضح قیمتیں"),
+        description: pick(
+          "Compare clear, upfront itemised quotes and inspection fees before work begins.",
+          "کام شروع ہونے سے پہلے تفصیلی کوٹیشن اور معائنے کی فیس کا واضح موازنہ کریں۔"
+        ),
+        tileHue: "tile-hue-coral",
+        IconComponent: ReceiptText,
+      },
+      {
+        title: pick("Private by default", "آپ کا نمبر مکمل طور پر محفوظ"),
+        description: pick(
+          "Your phone number is shared only after you accept an offer from the professional you choose.",
+          "آپ کا فون نمبر صرف اس وقت شیئر ہوتا ہے جب آپ اپنی مرضی سے کسی پروفیشنل کی پیشکش منظور کرتے ہیں۔"
+        ),
+        tileHue: "tile-hue-saffron",
+        IconComponent: Lock,
+      },
+    ],
+    [pick]
+  );
 
   const popularQueries = useMemo(
     () => [
@@ -934,7 +941,7 @@ export function LandingPage() {
                         alt={category.imageAlt}
                         fill
                         quality={72}
-                        sizes="(max-width: 640px) 44vw, (max-width: 960px) 46vw, 30vw"
+                        sizes="(max-width: 640px) 44vw, (max-width: 960px) 46vw, 390px"
                       />
                     </div>
                     <div className="tr-project-body">
@@ -1144,10 +1151,12 @@ export function LandingPage() {
         </section>
       </main>
       <SiteFooter />
-      <LandingSignInModal
-        target={signInTarget}
-        onClose={() => setSignInTarget(null)}
-      />
+      {signInTarget ? (
+        <LandingSignInModal
+          target={signInTarget}
+          onClose={() => setSignInTarget(null)}
+        />
+      ) : null}
     </>
   );
 }

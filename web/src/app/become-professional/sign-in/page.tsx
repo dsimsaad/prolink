@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient } from "@/utils/supabase/server";
-import { getProfessionalState } from "@/utils/professional";
+import {
+  getCachedProfessionalState,
+  getCachedProfileRow,
+  getCachedUser,
+  getServerSupabase,
+} from "@/lib/auth/server-viewer";
 import { ProfessionalSignInForm } from "@/components/prolink/professional-sign-in-form";
 import { siteConfig } from "@/config/site";
 
@@ -22,22 +25,18 @@ export const metadata: Metadata = {
 };
 
 export default async function ProfessionalSignInPage() {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCachedUser();
 
   // If the user is already authenticated, avoid asking them to sign in again
   // and take them directly to the appropriate next step.
   if (user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role, is_suspended, suspended_reason")
-      .eq("id", user.id)
-      .maybeSingle();
+    const [profile, proInfo] = await Promise.all([
+      getCachedProfileRow(user.id),
+      getCachedProfessionalState(),
+    ]);
 
     if (profile?.is_suspended) {
+      const supabase = await getServerSupabase();
       await supabase.auth.signOut();
       const msg = profile.suspended_reason
         ? `Your account has been suspended: ${profile.suspended_reason}`
@@ -49,7 +48,6 @@ export default async function ProfessionalSignInPage() {
       redirect("/admin");
     }
 
-    const proInfo = await getProfessionalState();
     if (
       proInfo.state === "approved" ||
       proInfo.state === "pending" ||

@@ -14,8 +14,8 @@ public sealed record JobSearchEntry(
 // Complexity: Load is O(N * T log N); Search is O(P + m log m) where m is matching jobs.
 public sealed class JobSearchIndex
 {
-    private readonly InvertedIndex _invertedIndex = new();
-    private readonly Dictionary<string, JobSearchEntry> _jobsById = new();
+    private InvertedIndex _invertedIndex = new();
+    private Dictionary<string, JobSearchEntry> _jobsById = new();
     private readonly object _sync = new();
 
     public int Count
@@ -36,23 +36,32 @@ public sealed class JobSearchIndex
             throw new ArgumentNullException(nameof(jobs));
         }
 
+        var nextIndex = new InvertedIndex();
+        var nextJobsById = new Dictionary<string, JobSearchEntry>(jobs.Count);
+
+        for (int i = 0; i < jobs.Count; i++)
+        {
+            var job = jobs[i];
+            if (string.IsNullOrWhiteSpace(job.Id))
+            {
+                continue;
+            }
+
+            nextJobsById[job.Id] = job;
+            if (!string.IsNullOrEmpty(job.Title))
+            {
+                nextIndex.Add(job.Id, job.Title);
+            }
+            if (!string.IsNullOrEmpty(job.Description))
+            {
+                nextIndex.Add(job.Id, job.Description);
+            }
+        }
+
         lock (_sync)
         {
-            _invertedIndex.Clear();
-            _jobsById.Clear();
-
-            for (int i = 0; i < jobs.Count; i++)
-            {
-                var job = jobs[i];
-                if (string.IsNullOrWhiteSpace(job.Id))
-                {
-                    continue;
-                }
-
-                _jobsById[job.Id] = job;
-                string combinedText = (job.Title ?? string.Empty) + " " + (job.Description ?? string.Empty);
-                _invertedIndex.Add(job.Id, combinedText);
-            }
+            _invertedIndex = nextIndex;
+            _jobsById = nextJobsById;
         }
     }
 

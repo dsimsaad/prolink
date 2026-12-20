@@ -1,7 +1,8 @@
 "use client";
 
+import "@/styles/chat.css";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MessageSquare, WifiOff } from "lucide-react";
 import { cn } from "@/components/ui/cn";
@@ -103,25 +104,38 @@ function ChatThreadPane({
     index: number;
   }>({ open: false, items: [], index: 0 });
 
+  const {
+    messages: threadMessages,
+    loadAroundSeq,
+    loadOlder,
+    toggleReaction,
+    retryFailedMessage,
+  } = thread;
+  const threadMessagesRef = useRef(threadMessages);
+  useEffect(() => {
+    threadMessagesRef.current = threadMessages;
+  }, [threadMessages]);
+
   const handleJumpToMessage = useCallback(
     async (messageId: string, seq?: number) => {
-      const exists = thread.messages.some((m) => m.id === messageId);
+      const exists = threadMessagesRef.current.some((m) => m.id === messageId);
       if (!exists && seq) {
-        await thread.loadAroundSeq(seq);
+        await loadAroundSeq(seq);
       } else if (!exists) {
         // Fallback: load older pages once if reply target wasn't in window
-        await thread.loadOlder();
+        await loadOlder();
       }
       setJumpTargetId(messageId);
     },
-    [thread]
+    [loadAroundSeq, loadOlder]
   );
 
   const handleRequestEditLast = useCallback(() => {
     if (thread.isDisputed) return;
     const now = Date.now();
-    for (let i = thread.messages.length - 1; i >= 0; i -= 1) {
-      const m = thread.messages[i];
+    const msgs = threadMessagesRef.current;
+    for (let i = msgs.length - 1; i >= 0; i -= 1) {
+      const m = msgs[i];
       if (
         m.sender_id === userId &&
         m.delivery_status === "sent" &&
@@ -133,11 +147,11 @@ function ChatThreadPane({
         return;
       }
     }
-  }, [thread.isDisputed, thread.messages, userId]);
+  }, [thread.isDisputed, userId]);
 
   const handleReact = useCallback(
     (messageId: string, emoji: string) => {
-      void thread.toggleReaction(messageId, emoji).catch((err) => {
+      void toggleReaction(messageId, emoji).catch((err) => {
         toast({
           title: "Reaction failed",
           description: err instanceof Error ? err.message : "Try again.",
@@ -145,7 +159,32 @@ function ChatThreadPane({
         });
       });
     },
-    [thread, toast]
+    [toggleReaction, toast]
+  );
+
+  const handleJumpDone = useCallback(() => setJumpTargetId(null), []);
+  const handleReply = useCallback((m: ChatMessage) => {
+    setEditingMessage(null);
+    setReplyTo(m);
+  }, []);
+  const handleEdit = useCallback((m: ChatMessage) => {
+    setReplyTo(null);
+    setEditingMessage(m);
+  }, []);
+  const handleRetryFailed = useCallback(
+    (cId: string) => {
+      void retryFailedMessage(cId);
+    },
+    [retryFailedMessage]
+  );
+  const handleReportMessage = useCallback(
+    (m: ChatMessage) => setReportState({ open: true, messageId: m.id }),
+    []
+  );
+  const handleOpenLightbox = useCallback(
+    (items: { attachment: ChatAttachment; url: string }[], index: number) =>
+      setLightboxState({ open: true, items, index }),
+    []
   );
 
   if (thread.loading && !thread.detail) {
@@ -272,27 +311,17 @@ function ChatThreadPane({
           loadingOlder={thread.loadingOlder}
           hasOlder={thread.hasOlder}
           jumpTargetId={jumpTargetId}
-          onJumpDone={() => setJumpTargetId(null)}
+          onJumpDone={handleJumpDone}
           onLoadOlder={thread.loadOlder}
           onJumpToMessage={handleJumpToMessage}
           onReact={handleReact}
-          onReply={(m) => {
-            setEditingMessage(null);
-            setReplyTo(m);
-          }}
-          onEdit={(m) => {
-            setReplyTo(null);
-            setEditingMessage(m);
-          }}
+          onReply={handleReply}
+          onEdit={handleEdit}
           onDelete={thread.deleteMessage}
-          onRetryFailed={(cId) => void thread.retryFailedMessage(cId)}
+          onRetryFailed={handleRetryFailed}
           onDiscardFailed={thread.discardFailedMessage}
-          onReportMessage={(m) =>
-            setReportState({ open: true, messageId: m.id })
-          }
-          onOpenLightbox={(items, index) =>
-            setLightboxState({ open: true, items, index })
-          }
+          onReportMessage={handleReportMessage}
+          onOpenLightbox={handleOpenLightbox}
           onVisibleLatestSeq={thread.markReadUpTo}
         />
 
@@ -345,27 +374,31 @@ function ChatThreadPane({
         />
       </Drawer>
 
-      <ImageLightbox
-        open={lightboxState.open}
-        items={lightboxState.items}
-        activeIndex={lightboxState.index}
-        onChangeIndex={(next) =>
-          setLightboxState((prev) => ({ ...prev, index: next }))
-        }
-        onClose={() =>
-          setLightboxState({ open: false, items: [], index: 0 })
-        }
-      />
+      {lightboxState.open && (
+        <ImageLightbox
+          open={lightboxState.open}
+          items={lightboxState.items}
+          activeIndex={lightboxState.index}
+          onChangeIndex={(next) =>
+            setLightboxState((prev) => ({ ...prev, index: next }))
+          }
+          onClose={() =>
+            setLightboxState({ open: false, items: [], index: 0 })
+          }
+        />
+      )}
 
-      <ReportDialog
-        open={reportState.open}
-        reporterId={userId}
-        targetUserId={detail.other_user_id}
-        targetUserName={detail.other_user_name}
-        targetJobId={detail.job_id}
-        messageId={reportState.messageId}
-        onClose={() => setReportState({ open: false, messageId: null })}
-      />
+      {reportState.open && (
+        <ReportDialog
+          open={reportState.open}
+          reporterId={userId}
+          targetUserId={detail.other_user_id}
+          targetUserName={detail.other_user_name}
+          targetJobId={detail.job_id}
+          messageId={reportState.messageId}
+          onClose={() => setReportState({ open: false, messageId: null })}
+        />
+      )}
     </div>
   );
 }

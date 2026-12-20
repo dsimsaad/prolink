@@ -29,10 +29,11 @@ export default async function ProfessionalLayout({
     redirect("/sign-in?next=/pro");
   }
 
-  const [profileRow, proInfo, unreadCount] = await Promise.all([
+  const [profileRow, proInfo, unreadCount, rawLevelOverview] = await Promise.all([
     getCachedProfileRow(user.id),
     getCachedProfessionalState(),
     getCachedUnreadNotificationsCount(user.id),
+    fetchProfessionalLevelOverview(user.id),
   ]);
 
   if (profileRow?.role === "admin" || proInfo.profile?.role === "admin") {
@@ -59,7 +60,7 @@ export default async function ProfessionalLayout({
 
   const levelOverview =
     proInfo.state === "approved"
-      ? await fetchProfessionalLevelOverview(user.id)
+      ? rawLevelOverview
       : { xp: 0, level: 1 };
 
   const rawAvail = proInfo.professionalProfile?.availability;

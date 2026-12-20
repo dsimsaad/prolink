@@ -20,15 +20,6 @@ export type MascotPose =
   | "running"
   | "peeking";
 
-export type MascotAnimation =
-  | "none"
-  | "float"
-  | "jump"
-  | "run"
-  | "pop"
-  | "breathe"
-  | "scan";
-
 export type SpriteMode = "run" | "wave" | "jump";
 
 const SPRITE_TO_STATIC_POSE: Record<SpriteMode, MascotPose> = {
@@ -49,8 +40,6 @@ export function GeckoSprite({
   mode: SpriteMode;
   size?: number;
   fillContainer?: boolean;
-  showShadow?: boolean;
-  showDust?: boolean;
   className?: string;
 }) {
   return (
@@ -78,7 +67,6 @@ export function SleepingGecko({
 
 export interface GeckoMascotProps {
   pose: MascotPose;
-  animation?: MascotAnimation;
   size?: number;
   fillContainer?: boolean;
   alt?: string;
@@ -108,8 +96,9 @@ export function GeckoMascot({
         alt={alt}
         width={size}
         height={size}
+        sizes={`${size}px`}
+        quality={75}
         priority={priority}
-        unoptimized
         className="h-full w-full object-contain drop-shadow-[0_8px_14px_color-mix(in_srgb,_var(--ink)_14%,_transparent)]"
         aria-hidden={alt ? undefined : true}
       />

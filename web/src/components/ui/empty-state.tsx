@@ -35,11 +35,7 @@ export function EmptyState({
     >
       {!hideMascot ? (
         <div className="mb-3" aria-hidden="true">
-          <GeckoMascot
-            pose={mascotPose}
-            animation={mascotPose === "search" ? "scan" : "float"}
-            size={104}
-          />
+          <GeckoMascot pose={mascotPose} size={104} />
         </div>
       ) : (
         icon && (
@@ -91,7 +87,7 @@ export function ErrorState({
       )}
     >
       <div className="mb-2" aria-hidden="true">
-        <GeckoMascot pose="confused" animation="breathe" size={88} />
+        <GeckoMascot pose="confused" size={88} />
       </div>
       <h2 className="text-base font-semibold text-[var(--text)]">{resolvedTitle}</h2>
       <p className="mt-1 max-w-md text-sm text-[var(--text-muted)]">{message}</p>

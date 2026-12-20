@@ -232,7 +232,7 @@ export function ProProfileClient({
   const [locationError, setLocationError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!basePin) {
+    if (!basePin || !isEditing) {
       return;
     }
 
@@ -270,7 +270,7 @@ export function ProProfileClient({
       active = false;
       clearTimeout(timer);
     };
-  }, [basePin, travelMinutes]);
+  }, [basePin, travelMinutes, isEditing]);
 
   const activeCoverage = basePin ? coveragePreview : null;
 
@@ -701,7 +701,8 @@ export function ProProfileClient({
                     src={previewCoverSrc}
                     alt={`${initialProfile.full_name} marketplace cover`}
                     fill
-                    unoptimized
+                    unoptimized={previewCoverSrc.startsWith("http")}
+                    quality={72}
                     sizes="(max-width: 1024px) 100vw, 40vw"
                     className="object-cover"
                   />
@@ -1017,7 +1018,8 @@ export function ProProfileClient({
                     src={previewCoverSrc}
                     alt={`${initialProfile.full_name} marketplace cover`}
                     fill
-                    unoptimized
+                    unoptimized={previewCoverSrc.startsWith("http")}
+                    quality={72}
                     sizes="380px"
                     className="object-cover"
                   />

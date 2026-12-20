@@ -3,7 +3,7 @@ import { LineChart } from "lucide-react";
 import { getCachedUser } from "@/lib/auth/server-viewer";
 import { fetchProfessionalAnalytics } from "@/lib/pro/analytics";
 import { PageHeader } from "@/components/shell/page-header";
-import { ProAnalyticsSection } from "@/components/analytics/pro-analytics-section";
+import { DynamicProAnalyticsSection } from "@/components/analytics/dynamic-pro-analytics-section";
 
 export default async function ProfessionalPerformancePage() {
   const user = await getCachedUser();
@@ -27,7 +27,7 @@ export default async function ProfessionalPerformancePage() {
         }}
       />
 
-      <ProAnalyticsSection data={analytics} variant="full" />
+      <DynamicProAnalyticsSection data={analytics} variant="full" />
     </div>
   );
 }

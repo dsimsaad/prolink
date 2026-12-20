@@ -24,12 +24,13 @@ public sealed class AdminEngineService
     private readonly JobStateMachine _jobStateMachine = new();
     private readonly TtlLruCache<string, object> _analyticsCache;
 
-    private readonly SemaphoreSlim _loadLock = new(1, 1);
+    private readonly SemaphoreSlim _reviewQueueLock = new(1, 1);
+    private readonly SemaphoreSlim _auditLock = new(1, 1);
+    private readonly SemaphoreSlim _searchLock = new(1, 1);
     private DateTimeOffset _reviewQueueLoadedAt = DateTimeOffset.MinValue;
     private DateTimeOffset _auditLoadedAt = DateTimeOffset.MinValue;
     private DateTimeOffset _searchLoadedAt = DateTimeOffset.MinValue;
     private long _engineVersion = 1;
-    private DateTimeOffset _engineReloadedAt;
 
     public AdminEngineService(
         IAdminRepository repository,
@@ -42,12 +43,9 @@ public sealed class AdminEngineService
         _geoService = geoService;
         _clock = clock;
         _analyticsCache = new TtlLruCache<string, object>(32, TimeSpan.FromSeconds(30), clock);
-        _engineReloadedAt = clock.UtcNow;
     }
 
     public JobStateMachine StateMachine => _jobStateMachine;
-    public long EngineVersion => Interlocked.Read(ref _engineVersion);
-    public DateTimeOffset EngineReloadedAt => _engineReloadedAt;
 
     public async Task<(ReviewQueueItem[] Items, int TotalCount, DateTimeOffset RefreshedAt)> GetReviewQueueAsync(
         int limit,
@@ -56,7 +54,8 @@ public sealed class AdminEngineService
         DateTimeOffset now = _clock.UtcNow;
         if (now - _reviewQueueLoadedAt > TimeSpan.FromSeconds(60))
         {
-            await RefreshReviewQueueAsync(ct);
+            await EnsureReviewQueueLoadedAsync(ct);
+            now = _clock.UtcNow;
         }
 
         int safeLimit = limit < 1 ? 20 : (limit > 100 ? 100 : limit);
@@ -64,9 +63,30 @@ public sealed class AdminEngineService
         return (items, _reviewQueue.Count, _reviewQueueLoadedAt);
     }
 
+    private async Task EnsureReviewQueueLoadedAsync(CancellationToken ct)
+    {
+        await _reviewQueueLock.WaitAsync(ct);
+        try
+        {
+            if (_clock.UtcNow - _reviewQueueLoadedAt <= TimeSpan.FromSeconds(60))
+            {
+                return;
+            }
+
+            var items = await BuildReviewQueueItemsAsync(ct);
+            DateTimeOffset now = _clock.UtcNow;
+            _reviewQueue.Refresh(items, now);
+            _reviewQueueLoadedAt = now;
+        }
+        finally
+        {
+            _reviewQueueLock.Release();
+        }
+    }
+
     public async Task<(int TotalCount, DateTimeOffset RefreshedAt)> RefreshReviewQueueAsync(CancellationToken ct = default)
     {
-        await _loadLock.WaitAsync(ct);
+        await _reviewQueueLock.WaitAsync(ct);
         try
         {
             var items = await BuildReviewQueueItemsAsync(ct);
@@ -77,7 +97,7 @@ public sealed class AdminEngineService
         }
         finally
         {
-            _loadLock.Release();
+            _reviewQueueLock.Release();
         }
     }
 
@@ -198,41 +218,56 @@ public sealed class AdminEngineService
 
     public async Task<(long Version, DateTimeOffset ReloadedAt)> ReloadAllAsync(CancellationToken ct = default)
     {
-        await _loadLock.WaitAsync(ct);
+        await _reviewQueueLock.WaitAsync(ct);
         try
         {
-            _roleCache.Clear();
-            _geoService.ClearCache();
-            lock (_analyticsCache)
+            await _auditLock.WaitAsync(ct);
+            try
             {
-                _analyticsCache.Clear();
+                await _searchLock.WaitAsync(ct);
+                try
+                {
+                    _roleCache.Clear();
+                    _geoService.ClearCache();
+                    lock (_analyticsCache)
+                    {
+                        _analyticsCache.Clear();
+                    }
+
+                    var queueTask = BuildReviewQueueItemsAsync(ct);
+                    var auditsTask = _repository.GetRecentAuditEntriesAsync(5000, ct);
+                    var usersTask = _repository.GetAllUsersForSearchAsync(ct);
+                    var jobsTask = _repository.GetAllJobsForSearchAsync(ct);
+                    await Task.WhenAll(queueTask, auditsTask, usersTask, jobsTask);
+
+                    DateTimeOffset now = _clock.UtcNow;
+
+                    _reviewQueue.Load(await queueTask, now);
+                    _reviewQueueLoadedAt = now;
+
+                    _auditIndex.Load(await auditsTask);
+                    _auditLoadedAt = now;
+
+                    _userSearchIndex.Load(await usersTask);
+                    _jobSearchIndex.Load(await jobsTask);
+                    _searchLoadedAt = now;
+
+                    long nextVersion = Interlocked.Increment(ref _engineVersion);
+                    return (nextVersion, now);
+                }
+                finally
+                {
+                    _searchLock.Release();
+                }
             }
-
-            var queueTask = BuildReviewQueueItemsAsync(ct);
-            var auditsTask = _repository.GetRecentAuditEntriesAsync(5000, ct);
-            var usersTask = _repository.GetAllUsersForSearchAsync(ct);
-            var jobsTask = _repository.GetAllJobsForSearchAsync(ct);
-            await Task.WhenAll(queueTask, auditsTask, usersTask, jobsTask);
-
-            DateTimeOffset now = _clock.UtcNow;
-
-            _reviewQueue.Load(await queueTask, now);
-            _reviewQueueLoadedAt = now;
-
-            _auditIndex.Load(await auditsTask);
-            _auditLoadedAt = now;
-
-            _userSearchIndex.Load(await usersTask);
-            _jobSearchIndex.Load(await jobsTask);
-            _searchLoadedAt = now;
-
-            long nextVersion = Interlocked.Increment(ref _engineVersion);
-            _engineReloadedAt = now;
-            return (nextVersion, _engineReloadedAt);
+            finally
+            {
+                _auditLock.Release();
+            }
         }
         finally
         {
-            _loadLock.Release();
+            _reviewQueueLock.Release();
         }
     }
 
@@ -268,7 +303,7 @@ public sealed class AdminEngineService
             return;
         }
 
-        await _loadLock.WaitAsync(ct);
+        await _auditLock.WaitAsync(ct);
         try
         {
             if (_clock.UtcNow - _auditLoadedAt <= TimeSpan.FromSeconds(60))
@@ -282,7 +317,7 @@ public sealed class AdminEngineService
         }
         finally
         {
-            _loadLock.Release();
+            _auditLock.Release();
         }
     }
 
@@ -293,7 +328,7 @@ public sealed class AdminEngineService
             return;
         }
 
-        await _loadLock.WaitAsync(ct);
+        await _searchLock.WaitAsync(ct);
         try
         {
             if (_clock.UtcNow - _searchLoadedAt <= TimeSpan.FromMinutes(3))
@@ -312,7 +347,7 @@ public sealed class AdminEngineService
         }
         finally
         {
-            _loadLock.Release();
+            _searchLock.Release();
         }
     }
 

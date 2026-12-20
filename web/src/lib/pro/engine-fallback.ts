@@ -369,11 +369,21 @@ export async function fallbackSubmitProfessionalOffer(
     throw new Error("Please sign in to submit an offer.");
   }
 
-  const { data: genderRow, error: genderColErr } = await supabase
-    .from("profiles")
-    .select("gender")
-    .eq("id", user.id)
-    .maybeSingle();
+  const [
+    { data: genderRow, error: genderColErr },
+    { data: jobRow, error: jobErr },
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("gender")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("jobs")
+      .select("id, customer_id, title, status")
+      .eq("id", jobId)
+      .maybeSingle(),
+  ]);
 
   const resolvedGender = !genderColErr
     ? normalizeGender(genderRow?.gender) ?? normalizeGender(user.user_metadata?.gender)
@@ -384,12 +394,6 @@ export async function fallbackSubmitProfessionalOffer(
       "Please select your gender in your profile before submitting an offer."
     );
   }
-
-  const { data: jobRow, error: jobErr } = await supabase
-    .from("jobs")
-    .select("id, customer_id, title, status")
-    .eq("id", jobId)
-    .maybeSingle();
 
   if (jobErr || !jobRow) {
     throw new Error(jobErr?.message || "Job not found.");

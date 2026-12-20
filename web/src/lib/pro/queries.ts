@@ -40,7 +40,6 @@ import type {
   ProfessionalOfferRow,
   ProfessionalProfileFullData,
   ProfessionalReviewRow,
-  ProfessionalStatsData,
 } from "@/lib/pro/types";
 import { sortOpportunities } from "@/lib/pro/opportunity-sort";
 
@@ -108,25 +107,25 @@ export async function fetchProfessionalProfileData(
   categories: CategoryOption[];
   areas: AreaOption[];
 }> {
+  const supabase = await getServerSupabase();
   const [
-    supabase,
     cachedUser,
     profileRow,
     proRow,
     phoneNumber,
     levelOverview,
     { categories, areas },
+    skillsRes,
+    proAreasRes,
+    proLocRes,
+    xpEventsRes,
   ] = await Promise.all([
-    getServerSupabase(),
     getCachedUser(),
     getCachedProfileRow(professionalId),
     getCachedProProfileRow(professionalId),
     getCachedContactPhone(professionalId),
     fetchProfessionalLevelOverview(professionalId),
     getCachedReferenceMaps(),
-  ]);
-
-  const [skillsRes, proAreasRes, proLocRes, xpEventsRes] = await Promise.all([
     supabase
       .from("professional_skills")
       .select("category_id")
@@ -247,28 +246,16 @@ export async function fetchProfessionalOpportunities(
   ]);
   const nowIso = new Date().toISOString();
 
-  const jobsRes = await supabase
-    .from("jobs")
-    .select(
-      "id, customer_id, title, description, category_id, area_id, budget_min, budget_max, urgency, status, approx_lat, approx_lng, target_professional_id, preferred_date, images, expires_at, created_at, updated_at"
-    )
-    .in("status", ["Open", "Offers received"])
-    .neq("customer_id", professionalId)
-    .order("created_at", { ascending: false })
-    .limit(80);
-
-  const [fallbackJobsRes, myOffersRes] = await Promise.all([
-    isMissingColumnError(jobsRes.error)
-      ? supabase
-          .from("jobs")
-          .select(
-            "id, customer_id, title, description, category_id, area_id, budget_min, budget_max, urgency, status, expires_at, created_at, updated_at"
-          )
-          .in("status", ["Open", "Offers received"])
-          .neq("customer_id", professionalId)
-          .order("created_at", { ascending: false })
-          .limit(80)
-      : Promise.resolve(null),
+  const [jobsRes, myOffersRes] = await Promise.all([
+    supabase
+      .from("jobs")
+      .select(
+        "id, customer_id, title, description, category_id, area_id, budget_min, budget_max, urgency, status, approx_lat, approx_lng, target_professional_id, preferred_date, images, expires_at, created_at, updated_at"
+      )
+      .in("status", ["Open", "Offers received"])
+      .neq("customer_id", professionalId)
+      .order("created_at", { ascending: false })
+      .limit(80),
     supabase
       .from("offers")
       .select(
@@ -278,13 +265,29 @@ export async function fetchProfessionalOpportunities(
       .limit(200),
   ]);
 
+  const fallbackJobsRes = isMissingColumnError(jobsRes.error)
+    ? await supabase
+        .from("jobs")
+        .select(
+          "id, customer_id, title, description, category_id, area_id, budget_min, budget_max, urgency, status, expires_at, created_at, updated_at"
+        )
+        .in("status", ["Open", "Offers received"])
+        .neq("customer_id", professionalId)
+        .order("created_at", { ascending: false })
+        .limit(80)
+    : null;
+
   const rawJobsData = (
     fallbackJobsRes ? fallbackJobsRes.data : jobsRes.data
   ) as Array<Record<string, unknown>> | null;
 
   const rawJobs = (rawJobsData ?? []).filter((j) => {
-    if (!j.expires_at) return true;
-    return String(j.expires_at) > nowIso;
+    if (j.expires_at && String(j.expires_at) <= nowIso) return false;
+    const targetId = j.target_professional_id
+      ? String(j.target_professional_id)
+      : null;
+    if (targetId && targetId !== professionalId) return false;
+    return true;
   });
 
   if (rawJobs.length === 0) {
@@ -1178,40 +1181,6 @@ export async function fetchProfessionalReviews(
   };
 }
 
-export async function fetchProfessionalStats(): Promise<ProfessionalStatsData> {
-  const supabase = await getServerSupabase();
-
-  const { data } = await supabase.rpc("my_professional_stats");
-  const raw =
-    data && typeof data === "object"
-      ? (data as Record<string, unknown>)
-      : {};
-
-  const rawWeekly = Array.isArray(raw.weekly_offers)
-    ? (raw.weekly_offers as { week_start?: string; count?: number }[])
-    : [];
-
-  return {
-    offers_sent: Number(raw.offers_sent ?? 0),
-    offers_accepted: Number(raw.offers_accepted ?? 0),
-    offers_pending: Number(raw.offers_pending ?? 0),
-    offers_rejected: Number(raw.offers_rejected ?? 0),
-    offers_withdrawn: Number(raw.offers_withdrawn ?? 0),
-    jobs_active: Number(raw.jobs_active ?? 0),
-    jobs_completed: Number(raw.jobs_completed ?? 0),
-    reviews_count: Number(raw.reviews_count ?? 0),
-    avg_rating:
-      raw.avg_rating !== null && raw.avg_rating !== undefined
-        ? Number(raw.avg_rating)
-        : null,
-    completed_agreed_value: Number(raw.completed_agreed_value ?? 0),
-    weekly_offers: rawWeekly.map((w) => ({
-      week_start: String(w.week_start ?? ""),
-      count: Number(w.count ?? 0),
-    })),
-  };
-}
-
 /**
  * Fetches Professional Overview payload, preferring `professional_overview()` RPC once deployed
  * (migration 038) and otherwise reusing fetched offers/assignedJobs to compute analytics in-memory.
@@ -1294,27 +1263,28 @@ export async function fetchProfessionalOverviewData(
     }
   }
 
+  const supabase = await getServerSupabase();
   const [
-    supabase,
     { categoryMap },
     profileBundle,
     opportunities,
     offers,
     assignedJobs,
+    reviewsRes,
   ] = await Promise.all([
-    getServerSupabase(),
     getCachedReferenceMaps(),
     fetchProfessionalProfileData(professionalId, email),
     fetchProfessionalOpportunities(professionalId),
     fetchProfessionalOffers(professionalId),
     fetchProfessionalAssignedJobs(professionalId),
+    supabase
+      .from("reviews")
+      .select("rating")
+      .eq("professional_id", professionalId)
+      .limit(500),
   ]);
 
-  const { data: reviewRows } = await supabase
-    .from("reviews")
-    .select("rating")
-    .eq("professional_id", professionalId)
-    .limit(500);
+  const reviewRows = reviewsRes.data;
 
   const analytics = computeProfessionalAnalyticsFromData({
     offers: offers.map((o) => ({

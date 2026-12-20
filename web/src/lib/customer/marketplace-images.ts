@@ -32,7 +32,7 @@ const TRADE_IMAGES: Array<{ keywords: string[]; image: string }> = [
   },
   {
     keywords: ["clean", "maid", "deep clean", "sanit"],
-    image: "/images/services/home-cleaning.jpg?v=3",
+    image: "/images/services/home-cleaning.webp?v=3",
   },
   {
     keywords: ["appliance", "fridge", "washing machine", "oven"],
@@ -40,15 +40,15 @@ const TRADE_IMAGES: Array<{ keywords: string[]; image: string }> = [
   },
   {
     keywords: ["pest", "termite", "fumigat"],
-    image: "/images/services/pest-control.jpg",
+    image: "/images/services/pest-control.webp",
   },
   {
     keywords: ["mover", "packer", "shift"],
-    image: "/images/services/movers-packers.jpg",
+    image: "/images/services/movers-packers.webp",
   },
   {
     keywords: ["tutor", "tuition"],
-    image: "/images/services/home-tutoring.jpg?v=2",
+    image: "/images/services/home-tutoring.webp?v=2",
   },
 ];
 
@@ -57,7 +57,7 @@ const DEFAULT_PRO_PORTRAITS: Array<{ keywords: string[]; images: string[] }> = [
     keywords: ["plumb", "pipe", "water", "drain"],
     images: [
       "/images/services/plumbing.webp?v=3",
-      "/portal/pro_plumber_action_1791024711564.jpg?v=2",
+      "/portal/pro_plumber_action_1791024711564.webp?v=2",
     ],
   },
   {
@@ -71,12 +71,12 @@ const DEFAULT_PRO_PORTRAITS: Array<{ keywords: string[]; images: string[] }> = [
     keywords: ["ac", "air conditioner", "hvac", "cooling"],
     images: [
       "/images/services/ac-repair.webp?v=3",
-      "/portal/pro_ac_repair_1791024725723.jpg?v=2",
+      "/portal/pro_ac_repair_1791024725723.webp?v=2",
     ],
   },
   {
     keywords: ["clean", "maid", "deep clean"],
-    images: ["/images/services/home-cleaning.jpg?v=3"],
+    images: ["/images/services/home-cleaning.webp?v=3"],
   },
   {
     keywords: ["paint"],
@@ -97,8 +97,8 @@ const DEFAULT_PRO_PORTRAITS: Array<{ keywords: string[]; images: string[] }> = [
 ];
 
 const FALLBACK_PRO_IMAGES = [
-  "/portal/pro_plumber_action_1791024711564.jpg?v=2",
-  "/portal/pro_ac_repair_1791024725723.jpg?v=2",
+  "/portal/pro_plumber_action_1791024711564.webp?v=2",
+  "/portal/pro_ac_repair_1791024725723.webp?v=2",
   "/images/home-hero.webp",
   "/images/trades/electrical.webp",
 ];

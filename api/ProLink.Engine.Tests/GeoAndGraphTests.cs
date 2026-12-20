@@ -1,6 +1,5 @@
 using ProLink.Engine.Algorithms;
 using ProLink.Engine.Structures;
-using Xunit;
 
 namespace ProLink.Engine.Tests;
 

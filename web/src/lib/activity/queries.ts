@@ -308,44 +308,10 @@ export async function fetchPortalActivityHistory(
     }));
   }
 
-  // Optional counter-offer metadata (safe even if migration 023 isn't applied)
+  // Optional counter-offer metadata + actor/counterpart profiles in parallel
   const counterMap = new Map<string, CounterOfferMeta>();
   const offerIds = offersList.map((o) => String(o.id));
-  if (offerIds.length > 0) {
-    const counterRes = await supabase
-      .from("offers")
-      .select(
-        "id, counter_price, counter_inspection_fee, counter_message, counter_at, counter_status"
-      )
-      .in("id", offerIds);
 
-    if (!counterRes.error && Array.isArray(counterRes.data)) {
-      for (const row of counterRes.data) {
-        if (row.counter_at) {
-          counterMap.set(String(row.id), {
-            counter_price:
-              row.counter_price !== null && row.counter_price !== undefined
-                ? Number(row.counter_price)
-                : null,
-            counter_inspection_fee:
-              row.counter_inspection_fee !== null &&
-              row.counter_inspection_fee !== undefined
-                ? Number(row.counter_inspection_fee)
-                : null,
-            counter_message: row.counter_message
-              ? String(row.counter_message)
-              : null,
-            counter_at: String(row.counter_at),
-            counter_status: row.counter_status
-              ? String(row.counter_status)
-              : null,
-          });
-        }
-      }
-    }
-  }
-
-  // Batch fetch profiles for actors and counterparts
   const profileIds = new Set<string>();
   for (const job of jobsMap.values()) {
     profileIds.add(job.customerId);
@@ -364,20 +330,55 @@ export async function fetchPortalActivityHistory(
     profileIds.add(review.professional_id);
   }
 
-  const profilesMap = new Map<string, ProfileLookup>();
-  if (profileIds.size > 0) {
-    const profilesRes = await supabase
-      .from("profiles")
-      .select("id, full_name, role")
-      .in("id", Array.from(profileIds));
+  const [counterRes, profilesRes] = await Promise.all([
+    offerIds.length > 0
+      ? supabase
+          .from("offers")
+          .select(
+            "id, counter_price, counter_inspection_fee, counter_message, counter_at, counter_status"
+          )
+          .in("id", offerIds)
+      : Promise.resolve({ error: null, data: null }),
+    profileIds.size > 0
+      ? supabase
+          .from("profiles")
+          .select("id, full_name, role")
+          .in("id", Array.from(profileIds))
+      : Promise.resolve({ data: [] }),
+  ]);
 
-    for (const p of profilesRes.data ?? []) {
-      profilesMap.set(String(p.id), {
-        id: String(p.id),
-        fullName: String(p.full_name ?? "").trim(),
-        role: String(p.role ?? "customer"),
-      });
+  if (!counterRes.error && Array.isArray(counterRes.data)) {
+    for (const row of counterRes.data) {
+      if (row.counter_at) {
+        counterMap.set(String(row.id), {
+          counter_price:
+            row.counter_price !== null && row.counter_price !== undefined
+              ? Number(row.counter_price)
+              : null,
+          counter_inspection_fee:
+            row.counter_inspection_fee !== null &&
+            row.counter_inspection_fee !== undefined
+              ? Number(row.counter_inspection_fee)
+              : null,
+          counter_message: row.counter_message
+            ? String(row.counter_message)
+            : null,
+          counter_at: String(row.counter_at),
+          counter_status: row.counter_status
+            ? String(row.counter_status)
+            : null,
+        });
+      }
     }
+  }
+
+  const profilesMap = new Map<string, ProfileLookup>();
+  for (const p of profilesRes.data ?? []) {
+    profilesMap.set(String(p.id), {
+      id: String(p.id),
+      fullName: String(p.full_name ?? "").trim(),
+      role: String(p.role ?? "customer"),
+    });
   }
 
   const items: ActivityHistoryItem[] = [];
@@ -606,10 +607,14 @@ export async function fetchPortalActivityHistory(
     }
   }
 
-  // Sort strictly newest-first
+  // Sort strictly newest-first (pre-parse timestamps once instead of O(N log N) Date parses)
+  const tsById = new Map<string, number>();
+  for (const item of items) {
+    tsById.set(item.id, Date.parse(item.occurredAt));
+  }
   items.sort((a, b) => {
-    const ta = new Date(a.occurredAt).getTime();
-    const tb = new Date(b.occurredAt).getTime();
+    const ta = tsById.get(a.id) ?? Number.NaN;
+    const tb = tsById.get(b.id) ?? Number.NaN;
     if (Number.isNaN(tb) && Number.isNaN(ta)) return 0;
     if (Number.isNaN(tb)) return -1;
     if (Number.isNaN(ta)) return 1;

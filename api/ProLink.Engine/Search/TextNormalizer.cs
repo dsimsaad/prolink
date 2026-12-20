@@ -40,8 +40,7 @@ public static class TextNormalizer
 
     public static string[] Tokenize(string? text)
     {
-        string normalized = Normalize(text);
-        if (normalized.Length == 0)
+        if (string.IsNullOrWhiteSpace(text))
         {
             return Array.Empty<string>();
         }
@@ -49,12 +48,12 @@ public static class TextNormalizer
         var tokens = new List<string>();
         var current = new StringBuilder();
 
-        for (int i = 0; i < normalized.Length; i++)
+        for (int i = 0; i < text.Length; i++)
         {
-            char c = normalized[i];
+            char c = text[i];
             if (char.IsLetterOrDigit(c))
             {
-                current.Append(c);
+                current.Append(char.ToLowerInvariant(c));
             }
             else if (current.Length > 0)
             {
@@ -68,11 +67,6 @@ public static class TextNormalizer
             tokens.Add(current.ToString());
         }
 
-        var result = new string[tokens.Count];
-        for (int i = 0; i < tokens.Count; i++)
-        {
-            result[i] = tokens[i];
-        }
-        return result;
+        return tokens.Count == 0 ? Array.Empty<string>() : tokens.ToArray();
     }
 }

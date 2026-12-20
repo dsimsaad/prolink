@@ -221,7 +221,12 @@ public static class ProfessionalEndpoints
             return fieldError;
         }
 
-        string? proGender = await repo.GetUserGenderAsync(proId, ct);
+        var genderTask = repo.GetUserGenderAsync(proId, ct);
+        var jobTask = repo.GetJobByIdAsync(jobId, ct);
+        var existingOfferTask = repo.GetProfessionalOfferForJobAsync(jobId, proId, ct);
+        await Task.WhenAll(genderTask, jobTask, existingOfferTask);
+
+        string? proGender = await genderTask;
         if (!GenderRules.TryNormalize(proGender, out _))
         {
             return Results.BadRequest(new ApiErrorResponse(
@@ -229,7 +234,7 @@ public static class ProfessionalEndpoints
                 "Please select your gender in your profile before submitting an offer."));
         }
 
-        var job = await repo.GetJobByIdAsync(jobId, ct);
+        var job = await jobTask;
         if (job is null || job.Status == JobStateMachine.Draft)
         {
             return NotFoundJob();
@@ -270,7 +275,7 @@ public static class ProfessionalEndpoints
                 "You can only submit offers on jobs in your approved trade categories."));
         }
 
-        var existingOffer = await repo.GetProfessionalOfferForJobAsync(jobId, proId, ct);
+        var existingOffer = await existingOfferTask;
         if (existingOffer is not null)
         {
             return Results.Conflict(new ApiErrorResponse(
@@ -451,7 +456,11 @@ public static class ProfessionalEndpoints
             return idErr!;
         }
 
-        string? proGender = await repo.GetUserGenderAsync(proId, ct);
+        var genderTask = repo.GetUserGenderAsync(proId, ct);
+        var jobTask = repo.GetAssignedProfessionalJobAsync(jobId, proId, ct);
+        await Task.WhenAll(genderTask, jobTask);
+
+        string? proGender = await genderTask;
         if (!GenderRules.TryNormalize(proGender, out _))
         {
             return Results.BadRequest(new ApiErrorResponse(
@@ -459,7 +468,7 @@ public static class ProfessionalEndpoints
                 "Please select your gender in your profile before starting work."));
         }
 
-        var job = await repo.GetAssignedProfessionalJobAsync(jobId, proId, ct);
+        var job = await jobTask;
         if (job is null)
         {
             return NotFoundJob();
@@ -687,13 +696,17 @@ public static class ProfessionalEndpoints
             return Results.Ok(new Dictionary<string, int>());
         }
 
-        long? baseAreaId = await repo.GetProfessionalBaseAreaAsync(proId, ct);
+        var baseAreaTask = repo.GetProfessionalBaseAreaAsync(proId, ct);
+        var visibleJobsTask = repo.GetVisibleOpportunityJobAreasAsync(proId, parsedIds, ct);
+        await Task.WhenAll(baseAreaTask, visibleJobsTask);
+
+        long? baseAreaId = await baseAreaTask;
         if (!baseAreaId.HasValue)
         {
             return Results.Ok(new Dictionary<string, int>());
         }
 
-        var visibleJobs = await repo.GetVisibleOpportunityJobAreasAsync(proId, parsedIds, ct);
+        var visibleJobs = await visibleJobsTask;
         var distances = await geo.GetDistancesFromAreaAsync(baseAreaId.Value, ct);
         var hints = new Dictionary<string, int>(visibleJobs.Count);
 

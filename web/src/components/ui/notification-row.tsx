@@ -60,12 +60,6 @@ export function formatNotificationContent(
       : typeof payload.price === "string" && !Number.isNaN(Number(payload.price))
         ? Number(payload.price)
         : null;
-  const ratingVal =
-    typeof payload.rating === "number"
-      ? payload.rating
-      : typeof payload.rating === "string" && !Number.isNaN(Number(payload.rating))
-        ? Number(payload.rating)
-        : null;
   const categoryName =
     typeof payload.category_name === "string" &&
     payload.category_name.trim().length > 0
@@ -279,35 +273,6 @@ export function formatNotificationContent(
         href: isProItem ? proJobHref : customerJobHref,
         ctaLabel: isUr ? "کام کھولیں" : "Open job",
       };
-    case "review_received": {
-      const xpDeltaVal =
-        typeof payload.xp_delta === "number" && payload.xp_delta !== 0
-          ? payload.xp_delta
-          : null;
-      const xpSuffix =
-        xpDeltaVal !== null
-          ? ` (${xpDeltaVal > 0 ? `+${xpDeltaVal}` : xpDeltaVal} XP)`
-          : "";
-      return {
-        title: isUr ? "صارف کا نیا ریویو موصول ہوا" : "New customer review received",
-        body: isUr
-          ? ratingVal !== null
-            ? `آپ کو "${jobTitle}" پر ${ratingVal} اسٹار ریویو ملا ہے۔${xpSuffix}`
-            : `صارف نے "${jobTitle}" پر ریویو دیا ہے۔${xpSuffix}`
-          : ratingVal !== null
-            ? `You received a ${ratingVal}-star review for "${jobTitle}".${xpSuffix}`
-            : `A customer left a review for "${jobTitle}".${xpSuffix}`,
-        href: isProItem ? "/pro/reviews" : customerJobHref,
-        ctaLabel:
-          isProItem
-            ? isUr
-              ? "ریویوز دیکھیں"
-              : "View reviews"
-            : isUr
-              ? "کام کھولیں"
-              : "Open job",
-      };
-    }
     case "professional_application_reviewed":
     case "application_reviewed": {
       const appTitle =

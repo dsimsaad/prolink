@@ -1,6 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -25,7 +33,10 @@ import {
   getJobCardImage,
   getTradeTheme,
 } from "@/lib/customer/marketplace-images";
-import { rankProfessionalsLocally } from "@/lib/customer/professional-search";
+import {
+  buildProfessionalSearchIndex,
+  rankIndexedProfessionals,
+} from "@/lib/customer/professional-search";
 import {
   resolveInitialFavorites,
   toggleFavoriteProfessional,
@@ -151,7 +162,7 @@ function availabilityPill(avail: MarketplaceProfessional["availability"]) {
   };
 }
 
-function ProfessionalShowcaseCard({
+const ProfessionalShowcaseCard = memo(function ProfessionalShowcaseCard({
   pro,
   isFavorite,
   busyFavorite,
@@ -186,7 +197,8 @@ function ProfessionalShowcaseCard({
           src={coverSrc}
           alt={pro.full_name}
           fill
-          unoptimized
+          unoptimized={coverSrc.startsWith("http")}
+          quality={72}
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
           className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
         />
@@ -306,7 +318,7 @@ function ProfessionalShowcaseCard({
       </div>
     </Link>
   );
-}
+});
 
 export function ProfessionalsDirectoryClient({
   userId,
@@ -448,11 +460,13 @@ export function ProfessionalsDirectoryClient({
     }
 
     let cancelled = false;
+    const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setIsSearchingApi(true);
       void fetch("/api/professionals/search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           query: clean,
           candidates: searchPayloadCandidates,
@@ -485,6 +499,7 @@ export function ProfessionalsDirectoryClient({
 
     return () => {
       cancelled = true;
+      controller.abort();
       window.clearTimeout(timer);
     };
   }, [searchQuery, searchPayloadCandidates]);
@@ -635,12 +650,20 @@ export function ProfessionalsDirectoryClient({
   const isSearching = trimmedQuery.length > 0;
 
   // Smooth continuous GPU-accelerated right-to-left sliding carousel
+  // Caches halfWidth via ResizeObserver and pauses rAF when offscreen or tab-hidden.
   useEffect(() => {
     if (isSearching || favoritesOnly || marqueeBoxes.length === 0) {
       return;
     }
 
+    const track = marqueeTrackRef.current;
+    const viewport = marqueeViewportRef.current;
+    if (!track) return;
+
     let frameId = 0;
+    let running = false;
+    let inView = true;
+    let halfWidth = track.scrollWidth / 2;
     let lastTime = performance.now();
     const SPEED_PX_PER_SEC = 38;
 
@@ -648,38 +671,75 @@ export function ProfessionalsDirectoryClient({
       const deltaSec = Math.min(Math.max(0, now - lastTime), 100) / 1000;
       lastTime = now;
 
-      const track = marqueeTrackRef.current;
-      const isVisible =
-        typeof document === "undefined" ||
-        document.visibilityState === "visible";
-
-      if (track && isVisible) {
-        const halfWidth = track.scrollWidth / 2;
-        if (halfWidth > 0) {
-          if (Math.abs(marqueeManualDeltaRef.current) > 0.5) {
-            const step =
-              marqueeManualDeltaRef.current * Math.min(1, deltaSec * 12);
-            marqueeOffsetRef.current += step;
-            marqueeManualDeltaRef.current -= step;
-          } else {
-            marqueeManualDeltaRef.current = 0;
-            if (!isMarqueePausedRef.current) {
-              marqueeOffsetRef.current += SPEED_PX_PER_SEC * deltaSec;
-            }
+      if (halfWidth > 0) {
+        if (Math.abs(marqueeManualDeltaRef.current) > 0.5) {
+          const step =
+            marqueeManualDeltaRef.current * Math.min(1, deltaSec * 12);
+          marqueeOffsetRef.current += step;
+          marqueeManualDeltaRef.current -= step;
+        } else {
+          marqueeManualDeltaRef.current = 0;
+          if (!isMarqueePausedRef.current) {
+            marqueeOffsetRef.current += SPEED_PX_PER_SEC * deltaSec;
           }
-
-          marqueeOffsetRef.current =
-            ((marqueeOffsetRef.current % halfWidth) + halfWidth) % halfWidth;
-          track.style.transform = `translate3d(${-marqueeOffsetRef.current.toFixed(2)}px, 0, 0)`;
         }
+
+        marqueeOffsetRef.current =
+          ((marqueeOffsetRef.current % halfWidth) + halfWidth) % halfWidth;
+        track.style.transform = `translate3d(${-marqueeOffsetRef.current.toFixed(2)}px, 0, 0)`;
       }
 
+      if (running) {
+        frameId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const startLoop = () => {
+      if (running || !inView || document.visibilityState !== "visible") return;
+      running = true;
+      lastTime = performance.now();
       frameId = window.requestAnimationFrame(tick);
     };
 
-    frameId = window.requestAnimationFrame(tick);
-    return () => {
+    const stopLoop = () => {
+      if (!running) return;
+      running = false;
       window.cancelAnimationFrame(frameId);
+    };
+
+    const resizeObs =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            halfWidth = track.scrollWidth / 2;
+          })
+        : null;
+    resizeObs?.observe(track);
+
+    const io =
+      viewport && typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(
+            (entries) => {
+              inView = entries[0]?.isIntersecting ?? true;
+              if (inView) startLoop();
+              else stopLoop();
+            },
+            { threshold: 0.01 }
+          )
+        : null;
+    if (io && viewport) io.observe(viewport);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") startLoop();
+      else stopLoop();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    startLoop();
+    return () => {
+      stopLoop();
+      resizeObs?.disconnect();
+      io?.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, [isSearching, favoritesOnly, marqueeBoxes.length]);
 
@@ -689,14 +749,21 @@ export function ProfessionalsDirectoryClient({
     marqueeManualDeltaRef.current += direction === "right" ? step : -step;
   }
 
-  // Determine search matches: prefer synced Python API result when query matches, else instant TF-IDF local ranker
+  // Precompute local TF-IDF corpus index once per professionals array
+  const searchIndex = useMemo(
+    () => buildProfessionalSearchIndex(professionals),
+    [professionals]
+  );
+  const deferredQuery = useDeferredValue(trimmedQuery);
+
+  // Determine search matches: prefer synced Python API result when query matches, else instant indexed TF-IDF ranker
   const effectiveSearchResult = useMemo(() => {
-    if (!isSearching) return null;
-    if (smartMatchState && smartMatchState.query === trimmedQuery) {
+    if (!deferredQuery) return null;
+    if (smartMatchState && smartMatchState.query === deferredQuery) {
       return smartMatchState;
     }
-    return rankProfessionalsLocally(professionals, trimmedQuery);
-  }, [isSearching, trimmedQuery, smartMatchState, professionals]);
+    return rankIndexedProfessionals(searchIndex, deferredQuery);
+  }, [deferredQuery, smartMatchState, searchIndex]);
 
   const filteredProfessionals = useMemo(() => {
     const minRatingVal = Number(minRating);
@@ -1086,7 +1153,7 @@ export function ProfessionalsDirectoryClient({
                               src={box.imageSrc}
                               alt={box.title}
                               fill
-                              unoptimized
+                              quality={72}
                               sizes="240px"
                               className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
                             />

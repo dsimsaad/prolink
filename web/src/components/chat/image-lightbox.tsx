@@ -135,6 +135,7 @@ export function ImageLightbox({
             <img
               src={current.url}
               alt={current.attachment.name}
+              decoding="async"
               className="max-h-[68vh] max-w-full rounded-[12px] object-contain"
             />
 

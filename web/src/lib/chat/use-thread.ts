@@ -471,14 +471,27 @@ export function useThread(
 
     try {
       const supabase = createClient();
-      const { data: convRow, error: convErr } = await supabase
-        .from("conversations")
-        .select(
-          "id, job_id, customer_id, professional_id, customer_last_read_seq, professional_last_read_seq, last_message_seq"
-        )
-        .eq("id", conversationId)
-        .maybeSingle();
+      // RTT 1: Fetch conversation row, initial page of messages, and Lahore areas in parallel
+      const [convRes, msgsRes, allAreas] = await Promise.all([
+        supabase
+          .from("conversations")
+          .select(
+            "id, job_id, customer_id, professional_id, customer_last_read_seq, professional_last_read_seq, last_message_seq"
+          )
+          .eq("id", conversationId)
+          .maybeSingle(),
+        supabase
+          .from("messages")
+          .select(
+            "id, seq, conversation_id, sender_id, client_id, body, reply_to_id, attachments, edited_at, deleted_at, created_at"
+          )
+          .eq("conversation_id", conversationId)
+          .order("seq", { ascending: false })
+          .limit(CHAT_PAGE_SIZE),
+        fetchClientAreas(supabase),
+      ]);
 
+      const { data: convRow, error: convErr } = convRes;
       if (convErr) throw convErr;
       if (!convRow) {
         throw new Error("not_participant: Conversation not found.");
@@ -489,7 +502,9 @@ export function useThread(
           ? String(convRow.professional_id)
           : String(convRow.customer_id);
       const jobId = String(convRow.job_id);
+      const rawMsgs = ((msgsRes.data ?? []) as RawMessageRow[]).reverse();
 
+      // RTT 2: Fetch job/counterpart metadata + reactions for loaded messages in parallel
       const [
         jobRes,
         profileRes,
@@ -497,7 +512,7 @@ export function useThread(
         offerRes,
         eventsRes,
         locationRes,
-        msgsRes,
+        reactionMap,
       ] = await Promise.all([
         supabase
           .from("jobs")
@@ -530,19 +545,11 @@ export function useThread(
           .select("lat, lng, address_note")
           .eq("job_id", jobId)
           .maybeSingle(),
-        supabase
-          .from("messages")
-          .select(
-            "id, seq, conversation_id, sender_id, client_id, body, reply_to_id, attachments, edited_at, deleted_at, created_at"
-          )
-          .eq("conversation_id", conversationId)
-          .order("seq", { ascending: false })
-          .limit(CHAT_PAGE_SIZE),
+        loadReactionsForIds(rawMsgs.map((m) => String(m.id))),
       ]);
 
       let areaName = "Lahore";
       if (jobRes.data?.area_id) {
-        const allAreas = await fetchClientAreas(supabase);
         const matchedArea = allAreas.find(
           (a) => a.id === Number(jobRes.data?.area_id)
         );
@@ -597,10 +604,6 @@ export function useThread(
             : null,
       };
 
-      const rawMsgs = ((msgsRes.data ?? []) as RawMessageRow[]).reverse();
-      const reactionMap = await loadReactionsForIds(
-        rawMsgs.map((m) => String(m.id))
-      );
       const normalized = rawMsgs.map((m) =>
         normalizeServerMessage(m, reactionMap.get(String(m.id)) ?? [])
       );
@@ -686,7 +689,8 @@ export function useThread(
           ? serverMessages[serverMessages.length - 1].seq
           : 0;
 
-      const [newMsgsRes, convMetaRes] = await Promise.all([
+      const existingIds = serverMessages.map((m) => m.id);
+      const [newMsgsRes, convMetaRes, existingReactionMap] = await Promise.all([
         supabase
           .from("messages")
           .select(
@@ -702,16 +706,19 @@ export function useThread(
           )
           .eq("id", conversationId)
           .maybeSingle(),
+        loadReactionsForIds(existingIds),
       ]);
 
       const newRows = (newMsgsRes.data ?? []) as RawMessageRow[];
-      const allLoadedIds = Array.from(
-        new Set([
-          ...serverMessages.map((m) => m.id),
-          ...newRows.map((r) => String(r.id)),
-        ])
-      );
-      const reactionMap = await loadReactionsForIds(allLoadedIds);
+      const newIds = newRows.map((r) => String(r.id));
+      const reactionMap = new Map(existingReactionMap);
+      if (newIds.length > 0) {
+        const newReactions = await loadReactionsForIds(newIds);
+        for (const [k, v] of newReactions) {
+          reactionMap.set(k, v);
+        }
+      }
+      const allLoadedIds = Array.from(new Set([...existingIds, ...newIds]));
 
       if (newRows.length > 0) {
         const incoming = newRows.map((r) =>
@@ -1664,7 +1671,8 @@ export function useThread(
           if (!active) return;
           if (status === "SUBSCRIBED") {
             setChannelStatus("subscribed");
-            if (hasSubscribedOnceRef.current) {
+            const isReconnect = hasSubscribedOnceRef.current;
+            if (isReconnect) {
               setDiagnostics((prev) => ({
                 ...prev,
                 reconnectCount: prev.reconnectCount + 1,
@@ -1672,7 +1680,9 @@ export function useThread(
             }
             hasSubscribedOnceRef.current = true;
             trackVisibilityPresence(ch);
-            void catchUpThread(false);
+            if (isReconnect) {
+              void catchUpThread(false);
+            }
             void flushOfflineQueue();
           } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
             setChannelStatus("errored");

@@ -1,3 +1,4 @@
+import "@/styles/become-professional.css";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import {

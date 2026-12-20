@@ -36,7 +36,10 @@ class JobClassifier:
         self.card_path = card_path
         self.pipeline: Pipeline | None = None
         self.model_card: ModelCard | None = None
-        self.load_error: str | None = None
+        self._tfidf: Any = None
+        self._estimator: Any = None
+        self._has_predict_proba: bool = False
+        self._np: Any = None
 
     def load(self) -> None:
         """Load classifier.joblib and model_card.json if compatible with installed scikit-learn."""
@@ -59,7 +62,6 @@ class JobClassifier:
 
     def _load_pipeline(self) -> None:
         if not self.model_path.is_file():
-            self.load_error = "Model artifact not found; using keyword rules."
             LOGGER.warning("Classifier artifact missing at %s; using keyword-rule fallback.", self.model_path)
             self.pipeline = None
             return
@@ -85,7 +87,6 @@ class JobClassifier:
                     artifact_sklearn,
                     sklearn.__version__,
                 )
-                self.load_error = "Incompatible scikit-learn version."
                 self.pipeline = None
                 return
 
@@ -97,26 +98,32 @@ class JobClassifier:
             check_is_fitted(pipeline.named_steps["classifier"])
             pipeline.predict(["model readiness check"])
 
+            import numpy as np
+
             self.pipeline = pipeline
-            self.load_error = None
+            self._tfidf = pipeline.named_steps["tfidf"]
+            self._estimator = pipeline.named_steps["classifier"]
+            self._has_predict_proba = hasattr(self._estimator, "predict_proba")
+            self._np = np
             LOGGER.info("Loaded classifier artifact (%s).", artifact.get("model_name", "unknown"))
         except Exception as exc:
             LOGGER.warning(
                 "Classifier artifact could not be loaded (%s); falling back to keyword rules.",
                 type(exc).__name__,
             )
-            self.load_error = type(exc).__name__
             self.pipeline = None
+            self._tfidf = None
+            self._estimator = None
+            self._has_predict_proba = False
 
     def classify(self, title: str, description: str) -> ClassifyResponse:
         """Predict job category, abstaining below 0.35 or falling back to keyword rules."""
-        if self.pipeline is None:
+        if self.pipeline is None or self._tfidf is None or self._estimator is None:
             return classify_with_keywords(title, description)
 
-        import numpy as np
-
+        np = self._np
         text = f"{title} {description}"
-        features = self.pipeline.named_steps["tfidf"].transform([text])
+        features = self._tfidf.transform([text])
         if features.nnz == 0:
             return ClassifyResponse(
                 suggested_category=FALLBACK_CATEGORY,
@@ -124,8 +131,8 @@ class JobClassifier:
                 is_fallback=True,
             )
 
-        estimator = self.pipeline.named_steps["classifier"]
-        if hasattr(estimator, "predict_proba"):
+        estimator = self._estimator
+        if self._has_predict_proba:
             probabilities = estimator.predict_proba(features)[0]
         else:
             scores = np.asarray(estimator.decision_function(features)[0], dtype=float)

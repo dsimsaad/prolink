@@ -263,13 +263,30 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
       Math.max(8, window.innerWidth - width - 8)
     );
 
-    setPos({
-      top: openUp ? undefined : Math.round(rect.bottom + gap),
-      bottom: openUp ? Math.round(window.innerHeight - rect.top + gap) : undefined,
-      left: clampedLeft,
-      width,
-      maxHeight,
-      ready: true,
+    const nextTop = openUp ? undefined : Math.round(rect.bottom + gap);
+    const nextBottom = openUp
+      ? Math.round(window.innerHeight - rect.top + gap)
+      : undefined;
+
+    setPos((prev) => {
+      if (
+        prev.ready &&
+        prev.top === nextTop &&
+        prev.bottom === nextBottom &&
+        prev.left === clampedLeft &&
+        prev.width === width &&
+        prev.maxHeight === maxHeight
+      ) {
+        return prev;
+      }
+      return {
+        top: nextTop,
+        bottom: nextBottom,
+        left: clampedLeft,
+        width,
+        maxHeight,
+        ready: true,
+      };
     });
   }, []);
 
@@ -303,16 +320,25 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
       }
     }
 
+    let rafId: number | null = null;
+    function schedulePosition() {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        updatePosition();
+      });
+    }
+
     function handleScroll(e: Event) {
       const list = listRef.current;
       if (list && e.target instanceof Node && list.contains(e.target)) {
         return;
       }
-      updatePosition();
+      schedulePosition();
     }
 
     function handleResize() {
-      updatePosition();
+      schedulePosition();
     }
 
     document.addEventListener("pointerdown", handlePointerDown);
@@ -320,6 +346,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
     window.addEventListener("scroll", handleScroll, { capture: true, passive: true });
     window.addEventListener("resize", handleResize, { passive: true });
     return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("scroll", handleScroll, true);
@@ -616,57 +643,6 @@ export function RadioGroup<T extends string>({
         })}
       </div>
     </fieldset>
-  );
-}
-
-export function Toggle({
-  label,
-  description,
-  checked,
-  onChange,
-  disabled,
-}: {
-  label: string;
-  description?: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  disabled?: boolean;
-}) {
-  const id = useId();
-  return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="min-w-0">
-        <label htmlFor={id} className="block text-sm font-medium text-[var(--text)]">
-          {label}
-        </label>
-        {description && (
-          <p className="text-[13px] text-[var(--text-muted)]">{description}</p>
-        )}
-      </div>
-      <button
-        id={id}
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        disabled={disabled}
-        onClick={() => onChange(!checked)}
-        className={cn(
-          "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50",
-          checked
-            ? "border-[var(--primary)] bg-[var(--primary)]"
-            : "border-[var(--border-strong)] bg-[var(--surface-muted)]"
-        )}
-      >
-        <span
-          className={cn(
-            "inline-block h-4 w-4 rounded-full bg-[var(--surface)] transition-transform duration-150",
-            checked
-              ? "ltr:translate-x-5 rtl:-translate-x-5"
-              : "ltr:translate-x-1 rtl:-translate-x-1"
-          )}
-        />
-      </button>
-    </div>
   );
 }
 

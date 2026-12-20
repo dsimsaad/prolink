@@ -127,36 +127,45 @@ export interface SearchRankResult {
   engine: "local-tfidf" | "python-insight";
 }
 
-export function rankProfessionalsLocally(
-  professionals: readonly Pick<
-    MarketplaceProfessional,
-    | "profile_id"
-    | "full_name"
-    | "bio"
-    | "category_names"
-    | "skill_tags"
-    | "area_names"
-    | "avg_rating"
-    | "years_experience"
-    | "availability"
-  >[],
-  query: string
-): SearchRankResult {
-  const clean = query.trim();
-  if (!clean || professionals.length === 0) {
-    return {
-      ids: professionals.map((p) => p.profile_id),
-      detectedIntent: null,
-      engine: "local-tfidf",
-    };
-  }
+type SearchableProfessional = Pick<
+  MarketplaceProfessional,
+  | "profile_id"
+  | "full_name"
+  | "bio"
+  | "category_names"
+  | "skill_tags"
+  | "area_names"
+  | "avg_rating"
+  | "years_experience"
+  | "availability"
+>;
 
-  const detectedIntent = detectQueryIntent(clean);
-  const queryTerms = buildExpandedTerms(clean, detectedIntent);
-  const rawTokens = tokenize(clean);
+interface IndexedProfessionalDoc {
+  id: string;
+  tf: Map<string, number>;
+  normDenom: number;
+  haystack: string;
+  categoriesLower: string[];
+  baseQualityBoost: number;
+}
 
-  // Build corpus TF-IDF inverse document frequency across real professional docs
-  const docsTokens = professionals.map((p) => {
+export interface ProfessionalSearchIndex {
+  docs: IndexedProfessionalDoc[];
+  df: Map<string, number>;
+  allIds: string[];
+}
+
+export function buildProfessionalSearchIndex(
+  professionals: readonly SearchableProfessional[]
+): ProfessionalSearchIndex {
+  const df = new Map<string, number>();
+  const docs: IndexedProfessionalDoc[] = new Array(professionals.length);
+  const allIds: string[] = new Array(professionals.length);
+
+  for (let i = 0; i < professionals.length; i += 1) {
+    const p = professionals[i];
+    allIds[i] = p.profile_id;
+
     const weighted = [
       p.full_name,
       ...p.category_names,
@@ -167,37 +176,13 @@ export function rankProfessionalsLocally(
       p.bio ?? "",
       ...p.area_names,
     ].join(" ");
-    return tokenize(weighted);
-  });
-
-  const df = new Map<string, number>();
-  for (const tokens of docsTokens) {
-    const uniq = new Set(tokens);
-    for (const t of uniq) {
-      df.set(t, (df.get(t) ?? 0) + 1);
-    }
-  }
-
-  const nDocs = professionals.length;
-  const intentLower = (detectedIntent ?? "").toLowerCase();
-
-  const scored: Array<{ id: string; score: number }> = [];
-
-  for (let i = 0; i < professionals.length; i += 1) {
-    const p = professionals[i];
-    const docToks = docsTokens[i];
+    const docToks = tokenize(weighted);
     const tf = new Map<string, number>();
-    for (const t of docToks) {
-      tf.set(t, (tf.get(t) ?? 0) + 1);
+    for (const tok of docToks) {
+      tf.set(tok, (tf.get(tok) ?? 0) + 1);
     }
-
-    let tfidfScore = 0;
-    for (const q of queryTerms) {
-      const freq = tf.get(q) ?? 0;
-      if (freq > 0) {
-        const idf = Math.log((1 + nDocs) / (1 + (df.get(q) ?? 0))) + 1;
-        tfidfScore += (1 + Math.log(freq)) * idf;
-      }
+    for (const uniqTok of tf.keys()) {
+      df.set(uniqTok, (df.get(uniqTok) ?? 0) + 1);
     }
 
     const haystack = [
@@ -210,29 +195,80 @@ export function rankProfessionalsLocally(
       .join(" ")
       .toLowerCase();
 
+    docs[i] = {
+      id: p.profile_id,
+      tf,
+      normDenom: Math.max(1, Math.sqrt(docToks.length)),
+      haystack,
+      categoriesLower: p.category_names.map((c) => c.toLowerCase()),
+      baseQualityBoost:
+        ((p.avg_rating ?? 3.5) / 5) * 0.4 +
+        Math.min(p.years_experience, 20) * 0.015 +
+        (p.availability === "available" ? 0.15 : 0),
+    };
+  }
+
+  return { docs, df, allIds };
+}
+
+export function rankIndexedProfessionals(
+  index: ProfessionalSearchIndex,
+  query: string
+): SearchRankResult {
+  const clean = query.trim();
+  if (!clean || index.docs.length === 0) {
+    return {
+      ids: index.allIds,
+      detectedIntent: null,
+      engine: "local-tfidf",
+    };
+  }
+
+  const detectedIntent = detectQueryIntent(clean);
+  const queryTerms = buildExpandedTerms(clean, detectedIntent);
+  const rawTokens = tokenize(clean);
+  const nDocs = index.docs.length;
+  const intentLower = (detectedIntent ?? "").toLowerCase();
+
+  // Precompute IDF once per query term rather than per (doc, term)
+  const queryIdfs = queryTerms.map(
+    (q) => Math.log((1 + nDocs) / (1 + (index.df.get(q) ?? 0))) + 1
+  );
+
+  const scored: Array<{ id: string; score: number }> = [];
+
+  for (let i = 0; i < nDocs; i += 1) {
+    const doc = index.docs[i];
+
+    let tfidfScore = 0;
+    for (let j = 0; j < queryTerms.length; j += 1) {
+      const freq = doc.tf.get(queryTerms[j]) ?? 0;
+      if (freq > 0) {
+        tfidfScore += (1 + Math.log(freq)) * queryIdfs[j];
+      }
+    }
+
     let directTokenHits = 0;
-    for (const tok of rawTokens) {
-      if (haystack.includes(tok)) directTokenHits += 1;
+    for (let j = 0; j < rawTokens.length; j += 1) {
+      if (doc.haystack.includes(rawTokens[j])) directTokenHits += 1;
     }
 
     const hasIntentCategory =
       intentLower.length > 0 &&
-      p.category_names.some((c) => c.toLowerCase().includes(intentLower));
+      doc.categoriesLower.some((c) => c.includes(intentLower));
 
     if (tfidfScore <= 0 && directTokenHits === 0 && !hasIntentCategory) {
       continue;
     }
 
     const qualityBoost =
-      ((p.avg_rating ?? 3.5) / 5) * 0.4 +
-      Math.min(p.years_experience, 20) * 0.015 +
-      (p.availability === "available" ? 0.15 : 0) +
+      doc.baseQualityBoost +
       (hasIntentCategory ? 1.5 : 0) +
       directTokenHits * 0.8;
 
     scored.push({
-      id: p.profile_id,
-      score: tfidfScore / Math.max(1, Math.sqrt(docToks.length)) + qualityBoost,
+      id: doc.id,
+      score: tfidfScore / doc.normDenom + qualityBoost,
     });
   }
 
@@ -244,22 +280,20 @@ export function rankProfessionalsLocally(
   };
 }
 
-export function matchesProfessionalSearch(
-  pro: Pick<
-    MarketplaceProfessional,
-    | "profile_id"
-    | "full_name"
-    | "bio"
-    | "category_names"
-    | "skill_tags"
-    | "area_names"
-    | "avg_rating"
-    | "years_experience"
-    | "availability"
-  >,
+export function rankProfessionalsLocally(
+  professionals: readonly SearchableProfessional[],
   query: string
-): boolean {
-  if (!query.trim()) return true;
-  const res = rankProfessionalsLocally([pro], query);
-  return res.ids.length > 0;
+): SearchRankResult {
+  const clean = query.trim();
+  if (!clean || professionals.length === 0) {
+    return {
+      ids: professionals.map((p) => p.profile_id),
+      detectedIntent: null,
+      engine: "local-tfidf",
+    };
+  }
+  return rankIndexedProfessionals(
+    buildProfessionalSearchIndex(professionals),
+    clean
+  );
 }

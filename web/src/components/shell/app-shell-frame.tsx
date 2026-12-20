@@ -82,8 +82,8 @@ export function AppShellFrame({
   const [draftGender, setDraftGender] = useState<GenderValue | "">("");
   const [genderError, setGenderError] = useState<string | null>(null);
 
-  // Sync prolink_mode cookie + user account preference whenever the user visits
-  // Customer or Professional portal routes; never touch on Admin routes.
+  // Sync prolink_mode cookie + user account preference when entering Customer or Professional portal;
+  // never touch on Admin routes.
   useEffect(() => {
     if (portal === "customer") {
       writeModeCookie("hire");
@@ -92,12 +92,13 @@ export function AppShellFrame({
       writeModeCookie("work");
       void persistAccountMode("work");
     }
-  }, [portal, pathname]);
+  }, [portal]);
 
-  // Seed account preferred_language once if a logged-in user has never persisted one yet.
+  // Seed account preferred_language once on mount if a logged-in user has never persisted one yet.
   useEffect(() => {
     void seedAccountLanguageIfUnset(lang);
-  }, [lang]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function handleSaveGateGender(e: React.FormEvent) {
     e.preventDefault();

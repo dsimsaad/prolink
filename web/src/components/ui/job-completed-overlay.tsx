@@ -1,5 +1,6 @@
 "use client";
 
+import "@/styles/overlays.css";
 import { useEffect, useId, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Star } from "lucide-react";
@@ -171,7 +172,6 @@ export function JobCompletedOverlay({
       : kind === "work_done"
         ? "checklist"
         : "celebrate";
-  const mascotAnim = kind === "job_completed" ? "jump" : "pop";
   const showConfetti = kind === "job_completed" || kind === "review_submitted";
   const starCount =
     kind === "review_submitted"
@@ -220,14 +220,9 @@ export function JobCompletedOverlay({
               </div>
             )}
             {kind === "job_completed" ? (
-              <GeckoSprite mode="jump" size={144} showShadow />
+              <GeckoSprite mode="jump" size={144} />
             ) : (
-              <GeckoMascot
-                pose={mascotPose}
-                animation={mascotAnim}
-                size={132}
-                priority
-              />
+              <GeckoMascot pose={mascotPose} size={132} priority />
             )}
           </div>
 

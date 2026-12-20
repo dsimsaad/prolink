@@ -387,20 +387,25 @@ export function ProfessionalDetailClient({
         <aside className="order-1 space-y-6 lg:order-2 lg:sticky lg:top-6">
           <Card className="space-y-4">
             <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--surface-muted)]">
-              <Image
-                src={
+              {(() => {
+                const coverSrc =
                   professional.avatar_url ||
                   getDefaultProfessionalImage(
                     professional.category_names,
                     professional.profile_id
-                  )
-                }
-                alt={`${professional.full_name} profile photo`}
-                fill
-                unoptimized
-                sizes="340px"
-                className="object-cover"
-              />
+                  );
+                return (
+                  <Image
+                    src={coverSrc}
+                    alt={`${professional.full_name} profile photo`}
+                    fill
+                    unoptimized={coverSrc.startsWith("http")}
+                    quality={72}
+                    sizes="340px"
+                    className="object-cover"
+                  />
+                );
+              })()}
             </div>
 
             <div className="flex items-center gap-3">

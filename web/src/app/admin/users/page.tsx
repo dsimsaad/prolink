@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Megaphone, Search, Users, X } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { fetchAdminUsers, setUserSuspendedRpc } from "@/lib/admin/queries";
@@ -45,10 +45,18 @@ export default function AdminUsersPage() {
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [announcementOpen, setAnnouncementOpen] = useState(false);
+  const skipNextSearchQueryRef = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
     const trimmed = debouncedQuery.trim();
+    if (
+      skipNextSearchQueryRef.current !== null &&
+      trimmed === skipNextSearchQueryRef.current
+    ) {
+      skipNextSearchQueryRef.current = null;
+      return;
+    }
     const timer = setTimeout(() => {
       if (!trimmed) {
         if (!active) return;
@@ -328,6 +336,7 @@ export default function AdminUsersPage() {
                     key={sug.id}
                     type="button"
                     onClick={() => {
+                      skipNextSearchQueryRef.current = sug.displayName.trim();
                       setQuery(sug.displayName);
                       setFilterIds([sug.id]);
                       setSuggestions([]);

@@ -18,7 +18,7 @@ import type {
   AnomalyScanResponseDto,
 } from "@/lib/admin/types";
 import { AdminApiError, runAdminAnomalyScan } from "@/lib/api/admin";
-import { AnalyticsKpiCard } from "@/components/analytics/analytics-primitives";
+import { AnalyticsKpiCard } from "@/components/analytics/analytics-kpi-card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
@@ -347,15 +347,15 @@ export function AnomaliesTabClient() {
     let dismissed = 0;
     let confirmed = 0;
     let latestCreated: string | null = null;
+    let latestMs = Number.NEGATIVE_INFINITY;
     for (const f of flags) {
       if (f.status === "open") open += 1;
       else if (f.status === "dismissed") dismissed += 1;
       else if (f.status === "confirmed") confirmed += 1;
-      if (
-        !latestCreated ||
-        Date.parse(f.created_at) > Date.parse(latestCreated)
-      ) {
+      const ms = Date.parse(f.created_at);
+      if (!latestCreated || (!Number.isNaN(ms) && ms > latestMs)) {
         latestCreated = f.created_at;
+        latestMs = ms;
       }
     }
     return { open, dismissed, confirmed, latestCreated };

@@ -6,7 +6,6 @@ public class SupabaseKeys
     private sealed record JwksSnapshot(IReadOnlyList<SecurityKey> SigningKeys, JsonWebKeySet RawSet, DateTime FetchedAt);
 
     private readonly string _jwksUrl;
-    private readonly string? _legacySecret;
     private readonly SecurityKey[]? _legacyKeys;
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(10) };
     private readonly object _refreshSync = new();
@@ -15,7 +14,6 @@ public class SupabaseKeys
     public SupabaseKeys(string jwksUrl, string? legacySecret)
     {
         _jwksUrl = jwksUrl;
-        _legacySecret = legacySecret;
         if (!string.IsNullOrEmpty(legacySecret))
         {
             _legacyKeys = new[] { new SymmetricSecurityKey(Encoding.UTF8.GetBytes(legacySecret)) };

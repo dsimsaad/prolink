@@ -18,21 +18,6 @@
   border-bottom: 1px solid color-mix(in srgb, var(--brand) 6%, transparent);
 }
 
-.contact-hero-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  border-radius: var(--radius-pill);
-  background: var(--secondary-soft);
-  border: 1px solid var(--secondary-border);
-  color: var(--secondary-ink);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  margin-bottom: 14px;
-}
-
 .contact-hero h1 {
   font-size: clamp(28px, 3.6vw, 42px);
   font-weight: 700;
@@ -104,31 +89,12 @@
   flex: 1;
 }
 
-.contact-header-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--brand);
-  margin-bottom: 6px;
-}
-
 .contact-form-header h2 {
   font-size: 23px;
   font-weight: 700;
   color: var(--ink);
   margin: 0 0 6px;
   letter-spacing: -0.02em;
-}
-
-.contact-form-header .panel-intro {
-  font-size: 14px;
-  color: var(--muted);
-  margin: 0;
-  line-height: 1.55;
 }
 
 /* Daily Quota Pill Badge */
@@ -391,14 +357,8 @@
   margin-left: 2px;
 }
 
-.contact-label-hint {
-  font-size: 12px;
-  color: var(--muted);
-}
-
 /* Inputs, Select, Textarea */
 .contact-text-input,
-.contact-select-input,
 .contact-textarea-input {
   width: 100%;
   padding: 12px 16px;
@@ -416,14 +376,12 @@
 }
 
 .contact-text-input:hover,
-.contact-select-input:hover,
 .contact-textarea-input:hover {
   border-color: var(--brand-soft-border);
   background: var(--surface-white);
 }
 
-.contact-text-input,
-.contact-select-input {
+.contact-text-input {
   min-height: 48px;
 }
 
@@ -433,7 +391,6 @@
 }
 
 .contact-text-input:focus,
-.contact-select-input:focus,
 .contact-textarea-input:focus {
   outline: none;
   border-color: var(--brand);
@@ -442,7 +399,6 @@
 }
 
 .contact-text-input:disabled,
-.contact-select-input:disabled,
 .contact-textarea-input:disabled {
   background: var(--surface-tint);
   color: var(--chart-3);
@@ -592,32 +548,6 @@ html[dir="rtl"] .contact-select-wrap select {
 .contact-direct-mail-btn:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
-}
-
-/* Trust footer info beneath form */
-.contact-trust-footer {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding-top: 14px;
-  border-top: 1px solid var(--surface-muted);
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.trust-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.trust-divider {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--border);
 }
 
 /* ==========================================================================
@@ -860,15 +790,5 @@ html[dir="rtl"] .contact-select-wrap select {
   .contact-inline-dismiss {
     align-self: flex-end;
     margin-top: -8px;
-  }
-
-  .contact-trust-footer {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-  }
-
-  .trust-divider {
-    display: none;
   }
 }

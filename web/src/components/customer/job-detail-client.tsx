@@ -45,7 +45,7 @@ import type {
 } from "@/lib/customer/types";
 import { resolveDestinationPoint } from "@/lib/geo/routing";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
-import { JobRouteTracker } from "@/components/map/JobRouteTracker";
+import { DynamicJobRouteTracker } from "@/components/map/DynamicJobRouteTracker";
 import { useCustomerProfileGate } from "@/components/customer/use-customer-profile-gate";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
@@ -565,7 +565,7 @@ export function JobDetailClient({
         );
         if (!destinationInfo) return null;
         return (
-          <JobRouteTracker
+          <DynamicJobRouteTracker
             role="customer"
             jobId={job.id}
             jobStatus={job.status}

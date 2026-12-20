@@ -101,11 +101,11 @@ export async function persistAccountMode(
     if (!user) return;
 
     const currentMetaMode = user.user_metadata?.preferred_mode;
-    if (currentMetaMode !== mode) {
-      await supabase.auth.updateUser({
-        data: { preferred_mode: mode },
-      });
-    }
+    if (currentMetaMode === mode) return;
+
+    await supabase.auth.updateUser({
+      data: { preferred_mode: mode },
+    });
 
     await supabase
       .from("profiles")
