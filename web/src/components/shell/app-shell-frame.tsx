@@ -543,7 +543,6 @@ export function AppShellFrame({
                 pathname.startsWith("/admin/disputes") ||
                 pathname.startsWith("/admin/reports") ||
                 pathname.startsWith("/admin/support") ||
-                pathname.startsWith("/admin/network") ||
                 pathname.startsWith("/admin/profile")
                 ? "text-[var(--primary)] font-semibold"
                 : "text-[var(--text-muted)] hover:text-[var(--text)]"

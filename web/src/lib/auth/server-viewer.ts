@@ -6,6 +6,10 @@ import {
   matchesNotificationRole,
   type NotificationTargetRole,
 } from "@/lib/notifications/role-filter";
+import {
+  isAccountEffectivelySuspended,
+  stripSuspendedUntilMarker,
+} from "@/lib/admin/ban-durations";
 import { normalizeGender, type GenderValue } from "@/utils/gender";
 import type { CustomerCompletenessProfile } from "@/utils/customer-profile";
 import type {
@@ -26,6 +30,7 @@ export interface CachedProfileRow {
   role: "user" | "admin";
   is_suspended: boolean;
   suspended_reason: string | null;
+  suspended_until?: string | null;
   area_id: number | null;
   gender: GenderValue | null;
   address: string | null;
@@ -133,7 +138,7 @@ export const getCachedProfileRow = cache(
     const res = await supabase
       .from("profiles")
       .select(
-        "id, full_name, role, is_suspended, suspended_reason, area_id, gender, address"
+        "id, full_name, role, is_suspended, suspended_reason, suspended_until, area_id, gender, address"
       )
       .eq("id", userId)
       .maybeSingle();
@@ -141,13 +146,28 @@ export const getCachedProfileRow = cache(
     if (!res.error) {
       if (!res.data) return null;
       const d = res.data as Record<string, unknown>;
+      const rawSuspended = Boolean(d.is_suspended);
+      const suspendedReason =
+        typeof d.suspended_reason === "string" ? d.suspended_reason : null;
+      const suspendedUntil =
+        typeof d.suspended_until === "string" ? d.suspended_until : null;
+      const effectivelySuspended = isAccountEffectivelySuspended(
+        rawSuspended,
+        suspendedUntil,
+        suspendedReason
+      );
+      if (rawSuspended && !effectivelySuspended) {
+        void supabase.rpc("clear_expired_self_suspension");
+      }
       return {
         id: String(d.id),
         full_name: String(d.full_name ?? ""),
         role: d.role === "admin" ? "admin" : "user",
-        is_suspended: Boolean(d.is_suspended),
-        suspended_reason:
-          typeof d.suspended_reason === "string" ? d.suspended_reason : null,
+        is_suspended: effectivelySuspended,
+        suspended_reason: effectivelySuspended
+          ? stripSuspendedUntilMarker(suspendedReason) || null
+          : null,
+        suspended_until: effectivelySuspended ? suspendedUntil : null,
         area_id:
           d.area_id !== null && d.area_id !== undefined
             ? Number(d.area_id)
@@ -160,7 +180,7 @@ export const getCachedProfileRow = cache(
       };
     }
 
-    // Fallback when optional columns (gender, address) are absent in older schemas.
+    // Fallback when optional columns (suspended_until, gender, address) are absent in older schemas.
     const fallback = await supabase
       .from("profiles")
       .select("id, full_name, role, is_suspended, suspended_reason, area_id")
@@ -169,13 +189,26 @@ export const getCachedProfileRow = cache(
 
     if (fallback.error || !fallback.data) return null;
     const d = fallback.data as Record<string, unknown>;
+    const rawSuspended = Boolean(d.is_suspended);
+    const suspendedReason =
+      typeof d.suspended_reason === "string" ? d.suspended_reason : null;
+    const effectivelySuspended = isAccountEffectivelySuspended(
+      rawSuspended,
+      null,
+      suspendedReason
+    );
+    if (rawSuspended && !effectivelySuspended) {
+      void supabase.rpc("clear_expired_self_suspension");
+    }
     return {
       id: String(d.id),
       full_name: String(d.full_name ?? ""),
       role: d.role === "admin" ? "admin" : "user",
-      is_suspended: Boolean(d.is_suspended),
-      suspended_reason:
-        typeof d.suspended_reason === "string" ? d.suspended_reason : null,
+      is_suspended: effectivelySuspended,
+      suspended_reason: effectivelySuspended
+        ? stripSuspendedUntilMarker(suspendedReason) || null
+        : null,
+      suspended_until: null,
       area_id:
         d.area_id !== null && d.area_id !== undefined
           ? Number(d.area_id)

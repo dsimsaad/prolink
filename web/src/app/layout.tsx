@@ -77,6 +77,7 @@ export default function RootLayout({
       lang="en"
       dir="ltr"
       data-lang="en"
+      data-scroll-behavior="smooth"
       suppressHydrationWarning
       className={inter.variable}
     >

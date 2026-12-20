@@ -1,6 +1,11 @@
 "use server";
 
 import { cookies } from "next/headers";
+import {
+  extractSuspendedUntil,
+  formatBanNotice,
+  isAccountEffectivelySuspended,
+} from "@/lib/admin/ban-durations";
 import { createClient } from "@/utils/supabase/server";
 import {
   getSignInDestination,
@@ -57,7 +62,7 @@ export async function resolvePostLoginAction(
     supabase
       .from("profiles")
       .select(
-        "role, is_suspended, suspended_reason, preferred_language, preferred_mode"
+        "role, is_suspended, suspended_reason, suspended_until, preferred_language, preferred_mode"
       )
       .eq("id", user.id)
       .maybeSingle(),
@@ -74,6 +79,7 @@ export async function resolvePostLoginAction(
     role?: string | null;
     is_suspended?: boolean | null;
     suspended_reason?: string | null;
+    suspended_until?: string | null;
     preferred_language?: unknown;
     preferred_mode?: unknown;
   } | null = initialProfileRes.data;
@@ -88,14 +94,28 @@ export async function resolvePostLoginAction(
   }
 
   if (profile?.is_suspended) {
-    await supabase.auth.signOut();
-    const message = profile.suspended_reason
-      ? `Your account has been suspended: ${profile.suspended_reason}`
-      : "Your account has been suspended. Please contact support.";
-    return {
-      status: "suspended",
-      message,
-    };
+    const suspendedUntil = extractSuspendedUntil(
+      profile.suspended_until,
+      profile.suspended_reason
+    );
+    if (
+      isAccountEffectivelySuspended(
+        profile.is_suspended,
+        suspendedUntil,
+        profile.suspended_reason
+      )
+    ) {
+      await supabase.auth.signOut();
+      return {
+        status: "suspended",
+        message: formatBanNotice(profile.suspended_reason, suspendedUntil),
+      };
+    }
+    try {
+      await supabase.rpc("clear_expired_self_suspension");
+    } catch {
+      // Ignore if migration 045 is not applied yet
+    }
   }
 
   const { preferredLanguage, preferredMode } = extractUserAccountPreferences(

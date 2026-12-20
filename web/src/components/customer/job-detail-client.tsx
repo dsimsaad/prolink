@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
+  ArrowUpRight,
   CheckCircle2,
   Edit3,
   MapPin,
@@ -43,6 +44,11 @@ import type {
   OfferSortBy,
   OfferWithProfessional,
 } from "@/lib/customer/types";
+import {
+  redeemCustomerVoucherRpc,
+  type CustomerVoucher,
+} from "@/lib/customer/vouchers";
+import { createClient } from "@/utils/supabase/client";
 import { resolveDestinationPoint } from "@/lib/geo/routing";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
 import { DynamicJobRouteTracker } from "@/components/map/DynamicJobRouteTracker";
@@ -80,6 +86,7 @@ interface JobDetailClientProps {
   jobLocation?: JobLocationInfo | null;
   areas?: AreaOption[];
   conversationId?: string | null;
+  availableVouchers?: CustomerVoucher[];
 }
 
 const STAR_OPTIONS = [
@@ -99,11 +106,15 @@ export function JobDetailClient({
   jobLocation = null,
   areas = [],
   conversationId = null,
+  availableVouchers = [],
 }: JobDetailClientProps) {
   const router = useRouter();
   const { toast } = useToast();
   const celebrateJobCompleted = useJobCelebration();
   const { requireCompleteProfile } = useCustomerProfileGate();
+
+  const proProfileHref = (proId: string) =>
+    `/dashboard/professionals/${encodeURIComponent(proId)}?fromJob=${encodeURIComponent(job.id)}`;
 
   const [sortBy, setSortBy] = useState<OfferSortBy>("price");
   const [showMap, setShowMap] = useState(false);
@@ -127,6 +138,13 @@ export function JobDetailClient({
 
   const [offerToAccept, setOfferToAccept] =
     useState<OfferWithProfessional | null>(null);
+  const [activeVouchers, setActiveVouchers] =
+    useState<CustomerVoucher[]>(availableVouchers);
+  const [selectedVoucherId, setSelectedVoucherId] = useState("");
+  const selectedVoucher = useMemo(
+    () => activeVouchers.find((v) => v.id === selectedVoucherId) ?? null,
+    [activeVouchers, selectedVoucherId]
+  );
   const [counterTargetOffer, setCounterTargetOffer] =
     useState<OfferWithProfessional | null>(null);
   const [counterPriceInput, setCounterPriceInput] = useState("");
@@ -212,10 +230,27 @@ export function JobDetailClient({
     try {
       await acceptJobOffer(job.id, offerToAccept.id, { onWakingUp: setWakingUp });
       const acceptedName = offerToAccept.professional_name;
+      let voucherNote = "";
+      if (selectedVoucher) {
+        try {
+          await redeemCustomerVoucherRpc(
+            createClient(),
+            selectedVoucher.id,
+            job.id
+          );
+          setActiveVouchers((prev) =>
+            prev.filter((v) => v.id !== selectedVoucher.id)
+          );
+          voucherNote = ` Voucher ${selectedVoucher.code} (-${formatPkr(selectedVoucher.amount_pkr)}) applied.`;
+        } catch {
+          voucherNote = " Note: Voucher could not be applied.";
+        }
+      }
+      setSelectedVoucherId("");
       setOfferToAccept(null);
       toast({
         title: "Offer accepted",
-        description: `${acceptedName} is now assigned and their phone number is visible.`,
+        description: `${acceptedName} is now assigned and their phone number is visible.${voucherNote}`,
         tone: "success",
       });
       router.refresh();
@@ -595,7 +630,7 @@ export function JobDetailClient({
                         label: "Requested professional",
                         value: (
                           <Link
-                            href={`/dashboard/professionals/${job.target_professional_id}`}
+                            href={proProfileHref(job.target_professional_id)}
                             className="font-medium text-[var(--primary)] hover:underline"
                           >
                             {job.target_professional_name ?? "View profile"}
@@ -657,9 +692,12 @@ export function JobDetailClient({
               />
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-[var(--text)]">
+                  <Link
+                    href={proProfileHref(assignedProfessional.profile_id)}
+                    className="text-sm font-semibold text-[var(--text)] transition-colors hover:text-[var(--primary)] hover:underline"
+                  >
                     {assignedProfessional.full_name}
-                  </p>
+                  </Link>
                   <RatingDisplay
                     ratingCount={assignedProfessional.rating_count}
                     avgRating={
@@ -915,7 +953,12 @@ export function JobDetailClient({
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <h3 className="text-sm font-semibold text-[var(--text)]">
-                              {offer.professional_name}
+                              <Link
+                                href={proProfileHref(offer.professional_id)}
+                                className="text-sm font-semibold text-[var(--text)] transition-colors hover:text-[var(--primary)] hover:underline focus-visible:outline-none focus-visible:underline"
+                              >
+                                {offer.professional_name}
+                              </Link>
                             </h3>
                             <RatingDisplay
                               ratingCount={offer.rating_count}
@@ -977,7 +1020,10 @@ export function JobDetailClient({
                               <Button
                                 size="sm"
                                 disabled={busyAction !== null}
-                                onClick={() => setOfferToAccept(offer)}
+                                onClick={() => {
+                                  setSelectedVoucherId("");
+                                  setOfferToAccept(offer);
+                                }}
                               >
                                 Accept offer
                               </Button>
@@ -1033,9 +1079,18 @@ export function JobDetailClient({
                         </p>
                       )}
 
-                      <p className="text-xs tabular-nums text-[var(--text-muted)]">
-                        Sent {formatKarachiDateTime(offer.created_at)}
-                      </p>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs tabular-nums text-[var(--text-muted)]">
+                          Sent {formatKarachiDateTime(offer.created_at)}
+                        </p>
+                        <Link
+                          href={proProfileHref(offer.professional_id)}
+                          className="inline-flex items-center gap-0.5 text-xs font-medium text-[var(--primary)] hover:underline"
+                        >
+                          View profile
+                          <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                        </Link>
+                      </div>
                     </li>
                   );
                 })}
@@ -1070,12 +1125,18 @@ export function JobDetailClient({
         open={offerToAccept !== null}
         title="Accept this offer"
         description="Accepting this offer assigns the professional to your job and declines any other pending offers."
-        onClose={() => setOfferToAccept(null)}
+        onClose={() => {
+          setSelectedVoucherId("");
+          setOfferToAccept(null);
+        }}
         footer={
           <>
             <Button
               variant="secondary"
-              onClick={() => setOfferToAccept(null)}
+              onClick={() => {
+                setSelectedVoucherId("");
+                setOfferToAccept(null);
+              }}
             >
               Cancel
             </Button>
@@ -1095,7 +1156,17 @@ export function JobDetailClient({
           <div className="space-y-4">
             <KeyValueList
               items={[
-                { label: "Professional", value: offerToAccept.professional_name },
+                {
+                  label: "Professional",
+                  value: (
+                    <Link
+                      href={proProfileHref(offerToAccept.professional_id)}
+                      className="font-medium text-[var(--primary)] hover:underline"
+                    >
+                      {offerToAccept.professional_name}
+                    </Link>
+                  ),
+                },
                 {
                   label: "Quoted price",
                   value: (
@@ -1118,8 +1189,52 @@ export function JobDetailClient({
                   label: "Estimated arrival",
                   value: formatEtaMinutes(offerToAccept.eta_minutes),
                 },
+                ...(selectedVoucher
+                  ? [
+                      {
+                        label: `Voucher (${selectedVoucher.code})`,
+                        value: (
+                          <span className="tabular-nums font-medium text-[var(--success)]">
+                            -{formatPkr(selectedVoucher.amount_pkr)}
+                          </span>
+                        ),
+                      },
+                      {
+                        label: "Payable after voucher",
+                        value: (
+                          <span className="tabular-nums font-semibold text-[var(--text)]">
+                            {formatPkr(
+                              Math.max(
+                                0,
+                                offerToAccept.price - selectedVoucher.amount_pkr
+                              )
+                            )}
+                          </span>
+                        ),
+                      },
+                    ]
+                  : []),
               ]}
             />
+            {activeVouchers.length > 0 && (
+              <FormField label="Apply voucher">
+                {({ id, describedBy }) => (
+                  <Select
+                    id={id}
+                    aria-describedby={describedBy}
+                    value={selectedVoucherId}
+                    onChange={(e) => setSelectedVoucherId(e.target.value)}
+                  >
+                    <option value="">No voucher</option>
+                    {activeVouchers.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {formatPkr(v.amount_pkr)} — {v.code}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </FormField>
+            )}
             <p className="text-[13px] text-[var(--text-muted)]">
               Prices are agreed directly with the professional. Once accepted,
               the professional&apos;s phone number will appear on this page.

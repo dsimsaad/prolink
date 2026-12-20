@@ -475,11 +475,6 @@ export function ActivityHistoryClient({
               total: items.length,
             })}
           </span>
-          {filteredItems.length > 0 && (
-            <span className="tabular-nums">
-              {t("activity.timezoneHint")}
-            </span>
-          )}
         </div>
       </Card>
 

@@ -1,4 +1,9 @@
 import { NextResponse } from "next/server";
+import {
+  extractSuspendedUntil,
+  formatBanNotice,
+  isAccountEffectivelySuspended,
+} from "@/lib/admin/ban-durations";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import {
@@ -72,7 +77,7 @@ export async function GET(request: Request) {
           supabase
             .from("profiles")
             .select(
-              "role, is_suspended, suspended_reason, preferred_language, preferred_mode"
+              "role, is_suspended, suspended_reason, suspended_until, preferred_language, preferred_mode"
             )
             .eq("id", user.id)
             .maybeSingle(),
@@ -89,6 +94,7 @@ export async function GET(request: Request) {
           role?: string | null;
           is_suspended?: boolean | null;
           suspended_reason?: string | null;
+          suspended_until?: string | null;
           preferred_language?: unknown;
           preferred_mode?: unknown;
         } | null = initialProfileRes.data;
@@ -103,15 +109,33 @@ export async function GET(request: Request) {
         }
 
         if (profile?.is_suspended) {
-          await supabase.auth.signOut();
-          const suspendedMsg = profile.suspended_reason
-            ? `Your account has been suspended: ${profile.suspended_reason}`
-            : "Your account has been suspended. Please contact support.";
-          const suspendedRes = NextResponse.redirect(
-            buildTarget(`/sign-in?error=${encodeURIComponent(suspendedMsg)}`)
+          const suspendedUntil = extractSuspendedUntil(
+            profile.suspended_until,
+            profile.suspended_reason
           );
-          suspendedRes.cookies.delete("prolink_oauth_next");
-          return suspendedRes;
+          if (
+            isAccountEffectivelySuspended(
+              profile.is_suspended,
+              suspendedUntil,
+              profile.suspended_reason
+            )
+          ) {
+            await supabase.auth.signOut();
+            const suspendedMsg = formatBanNotice(
+              profile.suspended_reason,
+              suspendedUntil
+            );
+            const suspendedRes = NextResponse.redirect(
+              buildTarget(`/sign-in?error=${encodeURIComponent(suspendedMsg)}`)
+            );
+            suspendedRes.cookies.delete("prolink_oauth_next");
+            return suspendedRes;
+          }
+          try {
+            await supabase.rpc("clear_expired_self_suspension");
+          } catch {
+            // Ignore if migration 045 is not applied yet
+          }
         }
 
         const { preferredLanguage, preferredMode } =

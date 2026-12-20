@@ -13,6 +13,7 @@ import {
   Pencil,
   Phone,
   ShieldCheck,
+  Ticket,
   User,
 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
@@ -37,7 +38,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { DynamicMapPicker } from "@/components/map/DynamicMapPicker";
 import { ChangePasswordModal } from "@/components/prolink/change-password-modal";
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardDivider, CardHeader } from "@/components/ui/card";
 import { FormField, Input, Select } from "@/components/ui/form-controls";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -399,6 +400,14 @@ export function ProfileClient({
             titleKey="customer.profile.title"
             actions={
               <div className="flex flex-wrap items-center gap-2">
+                <ButtonLink
+                  href="/dashboard/vouchers"
+                  variant="secondary"
+                  size="sm"
+                  icon={<Ticket className="h-4 w-4" aria-hidden="true" />}
+                >
+                  {t("nav.vouchers")}
+                </ButtonLink>
                 <Button
                   variant="primary"
                   size="sm"

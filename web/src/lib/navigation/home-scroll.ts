@@ -29,10 +29,10 @@ export function forceScrollWindowToTop(): void {
 }
 
 /**
- * Mark that the next Landing Page view must open at scroll position 0
- * and prevent the browser from restoring a previous scroll position.
+ * Queue a forced scroll-to-top for the next Landing Page view without
+ * jumping the outgoing page before navigation commits.
  */
-export function markForceHomeScrollTop(): void {
+export function queueForceHomeScrollTop(): void {
   if (typeof window === "undefined") return;
   try {
     if ("scrollRestoration" in window.history) {
@@ -46,6 +46,14 @@ export function markForceHomeScrollTop(): void {
   } catch {
     // Ignore storage errors
   }
+}
+
+/**
+ * Mark that the next Landing Page view must open at scroll position 0
+ * and prevent the browser from restoring a previous scroll position.
+ */
+export function markForceHomeScrollTop(): void {
+  queueForceHomeScrollTop();
   forceScrollWindowToTop();
 }
 

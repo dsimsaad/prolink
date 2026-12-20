@@ -1038,12 +1038,6 @@ export function ProfessionalsDirectoryClient({
               >
                 {pick("Popular jobs", "مقبول کام")}
               </h2>
-              <p className="text-[13px] text-[var(--text-muted)]">
-                {pick(
-                  "Hover to pause, use the arrows to browse, or click any job box to filter professionals.",
-                  "ماہرین کو فلٹر کرنے کے لیے کسی بھی کارڈ پر کلک کریں۔"
-                )}
-              </p>
             </div>
             {selectedJobCategoryId !== null && (
               <Button

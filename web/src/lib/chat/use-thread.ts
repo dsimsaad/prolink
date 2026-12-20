@@ -242,23 +242,50 @@ function makePreviewText(body: string, attachments: ChatAttachment[]): string {
   return `${attachments.length} photos`;
 }
 
+interface CachedThreadSnapshot {
+  detail: ChatConversationDetail;
+  messages: ChatMessage[];
+  hasOlder: boolean;
+  jobEvents: ChatJobEvent[];
+  replyTargets: Record<string, ChatMessage>;
+  signedUrls: Record<string, string>;
+}
+
+const MAX_THREAD_CACHE_SIZE = 20;
+const threadSnapshotCache = new Map<string, CachedThreadSnapshot>();
+
 export function useThread(
   conversationId: string,
   userId: string,
   options?: UseThreadOptions
 ) {
-  const [detail, setDetail] = useState<ChatConversationDetail | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [replyTargets, setReplyTargets] = useState<Record<string, ChatMessage>>(
-    {}
-  );
-  const replyTargetsRef = useRef<Record<string, ChatMessage>>({});
-  const [jobEvents, setJobEvents] = useState<ChatJobEvent[]>([]);
-  const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
+  const cached =
+    userId && conversationId
+      ? threadSnapshotCache.get(`${userId}:${conversationId}`)
+      : undefined;
 
-  const [loading, setLoading] = useState(true);
+  const [detail, setDetail] = useState<ChatConversationDetail | null>(
+    cached?.detail ?? null
+  );
+  const [messages, setMessages] = useState<ChatMessage[]>(
+    cached?.messages ?? []
+  );
+  const [replyTargets, setReplyTargets] = useState<Record<string, ChatMessage>>(
+    cached?.replyTargets ?? {}
+  );
+  const replyTargetsRef = useRef<Record<string, ChatMessage>>(
+    cached?.replyTargets ?? {}
+  );
+  const [jobEvents, setJobEvents] = useState<ChatJobEvent[]>(
+    cached?.jobEvents ?? []
+  );
+  const [signedUrls, setSignedUrls] = useState<Record<string, string>>(
+    cached?.signedUrls ?? {}
+  );
+
+  const [loading, setLoading] = useState(!cached);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [hasOlder, setHasOlder] = useState(false);
+  const [hasOlder, setHasOlder] = useState(cached?.hasOlder ?? false);
   const [error, setError] = useState<string | null>(null);
 
   const [online, setOnline] = useState<boolean>(() =>
@@ -266,6 +293,7 @@ export function useThread(
   );
   const [channelStatus, setChannelStatus] =
     useState<ChatChannelStatus>("joining");
+  const [hasSubscribedOnce, setHasSubscribedOnce] = useState(false);
   const [otherOnline, setOtherOnline] = useState(false);
   const [otherTyping, setOtherTyping] = useState(false);
 
@@ -282,8 +310,10 @@ export function useThread(
   });
 
   const channelRef = useRef<RealtimeChannel | null>(null);
-  const messagesRef = useRef<ChatMessage[]>([]);
-  const detailRef = useRef<ChatConversationDetail | null>(null);
+  const messagesRef = useRef<ChatMessage[]>(cached?.messages ?? []);
+  const detailRef = useRef<ChatConversationDetail | null>(
+    cached?.detail ?? null
+  );
   const lastTypingSentRef = useRef<number>(0);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const readDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -324,6 +354,38 @@ export function useThread(
   useEffect(() => {
     replyTargetsRef.current = replyTargets;
   }, [replyTargets]);
+
+  useEffect(() => {
+    if (!detail || !userId || !conversationId) return;
+    const sentMessages = messages.filter((m) => m.delivery_status === "sent");
+    const key = `${userId}:${conversationId}`;
+    if (threadSnapshotCache.has(key)) {
+      threadSnapshotCache.delete(key);
+    }
+    threadSnapshotCache.set(key, {
+      detail,
+      messages: sentMessages,
+      hasOlder,
+      jobEvents,
+      replyTargets,
+      signedUrls,
+    });
+    if (threadSnapshotCache.size > MAX_THREAD_CACHE_SIZE) {
+      const oldestKey = threadSnapshotCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        threadSnapshotCache.delete(oldestKey);
+      }
+    }
+  }, [
+    userId,
+    conversationId,
+    detail,
+    messages,
+    hasOlder,
+    jobEvents,
+    replyTargets,
+    signedUrls,
+  ]);
 
   const diagnosticsEnabled = Boolean(options?.diagnosticsEnabled);
 
@@ -466,7 +528,9 @@ export function useThread(
 
   const loadInitialThread = useCallback(async () => {
     if (!conversationId || !userId) return;
-    setLoading(true);
+    if (!detailRef.current) {
+      setLoading(true);
+    }
     setError(null);
 
     try {
@@ -1080,6 +1144,14 @@ export function useThread(
     ) => {
       const trimmed = body.trim();
       if (!trimmed && pendingAttachments.length === 0) return;
+      if (
+        detailRef.current &&
+        (CHAT_CLOSED_STATUSES as readonly string[]).includes(
+          detailRef.current.job_status
+        )
+      ) {
+        return;
+      }
 
       const clientId = crypto.randomUUID();
       const tempSeq = tempSeqCounterRef.current++;
@@ -1261,6 +1333,14 @@ export function useThread(
 
   const toggleReaction = useCallback(
     async (messageId: string, emoji: string) => {
+      if (
+        detailRef.current &&
+        (CHAT_CLOSED_STATUSES as readonly string[]).includes(
+          detailRef.current.job_status
+        )
+      ) {
+        return;
+      }
       let previousReactions: ChatMessage["reactions"] | null = null;
 
       // Optimistic reaction toggle with snapshot for rollback on failure
@@ -1401,6 +1481,14 @@ export function useThread(
     (isTyping: boolean) => {
       const ch = channelRef.current;
       if (!ch || pollingMode) return;
+      if (
+        detailRef.current &&
+        (CHAT_CLOSED_STATUSES as readonly string[]).includes(
+          detailRef.current.job_status
+        )
+      ) {
+        return;
+      }
       const now = Date.now();
       if (isTyping && now - lastTypingSentRef.current < CHAT_TYPING_SEND_THROTTLE_MS) {
         return;
@@ -1671,6 +1759,7 @@ export function useThread(
           if (!active) return;
           if (status === "SUBSCRIBED") {
             setChannelStatus("subscribed");
+            setHasSubscribedOnce(true);
             const isReconnect = hasSubscribedOnceRef.current;
             if (isReconnect) {
               setDiagnostics((prev) => ({
@@ -1736,8 +1825,11 @@ export function useThread(
     if (!online) return "offline";
     if (pollingMode) return "connected";
     if (effectiveChannelStatus === "subscribed") return "connected";
+    if (effectiveChannelStatus === "joining" && !hasSubscribedOnce) {
+      return "connected";
+    }
     return "reconnecting";
-  }, [online, pollingMode, effectiveChannelStatus]);
+  }, [online, pollingMode, effectiveChannelStatus, hasSubscribedOnce]);
 
   const combinedDiagnostics: ChatDiagnosticsState = useMemo(
     () => ({

@@ -241,7 +241,8 @@ export function AdminAnalyticsSection({
       {loading && !data ? (
         <div className="space-y-6">
           {variant === "analytics" && (
-            <div className="grid grid-cols-1 gap-4 sm:auto-rows-fr sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:auto-rows-fr sm:grid-cols-2 lg:grid-cols-4">
+              <SkeletonCard />
               <SkeletonCard />
               <SkeletonCard />
               <SkeletonCard />
@@ -265,45 +266,50 @@ export function AdminAnalyticsSection({
             {variant === "analytics" && (
               <div className="grid grid-cols-1 gap-4 sm:auto-rows-fr sm:grid-cols-2 lg:grid-cols-4">
                 <AnalyticsKpiCard
-                  label={pick(
-                    `ProLink profit (${data.commissionRatePct}% fee)`,
-                    `ProLink منافع (${data.commissionRatePct}% کمیشن)`
-                  )}
-                  value={formatPkrExact(data.platformProfitPkr)}
-                  icon={<Percent className="h-5 w-5" />}
+                  label={pick("ProLink profit", "ProLink منافع")}
+                  value={
+                    <span className="whitespace-nowrap">
+                      {formatPkrExact(data.platformProfitPkr)}
+                    </span>
+                  }
+                  icon={<Percent className="h-4 w-4" />}
                   accent="emerald"
                 />
 
                 <AnalyticsKpiCard
-                  label={pick("Gross job revenue (GMV)", "کل آمدنی (GMV)")}
-                  value={formatPkrExact(data.totalGmvPkr)}
-                  icon={<Banknote className="h-5 w-5" />}
+                  label={pick("Revenue (GMV)", "آمدنی (GMV)")}
+                  value={
+                    <span className="whitespace-nowrap">
+                      {formatPkrExact(data.totalGmvPkr)}
+                    </span>
+                  }
+                  icon={<Banknote className="h-4 w-4" />}
                   accent="teal"
                 />
 
                 <AnalyticsKpiCard
                   label={pick("Job fill rate", "کام تفویض شرح")}
                   value={`${data.jobFillRatePct}%`}
-                  icon={<CheckCircle2 className="h-5 w-5" />}
+                  icon={<CheckCircle2 className="h-4 w-4" />}
                   accent="sky"
                 />
 
                 <AnalyticsKpiCard
                   label={pick("Marketplace users", "پلیٹ فارم صارفین")}
                   value={
-                    <span className="inline-flex flex-wrap items-baseline gap-1.5">
+                    <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
                       <span>{formatNumberPk(data.verifiedProsCount)}</span>
                       <span className="text-xs font-medium text-[var(--text-muted)]">
                         {pick("Pros", "ماہرین")}
                       </span>
-                      <span className="text-[var(--border-strong)]">/</span>
+                      <span className="text-sm text-[var(--border-strong)]">/</span>
                       <span>{formatNumberPk(data.activeCustomersCount)}</span>
                       <span className="text-xs font-medium text-[var(--text-muted)]">
                         {pick("Cust.", "صارفین")}
                       </span>
                     </span>
                   }
-                  icon={<Users className="h-5 w-5" />}
+                  icon={<Users className="h-4 w-4" />}
                   accent="sky"
                   href="/admin/users"
                 />

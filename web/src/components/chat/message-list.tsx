@@ -601,11 +601,16 @@ const MessageRow = memo(function MessageRow({
               <button
                 key={emoji}
                 type="button"
+                disabled={isClosed}
                 aria-pressed={info.mine}
                 aria-label={`${emoji} reaction, ${info.count}`}
-                onClick={() => onReact(msg.id, emoji)}
+                onClick={() => {
+                  if (!isClosed) onReact(msg.id, emoji);
+                }}
                 className={cn(
-                  "chat-state-layer inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs leading-4 font-medium tabular-nums",
+                  "inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs leading-4 font-medium tabular-nums",
+                  !isClosed && "chat-state-layer",
+                  isClosed && "cursor-default opacity-80",
                   info.mine
                     ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] ring-1 ring-[var(--md-primary)]/25"
                     : "bg-[var(--md-surface-container-high)] text-[var(--md-on-surface)]"
@@ -615,14 +620,16 @@ const MessageRow = memo(function MessageRow({
                 <span>{info.count}</span>
               </button>
             ))}
-            <button
-              type="button"
-              aria-label="Add another reaction"
-              onClick={() => onReact(msg.id, REACTION_EMOJIS[0].emoji)}
-              className="chat-state-layer inline-flex h-7 w-7 items-center justify-center rounded-full border border-[var(--md-outline-variant)] text-[var(--md-on-surface-variant)]"
-            >
-              <SmilePlus className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            {!isClosed && (
+              <button
+                type="button"
+                aria-label="Add another reaction"
+                onClick={() => onReact(msg.id, REACTION_EMOJIS[0].emoji)}
+                className="chat-state-layer inline-flex h-7 w-7 items-center justify-center rounded-full border border-[var(--md-outline-variant)] text-[var(--md-on-surface-variant)]"
+              >
+                <SmilePlus className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
           </div>
         )}
 
@@ -907,19 +914,22 @@ export function MessageList({
     }
   }, [messages.length]);
 
-  // Initial scroll to bottom + auto-scroll on new messages
-  useEffect(() => {
-    if (loading) return;
+  // Position at bottom before first paint to prevent a top-to-bottom jump
+  useLayoutEffect(() => {
+    if (loading || initialScrolledRef.current || messages.length === 0) return;
     const el = scrollRef.current;
     if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    initialScrolledRef.current = true;
+    liveInitialDoneRef.current = true;
+    prevTailSeqRef.current = newestServerSeq;
+  }, [loading, messages.length, newestServerSeq]);
 
-    if (!initialScrolledRef.current && messages.length > 0) {
-      scrollToBottom("auto");
-      initialScrolledRef.current = true;
-      liveInitialDoneRef.current = true;
-      prevTailSeqRef.current = newestServerSeq;
-      return;
-    }
+  // Auto-scroll on new messages
+  useEffect(() => {
+    if (loading || !initialScrolledRef.current) return;
+    const el = scrollRef.current;
+    if (!el) return;
 
     const tail = messages[messages.length - 1];
     if (!tail) return;
@@ -1084,12 +1094,13 @@ export function MessageList({
         <div className="flex shrink-0 items-center gap-2 border-b border-[var(--md-outline-variant)] bg-[var(--warning-soft)] px-4 py-2 text-xs text-[var(--warning)]">
           <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
-            This job is under review. Messages cannot be edited or deleted.
+            This job is disputed and under review. Chat is locked — messages
+            cannot be sent, edited, or deleted.
           </span>
         </div>
       )}
 
-      {isClosed && (
+      {isClosed && !isDisputed && (
         <div className="flex shrink-0 items-center gap-2 border-b border-[var(--md-outline-variant)] bg-[var(--md-surface-container-high)] px-4 py-2 text-xs text-[var(--md-on-surface-variant)]">
           <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>

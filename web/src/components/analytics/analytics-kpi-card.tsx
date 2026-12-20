@@ -149,12 +149,12 @@ export function AnalyticsKpiCard({
   const theme = KPI_ACCENT_STYLES[resolvedAccent];
 
   const inner = (
-    <div className="relative flex h-full items-start justify-between gap-3 p-5">
+    <div className="relative flex h-full items-center justify-between gap-3 px-4 py-3.5">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-2">
           <div
             className={cn(
-              "text-[26px] sm:text-[28px] leading-tight font-bold tracking-tight tabular-nums",
+              "text-[20px] sm:text-[22px] leading-snug font-bold tracking-tight tabular-nums",
               theme.valueText
             )}
           >
@@ -177,7 +177,7 @@ export function AnalyticsKpiCard({
           {badge}
         </div>
 
-        <p className={cn("mt-1.5 text-sm font-semibold", theme.labelText)}>
+        <p className={cn("mt-0.5 text-[13px] leading-snug font-semibold", theme.labelText)}>
           {label}
         </p>
 
@@ -191,7 +191,7 @@ export function AnalyticsKpiCard({
       <span
         aria-hidden="true"
         className={cn(
-          "flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors duration-200",
+          "flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors duration-200",
           theme.iconBg,
           theme.iconText
         )}

@@ -90,6 +90,8 @@ export interface PortalViewerContextValue {
   refreshUnreadMessages: () => void;
   unreadSupport: number;
   refreshUnreadSupport: () => void;
+  openDisputes: number;
+  refreshOpenDisputes: () => void;
   recentNotifications: CustomerNotificationItem[];
   ensureRecentNotificationsLoaded: () => void;
   markingAllNotificationsRead: boolean;
@@ -134,6 +136,8 @@ const PortalViewerContext = createContext<PortalViewerContextValue>({
   refreshUnreadMessages: () => {},
   unreadSupport: 0,
   refreshUnreadSupport: () => {},
+  openDisputes: 0,
+  refreshOpenDisputes: () => {},
   recentNotifications: [],
   ensureRecentNotificationsLoaded: () => {},
   markingAllNotificationsRead: false,
@@ -197,6 +201,8 @@ export function useAdminViewer() {
     adminId: ctx.userId,
     adminName: ctx.name,
     adminEmail: ctx.email,
+    openDisputes: ctx.openDisputes,
+    refreshOpenDisputes: ctx.refreshOpenDisputes,
     refreshProfile: ctx.refreshViewer,
   };
 }
@@ -215,6 +221,7 @@ export function PortalViewerProvider({
   initialXp = 0,
   initialLevel = 1,
   initialUnreadNotifications = 0,
+  initialOpenDisputes = 0,
   children,
 }: {
   portal: PortalId;
@@ -230,6 +237,7 @@ export function PortalViewerProvider({
   initialXp?: number;
   initialLevel?: number;
   initialUnreadNotifications?: number;
+  initialOpenDisputes?: number;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -321,6 +329,7 @@ export function PortalViewerProvider({
   const [unreadCount, setUnreadCount] = useState(initialUnreadNotifications);
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [unreadSupport, setUnreadSupport] = useState(0);
+  const [openDisputes, setOpenDisputes] = useState(initialOpenDisputes);
   const [recentNotifications, setRecentNotifications] = useState<
     CustomerNotificationItem[]
   >([]);
@@ -358,6 +367,20 @@ export function PortalViewerProvider({
       const supabase = createClient();
       const count = await fetchAdminUnreadSupportCount(supabase);
       setUnreadSupport(count);
+    })();
+  }, [userId, portal]);
+
+  const refreshOpenDisputes = useCallback(() => {
+    if (!userId || portal !== "admin") return;
+    void (async () => {
+      const supabase = createClient();
+      const { count, error } = await supabase
+        .from("jobs")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "Disputed");
+      if (!error && typeof count === "number") {
+        setOpenDisputes(count);
+      }
     })();
   }, [userId, portal]);
 
@@ -447,6 +470,7 @@ export function PortalViewerProvider({
     const supabase = createClient();
     let supportChannel: ReturnType<typeof supabase.channel> | null = null;
     let supportDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+    let disputesDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
     const loadSupportUnread = async () => {
       if (
@@ -462,10 +486,34 @@ export function PortalViewerProvider({
       }
     };
 
+    const loadOpenDisputes = async () => {
+      if (
+        !active ||
+        (typeof document !== "undefined" &&
+          document.visibilityState === "hidden")
+      ) {
+        return;
+      }
+      const { count, error } = await supabase
+        .from("jobs")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "Disputed");
+      if (active && !error && typeof count === "number") {
+        setOpenDisputes(count);
+      }
+    };
+
     const scheduleLoadSupport = () => {
       if (supportDebounceTimer) clearTimeout(supportDebounceTimer);
       supportDebounceTimer = setTimeout(() => {
         void loadSupportUnread();
+      }, 250);
+    };
+
+    const scheduleLoadDisputes = () => {
+      if (disputesDebounceTimer) clearTimeout(disputesDebounceTimer);
+      disputesDebounceTimer = setTimeout(() => {
+        void loadOpenDisputes();
       }, 250);
     };
 
@@ -503,15 +551,28 @@ export function PortalViewerProvider({
             if (active) scheduleLoadSupport();
           }
         )
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "jobs",
+          },
+          () => {
+            if (active) scheduleLoadDisputes();
+          }
+        )
         .subscribe();
     };
 
     void loadSupportUnread();
+    void loadOpenDisputes();
     void connectSupport();
 
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
         scheduleLoadSupport();
+        scheduleLoadDisputes();
       }
     };
     document.addEventListener("visibilitychange", handleVisibility);
@@ -520,6 +581,7 @@ export function PortalViewerProvider({
       active = false;
       stopAuth();
       if (supportDebounceTimer) clearTimeout(supportDebounceTimer);
+      if (disputesDebounceTimer) clearTimeout(disputesDebounceTimer);
       document.removeEventListener("visibilitychange", handleVisibility);
       if (supportChannel) {
         void supabase.removeChannel(supportChannel);
@@ -1250,6 +1312,8 @@ export function PortalViewerProvider({
       refreshUnreadMessages,
       unreadSupport,
       refreshUnreadSupport,
+      openDisputes,
+      refreshOpenDisputes,
       recentNotifications,
       ensureRecentNotificationsLoaded,
       markingAllNotificationsRead,
@@ -1288,6 +1352,8 @@ export function PortalViewerProvider({
       refreshUnreadMessages,
       unreadSupport,
       refreshUnreadSupport,
+      openDisputes,
+      refreshOpenDisputes,
       recentNotifications,
       ensureRecentNotificationsLoaded,
       markingAllNotificationsRead,

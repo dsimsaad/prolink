@@ -48,6 +48,7 @@ const CUSTOMER_ONLY_TYPES = new Set([
   "work_marked_done",
   "counter_offer_accepted",
   "counter_offer_declined",
+  "voucher_issued",
 ]);
 
 export function isHiddenNotificationType(type: string | null | undefined): boolean {

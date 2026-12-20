@@ -1,12 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ArrowRight, MapPin } from "lucide-react";
 import { Brand } from "./brand";
 import { siteConfig } from "@/config/site";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import {
+  forceScrollWindowToTop,
+  queueForceHomeScrollTop,
+} from "@/lib/navigation/home-scroll";
 
 export function SiteFooter() {
+  const pathname = usePathname();
   const { t, translateCategory } = useLanguage();
   const featuredCategories = siteConfig.categories.slice(0, 4);
   const city = t("common.city");
@@ -16,7 +22,16 @@ export function SiteFooter() {
       <div className="container">
         <div className="footer-grid">
           <div>
-            <Brand variant="footer" />
+            <Brand
+              variant="footer"
+              onClick={() => {
+                if (pathname === "/") {
+                  forceScrollWindowToTop();
+                } else {
+                  queueForceHomeScrollTop();
+                }
+              }}
+            />
             <p>
               {t("footer.taglineLine1", { city })}
               <br />

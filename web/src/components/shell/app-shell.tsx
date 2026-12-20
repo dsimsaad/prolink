@@ -24,6 +24,7 @@ export interface AppShellProps {
   initialXp?: number;
   initialLevel?: number;
   initialUnreadNotifications?: number;
+  initialOpenDisputes?: number;
   children: ReactNode;
 }
 
@@ -41,6 +42,7 @@ export function AppShell({
   initialXp = 0,
   initialLevel = 1,
   initialUnreadNotifications = 0,
+  initialOpenDisputes = 0,
   children,
 }: AppShellProps) {
   return (
@@ -61,6 +63,7 @@ export function AppShell({
             initialXp={initialXp}
             initialLevel={initialLevel}
             initialUnreadNotifications={initialUnreadNotifications}
+            initialOpenDisputes={initialOpenDisputes}
           >
             <AppShellFrame portal={portal}>{children}</AppShellFrame>
           </PortalViewerProvider>

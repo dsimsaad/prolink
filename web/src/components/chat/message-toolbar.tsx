@@ -186,15 +186,17 @@ export const MessageToolbar = memo(function MessageToolbar({
           : "opacity-0 pointer-events-none group-hover/msg:opacity-100 group-hover/msg:pointer-events-auto group-focus-within/msg:opacity-100 group-focus-within/msg:pointer-events-auto"
       )}
     >
-      <button
-        type="button"
-        aria-label="Add reaction"
-        aria-expanded={reactionPickerOpen}
-        onClick={() => setReactionPickerOpen((prev) => !prev)}
-        className="chat-state-layer inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)]"
-      >
-        <SmilePlus className="h-4 w-4" aria-hidden="true" />
-      </button>
+      {!isClosed && (
+        <button
+          type="button"
+          aria-label="Add reaction"
+          aria-expanded={reactionPickerOpen}
+          onClick={() => setReactionPickerOpen((prev) => !prev)}
+          className="chat-state-layer inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)]"
+        >
+          <SmilePlus className="h-4 w-4" aria-hidden="true" />
+        </button>
+      )}
 
       {!isClosed && (
         <button
@@ -226,7 +228,7 @@ export const MessageToolbar = memo(function MessageToolbar({
         )}
       />
 
-      {reactionPickerOpen && (
+      {!isClosed && reactionPickerOpen && (
         <div
           role="dialog"
           aria-label="Choose a reaction"

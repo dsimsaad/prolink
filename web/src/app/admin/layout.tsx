@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import {
   getCachedProfileRow,
   getCachedUnreadNotificationsCount,
+  getServerSupabase,
   getVerifiedUser,
 } from "@/lib/auth/server-viewer";
 import { AppShell } from "@/components/shell/app-shell";
@@ -22,9 +23,14 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     redirect("/sign-in?next=/admin");
   }
 
-  const [profile, unreadCount] = await Promise.all([
+  const supabase = await getServerSupabase();
+  const [profile, unreadCount, disputesCountRes] = await Promise.all([
     getCachedProfileRow(user.id),
     getCachedUnreadNotificationsCount(user.id),
+    supabase
+      .from("jobs")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "Disputed"),
   ]);
 
   if (!profile || profile.is_suspended) {
@@ -35,6 +41,11 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     redirect("/dashboard");
   }
 
+  const openDisputesCount =
+    !disputesCountRes.error && typeof disputesCountRes.count === "number"
+      ? disputesCountRes.count
+      : 0;
+
   return (
     <AppShell
       portal="admin"
@@ -43,6 +54,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       userEmail={user.email ?? ""}
       role="admin"
       initialUnreadNotifications={unreadCount}
+      initialOpenDisputes={openDisputesCount}
     >
       {children}
     </AppShell>

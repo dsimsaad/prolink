@@ -15,6 +15,7 @@ import {
   Menu,
   Shield,
   Star,
+  Ticket,
   User,
 } from "lucide-react";
 import { siteConfig } from "@/config/site";
@@ -164,6 +165,15 @@ export const TopBar = memo(function TopBar({ config }: { config: PortalConfig })
         icon: <User className="h-4 w-4" />,
       },
     ];
+
+    if (portal !== "admin") {
+      items.push({
+        key: "vouchers",
+        label: t("nav.vouchers"),
+        href: "/dashboard/vouchers",
+        icon: <Ticket className="h-4 w-4" />,
+      });
+    }
 
     if (portal === "professional" && professionalState === "approved") {
       items.push({

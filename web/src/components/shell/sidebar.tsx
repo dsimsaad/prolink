@@ -21,7 +21,6 @@ import {
   Mail,
   MessageSquare,
   MessageSquareText,
-  Radio,
   ScrollText,
   User,
   UserSearch,
@@ -88,8 +87,6 @@ export function NavIcon({
       return <BarChart3 {...props} />;
     case "audit":
       return <ScrollText {...props} />;
-    case "network":
-      return <Radio {...props} />;
     case "contact":
       return <Mail {...props} />;
     case "support":
@@ -111,7 +108,7 @@ export function SidebarNavList({
   onSelect?: () => void;
 }) {
   const pathname = usePathname();
-  const { unreadMessages, unreadSupport } = usePortalViewer();
+  const { unreadMessages, unreadSupport, openDisputes } = usePortalViewer();
   const { t, isRtl } = useLanguage();
   const totalItems = config.navGroups.reduce(
     (sum, group) => sum + group.items.length,
@@ -145,11 +142,15 @@ export function SidebarNavList({
                   ? unreadMessages
                   : item.icon === "support" && unreadSupport > 0
                     ? unreadSupport
-                    : 0;
+                    : item.icon === "disputes" && openDisputes > 0
+                      ? openDisputes
+                      : 0;
               const badgeLabel =
                 item.icon === "support"
                   ? t("shell.unreadSupport", { count: badgeCount })
-                  : t("shell.unreadMessages", { count: badgeCount });
+                  : item.icon === "disputes"
+                    ? t("shell.openDisputes", { count: badgeCount })
+                    : t("shell.unreadMessages", { count: badgeCount });
               const link = (
                 <Link
                   href={item.href}

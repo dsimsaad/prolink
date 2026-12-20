@@ -21,7 +21,6 @@ export type NavIconKey =
   | "categories"
   | "analytics"
   | "audit"
-  | "network"
   | "contact"
   | "support"
   | "activity";
@@ -154,7 +153,6 @@ export const PORTAL_CONFIGS: Record<PortalId, PortalConfig> = {
           { label: "Market insights", labelKey: "shell.nav.marketInsights", href: "/admin/market-insights", icon: "insights" },
           { label: "Insights", labelKey: "shell.nav.adminInsights", href: "/admin/insights", icon: "modelInsights" },
           { label: "Audit log", labelKey: "shell.nav.auditLog", href: "/admin/audit", icon: "audit" },
-          { label: "Network health", labelKey: "shell.nav.networkHealth", href: "/admin/network", icon: "network" },
         ],
       },
     ],

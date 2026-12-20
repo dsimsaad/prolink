@@ -100,6 +100,37 @@ export function formatNotificationContent(
       : "/dashboard/messages";
 
   switch (item.type) {
+    case "voucher_issued": {
+      const amountPkr =
+        typeof payload.amount_pkr === "number"
+          ? payload.amount_pkr
+          : typeof payload.amount_pkr === "string" &&
+              !Number.isNaN(Number(payload.amount_pkr))
+            ? Number(payload.amount_pkr)
+            : null;
+      const code =
+        typeof payload.code === "string" && payload.code.trim().length > 0
+          ? payload.code.trim()
+          : null;
+      return {
+        title: isUr
+          ? amountPkr
+            ? `${formatPkr(amountPkr)} کا واؤچر جاری کیا گیا`
+            : "نیا واؤچر جاری کیا گیا"
+          : amountPkr
+            ? `${formatPkr(amountPkr)} voucher received`
+            : "New voucher received",
+        body: isUr
+          ? code
+            ? `کوڈ ${code} اپنے اگلے کام کی پیشکش قبول کرتے وقت استعمال کریں۔`
+            : "اپنے اگلے کام پر رعایت کے لیے واؤچرز صفحہ کھولیں۔"
+          : code
+            ? `Use code ${code} when accepting an offer on your next job.`
+            : "Open your Vouchers tab to use it on your next job.",
+        href: "/dashboard/vouchers",
+        ctaLabel: isUr ? "واؤچرز دیکھیں" : "View vouchers",
+      };
+    }
     case "new_message":
       return {
         title: isUr

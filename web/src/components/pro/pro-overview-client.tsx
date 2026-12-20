@@ -264,7 +264,6 @@ export function ProOverviewClient({
       <Card>
         <CardHeader
           title={t("pro.needsAttention.title")}
-          description={t("pro.needsAttention.desc")}
           action={
             <Link
               href="/pro/jobs"

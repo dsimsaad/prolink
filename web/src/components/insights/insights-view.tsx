@@ -331,46 +331,37 @@ export function InsightsView({
 
       {/* Filter Bar */}
       <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-xs sm:flex-row sm:flex-wrap sm:items-center">
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <label
-              htmlFor="insights-category-filter"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600"
+        <div className="flex flex-wrap items-center gap-2.5">
+          <label
+            htmlFor="insights-category-filter"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600"
+          >
+            <SlidersHorizontal
+              className="h-3.5 w-3.5 text-slate-400"
+              aria-hidden="true"
+            />
+            Trade focus
+          </label>
+          <div className="relative">
+            <Select
+              id="insights-category-filter"
+              value={
+                selectedCategory === "all" ? "all" : String(selectedCategory)
+              }
+              onChange={(e) => {
+                const v = e.target.value;
+                setSelectedCategory(v === "all" ? "all" : Number(v));
+              }}
+              className="min-h-9 h-9 w-52 rounded-full border border-slate-200/90 bg-slate-50/80 py-1.5 pl-3.5 pr-3 text-xs font-medium text-slate-800 hover:border-slate-300 hover:bg-slate-100/70"
             >
-              <SlidersHorizontal
-                className="h-3.5 w-3.5 text-slate-400"
-                aria-hidden="true"
-              />
-              Trade focus
-            </label>
-            <div className="relative">
-              <Select
-                id="insights-category-filter"
-                value={
-                  selectedCategory === "all" ? "all" : String(selectedCategory)
-                }
-                onChange={(e) => {
-                  const v = e.target.value;
-                  setSelectedCategory(v === "all" ? "all" : Number(v));
-                }}
-                className="min-h-9 h-9 w-52 rounded-full border border-slate-200/90 bg-slate-50/80 py-1.5 pl-3.5 pr-3 text-xs font-medium text-slate-800 hover:border-slate-300 hover:bg-slate-100/70"
-              >
-                <option value="all">All service categories</option>
-                {payload.categories.map((cat) => (
-                  <option key={cat.id} value={String(cat.id)}>
-                    {cat.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
+              <option value="all">All service categories</option>
+              {payload.categories.map((cat) => (
+                <option key={cat.id} value={String(cat.id)}>
+                  {cat.name}
+                </option>
+              ))}
+            </Select>
           </div>
-          <p className="text-[11px] leading-snug text-slate-500">
-            Showing{" "}
-            <span className="font-semibold text-slate-700">
-              {selectedCategoryName}
-            </span>{" "}
-            ({rangeLabel})
-          </p>
         </div>
 
         <div

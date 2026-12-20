@@ -397,7 +397,7 @@ export function LandingPage() {
   }
 
   return (
-    <>
+    <div className="landing-page">
       <main id="main">
         {/* MINIMALIST CENTERED HERO + LIVE PRO SEARCH + CATEGORY STRIP */}
         <section className="tr-hero">
@@ -1157,6 +1157,6 @@ export function LandingPage() {
           onClose={() => setSignInTarget(null)}
         />
       ) : null}
-    </>
+    </div>
   );
 }

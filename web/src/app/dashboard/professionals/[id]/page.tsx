@@ -8,18 +8,26 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export default async function ProfessionalProfilePage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ request?: string }>;
+  searchParams: Promise<{ request?: string; fromJob?: string }>;
 }) {
   const [{ id }, resolvedSearchParams, user] = await Promise.all([
     params,
     searchParams,
     getCachedUser(),
   ]);
+
+  const fromJobId =
+    resolvedSearchParams.fromJob && UUID_REGEX.test(resolvedSearchParams.fromJob)
+      ? resolvedSearchParams.fromJob
+      : null;
 
   if (!user) {
     redirect(
@@ -41,8 +49,15 @@ export default async function ProfessionalProfilePage({
           title="Professional not found"
           description="This professional profile is unavailable or no longer active."
           action={
-            <ButtonLink href="/dashboard/professionals" variant="secondary">
-              Back to Find professionals
+            <ButtonLink
+              href={
+                fromJobId
+                  ? `/dashboard/jobs/${fromJobId}`
+                  : "/dashboard/professionals"
+              }
+              variant="secondary"
+            >
+              {fromJobId ? "Back to job" : "Back to Find professionals"}
             </ButtonLink>
           }
         />
@@ -59,6 +74,7 @@ export default async function ProfessionalProfilePage({
       openRequestInitially={resolvedSearchParams.request === "1"}
       initialIsFavorite={Boolean(favoritesState.savedAtMap[professional.profile_id])}
       favoritesDbReady={favoritesState.dbReady}
+      fromJobId={fromJobId}
     />
   );
 }

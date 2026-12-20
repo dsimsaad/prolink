@@ -9,6 +9,10 @@ import { BecomeProfessionalCta } from "./become-professional-cta";
 import { useNavigationAccount } from "./use-navigation-account";
 import { LanguageToggle } from "@/components/ui/language-toggle";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import {
+  forceScrollWindowToTop,
+  queueForceHomeScrollTop,
+} from "@/lib/navigation/home-scroll";
 import type { TranslationKey } from "@/lib/i18n/en";
 
 const navigation: { href: string; labelKey: TranslationKey }[] = [
@@ -70,19 +74,27 @@ export function HomeNavbar() {
     proState === "pending" ||
     proState === "rejected";
 
+  const brandHref = isLoggedIn
+    ? isAdmin
+      ? "/admin"
+      : hasProPortal
+        ? "/pro"
+        : "/dashboard"
+    : "/";
+
   return (
     <header className={`site-header ${scrolled ? "is-scrolled" : ""}`.trim()}>
       <div className="site-header-pill flex h-16 items-center justify-between gap-4 px-4 sm:px-6">
         <Brand
-          href={
-            isLoggedIn
-              ? isAdmin
-                ? "/admin"
-                : hasProPortal
-                  ? "/pro"
-                  : "/dashboard"
-              : "/"
-          }
+          href={brandHref}
+          onClick={() => {
+            if (brandHref !== "/") return;
+            if (pathname === "/") {
+              forceScrollWindowToTop();
+            } else {
+              queueForceHomeScrollTop();
+            }
+          }}
         />
 
         {/* Desktop Navigation Links */}
@@ -165,6 +177,15 @@ export function HomeNavbar() {
                     >
                       {isAdmin ? t("nav.adminPortal") : t("nav.myDashboard")}
                     </Link>
+                    {!isAdmin && (
+                      <Link
+                        href="/dashboard/vouchers"
+                        role="menuitem"
+                        onClick={() => setUserMenuOpen(false)}
+                      >
+                        {t("nav.vouchers")}
+                      </Link>
+                    )}
                     {!isAdmin && (
                       <BecomeProfessionalCta
                         variant="menu-item"
@@ -277,6 +298,15 @@ export function HomeNavbar() {
                   >
                     {isAdmin ? t("nav.adminPortal") : t("nav.dashboard")}
                   </Link>
+                  {!isAdmin && (
+                    <Link
+                      href="/dashboard/vouchers"
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[var(--border)] px-4 py-3 text-center text-sm font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-tint)]"
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      {t("nav.vouchers")}
+                    </Link>
+                  )}
                   <button
                     type="button"
                     className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-[var(--danger-soft)] px-4 py-3 text-center text-sm font-semibold text-[var(--danger)] transition hover:bg-[var(--danger-border)]"

@@ -69,6 +69,7 @@ export function ProfessionalDetailClient({
   openRequestInitially = false,
   initialIsFavorite = false,
   favoritesDbReady = false,
+  fromJobId = null,
 }: {
   userId: string;
   professional: MarketplaceProfessionalDetail;
@@ -77,6 +78,7 @@ export function ProfessionalDetailClient({
   openRequestInitially?: boolean;
   initialIsFavorite?: boolean;
   favoritesDbReady?: boolean;
+  fromJobId?: string | null;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -318,10 +320,18 @@ export function ProfessionalDetailClient({
     <div className="space-y-6">
       <PageHeader
         title={professional.full_name}
-        breadcrumbs={[
-          { label: "Find professionals", href: "/dashboard/professionals" },
-          { label: professional.full_name },
-        ]}
+        breadcrumbs={
+          fromJobId
+            ? [
+                { label: "My jobs", href: "/dashboard/jobs" },
+                { label: "Back to job", href: `/dashboard/jobs/${fromJobId}` },
+                { label: professional.full_name },
+              ]
+            : [
+                { label: "Find professionals", href: "/dashboard/professionals" },
+                { label: professional.full_name },
+              ]
+        }
         description={
           professional.category_names.length > 0
             ? professional.category_names.join(" · ")

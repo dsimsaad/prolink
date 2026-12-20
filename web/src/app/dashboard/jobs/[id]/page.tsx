@@ -1,6 +1,10 @@
 import { notFound, redirect } from "next/navigation";
-import { getCachedUser } from "@/lib/auth/server-viewer";
+import { getCachedUser, getServerSupabase } from "@/lib/auth/server-viewer";
 import { fetchCustomerJobDetail } from "@/lib/customer/queries";
+import {
+  fetchCustomerVouchers,
+  isVoucherActive,
+} from "@/lib/customer/vouchers";
 import { JobDetailClient } from "@/components/customer/job-detail-client";
 
 export default async function CustomerJobDetailPage({
@@ -14,6 +18,12 @@ export default async function CustomerJobDetailPage({
     redirect(`/sign-in?next=/dashboard/jobs/${encodeURIComponent(id)}`);
   }
 
+  const supabase = await getServerSupabase();
+  const [detail, vouchersState] = await Promise.all([
+    fetchCustomerJobDetail(id, user.id),
+    fetchCustomerVouchers(supabase, user.id),
+  ]);
+
   const {
     job,
     offers,
@@ -23,7 +33,7 @@ export default async function CustomerJobDetailPage({
     jobLocation,
     areas,
     conversationId,
-  } = await fetchCustomerJobDetail(id, user.id);
+  } = detail;
 
   if (!job) {
     notFound();
@@ -39,6 +49,7 @@ export default async function CustomerJobDetailPage({
       jobLocation={jobLocation}
       areas={areas}
       conversationId={conversationId}
+      availableVouchers={vouchersState.vouchers.filter(isVoucherActive)}
     />
   );
 }

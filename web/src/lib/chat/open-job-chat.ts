@@ -7,7 +7,7 @@ export function canChatOnJob(
 ): boolean {
   return (
     hasAssignedProfessional &&
-    (status === "Assigned" || status === "In progress" || status === "Disputed")
+    (status === "Assigned" || status === "In progress")
   );
 }
 

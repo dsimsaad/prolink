@@ -7,11 +7,13 @@ import { createClient } from "@/utils/supabase/client";
 import { fetchAdminJobs } from "@/lib/admin/queries";
 import type { AdminJobRow } from "@/lib/admin/types";
 import { PageHeader } from "@/components/shell/page-header";
+import { useAdminViewer } from "@/components/shell/shell-context";
 import { ButtonLink } from "@/components/ui/button";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { StatusChip } from "@/components/ui/status-chip";
 
 export default function AdminDisputesPage() {
+  const { refreshOpenDisputes } = useAdminViewer();
   const [rows, setRows] = useState<AdminJobRow[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -30,6 +32,7 @@ export default function AdminDisputesPage() {
       });
       setRows(result.rows);
       setTotalCount(result.totalCount);
+      refreshOpenDisputes();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load disputed jobs."
@@ -37,7 +40,7 @@ export default function AdminDisputesPage() {
     } finally {
       setLoading(false);
     }
-  }, [page]);
+  }, [page, refreshOpenDisputes]);
 
   useEffect(() => {
     const timer = setTimeout(() => {

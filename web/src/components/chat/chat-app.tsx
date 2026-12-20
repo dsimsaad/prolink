@@ -3,7 +3,7 @@
 import "@/styles/chat.css";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { MessageSquare, WifiOff } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { Drawer } from "@/components/ui/drawer";
@@ -131,7 +131,7 @@ function ChatThreadPane({
   );
 
   const handleRequestEditLast = useCallback(() => {
-    if (thread.isDisputed) return;
+    if (thread.isDisputed || thread.isClosed) return;
     const now = Date.now();
     const msgs = threadMessagesRef.current;
     for (let i = msgs.length - 1; i >= 0; i -= 1) {
@@ -147,7 +147,7 @@ function ChatThreadPane({
         return;
       }
     }
-  }, [thread.isDisputed, userId]);
+  }, [thread.isDisputed, thread.isClosed, userId]);
 
   const handleReact = useCallback(
     (messageId: string, emoji: string) => {
@@ -328,7 +328,11 @@ function ChatThreadPane({
         <MessageComposer
           userId={userId}
           disabled={thread.isClosed}
-          disabledReason={t("chat.lockedChat")}
+          disabledReason={
+            thread.isDisputed
+              ? t("chat.disputedLockedChat")
+              : t("chat.lockedChat")
+          }
           otherUserName={detail.other_user_name}
           replyTo={replyTo}
           editingMessage={editingMessage}
@@ -403,6 +407,20 @@ function ChatThreadPane({
   );
 }
 
+function extractConversationIdFromPath(
+  pathname: string | null,
+  basePath: string
+): string | null {
+  if (!pathname || !pathname.startsWith(`${basePath}/`)) return null;
+  const segment = pathname.slice(basePath.length + 1).split("/")[0];
+  if (!segment) return null;
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 export function ChatApp({
   basePath,
   portal,
@@ -410,18 +428,22 @@ export function ChatApp({
   userName,
   initialConversationId = null,
 }: ChatAppProps) {
-  const router = useRouter();
+  const pathname = usePathname();
   const { setUnreadMessages } = usePortalViewer();
   const { t } = useLanguage();
+  const hasMessagesPath =
+    pathname === basePath || Boolean(pathname?.startsWith(`${basePath}/`));
+  const urlConversationId = hasMessagesPath
+    ? extractConversationIdFromPath(pathname, basePath)
+    : initialConversationId;
+
   const [selectedId, setSelectedId] = useState<string | null>(
-    initialConversationId
+    urlConversationId
   );
-  const [prevInitialId, setPrevInitialId] = useState<string | null>(
-    initialConversationId
-  );
-  if (prevInitialId !== initialConversationId) {
-    setPrevInitialId(initialConversationId);
-    setSelectedId(initialConversationId);
+  const [prevUrlId, setPrevUrlId] = useState<string | null>(urlConversationId);
+  if (prevUrlId !== urlConversationId) {
+    setPrevUrlId(urlConversationId);
+    setSelectedId(urlConversationId);
   }
 
   const inbox = useInbox(userId, selectedId);
@@ -434,6 +456,7 @@ export function ChatApp({
   }, [inbox.loading, inbox.totalUnread, setUnreadMessages]);
 
   function handleSelectConversation(convId: string) {
+    if (convId === selectedId) return;
     const target = inbox.conversations.find((c) => c.id === convId);
     const targetSeq = target?.last_message_seq ?? 0;
     inbox.markLocalRead(convId, targetSeq);
@@ -445,12 +468,12 @@ export function ChatApp({
       });
     }
     setSelectedId(convId);
-    router.push(`${basePath}/${encodeURIComponent(convId)}`);
+    window.history.pushState(null, "", `${basePath}/${encodeURIComponent(convId)}`);
   }
 
   function handleBackToList() {
     setSelectedId(null);
-    router.push(basePath);
+    window.history.pushState(null, "", basePath);
   }
 
   const showThreadOnSmall = Boolean(selectedId);

@@ -412,8 +412,40 @@ export async function setUserSuspendedRpc(
   supabase: SupabaseClient,
   userId: string,
   suspended: boolean,
-  reason: string
+  reason: string,
+  suspendedUntil?: string | null
 ): Promise<void> {
+  if (suspended && suspendedUntil) {
+    const { error } = await supabase.rpc("admin_set_user_suspended", {
+      p_user_id: userId,
+      p_suspended: true,
+      p_reason: reason,
+      p_suspended_until: suspendedUntil,
+    });
+    if (!error) return;
+
+    const isMissingOverload =
+      error.code === "PGRST202" ||
+      error.message.includes("Could not find the function") ||
+      error.message.includes("does not exist");
+
+    if (!isMissingOverload) {
+      throw new Error(error.message);
+    }
+
+    // Fallback when migration 045 hasn't been applied yet: embed expiry marker in reason.
+    const fallbackReason = `${reason} [until: ${suspendedUntil}]`;
+    const fallbackRes = await supabase.rpc("admin_set_user_suspended", {
+      p_user_id: userId,
+      p_suspended: true,
+      p_reason: fallbackReason,
+    });
+    if (fallbackRes.error) {
+      throw new Error(fallbackRes.error.message);
+    }
+    return;
+  }
+
   const { error } = await supabase.rpc("admin_set_user_suspended", {
     p_user_id: userId,
     p_suspended: suspended,
