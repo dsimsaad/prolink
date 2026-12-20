@@ -2,9 +2,12 @@
 
 /**
  * Single shared IntersectionObserver for all below-the-fold reveal elements.
- * - threshold: 0.2, rootMargin: "0px 0px -10% 0px"
+ * - threshold: 0, rootMargin: "120px 0px 180px 0px" so sections start revealing
+ *   just before entering the viewport instead of leaving blank space below.
  * - Each element animates ONCE and is immediately unobserved.
- * - Elements already in the viewport at registration reveal immediately.
+ * - Per-batch delay normalization strips dead delay from later rows/items
+ *   while preserving stagger within a sibling batch entering together.
+ * - Elements already in or above the viewport reveal immediately.
  * - 2.5s post-load safety timeout guarantees no element stays hidden.
  */
 
@@ -62,6 +65,13 @@ function scheduleSafetyReveal() {
   }
 }
 
+function parseRevealDelayMs(el: HTMLElement): number {
+  const raw = el.style.getPropertyValue("--reveal-delay").trim();
+  if (!raw) return 0;
+  const parsed = Number.parseFloat(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
 function getObserver(): IntersectionObserver | null {
   if (typeof window === "undefined" || !("IntersectionObserver" in window)) {
     return null;
@@ -69,16 +79,42 @@ function getObserver(): IntersectionObserver | null {
   if (!sharedObserver) {
     sharedObserver = new IntersectionObserver(
       (entries, obs) => {
+        const toReveal: HTMLElement[] = [];
         for (const entry of entries) {
-          if (entry.isIntersecting) {
-            revealElement(entry.target);
+          if (entry.isIntersecting || entry.boundingClientRect.bottom < 0) {
+            toReveal.push(entry.target as HTMLElement);
             obs.unobserve(entry.target);
           }
         }
+
+        if (toReveal.length === 0) return;
+
+        // Normalize --reveal-delay per parent batch so items entering in later
+        // scroll batches do not wait through cumulative earlier-row delays.
+        const minDelayByParent = new Map<HTMLElement, number>();
+        for (const el of toReveal) {
+          const parent = el.parentElement;
+          if (!parent) continue;
+          const delay = parseRevealDelayMs(el);
+          const currentMin = minDelayByParent.get(parent);
+          if (currentMin === undefined || delay < currentMin) {
+            minDelayByParent.set(parent, delay);
+          }
+        }
+
+        for (const el of toReveal) {
+          const parent = el.parentElement;
+          const minDelay = parent ? (minDelayByParent.get(parent) ?? 0) : 0;
+          if (minDelay > 0) {
+            const normalized = Math.max(0, parseRevealDelayMs(el) - minDelay);
+            el.style.setProperty("--reveal-delay", `${normalized}ms`);
+          }
+          revealElement(el);
+        }
       },
       {
-        threshold: 0.2,
-        rootMargin: "0px 0px -10% 0px",
+        threshold: 0,
+        rootMargin: "120px 0px 180px 0px",
       }
     );
   }
