@@ -27,12 +27,30 @@ function readClientCookie(name: string): string | null {
   return null;
 }
 
-export function readLanguageCookieClient(): LanguagePreference | null {
-  const raw = readClientCookie(LANG_COOKIE_NAME);
-  if (raw === "en" || raw === "ur") {
-    return raw;
+export function parseLanguageCookie(
+  value: string | null | undefined
+): LanguagePreference | null {
+  if (value === "en" || value === "ur") {
+    return value;
   }
   return null;
+}
+
+export function readLanguageCookieClient(): LanguagePreference | null {
+  return parseLanguageCookie(readClientCookie(LANG_COOKIE_NAME));
+}
+
+export function readStoredLanguagePreferenceClient(): LanguagePreference | null {
+  const cookieLang = readLanguageCookieClient();
+  if (cookieLang) {
+    return cookieLang;
+  }
+  if (typeof window === "undefined") return null;
+  try {
+    return parseLanguageCookie(window.localStorage.getItem(LANG_COOKIE_NAME));
+  } catch {
+    return null;
+  }
 }
 
 export function writeLanguageCookie(lang: LanguagePreference): void {
@@ -64,6 +82,8 @@ export function hasSupabaseAuthCookieClient(): boolean {
  * Clears all client-accessible Supabase auth cookies and browser storage tokens
  * before navigating to `/auth/sign-out` so no stale client session can trigger
  * a bounce back to `/dashboard` -> `/sign-in`.
+ *
+ * `LANG_COOKIE_NAME` (`prolink_lang`) is intentionally preserved across sign-out.
  */
 export function clearClientAuthStorage(): void {
   if (typeof document !== "undefined") {

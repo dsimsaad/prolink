@@ -12,7 +12,10 @@ import {
   syncStoredLanguageClient,
   useLanguage,
 } from "@/lib/i18n/LanguageContext";
-import { writeModeCookie } from "@/lib/preferences/cookies";
+import {
+  readStoredLanguagePreferenceClient,
+  writeModeCookie,
+} from "@/lib/preferences/cookies";
 import {
   GENDER_VALUES,
   getGenderTranslationKey,
@@ -165,7 +168,7 @@ export function ProfessionalSignInForm() {
           setMessage(check.message);
           setLoading(false);
         } else {
-          if (check.preferredLanguage) {
+          if (!readStoredLanguagePreferenceClient() && check.preferredLanguage) {
             syncStoredLanguageClient(check.preferredLanguage);
           }
           if (check.preferredMode) {
@@ -219,7 +222,7 @@ export function ProfessionalSignInForm() {
             setMessage(check.message);
             setLoading(false);
           } else {
-            if (check.preferredLanguage) {
+            if (!readStoredLanguagePreferenceClient() && check.preferredLanguage) {
               syncStoredLanguageClient(check.preferredLanguage);
             }
             if (check.preferredMode) {

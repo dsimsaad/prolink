@@ -19,5 +19,13 @@ export default async function CustomerVouchersPage() {
   const supabase = await getServerSupabase();
   const { vouchers, dbReady } = await fetchCustomerVouchers(supabase, user.id);
 
-  return <VouchersClient initialVouchers={vouchers} dbReady={dbReady} />;
+  const renderedAtIso = new Date().toISOString();
+
+  return (
+    <VouchersClient
+      initialVouchers={vouchers}
+      dbReady={dbReady}
+      renderedAtIso={renderedAtIso}
+    />
+  );
 }

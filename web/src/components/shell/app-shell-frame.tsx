@@ -29,7 +29,10 @@ import { TopBar } from "@/components/shell/top-bar";
 import { PortalRouteWarmer } from "@/components/shell/portal-route-warmer";
 import { SupportChatLauncher } from "@/components/support/support-chat-launcher";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { writeModeCookie } from "@/lib/preferences/cookies";
+import {
+  readStoredLanguagePreferenceClient,
+  writeModeCookie,
+} from "@/lib/preferences/cookies";
 import {
   persistAccountMode,
   seedAccountLanguageIfUnset,
@@ -50,7 +53,7 @@ export function AppShellFrame({
 }) {
   const pathname = usePathname();
   const config = PORTAL_CONFIGS[portal];
-  const { lang, t, translateStatus } = useLanguage();
+  const { t, translateStatus } = useLanguage();
   const {
     userId,
     professionalState,
@@ -96,8 +99,10 @@ export function AppShellFrame({
 
   // Seed account preferred_language once on mount if a logged-in user has never persisted one yet.
   useEffect(() => {
-    void seedAccountLanguageIfUnset(lang);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const explicitLang = readStoredLanguagePreferenceClient();
+    if (explicitLang) {
+      void seedAccountLanguageIfUnset(explicitLang);
+    }
   }, []);
 
   async function handleSaveGateGender(e: React.FormEvent) {

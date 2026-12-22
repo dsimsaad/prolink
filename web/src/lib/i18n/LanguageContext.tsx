@@ -14,6 +14,7 @@ import { en, type TranslationKey } from "./en";
 import {
   LANG_COOKIE_NAME,
   readLanguageCookieClient,
+  readStoredLanguagePreferenceClient,
   writeLanguageCookie,
 } from "@/lib/preferences/cookies";
 import { persistAccountLanguage } from "@/lib/preferences/account-preferences";
@@ -41,16 +42,11 @@ const listeners = new Set<() => void>();
 
 function readStoredLanguage(): Language {
   if (typeof window === "undefined") return "en";
-  const cookieLang = readLanguageCookieClient();
-  if (cookieLang) {
-    return cookieLang;
-  }
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    return stored === "ur" ? "ur" : "en";
-  } catch {
-    return "en";
-  }
+  return readStoredLanguagePreferenceClient() ?? "en";
+}
+
+if (typeof window !== "undefined" && readStoredLanguage() === "ur") {
+  void preloadUrduDictionary();
 }
 
 let revealSkipTimer: number | null = null;
@@ -174,16 +170,19 @@ export function LanguageProvider({
         document.documentElement.classList.remove(urduFontClassName);
       }
     }
-    // Keep cookie and localStorage aligned with the active language
-    if (readLanguageCookieClient() !== lang) {
-      writeLanguageCookie(lang);
-    }
-    try {
-      if (window.localStorage.getItem(STORAGE_KEY) !== lang) {
-        window.localStorage.setItem(STORAGE_KEY, lang);
+    // Keep cookie and localStorage aligned only when an explicit preference exists
+    const explicit = readStoredLanguagePreferenceClient();
+    if (explicit) {
+      if (readLanguageCookieClient() !== explicit) {
+        writeLanguageCookie(explicit);
       }
-    } catch {
-      // Ignore restricted storage.
+      try {
+        if (window.localStorage.getItem(STORAGE_KEY) !== explicit) {
+          window.localStorage.setItem(STORAGE_KEY, explicit);
+        }
+      } catch {
+        // Ignore restricted storage.
+      }
     }
   }, [lang, urduFontClassName]);
 

@@ -15,6 +15,7 @@ import {
   LANG_COOKIE_NAME,
   MODE_COOKIE_NAME,
   PREFERENCE_COOKIE_MAX_AGE,
+  parseLanguageCookie,
   type LanguagePreference,
   type PortalModePreference,
 } from "@/lib/preferences/cookies";
@@ -122,9 +123,13 @@ export async function resolvePostLoginAction(
     profile,
     user
   );
+  const browserLanguage = parseLanguageCookie(
+    cookieStore.get(LANG_COOKIE_NAME)?.value
+  );
+  const effectiveLanguage = browserLanguage ?? preferredLanguage;
 
-  if (preferredLanguage) {
-    cookieStore.set(LANG_COOKIE_NAME, preferredLanguage, {
+  if (effectiveLanguage) {
+    cookieStore.set(LANG_COOKIE_NAME, effectiveLanguage, {
       path: "/",
       maxAge: PREFERENCE_COOKIE_MAX_AGE,
       sameSite: "lax",
@@ -136,7 +141,7 @@ export async function resolvePostLoginAction(
     return {
       status: "ok",
       destination: "/admin",
-      preferredLanguage,
+      preferredLanguage: effectiveLanguage,
       preferredMode: null,
     };
   }
@@ -155,7 +160,7 @@ export async function resolvePostLoginAction(
     return {
       status: "ok",
       destination: getSignInDestination(requestedNext, requestedRole),
-      preferredLanguage,
+      preferredLanguage: effectiveLanguage,
       preferredMode,
     };
   }
@@ -182,7 +187,7 @@ export async function resolvePostLoginAction(
   return {
     status: "ok",
     destination: defaultDest,
-    preferredLanguage,
+    preferredLanguage: effectiveLanguage,
     preferredMode: resolvedMode,
   };
 }

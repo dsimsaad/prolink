@@ -15,6 +15,7 @@ import {
 } from "@/lib/i18n/LanguageContext";
 import {
   hasSupabaseAuthCookieClient,
+  readStoredLanguagePreferenceClient,
   writeModeCookie,
 } from "@/lib/preferences/cookies";
 import {
@@ -93,7 +94,7 @@ export function SignInForm({
         setIsSuccessMessage(false);
         return;
       }
-      if (check.preferredLanguage) {
+      if (!readStoredLanguagePreferenceClient() && check.preferredLanguage) {
         syncStoredLanguageClient(check.preferredLanguage);
       }
       if (check.preferredMode) {
@@ -177,7 +178,7 @@ export function SignInForm({
             await supabase.auth.signOut();
             setMessage(check.message);
           } else {
-            if (check.preferredLanguage) {
+            if (!readStoredLanguagePreferenceClient() && check.preferredLanguage) {
               syncStoredLanguageClient(check.preferredLanguage);
             }
             if (check.preferredMode) {
@@ -226,7 +227,7 @@ export function SignInForm({
             await supabase.auth.signOut();
             setMessage(check.message);
           } else {
-            if (check.preferredLanguage) {
+            if (!readStoredLanguagePreferenceClient() && check.preferredLanguage) {
               syncStoredLanguageClient(check.preferredLanguage);
             }
             if (check.preferredMode) {

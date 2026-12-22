@@ -66,7 +66,7 @@ export const metadata: Metadata = {
 
 function buildLanguageHeadScript(urduFontClass: string): string {
   const safeClass = JSON.stringify(urduFontClass);
-  return `(function(){try{var c=document.cookie.match(/(?:^|; )prolink_lang=([^;]*)/);var l=c?decodeURIComponent(c[1]):localStorage.getItem("prolink_lang");if(l==="ur"){var r=document.documentElement;r.lang="ur";r.dir="rtl";r.dataset.lang="ur";r.classList.add(${safeClass});}}catch(e){}})();`;
+  return `(function(){try{var c=document.cookie.match(/(?:^|; )prolink_lang=([^;]*)/);var cv=c?decodeURIComponent(c[1]):null;var l=(cv==="en"||cv==="ur")?cv:localStorage.getItem("prolink_lang");if(l==="ur"){var r=document.documentElement;r.lang="ur";r.dir="rtl";r.dataset.lang="ur";r.classList.add(${safeClass});}}catch(e){}})();`;
 }
 
 export default function RootLayout({

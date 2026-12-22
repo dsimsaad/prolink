@@ -1,4 +1,9 @@
-import { clearClientAuthStorage } from "@/lib/preferences/cookies";
+import {
+  clearClientAuthStorage,
+  LANG_COOKIE_NAME,
+  readStoredLanguagePreferenceClient,
+  writeLanguageCookie,
+} from "@/lib/preferences/cookies";
 import { clearOAuthDestination } from "@/utils/oauth-navigation";
 
 const SIGNING_OUT_STORAGE_KEY = "prolink:signing-out";
@@ -76,6 +81,7 @@ export async function performClientSignOut(): Promise<void> {
   if (signOutInFlight) return;
   signOutInFlight = true;
 
+  const preservedLang = readStoredLanguagePreferenceClient();
   markSigningOutClient();
   clearOAuthDestination();
 
@@ -99,6 +105,15 @@ export async function performClientSignOut(): Promise<void> {
     ),
     400
   );
+
+  if (preservedLang) {
+    writeLanguageCookie(preservedLang);
+    try {
+      window.localStorage.setItem(LANG_COOKIE_NAME, preservedLang);
+    } catch {
+      // Ignore storage write errors
+    }
+  }
 
   if (typeof window !== "undefined") {
     window.location.replace("/?signed_out=1");

@@ -14,6 +14,7 @@ import {
   LANG_COOKIE_NAME,
   MODE_COOKIE_NAME,
   PREFERENCE_COOKIE_MAX_AGE,
+  parseLanguageCookie,
 } from "@/lib/preferences/cookies";
 import { extractUserAccountPreferences } from "@/lib/preferences/server-preferences";
 
@@ -140,6 +141,10 @@ export async function GET(request: Request) {
 
         const { preferredLanguage, preferredMode } =
           extractUserAccountPreferences(profile, user);
+        const browserLanguage = parseLanguageCookie(
+          cookieStore.get(LANG_COOKIE_NAME)?.value
+        );
+        const effectiveLanguage = browserLanguage ?? preferredLanguage;
 
         const proStatus = proProfileRes.data?.status;
         const defaultDestination =
@@ -158,8 +163,8 @@ export async function GET(request: Request) {
 
         const res = NextResponse.redirect(buildTarget(destination));
         res.cookies.delete("prolink_oauth_next");
-        if (preferredLanguage) {
-          res.cookies.set(LANG_COOKIE_NAME, preferredLanguage, {
+        if (effectiveLanguage) {
+          res.cookies.set(LANG_COOKIE_NAME, effectiveLanguage, {
             path: "/",
             maxAge: PREFERENCE_COOKIE_MAX_AGE,
             sameSite: "lax",
