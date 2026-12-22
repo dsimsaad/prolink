@@ -44,6 +44,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Checkbox, Select } from "@/components/ui/form-controls";
 import { SegmentedControl } from "@/components/ui/tabs";
 import { useProgressiveList } from "@/components/ui/use-progressive-list";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 const PAGE_SIZE = 12;
 
@@ -57,10 +58,142 @@ interface OpportunitiesClientProps {
 
 export type JobSortBy =
   | "newest"
+  | "urgent"
   | "nearest"
   | "price_high"
   | "price_low"
-  | "urgent";
+  | "fewest_offers";
+
+type PostedWithinFilter = "all" | "24h" | "3d" | "7d";
+type CompetitionFilter = "all" | "no_offers" | "low";
+type BudgetFilter = "all" | "under_5k" | "5k_20k" | "over_20k" | "open_budget";
+
+const POSTED_WINDOW_MS: Record<Exclude<PostedWithinFilter, "all">, number> = {
+  "24h": 24 * 60 * 60 * 1000,
+  "3d": 3 * 24 * 60 * 60 * 1000,
+  "7d": 7 * 24 * 60 * 60 * 1000,
+};
+
+function filterOpportunitiesList(
+  jobs: OpportunityJobRow[],
+  filters: {
+    showAllMatches: boolean;
+    myCategorySet: Set<number>;
+    myAreaSet: Set<number>;
+    selectedCategoryId: string;
+    selectedAreaId: string;
+    urgencyFilter: "all" | "urgent" | "normal";
+    budgetFilter: BudgetFilter;
+    postedWithin: PostedWithinFilter;
+    competitionFilter: CompetitionFilter;
+    hideQuoted: boolean;
+    withPhotosOnly: boolean;
+    directOnly: boolean;
+    keyword: string;
+    nowMs: number;
+  }
+): OpportunityJobRow[] {
+  const cleanQuery = filters.keyword.trim().toLowerCase();
+  const windowMs =
+    filters.postedWithin !== "all"
+      ? POSTED_WINDOW_MS[filters.postedWithin]
+      : 0;
+
+  return jobs.filter((job) => {
+    if (filters.directOnly && !job.is_direct_request) {
+      return false;
+    }
+
+    if (!filters.showAllMatches && !job.is_direct_request) {
+      if (
+        filters.myCategorySet.size > 0 &&
+        !filters.myCategorySet.has(job.category_id)
+      ) {
+        return false;
+      }
+      if (
+        filters.myAreaSet.size > 0 &&
+        !filters.myAreaSet.has(job.area_id)
+      ) {
+        return false;
+      }
+    }
+
+    if (
+      filters.selectedCategoryId !== "all" &&
+      job.category_id !== Number(filters.selectedCategoryId)
+    ) {
+      return false;
+    }
+
+    if (
+      filters.selectedAreaId !== "all" &&
+      job.area_id !== Number(filters.selectedAreaId)
+    ) {
+      return false;
+    }
+
+    if (
+      filters.urgencyFilter !== "all" &&
+      job.urgency !== filters.urgencyFilter
+    ) {
+      return false;
+    }
+
+    if (filters.hideQuoted && job.my_offer !== null) {
+      return false;
+    }
+
+    if (filters.withPhotosOnly && (job.images?.length ?? 0) === 0) {
+      return false;
+    }
+
+    if (
+      filters.competitionFilter === "no_offers" &&
+      job.active_offer_count !== 0
+    ) {
+      return false;
+    }
+
+    if (filters.competitionFilter === "low" && job.active_offer_count > 3) {
+      return false;
+    }
+
+    if (filters.postedWithin !== "all" && filters.nowMs > 0) {
+      const createdMs = Date.parse(job.created_at);
+      if (!Number.isNaN(createdMs) && filters.nowMs - createdMs > windowMs) {
+        return false;
+      }
+    }
+
+    if (filters.budgetFilter !== "all") {
+      const refBudget = job.budget_max ?? job.budget_min;
+      if (filters.budgetFilter === "open_budget") {
+        if (refBudget !== null) return false;
+      } else if (refBudget === null) {
+        return false;
+      } else if (filters.budgetFilter === "under_5k" && refBudget >= 5000) {
+        return false;
+      } else if (
+        filters.budgetFilter === "5k_20k" &&
+        (refBudget < 5000 || refBudget > 20000)
+      ) {
+        return false;
+      } else if (filters.budgetFilter === "over_20k" && refBudget <= 20000) {
+        return false;
+      }
+    }
+
+    if (cleanQuery.length > 0) {
+      const hay = `${job.title} ${job.description} ${job.category_name} ${job.area_name}`.toLowerCase();
+      if (!hay.includes(cleanQuery)) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+}
 
 const OpportunityJobCard = memo(function OpportunityJobCard({
   job,
@@ -220,19 +353,23 @@ export function OpportunitiesClient({
   myAreaIds,
 }: OpportunitiesClientProps) {
   const router = useRouter();
+  const { t, pick, translateCategory } = useLanguage();
   const [showAllMatches, setShowAllMatches] = useState(true);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("all");
   const [selectedAreaId, setSelectedAreaId] = useState<string>("all");
   const [urgencyFilter, setUrgencyFilter] = useState<
     "all" | "urgent" | "normal"
   >("all");
-  const [budgetFilter, setBudgetFilter] = useState<
-    "all" | "under_5k" | "5k_20k" | "over_20k" | "open_budget"
-  >("all");
+  const [budgetFilter, setBudgetFilter] = useState<BudgetFilter>("all");
+  const [postedWithin, setPostedWithin] = useState<PostedWithinFilter>("all");
+  const [competitionFilter, setCompetitionFilter] =
+    useState<CompetitionFilter>("all");
   const [sortBy, setSortBy] = useState<JobSortBy>("newest");
   const [keyword, setKeyword] = useState("");
   const [hideQuoted, setHideQuoted] = useState(false);
+  const [withPhotosOnly, setWithPhotosOnly] = useState(false);
   const [directOnly, setDirectOnly] = useState(false);
+  const [filterNowMs, setFilterNowMs] = useState<number>(0);
   const [page, setPage] = useState(1);
   const [viewMode, setViewMode] = useState<"list" | "map">("list");
   const [travelHints, setTravelHints] = useState<Record<string, number>>({});
@@ -245,11 +382,14 @@ export function OpportunitiesClient({
   const [draftUrgency, setDraftUrgency] = useState<"all" | "urgent" | "normal">(
     "all"
   );
-  const [draftBudget, setDraftBudget] = useState<
-    "all" | "under_5k" | "5k_20k" | "over_20k" | "open_budget"
-  >("all");
+  const [draftBudget, setDraftBudget] = useState<BudgetFilter>("all");
+  const [draftPostedWithin, setDraftPostedWithin] =
+    useState<PostedWithinFilter>("all");
+  const [draftCompetition, setDraftCompetition] =
+    useState<CompetitionFilter>("all");
   const [draftSortBy, setDraftSortBy] = useState<JobSortBy>("newest");
   const [draftHideQuoted, setDraftHideQuoted] = useState(false);
+  const [draftWithPhotosOnly, setDraftWithPhotosOnly] = useState(false);
   const [draftDirectOnly, setDraftDirectOnly] = useState(false);
 
   const marqueeViewportRef = useRef<HTMLDivElement>(null);
@@ -276,6 +416,19 @@ export function OpportunitiesClient({
     }
     return [...mine, ...others];
   }, [categories, myCategorySet]);
+
+  const orderedAreas = useMemo(() => {
+    const mine: AreaOption[] = [];
+    const others: AreaOption[] = [];
+    for (const a of areas) {
+      if (myAreaSet.has(a.id)) {
+        mine.push(a);
+      } else {
+        others.push(a);
+      }
+    }
+    return [...mine, ...others];
+  }, [areas, myAreaSet]);
 
   const directRequestCount = useMemo(
     () => initialJobs.filter((j) => j.is_direct_request).length,
@@ -442,70 +595,21 @@ export function OpportunitiesClient({
   const activeTravelHints = sortBy === "nearest" ? travelHints : null;
 
   const filteredJobs = useMemo(() => {
-    const cleanQuery = keyword.trim().toLowerCase();
-
-    const matches = initialJobs.filter((job) => {
-      if (directOnly && !job.is_direct_request) {
-        return false;
-      }
-
-      if (!showAllMatches && !job.is_direct_request) {
-        if (myCategorySet.size > 0 && !myCategorySet.has(job.category_id)) {
-          return false;
-        }
-        if (myAreaSet.size > 0 && !myAreaSet.has(job.area_id)) {
-          return false;
-        }
-      }
-
-      if (
-        selectedCategoryId !== "all" &&
-        job.category_id !== Number(selectedCategoryId)
-      ) {
-        return false;
-      }
-
-      if (
-        selectedAreaId !== "all" &&
-        job.area_id !== Number(selectedAreaId)
-      ) {
-        return false;
-      }
-
-      if (urgencyFilter !== "all" && job.urgency !== urgencyFilter) {
-        return false;
-      }
-
-      if (hideQuoted && job.my_offer !== null) {
-        return false;
-      }
-
-      if (budgetFilter !== "all") {
-        const refBudget = job.budget_max ?? job.budget_min;
-        if (budgetFilter === "open_budget") {
-          if (refBudget !== null) return false;
-        } else if (refBudget === null) {
-          return false;
-        } else if (budgetFilter === "under_5k" && refBudget >= 5000) {
-          return false;
-        } else if (
-          budgetFilter === "5k_20k" &&
-          (refBudget < 5000 || refBudget > 20000)
-        ) {
-          return false;
-        } else if (budgetFilter === "over_20k" && refBudget <= 20000) {
-          return false;
-        }
-      }
-
-      if (cleanQuery.length > 0) {
-        const hay = `${job.title} ${job.description} ${job.category_name} ${job.area_name}`.toLowerCase();
-        if (!hay.includes(cleanQuery)) {
-          return false;
-        }
-      }
-
-      return true;
+    const matches = filterOpportunitiesList(initialJobs, {
+      showAllMatches,
+      myCategorySet,
+      myAreaSet,
+      selectedCategoryId,
+      selectedAreaId,
+      urgencyFilter,
+      budgetFilter,
+      postedWithin,
+      competitionFilter,
+      hideQuoted,
+      withPhotosOnly,
+      directOnly,
+      keyword,
+      nowMs: filterNowMs,
     });
 
     if (sortBy === "urgent") {
@@ -550,6 +654,15 @@ export function OpportunitiesClient({
       });
     }
 
+    if (sortBy === "fewest_offers") {
+      return list.sort((a, b) => {
+        if (a.active_offer_count !== b.active_offer_count) {
+          return a.active_offer_count - b.active_offer_count;
+        }
+        return b.created_at.localeCompare(a.created_at);
+      });
+    }
+
     // Default: newest recent jobs first
     return list.sort((a, b) => b.created_at.localeCompare(a.created_at));
   }, [
@@ -560,12 +673,53 @@ export function OpportunitiesClient({
     selectedCategoryId,
     selectedAreaId,
     urgencyFilter,
-    hideQuoted,
-    directOnly,
     budgetFilter,
+    postedWithin,
+    competitionFilter,
+    hideQuoted,
+    withPhotosOnly,
+    directOnly,
     keyword,
+    filterNowMs,
     sortBy,
     activeTravelHints,
+  ]);
+
+  const draftMatchCount = useMemo(() => {
+    if (!filterModalOpen) return 0;
+    return filterOpportunitiesList(initialJobs, {
+      showAllMatches: draftShowAllMatches,
+      myCategorySet,
+      myAreaSet,
+      selectedCategoryId: draftCategoryId,
+      selectedAreaId: draftAreaId,
+      urgencyFilter: draftUrgency,
+      budgetFilter: draftBudget,
+      postedWithin: draftPostedWithin,
+      competitionFilter: draftCompetition,
+      hideQuoted: draftHideQuoted,
+      withPhotosOnly: draftWithPhotosOnly,
+      directOnly: draftDirectOnly,
+      keyword,
+      nowMs: filterNowMs,
+    }).length;
+  }, [
+    filterModalOpen,
+    initialJobs,
+    draftShowAllMatches,
+    myCategorySet,
+    myAreaSet,
+    draftCategoryId,
+    draftAreaId,
+    draftUrgency,
+    draftBudget,
+    draftPostedWithin,
+    draftCompetition,
+    draftHideQuoted,
+    draftWithPhotosOnly,
+    draftDirectOnly,
+    keyword,
+    filterNowMs,
   ]);
 
   const totalPages = Math.max(1, Math.ceil(filteredJobs.length / PAGE_SIZE));
@@ -651,8 +805,11 @@ export function OpportunitiesClient({
     if (selectedAreaId !== "all") count += 1;
     if (urgencyFilter !== "all") count += 1;
     if (budgetFilter !== "all") count += 1;
+    if (postedWithin !== "all") count += 1;
+    if (competitionFilter !== "all") count += 1;
     if (sortBy !== "newest") count += 1;
     if (hideQuoted) count += 1;
+    if (withPhotosOnly) count += 1;
     if (directOnly) count += 1;
     return count;
   }, [
@@ -661,35 +818,246 @@ export function OpportunitiesClient({
     selectedAreaId,
     urgencyFilter,
     budgetFilter,
+    postedWithin,
+    competitionFilter,
     sortBy,
     hideQuoted,
+    withPhotosOnly,
     directOnly,
   ]);
 
   const hasActiveFilters = activeFilterCount > 0 || keyword.trim().length > 0;
 
+  const activeFilterChips = useMemo(() => {
+    const chips: Array<{ key: string; label: string; onRemove: () => void }> = [];
+
+    if (!showAllMatches) {
+      chips.push({
+        key: "scope",
+        label: pick("Only my skills & areas", "صرف میری مہارتیں اور علاقے"),
+        onRemove: () => {
+          setShowAllMatches(true);
+          setPage(1);
+        },
+      });
+    }
+
+    if (selectedCategoryId !== "all") {
+      const catName =
+        categories.find((c) => String(c.id) === selectedCategoryId)?.name ??
+        selectedCategoryId;
+      chips.push({
+        key: "category",
+        label: translateCategory(catName),
+        onRemove: () => {
+          setSelectedCategoryId("all");
+          setPage(1);
+        },
+      });
+    }
+
+    if (selectedAreaId !== "all") {
+      const areaName =
+        areas.find((a) => String(a.id) === selectedAreaId)?.name ??
+        selectedAreaId;
+      chips.push({
+        key: "area",
+        label: areaName,
+        onRemove: () => {
+          setSelectedAreaId("all");
+          setPage(1);
+        },
+      });
+    }
+
+    if (urgencyFilter !== "all") {
+      chips.push({
+        key: "urgency",
+        label:
+          urgencyFilter === "urgent"
+            ? pick("Urgent only", "صرف فوری")
+            : pick("Standard only", "صرف عام"),
+        onRemove: () => {
+          setUrgencyFilter("all");
+          setPage(1);
+        },
+      });
+    }
+
+    if (budgetFilter !== "all") {
+      const budgetLabels: Record<Exclude<BudgetFilter, "all">, string> = {
+        under_5k: pick("Under PKR 5,000", "5,000 روپے سے کم"),
+        "5k_20k": pick("PKR 5,000 – 20,000", "5,000 – 20,000 روپے"),
+        over_20k: pick("Above PKR 20,000", "20,000 روپے سے زیادہ"),
+        open_budget: pick("Open budget", "کھلا بجٹ"),
+      };
+      chips.push({
+        key: "budget",
+        label: budgetLabels[budgetFilter],
+        onRemove: () => {
+          setBudgetFilter("all");
+          setPage(1);
+        },
+      });
+    }
+
+    if (postedWithin !== "all") {
+      const postedLabels: Record<Exclude<PostedWithinFilter, "all">, string> = {
+        "24h": pick("Last 24 hours", "گزشتہ 24 گھنٹے"),
+        "3d": pick("Last 3 days", "گزشتہ 3 دن"),
+        "7d": pick("Last 7 days", "گزشتہ 7 دن"),
+      };
+      chips.push({
+        key: "posted",
+        label: postedLabels[postedWithin],
+        onRemove: () => {
+          setPostedWithin("all");
+          setPage(1);
+        },
+      });
+    }
+
+    if (competitionFilter !== "all") {
+      chips.push({
+        key: "competition",
+        label:
+          competitionFilter === "no_offers"
+            ? pick("No offers yet", "کوئی پیشکش نہیں")
+            : pick("Low competition (≤ 3)", "کم مقابلہ (≤ 3)"),
+        onRemove: () => {
+          setCompetitionFilter("all");
+          setPage(1);
+        },
+      });
+    }
+
+    if (sortBy !== "newest") {
+      const sortLabels: Record<Exclude<JobSortBy, "newest">, string> = {
+        urgent: pick("Urgent first", "فوری پہلے"),
+        nearest: pick("Nearest first", "قریب ترین پہلے"),
+        price_high: pick("Highest budget", "زیادہ بجٹ"),
+        price_low: pick("Lowest budget", "کم بجٹ"),
+        fewest_offers: pick("Fewest offers first", "کم پیشکشیں پہلے"),
+      };
+      chips.push({
+        key: "sort",
+        label: `${pick("Sort", "ترتیب")}: ${sortLabels[sortBy]}`,
+        onRemove: () => {
+          setSortBy("newest");
+          setPage(1);
+        },
+      });
+    }
+
+    if (hideQuoted) {
+      chips.push({
+        key: "hideQuoted",
+        label: pick("Hide quoted jobs", "کوٹ کیے گئے کام چھپائیں"),
+        onRemove: () => {
+          setHideQuoted(false);
+          setPage(1);
+        },
+      });
+    }
+
+    if (withPhotosOnly) {
+      chips.push({
+        key: "withPhotos",
+        label: pick("With photos only", "صرف تصاویر والے"),
+        onRemove: () => {
+          setWithPhotosOnly(false);
+          setPage(1);
+        },
+      });
+    }
+
+    if (directOnly) {
+      chips.push({
+        key: "direct",
+        label: pick("Direct requests only", "صرف براہِ راست درخواستیں"),
+        onRemove: () => {
+          setDirectOnly(false);
+          setPage(1);
+        },
+      });
+    }
+
+    return chips;
+  }, [
+    showAllMatches,
+    selectedCategoryId,
+    categories,
+    selectedAreaId,
+    areas,
+    urgencyFilter,
+    budgetFilter,
+    postedWithin,
+    competitionFilter,
+    sortBy,
+    hideQuoted,
+    withPhotosOnly,
+    directOnly,
+    pick,
+    translateCategory,
+  ]);
+
   function openFiltersModal() {
+    setFilterNowMs(Date.now());
     setDraftShowAllMatches(showAllMatches);
     setDraftCategoryId(selectedCategoryId);
     setDraftAreaId(selectedAreaId);
     setDraftUrgency(urgencyFilter);
     setDraftBudget(budgetFilter);
+    setDraftPostedWithin(postedWithin);
+    setDraftCompetition(competitionFilter);
     setDraftSortBy(sortBy);
     setDraftHideQuoted(hideQuoted);
+    setDraftWithPhotosOnly(withPhotosOnly);
     setDraftDirectOnly(directOnly);
     setFilterModalOpen(true);
   }
 
   function applyModalFilters(e: React.FormEvent) {
     e.preventDefault();
+    setFilterNowMs(Date.now());
     setShowAllMatches(draftShowAllMatches);
     setSelectedCategoryId(draftCategoryId);
     setSelectedAreaId(draftAreaId);
     setUrgencyFilter(draftUrgency);
     setBudgetFilter(draftBudget);
+    setPostedWithin(draftPostedWithin);
+    setCompetitionFilter(draftCompetition);
     setSortBy(draftSortBy);
     setHideQuoted(draftHideQuoted);
+    setWithPhotosOnly(draftWithPhotosOnly);
     setDirectOnly(draftDirectOnly);
+    setPage(1);
+    setFilterModalOpen(false);
+  }
+
+  function clearModalFilters() {
+    setShowAllMatches(true);
+    setSelectedCategoryId("all");
+    setSelectedAreaId("all");
+    setUrgencyFilter("all");
+    setBudgetFilter("all");
+    setPostedWithin("all");
+    setCompetitionFilter("all");
+    setSortBy("newest");
+    setHideQuoted(false);
+    setWithPhotosOnly(false);
+    setDirectOnly(false);
+    setDraftShowAllMatches(true);
+    setDraftCategoryId("all");
+    setDraftAreaId("all");
+    setDraftUrgency("all");
+    setDraftBudget("all");
+    setDraftPostedWithin("all");
+    setDraftCompetition("all");
+    setDraftSortBy("newest");
+    setDraftHideQuoted(false);
+    setDraftWithPhotosOnly(false);
+    setDraftDirectOnly(false);
     setPage(1);
     setFilterModalOpen(false);
   }
@@ -700,17 +1068,23 @@ export function OpportunitiesClient({
     setSelectedAreaId("all");
     setUrgencyFilter("all");
     setBudgetFilter("all");
+    setPostedWithin("all");
+    setCompetitionFilter("all");
     setSortBy("newest");
     setKeyword("");
     setHideQuoted(false);
+    setWithPhotosOnly(false);
     setDirectOnly(false);
     setDraftShowAllMatches(true);
     setDraftCategoryId("all");
     setDraftAreaId("all");
     setDraftUrgency("all");
     setDraftBudget("all");
+    setDraftPostedWithin("all");
+    setDraftCompetition("all");
     setDraftSortBy("newest");
     setDraftHideQuoted(false);
+    setDraftWithPhotosOnly(false);
     setDraftDirectOnly(false);
     setPage(1);
     setFilterModalOpen(false);
@@ -774,7 +1148,7 @@ export function OpportunitiesClient({
               }`}
               aria-hidden="true"
             />
-            <span>Filters</span>
+            <span>{t("common.filters")}</span>
             {activeFilterCount > 0 && (
               <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--secondary)] px-1.5 text-xs font-semibold tabular-nums text-[var(--ink)]">
                 {activeFilterCount}
@@ -795,19 +1169,46 @@ export function OpportunitiesClient({
       </div>
 
       {hasActiveFilters && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[13px] text-[var(--text-muted)]">
-          <span className="tabular-nums">
-            Showing <strong className="text-[var(--text)]">{filteredJobs.length}</strong>{" "}
-            {filteredJobs.length === 1 ? "job" : "jobs"}
-            {selectedCategoryName ? ` in ${selectedCategoryName}` : ""}
-          </span>
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="font-medium text-[var(--primary)] hover:underline"
-          >
-            Clear all filters
-          </button>
+        <div className="space-y-2.5 px-1">
+          {activeFilterCount > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              {activeFilterChips.map((chip) => (
+                <span
+                  key={chip.key}
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] py-1 ps-3 pe-1.5 text-xs font-medium text-[var(--brand)]"
+                >
+                  <span className="tabular-nums">{chip.label}</span>
+                  <button
+                    type="button"
+                    onClick={chip.onRemove}
+                    aria-label={`${pick("Remove filter", "فلٹر ہٹائیں")}: ${chip.label}`}
+                    className="inline-flex h-4 w-4 items-center justify-center rounded-full text-[var(--brand)] transition-colors hover:bg-[var(--brand)]/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--brand)]"
+                  >
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-[var(--text-muted)]">
+            <span className="tabular-nums">
+              {pick("Showing", "دکھایا جا رہا ہے")}{" "}
+              <strong className="text-[var(--text)]">{filteredJobs.length}</strong>{" "}
+              {filteredJobs.length === 1
+                ? pick("job", "کام")
+                : pick("jobs", "کام")}
+              {selectedCategoryName
+                ? ` ${pick("in", "میں")} ${translateCategory(selectedCategoryName)}`
+                : ""}
+            </span>
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="font-medium text-[var(--primary)] hover:underline"
+            >
+              {pick("Clear all filters", "تمام فلٹرز صاف کریں")}
+            </button>
+          </div>
         </div>
       )}
     </section>
@@ -817,29 +1218,58 @@ export function OpportunitiesClient({
     <Dialog
       open={filterModalOpen}
       onClose={() => setFilterModalOpen(false)}
-      title="Filter opportunities"
-      description="Narrow open customer jobs by trade, area, urgency, budget, and sorting."
+      title={pick("Filter opportunities", "مواقع فلٹر کریں")}
+      description={pick(
+        "Narrow open customer jobs by trade, area, urgency, budget, timing, competition, and sorting.",
+        "شعبہ، علاقہ، فوری نوعیت، بجٹ، وقت، مقابلے اور ترتیب کے مطابق کھلے کام فلٹر کریں۔"
+      )}
+      maxWidth="lg"
+      footer={
+        <div className="flex w-full flex-wrap items-center justify-between gap-2">
+          <Button type="button" variant="ghost" onClick={clearModalFilters}>
+            {t("common.clearFilters")}
+          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setFilterModalOpen(false)}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" form="opp-filters-form">
+              <span className="tabular-nums">
+                {pick("Apply filters", "فلٹرز لاگو کریں")} ({draftMatchCount})
+              </span>
+            </Button>
+          </div>
+        </div>
+      }
     >
-      <form onSubmit={applyModalFilters} className="space-y-4">
+      <form
+        id="opp-filters-form"
+        onSubmit={applyModalFilters}
+        className="space-y-4"
+      >
         <div className="grid gap-3.5 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label
               htmlFor="opp-modal-category"
               className="block text-sm font-medium text-[var(--text)]"
             >
-              Trade category
+              {pick("Trade category", "شعبہ")}
             </label>
             <Select
               id="opp-modal-category"
               value={draftCategoryId}
               onChange={(e) => setDraftCategoryId(e.target.value)}
             >
-              <option value="all">All categories</option>
+              <option value="all">{pick("All categories", "تمام شعبے")}</option>
               {orderedCategories.map((cat) => (
                 <option key={cat.id} value={String(cat.id)}>
                   {myCategorySet.has(cat.id)
-                    ? `${cat.name} (Your skill)`
-                    : cat.name}
+                    ? `${translateCategory(cat.name)} (${pick("Your skill", "آپ کی مہارت")})`
+                    : translateCategory(cat.name)}
                 </option>
               ))}
             </Select>
@@ -850,18 +1280,18 @@ export function OpportunitiesClient({
               htmlFor="opp-modal-area"
               className="block text-sm font-medium text-[var(--text)]"
             >
-              Service area
+              {pick("Service area", "سروس علاقہ")}
             </label>
             <Select
               id="opp-modal-area"
               value={draftAreaId}
               onChange={(e) => setDraftAreaId(e.target.value)}
             >
-              <option value="all">All Lahore areas</option>
-              {areas.map((area) => (
+              <option value="all">{pick("All Lahore areas", "لاہور کے تمام علاقے")}</option>
+              {orderedAreas.map((area) => (
                 <option key={area.id} value={String(area.id)}>
                   {myAreaSet.has(area.id)
-                    ? `${area.name} (Your area)`
+                    ? `${area.name} (${pick("Your area", "آپ کا علاقہ")})`
                     : area.name}
                 </option>
               ))}
@@ -873,7 +1303,7 @@ export function OpportunitiesClient({
               htmlFor="opp-modal-urgency"
               className="block text-sm font-medium text-[var(--text)]"
             >
-              Urgency
+              {pick("Urgency", "فوری نوعیت")}
             </label>
             <Select
               id="opp-modal-urgency"
@@ -882,9 +1312,9 @@ export function OpportunitiesClient({
                 setDraftUrgency(e.target.value as "all" | "urgent" | "normal")
               }
             >
-              <option value="all">All urgencies</option>
-              <option value="urgent">Urgent only</option>
-              <option value="normal">Standard only</option>
+              <option value="all">{pick("All urgencies", "تمام ترجیحات")}</option>
+              <option value="urgent">{pick("Urgent only", "صرف فوری")}</option>
+              <option value="normal">{pick("Standard only", "صرف عام")}</option>
             </Select>
           </div>
 
@@ -893,27 +1323,60 @@ export function OpportunitiesClient({
               htmlFor="opp-modal-budget"
               className="block text-sm font-medium text-[var(--text)]"
             >
-              Customer budget
+              {pick("Customer budget", "صارف کا بجٹ")}
             </label>
             <Select
               id="opp-modal-budget"
               value={draftBudget}
+              onChange={(e) => setDraftBudget(e.target.value as BudgetFilter)}
+            >
+              <option value="all">{pick("Any budget", "کوئی بھی بجٹ")}</option>
+              <option value="under_5k">{pick("Under PKR 5,000", "5,000 روپے سے کم")}</option>
+              <option value="5k_20k">{pick("PKR 5,000 – 20,000", "5,000 – 20,000 روپے")}</option>
+              <option value="over_20k">{pick("Above PKR 20,000", "20,000 روپے سے زیادہ")}</option>
+              <option value="open_budget">{pick("Open budget", "کھلا بجٹ")}</option>
+            </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="opp-modal-posted"
+              className="block text-sm font-medium text-[var(--text)]"
+            >
+              {pick("Posted within", "پوسٹ ہونے کا وقت")}
+            </label>
+            <Select
+              id="opp-modal-posted"
+              value={draftPostedWithin}
+              onChange={(e) => {
+                setFilterNowMs(Date.now());
+                setDraftPostedWithin(e.target.value as PostedWithinFilter);
+              }}
+            >
+              <option value="all">{pick("Any time", "کسی بھی وقت")}</option>
+              <option value="24h">{pick("Last 24 hours", "گزشتہ 24 گھنٹے")}</option>
+              <option value="3d">{pick("Last 3 days", "گزشتہ 3 دن")}</option>
+              <option value="7d">{pick("Last 7 days", "گزشتہ 7 دن")}</option>
+            </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="opp-modal-competition"
+              className="block text-sm font-medium text-[var(--text)]"
+            >
+              {pick("Offer competition", "پیشکشوں کی تعداد")}
+            </label>
+            <Select
+              id="opp-modal-competition"
+              value={draftCompetition}
               onChange={(e) =>
-                setDraftBudget(
-                  e.target.value as
-                    | "all"
-                    | "under_5k"
-                    | "5k_20k"
-                    | "over_20k"
-                    | "open_budget"
-                )
+                setDraftCompetition(e.target.value as CompetitionFilter)
               }
             >
-              <option value="all">Any budget</option>
-              <option value="under_5k">Under PKR 5,000</option>
-              <option value="5k_20k">PKR 5,000 – 20,000</option>
-              <option value="over_20k">Above PKR 20,000</option>
-              <option value="open_budget">Open budget</option>
+              <option value="all">{pick("Any offers", "کوئی بھی پیشکش")}</option>
+              <option value="no_offers">{pick("No offers yet (0)", "ابھی کوئی پیشکش نہیں (0)")}</option>
+              <option value="low">{pick("Low competition (≤ 3 offers)", "کم مقابلہ (≤ 3 پیشکشیں)")}</option>
             </Select>
           </div>
         </div>
@@ -923,55 +1386,50 @@ export function OpportunitiesClient({
             htmlFor="opp-modal-sort"
             className="block text-sm font-medium text-[var(--text)]"
           >
-            Sort by
+            {pick("Sort by", "ترتیب")}
           </label>
           <Select
             id="opp-modal-sort"
             value={draftSortBy}
             onChange={(e) => setDraftSortBy(e.target.value as JobSortBy)}
           >
-            <option value="newest">Recent first</option>
-            <option value="nearest">Nearest first</option>
-            <option value="price_high">Highest price</option>
-            <option value="price_low">Lowest price</option>
-            <option value="urgent">Urgent first</option>
+            <option value="newest">{pick("Recent first", "تازہ ترین پہلے")}</option>
+            <option value="urgent">{pick("Urgent first", "فوری پہلے")}</option>
+            <option value="nearest">{pick("Nearest first", "قریب ترین پہلے")}</option>
+            <option value="price_high">{pick("Highest budget", "زیادہ بجٹ")}</option>
+            <option value="price_low">{pick("Lowest budget", "کم بجٹ")}</option>
+            <option value="fewest_offers">{pick("Fewest offers first", "کم پیشکشیں پہلے")}</option>
           </Select>
         </div>
 
-        <div className="flex flex-col gap-2.5 pt-1">
+        <div className="grid gap-1 pt-1 sm:grid-cols-2">
+          {(myCategoryIds.length > 0 || myAreaIds.length > 0) && (
+            <Checkbox
+              label={pick("Only my skills & areas", "صرف میری مہارتیں اور علاقے")}
+              checked={!draftShowAllMatches}
+              onChange={(checked) => setDraftShowAllMatches(!checked)}
+            />
+          )}
           <Checkbox
-            label="Show all categories and areas"
-            checked={draftShowAllMatches}
-            onChange={setDraftShowAllMatches}
-          />
-          <Checkbox
-            label="Hide jobs I already quoted"
+            label={pick("Hide jobs I already quoted", "کوٹ کیے گئے کام چھپائیں")}
             checked={draftHideQuoted}
             onChange={setDraftHideQuoted}
           />
-          {directRequestCount > 0 && (
+          <Checkbox
+            label={pick("With photos only", "صرف تصاویر والے")}
+            checked={draftWithPhotosOnly}
+            onChange={setDraftWithPhotosOnly}
+          />
+          {(directRequestCount > 0 || draftDirectOnly) && (
             <Checkbox
-              label={`Direct requests only (${directRequestCount})`}
+              label={pick(
+                `Direct requests only (${directRequestCount})`,
+                `صرف براہِ راست درخواستیں (${directRequestCount})`
+              )}
               checked={draftDirectOnly}
               onChange={setDraftDirectOnly}
             />
           )}
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4">
-          <Button type="button" variant="ghost" onClick={resetFilters}>
-            Clear filters
-          </Button>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setFilterModalOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button type="submit">Apply filters</Button>
-          </div>
         </div>
       </form>
     </Dialog>

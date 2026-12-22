@@ -140,7 +140,7 @@ export function ReportDialog({
         <FormField
           label="Details"
           rightSlot={
-            <span className="text-xs tabular-nums text-[var(--md-on-surface-variant)]">
+            <span className="text-xs tabular-nums text-[var(--text-muted)]">
               {details.length} / 500
             </span>
           }

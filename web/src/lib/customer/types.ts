@@ -139,8 +139,11 @@ export interface CustomerNotificationItem {
 export type ProfessionalSortBy =
   | "popular"
   | "rating"
+  | "completed"
   | "experience"
-  | "reviews";
+  | "reviews"
+  | "price_low"
+  | "level";
 
 export interface MarketplaceProfessional {
   profile_id: string;

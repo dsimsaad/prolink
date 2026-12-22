@@ -98,6 +98,77 @@ function matchesPriceRange(
   }
 }
 
+function filterProfessionalsList(
+  professionals: MarketplaceProfessional[],
+  filters: {
+    categoryId: string;
+    areaId: string;
+    minRating: string;
+    minExperience: string;
+    minLevel: string;
+    priceRange: PriceRangeFilter;
+    availableOnly: boolean;
+    verifiedOnly: boolean;
+    favoritesOnly: boolean;
+    savedAtMap: Record<string, string>;
+    searchIdSet: Set<string> | null;
+  }
+): MarketplaceProfessional[] {
+  const categoryIdNum =
+    filters.categoryId !== "all" ? Number(filters.categoryId) : null;
+  const areaIdNum = filters.areaId !== "all" ? Number(filters.areaId) : null;
+  const minRatingVal = Number(filters.minRating);
+  const minExpVal = Number(filters.minExperience);
+  const minLevelVal = Number(filters.minLevel);
+
+  return professionals.filter((pro) => {
+    if (categoryIdNum !== null && !pro.category_ids.includes(categoryIdNum)) {
+      return false;
+    }
+
+    if (areaIdNum !== null && !pro.area_ids.includes(areaIdNum)) {
+      return false;
+    }
+
+    if (minRatingVal > 0 && (pro.avg_rating ?? 0) < minRatingVal) {
+      return false;
+    }
+
+    if (minExpVal > 0 && pro.years_experience < minExpVal) {
+      return false;
+    }
+
+    if (minLevelVal > 0 && pro.level < minLevelVal) {
+      return false;
+    }
+
+    if (!matchesPriceRange(pro.starting_price, filters.priceRange)) {
+      return false;
+    }
+
+    if (filters.availableOnly && pro.availability !== "available") {
+      return false;
+    }
+
+    if (filters.verifiedOnly && !pro.verified) {
+      return false;
+    }
+
+    if (
+      filters.favoritesOnly &&
+      (pro.is_self || !filters.savedAtMap[pro.profile_id])
+    ) {
+      return false;
+    }
+
+    if (filters.searchIdSet && !filters.searchIdSet.has(pro.profile_id)) {
+      return false;
+    }
+
+    return true;
+  });
+}
+
 function sortProfessionals(
   items: MarketplaceProfessional[],
   sortBy: ProfessionalSortBy,
@@ -113,6 +184,16 @@ function sortProfessionals(
         if (b.rating_count !== a.rating_count) return b.rating_count - a.rating_count;
         return b.popularity_score - a.popularity_score;
       });
+    case "completed":
+      return list.sort((a, b) => {
+        if (b.completed_jobs_count !== a.completed_jobs_count) {
+          return b.completed_jobs_count - a.completed_jobs_count;
+        }
+        const ra = a.avg_rating ?? 0;
+        const rb = b.avg_rating ?? 0;
+        if (rb !== ra) return rb - ra;
+        return b.popularity_score - a.popularity_score;
+      });
     case "experience":
       return list.sort((a, b) => {
         if (b.years_experience !== a.years_experience) {
@@ -126,6 +207,19 @@ function sortProfessionals(
           return b.rating_count - a.rating_count;
         }
         return (b.avg_rating ?? 0) - (a.avg_rating ?? 0);
+      });
+    case "price_low":
+      return list.sort((a, b) => {
+        const pa = a.starting_price ?? Number.MAX_SAFE_INTEGER;
+        const pb = b.starting_price ?? Number.MAX_SAFE_INTEGER;
+        if (pa !== pb) return pa - pb;
+        return b.popularity_score - a.popularity_score;
+      });
+    case "level":
+      return list.sort((a, b) => {
+        if (b.level !== a.level) return b.level - a.level;
+        if (b.xp !== a.xp) return b.xp - a.xp;
+        return b.popularity_score - a.popularity_score;
       });
     case "popular":
     default:
@@ -407,19 +501,24 @@ export function ProfessionalsDirectoryClient({
   const [selectedAreaId, setSelectedAreaId] = useState<string>("all");
   const [minRating, setMinRating] = useState<string>("0");
   const [minExperience, setMinExperience] = useState<string>("0");
+  const [minLevel, setMinLevel] = useState<string>("0");
   const [priceRange, setPriceRange] = useState<PriceRangeFilter>("all");
   const [availableOnly, setAvailableOnly] = useState(false);
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [sortBy, setSortBy] = useState<ProfessionalSortBy>("popular");
 
   // Modal open + draft values
   const [filterModalOpen, setFilterModalOpen] = useState(false);
+  const [draftCategoryId, setDraftCategoryId] = useState<string>("all");
   const [draftAreaId, setDraftAreaId] = useState<string>("all");
   const [draftMinRating, setDraftMinRating] = useState<string>("0");
   const [draftMinExp, setDraftMinExp] = useState<string>("0");
+  const [draftMinLevel, setDraftMinLevel] = useState<string>("0");
   const [draftPriceRange, setDraftPriceRange] =
     useState<PriceRangeFilter>("all");
   const [draftAvailableOnly, setDraftAvailableOnly] = useState(false);
+  const [draftVerifiedOnly, setDraftVerifiedOnly] = useState(false);
   const [draftFavoritesOnly, setDraftFavoritesOnly] = useState(false);
   const [draftSortBy, setDraftSortBy] =
     useState<ProfessionalSortBy>("popular");
@@ -581,30 +680,41 @@ export function ProfessionalsDirectoryClient({
 
   const activeFilterCount = useMemo(() => {
     let count = 0;
+    if (selectedJobCategoryId !== null) count += 1;
     if (selectedAreaId !== "all") count += 1;
     if (minRating !== "0") count += 1;
     if (minExperience !== "0") count += 1;
+    if (minLevel !== "0") count += 1;
     if (priceRange !== "all") count += 1;
     if (availableOnly) count += 1;
+    if (verifiedOnly) count += 1;
     if (favoritesOnly) count += 1;
     if (sortBy !== "popular") count += 1;
     return count;
   }, [
+    selectedJobCategoryId,
     selectedAreaId,
     minRating,
     minExperience,
+    minLevel,
     priceRange,
     availableOnly,
+    verifiedOnly,
     favoritesOnly,
     sortBy,
   ]);
 
   function openFiltersModal() {
+    setDraftCategoryId(
+      selectedJobCategoryId !== null ? String(selectedJobCategoryId) : "all"
+    );
     setDraftAreaId(selectedAreaId);
     setDraftMinRating(minRating);
     setDraftMinExp(minExperience);
+    setDraftMinLevel(minLevel);
     setDraftPriceRange(priceRange);
     setDraftAvailableOnly(availableOnly);
+    setDraftVerifiedOnly(verifiedOnly);
     setDraftFavoritesOnly(favoritesOnly);
     setDraftSortBy(sortBy);
     setFilterModalOpen(true);
@@ -612,13 +722,51 @@ export function ProfessionalsDirectoryClient({
 
   function applyModalFilters(e: React.FormEvent) {
     e.preventDefault();
+    if (draftCategoryId === "all") {
+      setSelectedJobCategoryId(null);
+      setSelectedJobLabel(null);
+    } else {
+      const catIdNum = Number(draftCategoryId);
+      setSelectedJobCategoryId(catIdNum);
+      setSelectedJobLabel(
+        categories.find((c) => c.id === catIdNum)?.name ?? null
+      );
+    }
     setSelectedAreaId(draftAreaId);
     setMinRating(draftMinRating);
     setMinExperience(draftMinExp);
+    setMinLevel(draftMinLevel);
     setPriceRange(draftPriceRange);
     setAvailableOnly(draftAvailableOnly);
+    setVerifiedOnly(draftVerifiedOnly);
     setFavoritesOnly(draftFavoritesOnly);
     setSortBy(draftSortBy);
+    setPage(1);
+    setFilterModalOpen(false);
+  }
+
+  function clearModalFilters() {
+    setSelectedJobCategoryId(null);
+    setSelectedJobLabel(null);
+    setSelectedAreaId("all");
+    setMinRating("0");
+    setMinExperience("0");
+    setMinLevel("0");
+    setPriceRange("all");
+    setAvailableOnly(false);
+    setVerifiedOnly(false);
+    setFavoritesOnly(false);
+    setSortBy("popular");
+    setDraftCategoryId("all");
+    setDraftAreaId("all");
+    setDraftMinRating("0");
+    setDraftMinExp("0");
+    setDraftMinLevel("0");
+    setDraftPriceRange("all");
+    setDraftAvailableOnly(false);
+    setDraftVerifiedOnly(false);
+    setDraftFavoritesOnly(false);
+    setDraftSortBy("popular");
     setPage(1);
     setFilterModalOpen(false);
   }
@@ -630,15 +778,20 @@ export function ProfessionalsDirectoryClient({
     setSelectedAreaId("all");
     setMinRating("0");
     setMinExperience("0");
+    setMinLevel("0");
     setPriceRange("all");
     setAvailableOnly(false);
+    setVerifiedOnly(false);
     setFavoritesOnly(false);
     setSortBy("popular");
+    setDraftCategoryId("all");
     setDraftAreaId("all");
     setDraftMinRating("0");
     setDraftMinExp("0");
+    setDraftMinLevel("0");
     setDraftPriceRange("all");
     setDraftAvailableOnly(false);
+    setDraftVerifiedOnly(false);
     setDraftFavoritesOnly(false);
     setDraftSortBy("popular");
     setSmartMatchState(null);
@@ -765,62 +918,36 @@ export function ProfessionalsDirectoryClient({
     return rankIndexedProfessionals(searchIndex, deferredQuery);
   }, [deferredQuery, smartMatchState, searchIndex]);
 
-  const filteredProfessionals = useMemo(() => {
-    const minRatingVal = Number(minRating);
-    const minExpVal = Number(minExperience);
-
-    let searchIdSet: Set<string> | null = null;
-    let searchOrderMap: Map<string, number> | undefined;
-    if (effectiveSearchResult) {
-      searchIdSet = new Set(effectiveSearchResult.ids);
-      searchOrderMap = new Map();
-      effectiveSearchResult.ids.forEach((id, idx) => {
-        searchOrderMap!.set(id, idx);
-      });
+  const { searchIdSet, searchOrderMap } = useMemo(() => {
+    if (!effectiveSearchResult) {
+      return {
+        searchIdSet: null as Set<string> | null,
+        searchOrderMap: undefined as Map<string, number> | undefined,
+      };
     }
-
-    const matches = professionals.filter((pro) => {
-      if (
-        selectedJobCategoryId !== null &&
-        !pro.category_ids.includes(selectedJobCategoryId)
-      ) {
-        return false;
-      }
-
-      if (
-        selectedAreaId !== "all" &&
-        !pro.area_ids.includes(Number(selectedAreaId))
-      ) {
-        return false;
-      }
-
-      if (minRatingVal > 0 && (pro.avg_rating ?? 0) < minRatingVal) {
-        return false;
-      }
-
-      if (minExpVal > 0 && pro.years_experience < minExpVal) {
-        return false;
-      }
-
-      if (!matchesPriceRange(pro.starting_price, priceRange)) {
-        return false;
-      }
-
-      if (availableOnly && pro.availability !== "available") {
-        return false;
-      }
-
-      if (favoritesOnly && (pro.is_self || !savedAtMap[pro.profile_id])) {
-        return false;
-      }
-
-      if (searchIdSet && !searchIdSet.has(pro.profile_id)) {
-        return false;
-      }
-
-      return true;
+    const idSet = new Set(effectiveSearchResult.ids);
+    const orderMap = new Map<string, number>();
+    effectiveSearchResult.ids.forEach((id, idx) => {
+      orderMap.set(id, idx);
     });
+    return { searchIdSet: idSet, searchOrderMap: orderMap };
+  }, [effectiveSearchResult]);
 
+  const filteredProfessionals = useMemo(() => {
+    const matches = filterProfessionalsList(professionals, {
+      categoryId:
+        selectedJobCategoryId !== null ? String(selectedJobCategoryId) : "all",
+      areaId: selectedAreaId,
+      minRating,
+      minExperience,
+      minLevel,
+      priceRange,
+      availableOnly,
+      verifiedOnly,
+      favoritesOnly,
+      savedAtMap,
+      searchIdSet,
+    });
     return sortProfessionals(matches, sortBy, searchOrderMap);
   }, [
     professionals,
@@ -828,12 +955,46 @@ export function ProfessionalsDirectoryClient({
     selectedAreaId,
     minRating,
     minExperience,
+    minLevel,
     priceRange,
     availableOnly,
+    verifiedOnly,
     favoritesOnly,
     savedAtMap,
-    effectiveSearchResult,
+    searchIdSet,
+    searchOrderMap,
     sortBy,
+  ]);
+
+  const draftMatchCount = useMemo(() => {
+    if (!filterModalOpen) return 0;
+    return filterProfessionalsList(professionals, {
+      categoryId: draftCategoryId,
+      areaId: draftAreaId,
+      minRating: draftMinRating,
+      minExperience: draftMinExp,
+      minLevel: draftMinLevel,
+      priceRange: draftPriceRange,
+      availableOnly: draftAvailableOnly,
+      verifiedOnly: draftVerifiedOnly,
+      favoritesOnly: draftFavoritesOnly,
+      savedAtMap,
+      searchIdSet,
+    }).length;
+  }, [
+    filterModalOpen,
+    professionals,
+    draftCategoryId,
+    draftAreaId,
+    draftMinRating,
+    draftMinExp,
+    draftMinLevel,
+    draftPriceRange,
+    draftAvailableOnly,
+    draftVerifiedOnly,
+    draftFavoritesOnly,
+    savedAtMap,
+    searchIdSet,
   ]);
 
   const totalPages = Math.max(
@@ -906,6 +1067,162 @@ export function ProfessionalsDirectoryClient({
 
   const hasAnyRefinement =
     isSearching || selectedJobCategoryId !== null || activeFilterCount > 0;
+
+  const activeFilterChips = useMemo(() => {
+    const chips: Array<{ key: string; label: string; onRemove: () => void }> = [];
+
+    if (selectedJobCategoryId !== null) {
+      const catName =
+        categories.find((c) => c.id === selectedJobCategoryId)?.name ??
+        selectedJobLabel ??
+        "";
+      chips.push({
+        key: "category",
+        label: catName ? translateCategory(catName) : pick("Trade", "شعبہ"),
+        onRemove: () => {
+          setSelectedJobCategoryId(null);
+          setSelectedJobLabel(null);
+          setPage(1);
+        },
+      });
+    }
+
+    if (selectedAreaId !== "all") {
+      const areaName =
+        areas.find((a) => String(a.id) === selectedAreaId)?.name ??
+        selectedAreaId;
+      chips.push({
+        key: "area",
+        label: areaName,
+        onRemove: () => {
+          setSelectedAreaId("all");
+          setPage(1);
+        },
+      });
+    }
+
+    if (minRating !== "0") {
+      chips.push({
+        key: "rating",
+        label: `${minRating}+ ★`,
+        onRemove: () => {
+          setMinRating("0");
+          setPage(1);
+        },
+      });
+    }
+
+    if (minExperience !== "0") {
+      chips.push({
+        key: "exp",
+        label: pick(`${minExperience}+ yrs`, `${minExperience}+ سال`),
+        onRemove: () => {
+          setMinExperience("0");
+          setPage(1);
+        },
+      });
+    }
+
+    if (minLevel !== "0") {
+      chips.push({
+        key: "level",
+        label: pick(`Level ${minLevel}+`, `لیول ${minLevel}+`),
+        onRemove: () => {
+          setMinLevel("0");
+          setPage(1);
+        },
+      });
+    }
+
+    if (priceRange !== "all") {
+      const priceLabels: Record<Exclude<PriceRangeFilter, "all">, string> = {
+        under_2k: pick("Under PKR 2,000", "2,000 روپے سے کم"),
+        "2k_5k": pick("PKR 2,000 – 5,000", "2,000 – 5,000 روپے"),
+        "5k_15k": pick("PKR 5,000 – 15,000", "5,000 – 15,000 روپے"),
+        over_15k: pick("Over PKR 15,000", "15,000 روپے سے زیادہ"),
+      };
+      chips.push({
+        key: "price",
+        label: priceLabels[priceRange],
+        onRemove: () => {
+          setPriceRange("all");
+          setPage(1);
+        },
+      });
+    }
+
+    if (sortBy !== "popular") {
+      const sortLabels: Record<Exclude<ProfessionalSortBy, "popular">, string> = {
+        rating: t("customer.pros.sortTopRated"),
+        completed: t("customer.pros.sortMostCompleted"),
+        experience: t("customer.pros.sortExperience"),
+        reviews: pick("Most reviewed", "سب سے زیادہ ریویوز"),
+        price_low: pick("Lowest starting price", "کم ترین ابتدائی قیمت"),
+        level: pick("Highest level", "اعلیٰ ترین لیول"),
+      };
+      chips.push({
+        key: "sort",
+        label: `${pick("Sort", "ترتیب")}: ${sortLabels[sortBy]}`,
+        onRemove: () => {
+          setSortBy("popular");
+          setPage(1);
+        },
+      });
+    }
+
+    if (availableOnly) {
+      chips.push({
+        key: "available",
+        label: pick("Available now", "ابھی دستیاب"),
+        onRemove: () => {
+          setAvailableOnly(false);
+          setPage(1);
+        },
+      });
+    }
+
+    if (verifiedOnly) {
+      chips.push({
+        key: "verified",
+        label: t("common.verified"),
+        onRemove: () => {
+          setVerifiedOnly(false);
+          setPage(1);
+        },
+      });
+    }
+
+    if (favoritesOnly) {
+      chips.push({
+        key: "favorites",
+        label: pick("Favourites", "پسندیدہ"),
+        onRemove: () => {
+          setFavoritesOnly(false);
+          setDraftFavoritesOnly(false);
+          setPage(1);
+        },
+      });
+    }
+
+    return chips;
+  }, [
+    selectedJobCategoryId,
+    selectedJobLabel,
+    categories,
+    selectedAreaId,
+    areas,
+    minRating,
+    minExperience,
+    minLevel,
+    priceRange,
+    sortBy,
+    availableOnly,
+    verifiedOnly,
+    favoritesOnly,
+    pick,
+    t,
+    translateCategory,
+  ]);
 
   return (
     <div className="min-w-0 space-y-8 pb-16">
@@ -1023,6 +1340,34 @@ export function ProfessionalsDirectoryClient({
             </button>
           </div>
         </div>
+
+        {activeFilterCount > 0 && (
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {activeFilterChips.map((chip) => (
+              <span
+                key={chip.key}
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--brand-soft-border)] bg-[var(--brand-soft)] py-1 ps-3 pe-1.5 text-xs font-medium text-[var(--brand)]"
+              >
+                <span className="tabular-nums">{chip.label}</span>
+                <button
+                  type="button"
+                  onClick={chip.onRemove}
+                  aria-label={`${pick("Remove filter", "فلٹر ہٹائیں")}: ${chip.label}`}
+                  className="inline-flex h-4 w-4 items-center justify-center rounded-full text-[var(--brand)] transition-colors hover:bg-[var(--brand)]/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--brand)]"
+                >
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              </span>
+            ))}
+            <button
+              type="button"
+              onClick={clearModalFilters}
+              className="px-1 text-xs font-medium text-[var(--primary)] hover:underline"
+            >
+              {pick("Clear all", "سب صاف کریں")}
+            </button>
+          </div>
+        )}
       </section>
 
       {!isSearching && !favoritesOnly && marqueeBoxes.length > 0 && (
@@ -1283,13 +1628,80 @@ export function ProfessionalsDirectoryClient({
         onClose={() => setFilterModalOpen(false)}
         title={pick("Filter & sort professionals", "ماہرین کو فلٹر اور ترتیب دیں")}
         description={pick(
-          "Narrow down professionals by rating, experience, service area, price, availability, and favorites.",
-          "ریٹنگ، تجربہ، سروس علاقے، قیمت، دستیابی اور پسندیدہ کے مطابق ماہرین تلاش کریں۔"
+          "Narrow down professionals by trade, area, rating, experience, price, level, and availability.",
+          "شعبہ، علاقہ، ریٹنگ، تجربہ، قیمت، لیول اور دستیابی کے مطابق ماہرین تلاش کریں۔"
         )}
-        maxWidth="md"
+        maxWidth="lg"
+        footer={
+          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+            <Button type="button" variant="ghost" onClick={clearModalFilters}>
+              {t("common.clearFilters")}
+            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setFilterModalOpen(false)}
+              >
+                {t("common.cancel")}
+              </Button>
+              <Button type="submit" form="pros-filters-form">
+                <span className="tabular-nums">
+                  {t("common.apply")} ({draftMatchCount})
+                </span>
+              </Button>
+            </div>
+          </div>
+        }
       >
-        <form onSubmit={applyModalFilters} className="space-y-4">
+        <form
+          id="pros-filters-form"
+          onSubmit={applyModalFilters}
+          className="space-y-4"
+        >
           <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="modal-category"
+                className="block text-sm font-medium text-[var(--text)]"
+              >
+                {pick("Trade category", "شعبہ")}
+              </label>
+              <Select
+                id="modal-category"
+                value={draftCategoryId}
+                onChange={(e) => setDraftCategoryId(e.target.value)}
+              >
+                <option value="all">{t("customer.pros.allCategories")}</option>
+                {categories.map((cat) => (
+                  <option key={cat.id} value={String(cat.id)}>
+                    {translateCategory(cat.name)}
+                  </option>
+                ))}
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="modal-area"
+                className="block text-sm font-medium text-[var(--text)]"
+              >
+                {pick("Service area", "سروس علاقہ")}
+              </label>
+              <Select
+                id="modal-area"
+                value={draftAreaId}
+                onChange={(e) => setDraftAreaId(e.target.value)}
+              >
+                <option value="all">{t("customer.pros.allAreas")}</option>
+                {areas.map((area) => (
+                  <option key={area.id} value={String(area.id)}>
+                    {area.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+
             <div className="space-y-1.5">
               <label
                 htmlFor="modal-rating"
@@ -1332,27 +1744,6 @@ export function ProfessionalsDirectoryClient({
 
             <div className="space-y-1.5">
               <label
-                htmlFor="modal-area"
-                className="block text-sm font-medium text-[var(--text)]"
-              >
-                {pick("Service area", "سروس علاقہ")}
-              </label>
-              <Select
-                id="modal-area"
-                value={draftAreaId}
-                onChange={(e) => setDraftAreaId(e.target.value)}
-              >
-                <option value="all">{t("customer.pros.allAreas")}</option>
-                {areas.map((area) => (
-                  <option key={area.id} value={String(area.id)}>
-                    {area.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label
                 htmlFor="modal-price"
                 className="block text-sm font-medium text-[var(--text)]"
               >
@@ -1370,6 +1761,27 @@ export function ProfessionalsDirectoryClient({
                 <option value="2k_5k">{pick("PKR 2,000 – 5,000", "2,000 – 5,000 روپے")}</option>
                 <option value="5k_15k">{pick("PKR 5,000 – 15,000", "5,000 – 15,000 روپے")}</option>
                 <option value="over_15k">{pick("Over PKR 15,000", "15,000 روپے سے زیادہ")}</option>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="modal-level"
+                className="block text-sm font-medium text-[var(--text)]"
+              >
+                {pick("Pro level", "ماہر لیول")}
+              </label>
+              <Select
+                id="modal-level"
+                value={draftMinLevel}
+                onChange={(e) => setDraftMinLevel(e.target.value)}
+              >
+                <option value="0">{pick("Any level", "کوئی بھی لیول")}</option>
+                <option value="3">{pick("Level 3+ (Rising Pro)", "لیول 3+ (ابھرتا ہوا ماہر)")}</option>
+                <option value="5">{pick("Level 5+ (Skilled Pro)", "لیول 5+ (ہنرمند ماہر)")}</option>
+                <option value="8">{pick("Level 8+ (Trusted Pro)", "لیول 8+ (قابلِ اعتماد ماہر)")}</option>
+                <option value="11">{pick("Level 11+ (Expert Pro)", "لیول 11+ (ماہرِ اعلیٰ)")}</option>
+                <option value="15">{pick("Level 15+ (Master Pro)", "لیول 15+ (ماسٹر ماہر)")}</option>
               </Select>
             </div>
           </div>
@@ -1390,37 +1802,30 @@ export function ProfessionalsDirectoryClient({
             >
               <option value="popular">{t("customer.pros.sortBestMatch")}</option>
               <option value="rating">{t("customer.pros.sortTopRated")}</option>
+              <option value="completed">{t("customer.pros.sortMostCompleted")}</option>
               <option value="experience">{t("customer.pros.sortExperience")}</option>
               <option value="reviews">{pick("Most reviewed", "سب سے زیادہ ریویوز")}</option>
+              <option value="price_low">{pick("Lowest starting price", "کم ترین ابتدائی قیمت")}</option>
+              <option value="level">{pick("Highest level", "اعلیٰ ترین لیول")}</option>
             </Select>
           </div>
 
-          <div className="flex flex-col gap-2.5 pt-1">
+          <div className="grid gap-1 pt-1 sm:grid-cols-2">
             <Checkbox
               label={t("customer.pros.availableOnly")}
               checked={draftAvailableOnly}
               onChange={setDraftAvailableOnly}
             />
             <Checkbox
+              label={pick("Verified professionals only", "صرف تصدیق شدہ ماہرین")}
+              checked={draftVerifiedOnly}
+              onChange={setDraftVerifiedOnly}
+            />
+            <Checkbox
               label={t("customer.pros.favoritesOnly")}
               checked={draftFavoritesOnly}
               onChange={setDraftFavoritesOnly}
             />
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4">
-            <Button variant="ghost" onClick={resetAllFilters}>
-              {t("common.clearFilters")}
-            </Button>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="secondary"
-                onClick={() => setFilterModalOpen(false)}
-              >
-                {t("common.cancel")}
-              </Button>
-              <Button type="submit">{t("common.apply")}</Button>
-            </div>
           </div>
         </form>
       </Dialog>

@@ -38,6 +38,7 @@ export function Popover({
   const containerRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const onOpenChangeRef = useRef(onOpenChange);
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
   const [pos, setPos] = useState<{
     top?: number;
     bottom?: number;
@@ -123,6 +124,8 @@ export function Popover({
     }
     function handleKeyDown(e: globalThis.KeyboardEvent) {
       if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
         onOpenChangeRef.current(false);
       }
     }
@@ -155,13 +158,13 @@ export function Popover({
     }
 
     document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown, true);
     window.addEventListener("scroll", handleScroll, { capture: true, passive: true });
     window.addEventListener("resize", handleResize, { passive: true });
     return () => {
       if (frameId !== 0) window.cancelAnimationFrame(frameId);
       document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("keydown", handleKeyDown, true);
       window.removeEventListener("scroll", handleScroll, true);
       window.removeEventListener("resize", handleResize);
     };
@@ -193,7 +196,18 @@ export function Popover({
   ) : null;
 
   return (
-    <div ref={containerRef} className="relative inline-flex">
+    <div
+      ref={containerRef}
+      className="relative inline-flex"
+      onClickCapture={(e) => {
+        if (!open) {
+          const activeDialog = e.currentTarget.closest(
+            "dialog[open]"
+          ) as HTMLElement | null;
+          setPortalTarget(activeDialog ?? document.body);
+        }
+      }}
+    >
       {trigger({
         onClick: () => onOpenChange(!open),
         "aria-expanded": open,
@@ -202,7 +216,7 @@ export function Popover({
 
       {popoverNode &&
         (typeof document !== "undefined"
-          ? createPortal(popoverNode, document.body)
+          ? createPortal(popoverNode, portalTarget ?? document.body)
           : popoverNode)}
     </div>
   );
@@ -253,6 +267,7 @@ export function ActionMenu({
   );
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
   const [pos, setPos] = useState<{
     top?: number;
     bottom?: number;
@@ -335,6 +350,8 @@ export function ActionMenu({
     }
     function handleKeyDown(e: globalThis.KeyboardEvent) {
       if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
         setOpen(false);
       }
     }
@@ -367,13 +384,13 @@ export function ActionMenu({
     }
 
     document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown, true);
     window.addEventListener("scroll", handleScroll, { capture: true, passive: true });
     window.addEventListener("resize", handleResize, { passive: true });
     return () => {
       if (frameId !== 0) window.cancelAnimationFrame(frameId);
       document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("keydown", handleKeyDown, true);
       window.removeEventListener("scroll", handleScroll, true);
       window.removeEventListener("resize", handleResize);
     };
@@ -530,7 +547,18 @@ export function ActionMenu({
   ) : null;
 
   return (
-    <div ref={containerRef} className="relative inline-flex">
+    <div
+      ref={containerRef}
+      className="relative inline-flex"
+      onClickCapture={(e) => {
+        if (!open) {
+          const activeDialog = e.currentTarget.closest(
+            "dialog[open]"
+          ) as HTMLElement | null;
+          setPortalTarget(activeDialog ?? document.body);
+        }
+      }}
+    >
       {trigger({
         onClick: () => setOpen((v) => !v),
         "aria-expanded": open,
@@ -539,7 +567,7 @@ export function ActionMenu({
 
       {menuNode &&
         (typeof document !== "undefined"
-          ? createPortal(menuNode, document.body)
+          ? createPortal(menuNode, portalTarget ?? document.body)
           : menuNode)}
     </div>
   );

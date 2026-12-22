@@ -216,6 +216,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
     options.find((opt) => opt.value === currentValue) ?? options[0] ?? null;
 
   const [open, setOpen] = useState(false);
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -315,6 +316,8 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
 
     function handleKeyDown(e: globalThis.KeyboardEvent) {
       if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
         setOpen(false);
         triggerRef.current?.focus();
       }
@@ -342,13 +345,13 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
     }
 
     document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown, true);
     window.addEventListener("scroll", handleScroll, { capture: true, passive: true });
     window.addEventListener("resize", handleResize, { passive: true });
     return () => {
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("keydown", handleKeyDown, true);
       window.removeEventListener("scroll", handleScroll, true);
       window.removeEventListener("resize", handleResize);
     };
@@ -373,14 +376,22 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
     [isControlled, name, onChange]
   );
 
+  const openMenu = useCallback(() => {
+    const activeDialog = containerRef.current?.closest(
+      "dialog[open]"
+    ) as HTMLElement | null;
+    setPortalTarget(activeDialog ?? document.body);
+    const currentIdx = options.findIndex((o) => o.value === currentValue);
+    setHighlightedIndex(currentIdx >= 0 ? currentIdx : 0);
+    setOpen(true);
+  }, [currentValue, options]);
+
   function handleTriggerKeyDown(e: KeyboardEvent<HTMLButtonElement>) {
     if (disabled) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       if (!open) {
-        const currentIdx = options.findIndex((o) => o.value === currentValue);
-        setHighlightedIndex(currentIdx >= 0 ? currentIdx : 0);
-        setOpen(true);
+        openMenu();
         return;
       }
       const step = e.key === "ArrowDown" ? 1 : -1;
@@ -398,9 +409,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
         selectOption(options[highlightedIndex]);
       } else if (!open) {
         e.preventDefault();
-        const currentIdx = options.findIndex((o) => o.value === currentValue);
-        setHighlightedIndex(currentIdx >= 0 ? currentIdx : 0);
-        setOpen(true);
+        openMenu();
       }
     }
   }
@@ -515,9 +524,11 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
         onKeyDown={handleTriggerKeyDown}
         onClick={() => {
           if (disabled) return;
-          const currentIdx = options.findIndex((o) => o.value === currentValue);
-          setHighlightedIndex(currentIdx >= 0 ? currentIdx : 0);
-          setOpen((v) => !v);
+          if (open) {
+            setOpen(false);
+          } else {
+            openMenu();
+          }
         }}
         className={cn(
           CONTROL_BASE,
@@ -543,7 +554,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
 
       {menuNode &&
         (typeof document !== "undefined"
-          ? createPortal(menuNode, document.body)
+          ? createPortal(menuNode, portalTarget ?? document.body)
           : menuNode)}
     </div>
   );
