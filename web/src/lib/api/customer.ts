@@ -506,11 +506,15 @@ export async function suggestJobCategory(
   }
 
   try {
-    return await customerRequest<CategorySuggestionResponse>(
+    const res = await customerRequest<CategorySuggestionResponse>(
       `/jobs/suggest-category?text=${encodeURIComponent(trimmed)}`,
       { method: "GET" },
       { retryOnColdStart: false, timeoutMs: 5_000 }
     );
+    if (res.suggestedCategoryId && res.suggestedCategoryName) {
+      return res;
+    }
+    return await fallbackSuggestJobCategory(trimmed);
   } catch {
     return await fallbackSuggestJobCategory(trimmed);
   }

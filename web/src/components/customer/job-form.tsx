@@ -271,7 +271,7 @@ export function JobForm({
   const combinedText = `${title.trim()} ${description.trim()}`.trim();
 
   useEffect(() => {
-    if (dismissedSuggestion || combinedText.length < 25) {
+    if (dismissedSuggestion || combinedText.length < 10) {
       return;
     }
 
@@ -302,7 +302,7 @@ export function JobForm({
 
   const activeSuggestion =
     !dismissedSuggestion &&
-    combinedText.length >= 25 &&
+    combinedText.length >= 10 &&
     suggestedCat &&
     suggestedCat.id !== categoryId
       ? suggestedCat

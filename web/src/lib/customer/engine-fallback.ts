@@ -797,6 +797,17 @@ export async function fallbackCreateJobReview(
   };
 }
 
+const FALLBACK_CATEGORY_KEYWORDS: Record<string, readonly string[]> = {
+  plumbing: ["plumb", "pipe", "faucet", "tap", "sink", "drain", "toilet", "geyser", "leak", "water tank", "pani", "nal"],
+  electrical: ["electric", "wiring", "wire", "breaker", "socket", "switch", "ups", "inverter", "fan", "voltage", "bijli"],
+  painting: ["paint", "primer", "emulsion", "putty", "enamel", "whitewash", "distemper", "varnish", "rang"],
+  carpentry: ["carpent", "wood", "timber", "wardrobe", "cabinet", "cupboard", "hinge", "furniture", "door", "shelf"],
+  "ac repair and installation": ["ac ", " ac", "air condition", "hvac", "split ac", "inverter ac", "compressor", "cooling", "refrigerant"],
+  "appliance repair": ["appliance", "fridge", "refrigerator", "freezer", "washing machine", "microwave", "oven", "dryer"],
+  masonry: ["mason", "cement", "concrete", "brick", "plaster", "tile", "marble", "grout", "screed", "crack"],
+  "home cleaning": ["clean", "deep clean", "sofa", "carpet", "sanitiz", "dust", "vacuum", "scrub", "safai"],
+};
+
 export async function fallbackSuggestJobCategory(
   text: string
 ): Promise<CategorySuggestionResponse> {
@@ -810,16 +821,32 @@ export async function fallbackSuggestJobCategory(
     return { suggestedCategoryId: null, suggestedCategoryName: null, confidence: 0 };
   }
 
+  let bestCat: (typeof categories)[number] | null = null;
+  let bestHits = 0;
+
   for (const cat of categories) {
     const nameLower = cat.name.toLowerCase();
     const tokens = nameLower.split(/\s+/);
-    if (tokens.some((token: string) => token.length > 3 && lower.includes(token))) {
-      return {
-        suggestedCategoryId: Number(cat.id),
-        suggestedCategoryName: String(cat.name),
-        confidence: 0.75,
-      };
+    const keywords = FALLBACK_CATEGORY_KEYWORDS[nameLower] ?? [];
+    let hits = 0;
+    for (const kw of keywords) {
+      if (lower.includes(kw)) hits += 1;
     }
+    if (tokens.some((token: string) => token.length > 3 && lower.includes(token))) {
+      hits += 1;
+    }
+    if (hits > bestHits) {
+      bestHits = hits;
+      bestCat = cat;
+    }
+  }
+
+  if (bestCat) {
+    return {
+      suggestedCategoryId: Number(bestCat.id),
+      suggestedCategoryName: String(bestCat.name),
+      confidence: 0.75,
+    };
   }
 
   return { suggestedCategoryId: null, suggestedCategoryName: null, confidence: 0 };
