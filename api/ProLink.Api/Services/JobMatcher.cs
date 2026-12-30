@@ -1,5 +1,6 @@
 using ProLink.Api.Data;
 using ProLink.Api.Models;
+using ProLink.Engine.Structures;
 
 namespace ProLink.Api.Services;
 
@@ -17,7 +18,8 @@ public interface IJobMatcher
 // Geo:SameAreaMinutesPerKm (default 3) * GeoMath.HaversineKm when both exact pins exist.
 public sealed class FallbackMatcher : IJobMatcher
 {
-    private const int MaxMatchedProfessionals = 100;
+    private const int CandidatePoolLimit = 100;
+    private const int TopKLimit = 10;
     private readonly IAdminRepository _repository;
 
     public FallbackMatcher(IAdminRepository repository)
@@ -31,7 +33,7 @@ public sealed class FallbackMatcher : IJobMatcher
             job.CategoryId,
             job.AreaId,
             job.CustomerId,
-            MaxMatchedProfessionals,
+            CandidatePoolLimit,
             ct);
 
         if (matchedIds.Count == 0)
@@ -39,13 +41,31 @@ public sealed class FallbackMatcher : IJobMatcher
             return 0;
         }
 
+        // Select a bounded Top-K shortlist (K = 10) using ProLink.Engine's MinHeap.TopK
+        var indexed = new (Guid Id, int Rank)[matchedIds.Count];
+        for (int i = 0; i < matchedIds.Count; i++)
+        {
+            indexed[i] = (matchedIds[i], i);
+        }
+
+        var topK = MinHeap<(Guid Id, int Rank)>.TopK(
+            indexed,
+            TopKLimit,
+            (a, b) => a.Rank.CompareTo(b.Rank));
+
+        var shortlistedIds = new Guid[topK.Length];
+        for (int i = 0; i < topK.Length; i++)
+        {
+            shortlistedIds[i] = topK[i].Id;
+        }
+
         await _repository.InsertJobMatchNotificationsAsync(
             job.Id,
             job.Title,
             job.Urgency,
-            matchedIds,
+            shortlistedIds,
             ct);
 
-        return matchedIds.Count;
+        return shortlistedIds.Length;
     }
 }
